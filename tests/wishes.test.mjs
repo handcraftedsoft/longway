@@ -9,8 +9,7 @@ import {frame} from '../src/route.js'
 import {stance} from '../src/stance.js'
 import {available,paintwork,swatches} from '../src/paint.js'
 import {passengers} from '../src/wishes/passengers.js'
-import {passenger} from '../src/wishes/outfit.js'
-import {labradoodle} from '../src/wishes/doodle.js'
+import {models,at} from '../tools/wishes/read.mjs'
 import {play} from '../src/wishes/play.js'
 import {Sound} from '../src/audio.js'
 
@@ -71,8 +70,46 @@ test('An explicit colour selection wins over auto-pink, even without browser sto
   }
 })
 
-let parts
-const models=()=>parts??={...passenger(),...labradoodle()}
+test('The compressed passengers have intact LOD ranges and four normalized influences per vertex',async()=>{
+  const {sofia,labradoodle}=await models()
+  for(const [o,joints] of [[sofia,2],[labradoodle,13]]){
+    const g=o.geometry,{_bone,_weight,position,uv,normal}=g.attributes
+    const used=new Set()
+    assert.ok(o.userData.coarse>0&&o.userData.coarse%3===0&&o.userData.coarse<g.index.count/2)
+    for(const a of [_bone,_weight,uv,normal])assert.equal(a.count,position.count)
+    for(const a of [_bone,_weight]){
+      assert.equal(a.itemSize,4)
+      assert.ok(a.normalized&&a.array instanceof Uint8Array)
+    }
+    for(let i=0;i<position.count;i++){
+      let total=0
+      for(let k=i*4;k<i*4+4;k++){
+        const bone=_bone.array[k],w=_weight.array[k]
+        assert.ok(bone<joints)
+        if(w)used.add(bone)
+        total+=w
+      }
+      assert.equal(total,255)
+    }
+    assert.equal(used.size,joints)
+  }
+})
+
+test('The distant meshes retain the colour and normal atlas seams',async()=>{
+  const {sofia,labradoodle}=await models()
+  for(const o of [sofia,labradoodle]){
+    const {attributes:{uv},index:{array:indices}}=o.geometry
+    // The two atlases have small islands. An edge spanning a fifth of
+    // the map would interpolate across unrelated parts of the face.
+    let longest=0
+    for(let i=0;i<o.userData.coarse;i++){
+      const a=indices[i],b=indices[i%3===2?i-2:i+1]
+      const d=Math.hypot(uv.getX(a)-uv.getX(b),uv.getY(a)-uv.getY(b))
+      longest=Math.max(longest,d)
+    }
+    assert.ok(longest<.2,o.name+' UV edge '+longest)
+  }
+})
 
 test('Both passengers board and leave together, independent of the camera, roof and other encounters',async()=>{
   const body=new Group(),members=new WeakSet()
@@ -124,13 +161,43 @@ test('Both passengers board and leave together, independent of the camera, roof 
   assert.equal(crew.root.children.length,2)
 })
 
+test('A failed passenger transfer can be retried without attaching half a rig',async t=>{
+  const warn=t.mock.method(console,'warn',()=>{})
+  const body=new Group(),crew=passengers(body,{indirect:()=>vec3(1)},new WeakSet())
+  assert.equal(await crew.prepare(null,async()=>{throw new Error('Offline')}),false)
+  assert.equal(warn.mock.callCount(),1)
+  assert.equal(crew.ready,false)
+  assert.equal(body.children.length,0)
+  assert.equal(await crew.prepare(null,models),true)
+  assert.equal(body.children.length,1)
+  assert.equal(crew.root.children.length,2)
+})
+
+test('A rejected mirror compile releases the detached rig and allows a fresh attempt',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const body=new Group(),crew=passengers(body,{indirect:()=>vec3(1)},new WeakSet())
+  let released=0
+  const fail=async root=>{
+    root.getObjectByName('Sofia').geometry.addEventListener('dispose',()=>released++)
+    throw new Error('Compile failed')
+  }
+  assert.equal(await crew.prepare(fail,models),false)
+  assert.equal(released,1)
+  assert.equal(crew.root.visible,false)
+  assert.equal(crew.root.children.length,0)
+  assert.equal(body.children.length,0)
+  assert.equal(await crew.prepare(null,models),true)
+  assert.equal(crew.root.children.length,2)
+})
+
 test('Disabling before the first frame is ready cannot bring the passengers back or advance the cue clock',async()=>{
   const d=new Drive(),v=d.state,paint=paintwork(v,{},tab())
   const body=new Group(),crew=passengers(body,{indirect:()=>vec3(1)},new WeakSet())
   let done
   paint.toggle()
   v.boarding=true
-  const opening=crew.prepare(()=>new Promise(resolve=>{done=resolve}),models)
+  const parts=await models()
+  const opening=crew.prepare(()=>new Promise(resolve=>{done=resolve}),()=>parts)
   assert.equal(crew.prepare(),opening)
   await Promise.resolve()
   crew.update(v)
@@ -170,7 +237,7 @@ test('Looking right frames both faces on a phone and a desktop while leaving for
     dir.look.drag(.36,0)
     frameCar(camera,v,dir.frame(v,0,aspect).shot)
     for(const {head} of [crew.girl,crew.puppy])for(const side of [-1,1])for(const top of [-1,1]){
-      const p=new Vector3(side*.057,top*.07,-.07).applyMatrix4(head.matrixWorld).project(camera)
+      const p=new Vector3(side*.057,top*.07,-.07).applyMatrix4(head.matrix).applyMatrix4(body.matrixWorld).project(camera)
       assert.ok(Math.abs(p.x)<.99&&Math.abs(p.y)<.99&&p.z<1,head.name+' at '+aspect)
     }
   }
@@ -180,6 +247,10 @@ test('Only pulling down on the passenger side in Portrait moves in, keeping both
   const body=new Group(),crew=passengers(body,{indirect:()=>vec3(1)},new WeakSet())
   await crew.prepare(null,models)
   const p=new Vector3()
+  const {dog}=crew.puppy
+  const {position,_bone}=dog.geometry.attributes
+  const ears=Array.from({length:position.count},(_,i)=>i).filter(i=>[5,6,11,12].includes(_bone.array[4*i]))
+  assert.ok(ears.length>500)
   for(const aspect of [16/9,1,390/844,320/768])for(const dx of [-.09,-.16,-.21]){
     const v=onRoad(body,5370),dir=new Director(5),camera=new PerspectiveCamera(60,aspect)
     const shot=dt=>dir.frame(v,dt,aspect).shot
@@ -197,12 +268,11 @@ test('Only pulling down on the passenger side in Portrait moves in, keeping both
       v.wishTime=t
       crew.update(v)
       body.updateMatrixWorld(true)
-      for(const ear of crew.puppy.ears){
-        const a=ear.geometry.attributes.position
-        for(let i=0;i<a.count;i++){
-          p.fromBufferAttribute(a,i).applyMatrix4(ear.matrixWorld).project(camera)
-          assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z<1)
-        }
+      dog.onBeforeRender(null,null,camera,dog.geometry)
+      assert.equal(dog.geometry.drawRange.start,dog.geometry.userData.fullCount)
+      for(const i of ears){
+        at(p,dog,i).project(camera)
+        assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z<1)
       }
     }
     v.wishes=false
@@ -244,7 +314,7 @@ test('The puppy rises behind the fixed quarterlight and the ears flutter only in
       if(!o.isMesh)return
       const a=o.geometry.attributes.position
       for(let i=0;i<a.count;i++){
-        const {x,y,z}=p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld)
+        const {x,y,z}=at(p,o,i)
         if(x>.625&&x<.704)sill=Math.min(sill,y)
         if(x<.6)roof=Math.max(roof,y)
         const h=(y-.863)/.346
@@ -255,6 +325,33 @@ test('The puppy rises behind the fixed quarterlight and the ears flutter only in
   assert.ok(Number.isFinite(vent)&&vent>.011,'stay aft of the vent')
   assert.ok(Number.isFinite(sill)&&sill>.868,'clear the door cap')
   assert.ok(roof<1.18,'clear the closed roof')
+})
+
+test('Both ear tips flex in the wind, settle inside and stay in sync with the head and bark',async()=>{
+  const crew=passengers(new Group(),{indirect:()=>vec3(1)},new WeakSet())
+  await crew.prepare(null,models)
+  const {dog,head,jaw}=crew.puppy
+  const {joints}=dog.geometry.userData
+  const v={wishes:true}
+  function move(wishTime,speed=23){
+    crew.update(Object.assign(v,{wishTime,speed}))
+    for(const m of [...joints,crew.girl.head.matrix])assert.ok(m.elements.every(Number.isFinite))
+    // Compare the tips to their own ear roots in head space. A rigid
+    // flap of the entire ear would keep this angle at zero.
+    return [0,1].map(i=>joints[5+i].clone().invert().multiply(joints[11+i]).elements[6])
+  }
+  const settled=flex=>flex.every(x=>Math.abs(x)<1e-6)
+  assert.ok(settled(move(6.3,0)))
+  assert.ok(head.position.x<.45&&Math.abs(jaw.rotation.x)<.05)
+  const samples=Array.from({length:13},(_,i)=>move(5.8+i/24))
+  for(const side of [0,1]){
+    const flex=samples.map(pair=>pair[side])
+    assert.ok(Math.max(...flex)-Math.min(...flex)>.35)
+  }
+  assert.ok(jaw.rotation.x<-.15&&crew.girl.head.rotation.y<0)
+  move(8.13)
+  assert.ok(crew.girl.head.rotation.y>1&&head.position.x>.7)
+  assert.ok(settled(move(15)))
 })
 
 test('Woofs coincide with a fully extended pose and leave long quiet intervals',()=>{

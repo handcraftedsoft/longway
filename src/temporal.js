@@ -528,7 +528,10 @@ export function temporal(renderer,width,height,auto,motionData,mist){
     // A long time step invalidates reprojection. Reflected views and
     // the exposure meter are still tracking the same camera.
     const reset=cut||dt>.1
-    if(reset)auto.occupant.savePose()
+    if(reset){
+      auto.occupant.savePose()
+      auto.companions.savePose?.()
+    }
     motionData.start(camera,reset,origin)
     const index=still?.index??1+frame%32
     const jx=halton(index,2)-.5,jy=halton(index,3)-.5
@@ -545,6 +548,7 @@ export function temporal(renderer,width,height,auto,motionData,mist){
     camera.clearViewOffset()
     motionData.end()
     auto.occupant.savePose()
+    auto.companions.savePose?.()
     contact.create(current).draw(camera,frame)
     setup(current)
     values.set([jx,jy,camera.near,camera.far,+reset,exposure/Math.max(.012,dt),frame%16,strength])

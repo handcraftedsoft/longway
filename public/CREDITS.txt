@@ -58,7 +58,11 @@ a retopologised and retextured Grab3D Human Head. Both use CC0.
 https://tevy.dev/models/dog-walker
 https://grab3d.com/models/anatomy/human-head/
 
-The young passenger and her Labradoodle were modelled for Endless Road.
+The young passenger and Labradoodle were made for Endless Road. Original
+character images by Google Nano Banana 3 and 3D bases by Meshy 7.5 via fal.
+The seated outfit, hands, booster, rigging and animation were built for
+the 912 Targa.
+
 Paint names and codes follow the Rennbow Porsche colour archive.
 Rubystone Red (Ruby Star) / Sternrubin, 82N
 https://www.rennbow.org/porsche-colors/Rubystone

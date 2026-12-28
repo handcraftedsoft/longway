@@ -103,7 +103,12 @@ async function state(on,index){
     const paint=body.getObjectByName('shell_ivory').material
     const prefs=JSON.parse(localStorage.getItem('longway.prefs'))
     const meshes=[]
-    body.traverseVisible(o=>{if(o.name==='Sofia'||o.name==='Labradoodle')meshes.push(o.name)})
+    body.traverseVisible(o=>{
+      if(o.name!=='Sofia'&&o.name!=='Labradoodle')return
+      if(!o.material.map?.isTexture||!o.material.normalMap?.isTexture||
+         !o.geometry.attributes._bone||!o.geometry.attributes._weight)throw Error('Incomplete rig for '+o.name)
+      meshes.push(o.name)
+    })
     return [v.wishes,v.color,paintColor.value.getHex(),paint.metalness,companions.root.visible,meshes,prefs.wishes,prefs.color]
   })
   assert.deepEqual(actual,[on,index,swatches[index].rgb,swatches[index].wishes?0:.018,on,on?['Sofia','Labradoodle']:[],on,index])
@@ -170,6 +175,10 @@ async function phone(){
   await camera(5)
   await frame(6.28)
   await look(-.12,.26)
+  assert.ok(await read(()=>{
+    const g=endlessRoad.rt.world.auto.companions.puppy.dog.geometry
+    return g.drawRange.start===g.userData.fullCount
+  }),'The phone window shot must use the close-up mesh')
   await photo('05-at-the-window-phone')
 }
 async function drive(){
@@ -239,12 +248,15 @@ async function desktop(){
   await press('g')
   await settled()
   await photo('04-cockpit-open')
+  await frame(8.13)
+  await photo('04-after-the-bark')
   await camera(5)
   await look(-.09,.26)
   for(const [i,t] of [6.12,6.28].entries()){
     await frame(t)
     await photo('05-ears-'+(i+1))
   }
+  await closeUp('05-together',{back:-1.74,side:1.08,height:1.355,target:[.56,.991,.08],fov:23,aperture:0})
   await camera(5)
   await frame(7.1)
   await press('g')
@@ -282,11 +294,12 @@ try{
   await click('#settings')
   await options(false)
   assert.equal(await read(()=>endlessRoad.drive.state.wishes),false)
-  assert.ok(!requests.some(s=>s.includes('sculpt.worker')||s.includes('/bark.mp3')))
+  const figures=['/models/sofia.glb','/models/labradoodle.glb']
+  for(const path of [...figures,'/bark.mp3'])assert.ok(!requests.some(s=>s.includes(path)))
   await click('#wishes')
   await options(true)
   await state(true,2)
-  assert.ok(requests.some(s=>s.includes('sculpt.worker')))
+  for(const path of figures)assert.equal(requests.filter(s=>s.includes(path)).length,1)
   if(PHONE)await phone()
   else await desktop()
   assert.deepEqual(errors,[])

@@ -1,9 +1,8 @@
 import {normals} from '../normals.js'
 import {Shape} from '../encounters/shape.js'
 
-// The same curls can span a few hundred pixels across the cockpit or
-// just a handful from the drone. Share all vertex data. Sample every
-// other ring for distant lenses and the depth-only pass in sun.js.
+// Share the wardrobe vertices and sample alternating rings for distant
+// lenses and the shadow pass.
 export class Sculpt extends Shape{
   coarse=[]
   patch(cols,rows,loop,sample,reverse){
@@ -29,7 +28,6 @@ export class Sculpt extends Shape{
     idx.set(this.coarse)
     idx.set(this.indices,count)
     const n=normals({p,idx:idx.subarray(count)})
-    const st=this.st&&new Float32Array(this.st)
-    return {p,c,n,idx,st,count}
+    return {p,c,n,idx,count}
   }
 }

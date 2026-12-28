@@ -1,39 +1,49 @@
-import {BufferAttribute,BufferGeometry} from 'three/webgpu'
+import {BufferAttribute,BufferGeometry,Vector3} from 'three/webgpu'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {media} from '../media.js'
 import {group,mesh} from '../encounters/shape.js'
 import {fabrics} from './materials.js'
+import {dress} from './skin.js'
 import {rig} from './rig.js'
 
-async function sculpt(){
-  let worker
-  try{
-    worker=new Worker(new URL('./sculpt.worker.js',import.meta.url),{type:'module'})
-    return await new Promise((resolve,reject)=>{
-      worker.onmessage=e=>resolve(e.data)
-      worker.onerror=worker.onmessageerror=reject
-    })
-  }catch{
-    // Some embedded browsers restrict module workers. The same local
-    // generators also work on the main thread.
-    const [girl,dog]=await Promise.all([import('./outfit.js'),import('./doodle.js')])
-    return {...girl.passenger(),...dog.labradoodle()}
-  }finally{worker?.terminate()}
+async function models(){
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const load=name=>media('models/'+name+'.glb',async blob=>{
+    const {scene}=await loader.parseAsync(await blob.arrayBuffer(),'')
+    // GLTFLoader can finish even when an embedded image failed to
+    // decode. Reject here so media() can replace a damaged cache entry.
+    const model=scene.getObjectByName(name),g=model?.geometry
+    const count=model?.userData.coarse
+    if(!model?.isMesh||!model.material.map?.isTexture||!model.material.normalMap?.isTexture||
+      !g.attributes._bone||!g.attributes._weight||!(count>0&&count<g.index.count)){
+      throw new Error('Incomplete passenger model '+name)
+    }
+    return model
+  })
+  const [sofia,labradoodle,{passenger}]=await Promise.all([
+    load('sofia'),load('labradoodle'),import('./outfit.js')])
+  return {sofia,labradoodle,...passenger()}
 }
 
-function surface({p,c,n,idx,st,count}){
+function surface({p,c,n,idx,count}){
   const g=new BufferGeometry()
   g.setAttribute('position',new BufferAttribute(p,3))
   g.setAttribute('normal',new BufferAttribute(n,3))
   g.setAttribute('color',new BufferAttribute(c,3))
-  if(st)g.setAttribute('uv',new BufferAttribute(st,2))
   g.setIndex(new BufferAttribute(idx,1))
   g.userData.fullCount=count
   g.setDrawRange(count,idx.length-count)
   return g
 }
 
+const eye=new Vector3(),centre=new Vector3()
 function detail(renderer,scene,camera,geometry){
-  const a=camera.matrixWorld.elements,b=this.matrixWorld.elements
-  const d2=(a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2
+  // The rigs are posed in car space. Their origin is on the floor,
+  // well away from the face in a portrait window close-up.
+  if(geometry.boundingSphere)centre.copy(geometry.boundingSphere.center).applyMatrix4(this.matrixWorld)
+  else centre.setFromMatrixPosition(this.matrixWorld)
+  const d2=centre.distanceToSquared(eye.setFromMatrixPosition(camera.matrixWorld))
   const near=d2<Math.max(5,1.55*camera.projectionMatrix.elements[5]**2)
   const n=geometry.userData.fullCount
   if(near)geometry.setDrawRange(n,geometry.index.count-n)
@@ -47,36 +57,57 @@ export function passengers(body,light,coachwork){
   root.name="Denis's Daughter's Wishes"
   root.visible=false
   let pending
+  function failed(error){
+    // The optional transfer or either shader variant may have failed.
+    // Release the detached assembly and let a later tap try again.
+    pending=null
+    root.visible=false
+    const resources=new Set()
+    root.traverse(o=>{
+      if(!o.isMesh)return
+      for(const r of [o.geometry,o.material,o.material.map,o.material.normalMap])if(r)resources.add(r)
+    })
+    root.clear()
+    for(const r of resources)r.dispose()
+    if(error.name==='AbortError'||error.name==='GPUOutOfMemoryError')throw error
+    console.warn('Could not load the passengers',error)
+    return false
+  }
   async function board(build,compile){
     const parts=await build()
     const materials=fabrics(light)
     const shapes=new Map()
+    const skins={sofia:dress(parts.sofia,light,2),labradoodle:dress(parts.labradoodle,light,13)}
     function fit(parent,name,finish,x,y,z){
-      if(!shapes.has(name))shapes.set(name,surface(parts[name]))
-      const o=mesh(parent,shapes.get(name),materials[finish],x,y,z)
+      const skin=skins[name]
+      if(!shapes.has(name))shapes.set(name,skin?.geometry??surface(parts[name]))
+      const o=mesh(parent,shapes.get(name),skin?.material??materials[finish],x,y,z)
       o.onBeforeRender=detail
       coachwork.add(o)
       return o
     }
-    const actors=rig(root,fit)
+    const actors=rig(root,fit,skins)
     if(compile){
       root.visible=true
       await compile(root)
       root.visible=false
     }
-    // Attach alongside the driver. The dashboard itself is removed
-    // for exterior and mirror passes, but both passengers stay.
     body.add(root)
     Object.assign(crew,actors)
+    return true
   }
   const crew={
     root,
-    prepare(compile,build=sculpt){return pending??=board(build,compile)},
+    prepare(compile,build=models){return pending??=board(build,compile).catch(failed)},
     get ready(){return !!this.pose},
     update(v){
       if(!this.ready)return
+      const joining=!root.visible
       root.visible=v.wishes===true
-      if(root.visible)this.pose(v)
+      if(!root.visible)return
+      this.pose(v)
+      // Never blur in from the bind pose or the previous outing.
+      if(joining)this.savePose()
     }
   }
   return crew

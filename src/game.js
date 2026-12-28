@@ -138,6 +138,24 @@ export async function game(canvas,params,loading){
     dirty=true
     ui.update();save()
   }
+  const missingPassengers='Passengers unavailable. Try the switch again.'
+  let missedPickup=false
+  async function board(compile){
+    // Leave the swatches live during loading. Start the animation and
+    // bark clock together once both figures are in the car.
+    v.boarding=true
+    let ready
+    try{ready=await companions.prepare(compile)}
+    finally{v.boarding=false}
+    if(!ready&&v.wishes){
+      paint.toggle()
+      sound.bark?.stop()
+      if(app.started)ui.notice(missingPassengers)
+      else missedPickup=true
+      redraw()
+    }
+    dirty=true
+  }
   function camera(i=director.next(v)){
     director.set(i)
     const active=director.active(v)
@@ -265,15 +283,7 @@ export async function game(canvas,params,loading){
       case 'wishes':
         paint.toggle()
         if(!v.wishes)sound.bark?.stop()
-        else if(!companions.ready&&!v.boarding){
-          // Paint and controls are live while the worker builds both
-          // figures. Start their animation and sound together on arrival.
-          v.boarding=true
-          companions.prepare(rt.prepareVisitor).then(()=>{
-            v.boarding=false
-            dirty=true
-          }).catch(fail)
-        }
+        else if(!companions.ready&&!v.boarding)board(rt.prepareVisitor).catch(fail)
         redraw();break
       case 'paint':paint.choose(ev);redraw();break
       case 'KeyH':ui.toggleLock();return true
@@ -486,7 +496,7 @@ export async function game(canvas,params,loading){
     await loading.stage('opening')
     await rt.stream(v.s,false,loading.opening)
     await loading.stage('first')
-    if(v.wishes)await companions.prepare()
+    if(v.wishes)await board()
     do{
       applyPicture()
       const {shot}=director.frame(v,0,profile.width/profile.height)
@@ -551,7 +561,8 @@ export async function game(canvas,params,loading){
   if(params.has('clean'))ui.toggleLock()
   else{
     if(!clearView)ui.wake(5400)
-    if(trial.interrupted&&app.quality==='low')ui.notice('Resumed in Low quality','settings')
+    if(missedPickup)ui.notice(missingPassengers)
+    else if(trial.interrupted&&app.quality==='low')ui.notice('Resumed in Low quality','settings')
   }
   if(app.paused)sound.pause(true)
   // On a busy desktop the compositor and OS timers can stall

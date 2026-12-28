@@ -1,12 +1,10 @@
 import {CatmullRomCurve3,Vector3} from 'three/webgpu'
 import {Sculpt} from './sculpt.js'
-import {tint} from '../encounters/shape.js'
 import {TAU,smooth} from '../route.js'
-import {portrait} from './portrait.js'
 
 const {sin,cos,abs,pow,sign}=Math
-const linen=0xffe9bf,rose=0xbf2957,denim=0x276384,cuff=0x5095a4
-const honey=0xed9b28,skin=0xfeb98b,navy=0x233040
+const linen=0xeedac2,rose=0xbf2957,denim=0x425774,cuff=0x5095a4
+const honey=0xed9b28,skin=0xf0b6a1,navy=0x233040
 
 function cushion(shape){
   // Follow the slope of the pleated seat, then roll the two sides of
@@ -73,20 +71,12 @@ function trousers(s){
 function jumper(s){
   s.loft('y',[
     [.593,.094,0,.053,.081],[.62,.1,0,.092,.107],[.66,.11,0,.093,.119],
-    [.702,.126,0,.093,.104],[.762,.138,0,.09,.097],[.818,.151,0,.082,.105],
-    [.856,.162,0,.075,.118],[.881,.165,0,.062,.103],
-    [.896,.163,0,.052,.063],[.901,.163,0,.039,.045]
-  ],linen,44,4,(p,u,t)=>{
-    const bib=smooth(.785,.778,p[1])
-    p[3]=tint(linen,denim,bib)
+    [.702,.126,0,.093,.104],[.756,.139,0,.084,.097],[.771,.147,0,.069,.081],
+    [.781,.151,0,.04,.049]
+  ],denim,44,4,(p,u,t)=>{
     const crease=sin(61*t+sin(19*u))+sin(94*t+sin(28*u))
     p[2]+=.0018*cos(TAU*u)*crease
-    p[4]=.92+.06*crease-.17*smooth(.73,.62,p[1])
-  })
-  s.loft('y',[[.881,.159,0,.059,.07],[.897,.163,0,.056,.058],
-    [.91,.165,0,.047,.049],[.911,.165,0,.041,.04]],rose,32,3,(p,u,v)=>{
-    p[4]=.91+.12*cos(16*u*TAU)
-    if(v>.78)p[3]=linen
+    p[4]=.92+.06*crease
   })
   // Padded shoulder straps wrap over the sweater to a single buckle.
   for(const side of [-1,1]){
@@ -156,8 +146,5 @@ export function passenger(){
   cushion(outfit)
   trousers(outfit)
   jumper(outfit)
-  const neck=new Sculpt()
-  neck.loft('y',[[.862,.159,0,.045,.047],[.898,.16,0,.041,.041],
-    [.924,.157,0,.042,.042],[.964,.155,0,.05,.044]],skin,22)
-  return {outfit:outfit.pack(),neck:neck.pack(),...sleeves(),...portrait()}
+  return {outfit:outfit.pack(),...sleeves()}
 }

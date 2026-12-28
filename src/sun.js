@@ -16,6 +16,14 @@ struct Vertex{@builtin(position) clip:vec4f,@location(0) uv:vec2f};
   v.uv=uv;
   return v;
 }
+@vertex fn passenger(@location(0) p:vec3f,@location(2) joint:vec4u,@location(3) w:vec4f,
+    @builtin(instance_index) i:u32)->@builtin(position) vec4f{
+  let k=joint+vec4u(i+1u);
+  let v=vec4f(p,1.);
+  let posed=w.x*(transforms[k.x]*v)+w.y*(transforms[k.y]*v)+
+            w.z*(transforms[k.z]*v)+w.w*(transforms[k.w]*v);
+  return transforms[i]*posed;
+}
 ${armShader}
 @vertex fn driver(@location(0) p:vec3f,@location(2) w:vec4f,@location(3) hold:vec4f,
     @location(4) reach:vec4f,@location(5) pinch:vec4f,@builtin(instance_index) i:u32)->@builtin(position) vec4f{
@@ -189,6 +197,13 @@ function depthBindings(device,renderer) {
     depthStencil:{depthWriteEnabled:true,depthCompare:'greater',format:'depth32float'}
   }
   const opaque=device.createRenderPipeline(descriptor)
+  let posed
+  const passenger=()=>posed??=device.createRenderPipeline({...descriptor,label:'Sun / passengers',
+    vertex:{module:shader,entryPoint:'passenger',buffers:[descriptor.vertex.buffers[0],
+      {arrayStride:8,attributes:[
+        {format:'uint8x4',offset:0,shaderLocation:2},{format:'unorm8x4',offset:4,shaderLocation:3}
+      ]}]}
+  })
   const driver=device.createRenderPipeline({...descriptor,label:'Sun / driver',
     vertex:{module:shader,entryPoint:'driver',buffers:[descriptor.vertex.buffers[0],
       {arrayStride:4,attributes:[{format:'unorm8x4',offset:0,shaderLocation:2}]},
@@ -239,13 +254,22 @@ function depthBindings(device,renderer) {
       arm=upload(device,v,GPUBufferUsage.VERTEX)
       fingers=upload(device,geo.attributes._hold.data.array,GPUBufferUsage.VERTEX)
     }
-    const info={base,index,format,size,arm,fingers}
+    let skin
+    if(geo.userData.joints){
+      const {_bone,_weight}=geo.attributes,packed=new Uint8Array(_bone.count*8)
+      for(let i=0;i<_bone.count;i++)for(let j=0;j<4;j++){
+        packed[8*i+j]=Math.round(_bone.getComponent(i,j)*255)
+        packed[8*i+4+j]=Math.round(_weight.getComponent(i,j)*255)
+      }
+      skin=upload(device,packed,GPUBufferUsage.VERTEX)
+    }
+    const info={base,index,format,size,arm,fingers,skin}
     if(strap){info.strap=vertices;info.version=position.version}
     geometryCache.set(geo,info)
-    geo.addEventListener('dispose',()=>{base.destroy();index?.destroy();arm?.destroy();fingers?.destroy();geometryCache.delete(geo)})
+    geo.addEventListener('dispose',()=>{base.destroy();index?.destroy();arm?.destroy();fingers?.destroy();skin?.destroy();geometryCache.delete(geo)})
     return info
   }
-  return {data,transforms,stream,bind,opaque,driver,leaves,alpha,transformLayout}
+  return {data,transforms,stream,bind,opaque,driver,passenger,leaves,alpha,transformLayout}
 }
 
 function layer(renderer,res,r,anchor){
@@ -385,7 +409,7 @@ export function sunMaps(renderer,light,quality='film'){
           clip.multiplyMatrices(proj,o.matrixWorld).toArray(data,16*used++)
         }
         if(first===used)return
-        const {base,index,format,size,arm,fingers}=bind(geo)
+        const {base,index,format,size,arm,fingers,skin}=bind(geo)
         const count=used-first
         // Joint transforms follow the model matrix. Keep their storage
         // out of the instance count.
@@ -397,8 +421,12 @@ export function sunMaps(renderer,light,quality='film'){
           data[16*used+3]=geo.userData.extent
           used++
         }
+        if(skin){
+          pass.setVertexBuffer(1,skin)
+          for(const matrix of geo.userData.joints)matrix.toArray(data,16*used++)
+        }
         if(used*16>data.length)throw new Error('Sun transform buffer exceeded')
-        const next=arm?ctx.driver:alpha?leaves:opaque
+        const next=skin?ctx.passenger():arm?ctx.driver:alpha?leaves:opaque
         if(pipeline!==next){pass.setPipeline(next);pipeline=next}
         if(alpha)pass.setBindGroup(1,ctx.alpha(alpha))
         const length=range?.count??size
