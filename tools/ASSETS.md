@@ -77,6 +77,24 @@ and `src/cabin.js`. The reflections on the veneer and gear knob use the
 window openings in `src/cabin-light.js`. Check those relationships with
 `node --test tests/cabin.test.mjs tests/targa.test.mjs` after rebuilding.
 
+## Passenger seat
+
+The child and Labradoodle are modelled in `src/wishes/`. On first use,
+`sculpt.worker.js` builds the mesh for each moving part. Close views and
+distant views share positions and normals.
+The shadow pass uses the smaller index range. The arm and paw paths in
+`rig.js` are in metres from the same origin as the Targa. Keep the
+winding pane mask in `src/finish.js` aligned with the divider in
+`tools/coachwork/greenhouse.py`.
+
+`public/sound/bark.mp3` holds three mono takes in 350 ms slots. The
+puppy's jaw and the short sound cues share the clock in `play.js`.
+Run `node --test tests/wishes.test.mjs` to check the fit and timing.
+The two preview checks in the README exercise the HUD, roof and cameras.
+The desktop check also observes the Web Audio graph with the speakers
+silenced. Both paints use a matched lens for comparison. The window
+close-ups use the ordinary Portrait controls.
+
 ## Roadside encounters
 
 * `.venv/bin/python tools/dial_1984.py` uses FFmpeg and the included
