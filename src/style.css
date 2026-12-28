@@ -123,17 +123,19 @@ nav button svg{width:24px;height:24px}
 .title h2{font:400 28px/1 var(--book);letter-spacing:-.025em}
 #panel p{font:600 10px/1.4 var(--type);letter-spacing:.155em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
 hr{border:0;border-top:1px solid #fffaee24;margin:14px 0 18px}
-.swatches,.presets{display:flex;align-items:center;justify-content:space-between;gap:7px}
-.swatches button{display:flex;justify-content:flex-start;gap:10px;padding:0 7px 0 9px;flex:1;height:55px;font-size:13px;border:1px solid var(--line);text-align:left}
-.swatches i{display:grid;place-items:center;width:26px;height:26px;background:var(--swatch);border-radius:50%}
+.presets{display:flex;align-items:center;justify-content:space-between}
+.swatches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.swatches button{justify-content:flex-start;gap:8px;padding:6px 7px 6px 8px;min-height:55px;height:auto;font-size:13px;white-space:normal;border:1px solid var(--line);text-align:left}
+.swatches i{display:grid;flex:none;place-items:center;width:26px;height:26px;background:var(--swatch);border-radius:50%}
 .swatches i svg{color:#2c251d;width:16px;opacity:0}
+.swatches .special i svg{color:var(--cream)}
 .swatches button[aria-pressed=true] i svg{opacity:1}
 .swatches button[aria-pressed=true]{border-color:var(--light);background:#fffff609}
 .swatches small{display:block;font-size:10px;letter-spacing:.125em;color:var(--muted);margin-top:2px}
-#replay,#top,#visitors,#keys{width:100%;gap:12px;height:36px;justify-content:flex-start}
-#top,#visitors{justify-content:space-between}
+#replay,#setup [role=switch],#keys{width:100%;gap:12px;height:36px;justify-content:flex-start}
+#setup [role=switch]{justify-content:space-between;text-align:left;white-space:normal;height:auto;min-height:36px}
 #top{margin-top:7px}
-.toggle{width:32px;height:18px;background:#cdc4b757;border-radius:22px;padding:3px;transition:background .27s}
+.toggle{flex:none;width:32px;height:18px;background:#cdc4b757;border-radius:22px;padding:3px;transition:background .27s}
 .toggle:after{content:'';display:block;width:12px;height:12px;background:white;border-radius:50%;transition:transform .27s}
 [aria-checked=true] .toggle{background:var(--light)}
 [aria-checked=true] .toggle:after{background:#252b25;transform:translateX(14px)}
@@ -322,6 +324,14 @@ kbd{padding:2px 8px;border-radius:5px;border:1px solid #fff4;font:12px/16px var(
   }
   #views button{height:39px}
   #views>div{margin:0;padding:3px 0;border:none;line-height:1.35}
+}
+@media(max-height:389px) and (orientation:landscape){
+  /* Keep both paint rows in reach on the shortest landscape screens. */
+  .touch #panel .title{padding-block:2px;margin-bottom:2px}
+  #wishes+hr{margin:5px 0 7px}
+  #panel #setup>p:first-of-type{margin-bottom:6px}
+  .swatches{gap:5px}
+  .swatches button{min-height:44px;padding-block:3px}
 }
 @media(max-width:360px){
   .touch nav{gap:0}

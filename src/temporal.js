@@ -14,9 +14,7 @@ import {Fn,clipSpace,output,positionLocal,uniform,vec4,vec2,varying,mrt} from 't
 import {halton,develop} from './develop.js'
 import {arcadeDisplay} from './encounters/raster-drive.js'
 
-export function motion(car){
-  const coachwork=new WeakSet()
-  car.traverse(o=>{if(o.isMesh)coachwork.add(o)})
+export function motion(coachwork){
   const poses=new WeakMap(),view=new T.Matrix4(),now=new T.Matrix4()
   let serial=0,origin=0
   const transform=uniform(new T.Matrix4()).onObjectUpdate(({object})=>{

@@ -319,21 +319,21 @@ export function sunMaps(renderer,light,quality='film'){
   light.carShade=primary.y.mul(sunlight).mul(light.shadows)
   light.foliage=quality==='film'?sample:(p,n)=>filtered(foliage(p,n,light.dir,...nodes,...maps).mul(daylight(p)))
   const travel=uniform(new T.Vector3())
-  const passengers=new WeakSet()
+  let passengers
   // Keep the comparison sampler local to the car. The terrain samples
   // raw depth and already fills all sixteen fragment sampler slots.
   const filter=new T.DepthTexture(1,1,T.FloatType)
   filter.compareFunction=T.GreaterCompare
   filter.minFilter=filter.magFilter=T.LinearFilter
   const coach=chase(positionWorld,normalWorld,light.dir,travel,samplerComparison(filter),...nodes,...maps)
-  const key=Fn(builder=>passengers.has(builder.object)?coach:primary.x)()
+  const key=Fn(builder=>passengers?.has(builder.object)?coach:primary.x)()
   light.sun.shadow.shadowNode=filtered(key.mul(sunlight))
   const sphere=new T.Sphere(),local=new T.Matrix4(),clip=new T.Matrix4()
   const inverse=new T.Matrix4(),bounds=new T.Box3(),tile=new T.Box3()
   const unit=new T.Box3(new T.Vector3(-1,-1,0),new T.Vector3(1,1,1))
   let visitorShadow=false
   function render(scene,vehicle,force=false,populations,meadow,peaks){
-    if(quality!=='film'&&!passengers.has(vehicle.car))vehicle.car.traverse(o=>passengers.add(o))
+    if(quality!=='film')passengers=vehicle.coachwork
     const enc=device.createCommandEncoder({label:'Sun / scene'})
     const {stream,data,bind,transforms,leaves,opaque}=ctx
     let used=0,draws=0,triangles=0

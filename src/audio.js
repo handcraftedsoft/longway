@@ -2,6 +2,7 @@ import {clamp,mod,rng,smooth} from './route.js'
 import {engine,readEngine} from './engine.js'
 import {band,envelope,fader,loop,output} from './mixer.js'
 import {media} from './media.js'
+import {puppyVoice} from './wishes/bark.js'
 
 // All masters are local, original recordings generated for Endless Road.
 export const playlist=[
@@ -37,7 +38,7 @@ function scenery(c,destination,volume){
   const hiss=wash(2600,.64,5.58)
   const swash=wash(340,.64,2)
   let motor
-  return {gain:env.gain,start(samples){
+  return {road:env,gain:env.gain,start(samples){
     motor=engine(c,samples,env,buffer)
   },drive(v,r,t,rejoin){
     const speed=v.speed,run=speed/18
@@ -136,6 +137,7 @@ export class Sound {
   }
   adjust(){
     if(!this.ctx)return
+    this.bark?.adjust()
     const t=this.ctx.currentTime
     envelope(this.master.gain,this.enabled&&!this.stopped?this.gain:0,t,.036)
     envelope(this.music.gain,this.level*.692,t)
@@ -246,6 +248,8 @@ export class Sound {
   // The film recorder supplies the presentation time of each picture
   // when scheduling the same mix into an OfflineAudioContext.
   update(v,r,at=this.ctx?.currentTime){
+    if(v.wishes)this.bark??=puppyVoice(this)
+    this.bark?.update(v,at)
     if(!this.ctx||!this.enabled||this.stopped)return
     this.env.drive(v,r,at,this.rejoin)
     this.rejoin=false

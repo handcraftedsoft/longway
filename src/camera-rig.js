@@ -88,6 +88,17 @@ export class Look {
       if(shot.cockpit){
         shot.side=(shot.side??-.322)+.064*sin(yaw)
         shot.back=(shot.back??.257)+.043*(1-cos(yaw))
+        // Lean forward a little when looking across the seat. From
+        // the headrest the two faces line up with the window divider.
+        if(v.wishes){
+          const across=smooth(.58,1.54,yaw)
+          const tall=smooth(1.36,.47,aspect)
+          shot.side=mix(shot.side,-.244-.085*tall,across)
+          shot.back=mix(shot.back,-.049,across)
+          shot.turn-=(.163-.05*tall)*across
+          shot.tilt-=.087*across
+          shot.fov=mix(shot.fov,61+25*tall,across)
+        }
       }
       return
     }
@@ -148,4 +159,28 @@ function orbit(shot,v,r,yaw,pitch,aspect){
   const frame=360/PI*Math.atan(2.69/(distance*min(1,aspect)))
   shot.fov=mix(shot.fov,min(86,max(shot.fov,frame)),weight)
   shot.aperture=0
+}
+
+// Portrait normally stops lowering the boom at road level. Keep that
+// horizontal orbit, and use a further pull down on the passenger side
+// to dolly in to the open window. Release uses the same look spring.
+export function windowSeat(shot,look,v,r,aspect){
+  const turn=-look.yaw
+  const close=band(.09,.55,1.33,2.12,turn)*smooth(.08,.5,-look.pitch)
+  if(!close)return
+  const sideOn=smooth(.56,1.01,turn)
+  const tall=smooth(1.36,.46,aspect)
+  const angle=.31+turn-v.steer
+  const reach=mix(2.16,1.92,sideOn)
+  const back=-reach*cos(angle)
+  // Stay on the near side of a tunnel wall, even when steering.
+  const side=min(reach*sin(angle),3.34-v.offset)
+  shot.side=mix(shot.side,side,close)
+  shot.back=mix(shot.back,back,close)
+  shot.height=mix(shot.height,1.16-.07*sideOn-r.pitch*back,close)
+  // Leave room for both ear tips even on a very narrow display.
+  const fov=max(23+4*sideOn+32*tall,360/PI*Math.atan(.266/aspect))
+  shot.fov=mix(shot.fov,fov,close)
+  shot.target=[mix(shot.aim,.665-.115*sideOn+.13*tall,close),
+    mix(shot.focusY,1,close),(.099+.017*sideOn+.071*tall)*close]
 }
