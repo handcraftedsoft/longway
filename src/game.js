@@ -1,3 +1,4 @@
+import {allocationFailure} from './gpu-allocation.js'
 import {Drive} from './drive.js'
 import {Director,lenses} from './director.js'
 import {Cadence,Adaptive,ExposureQueue} from './cadence.js'
@@ -288,7 +289,7 @@ export async function game(canvas,params,loading){
         try{
           await Promise.race([world.requireRegion(pos),redirect.promise])
         }catch(error){
-          if(world.signal.aborted||error.name==='GPUOutOfMemoryError')throw error
+          if(world.signal.aborted||allocationFailure(error))throw error
           if(wanted!==undefined)continue
           console.warn('Keeping the current stretch of road',error)
           unavailable=true
@@ -533,7 +534,7 @@ export async function game(canvas,params,loading){
       try{
         await repeat.run(replayScene)
       }catch(e){
-        if(stopped||e.name==='AbortError'||e.name==='GPUOutOfMemoryError')throw e
+        if(stopped||e.name==='AbortError'||allocationFailure(e))throw e
         // A failed replay can still return to an intact drive. Restore
         // once with its saved camera. A second failure reaches fail().
         console.warn('Returning to the road after a replay error',e)

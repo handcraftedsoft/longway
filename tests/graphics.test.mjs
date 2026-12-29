@@ -4,6 +4,21 @@ import * as graphics from '../src/graphics.js'
 
 const device={name:'working device',lost:new Promise(()=>{})}
 
+test('Safari can fail a WebGPU allocation synchronously before the device loss callback',()=>{
+  const message='GPUDevice.createBuffer: Unable to create buffer.'
+  for(const failure of [new RangeError(message),new DOMException(message,'OperationError'),
+    new Error('GPUDevice.createTexture: Unable to create texture.')]){
+    assert.equal(graphics.graphicsFailure(failure),true)
+    assert.equal(graphics.graphicsDetail(failure),failure.message)
+  }
+  for(const unrelated of [new RangeError('Invalid array length'),
+    new Error('AudioContext.createBuffer: Unable to create buffer.'),
+    new DOMException('Decode failed','OperationError'),
+    new TypeError('GPUDevice.createBuffer: Missing required usage')]){
+    assert.equal(graphics.graphicsFailure(unrelated),false)
+  }
+})
+
 test('A killed tab can recover once, preserving the cut if Safari loses history',()=>{
   for(const cut of ['skip','running']){
     const tab=new EventTarget(),stored=new Map()

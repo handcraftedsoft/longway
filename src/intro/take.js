@@ -1,3 +1,4 @@
+import {allocationFailure} from '../gpu-allocation.js'
 import {Adaptive,ExposureQueue} from '../cadence.js'
 import {Drive,initial} from '../drive.js'
 import {compileView,drainView,finishWork} from '../gpu.js'
@@ -168,7 +169,7 @@ export function take(rt,{size,restore,start,arrive,origin=0}){
       const region=world.requireRegion(station)
       await (leaving?Promise.race([region,leaving]):region)
     }catch(error){
-      if(world.signal.aborted||error.name==='GPUOutOfMemoryError')throw error
+      if(world.signal.aborted||allocationFailure(error))throw error
       // The player's starting corridor is still intact. A missing lake
       // survey can be retried when the drive approaches it.
       console.warn('Skipping the film lake scene',error)

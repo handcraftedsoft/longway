@@ -1,3 +1,4 @@
+import {allocationFailure} from './gpu-allocation.js'
 import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
@@ -54,7 +55,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
       return map
     }catch(error){
       signal.throwIfAborted()
-      if(error.name==='GPUOutOfMemoryError')throw error
+      if(allocationFailure(error))throw error
       // A browser can expose OffscreenCanvas but lack a worker-side
       // 2D context. Reuse this download with its normal image decoder.
       strips=false

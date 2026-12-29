@@ -1,3 +1,4 @@
+import {allocationFailure} from '../gpu-allocation.js'
 import {BufferAttribute,BufferGeometry,Vector3} from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
@@ -138,7 +139,7 @@ export function passengers(body,light,coachwork,signal){
       r.dispose()
     }
     if(signal?.aborted)return false
-    if(error.name==='AbortError'||error.name==='GPUOutOfMemoryError')throw error
+    if(error.name==='AbortError'||allocationFailure(error))throw error
     console.warn('Could not load the passengers',error)
     return false
   }

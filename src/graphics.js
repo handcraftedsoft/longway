@@ -1,3 +1,4 @@
+import {allocationFailure} from './gpu-allocation.js'
 import {mobile} from './picture.js'
 
 export class WebGPUUnavailable extends Error {
@@ -9,8 +10,8 @@ export class WebGPUUnavailable extends Error {
 export class GraphicsError extends Error {}
 
 export function graphicsFailure(error){
-  return error instanceof GraphicsError||
-    ['AbortError','GPUOutOfMemoryError','GPUInternalError','GPUPipelineError','GPUValidationError'].includes(error?.name)
+  return error instanceof GraphicsError||allocationFailure(error)||
+    ['AbortError','GPUInternalError','GPUPipelineError','GPUValidationError'].includes(error?.name)
 }
 
 export function graphicsDetail(error){

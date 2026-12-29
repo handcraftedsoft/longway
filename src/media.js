@@ -1,3 +1,5 @@
+import {allocationFailure} from './gpu-allocation.js'
+
 // Only the build's versioned media may enter this cache. The browser
 // handles the document, Vite modules, worker scripts and cover as usual.
 const files=typeof __LONGWAY_MEDIA__==='undefined'?{}:__LONGWAY_MEDIA__
@@ -69,7 +71,7 @@ export async function media(path,decode,progress,signal){
       }
     }catch(error){
       signal?.throwIfAborted()
-      if(error?.name==='GPUOutOfMemoryError')throw error
+      if(allocationFailure(error))throw error
       // Even a full-length entry may be corrupt. Try a fresh copy once.
       progress?.(0)
       await cache.delete(url(path)).catch(()=>{})

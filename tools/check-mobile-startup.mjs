@@ -19,8 +19,9 @@ async function cold(mode){
   const errors=[],pages=[],scripts=[],starts=[],marks=[],lake=[],optional=[],legacy=[]
   let metrics
   const preflight=mode==='preflight'
+  const allocation=mode==='allocation'||mode==='allocationTwice'
   const committed=['skipLoss','running'].includes(mode)
-  const recovery=preflight||committed||['loss','reload','evict','twice'].includes(mode)
+  const recovery=preflight||allocation||committed||['loss','reload','evict','twice'].includes(mode)
   const shot=name=>page.screenshot({path:OUT+'/'+mode+'-'+name+'.jpg',quality:88,scale:'css'})
   page.on('request',r=>{
     if(r.isNavigationRequest())pages.push(r.url())
@@ -55,8 +56,9 @@ async function cold(mode){
       await route.fulfill({response,body})
     }catch{await route.abort().catch(()=>{})}
   })
-  await page.addInitScript(({step,gate,preflight,modern})=>{
+  await page.addInitScript(({step,gate,preflight,allocation,modern})=>{
     const m=window.handoff={gaps:[],times:[],pipelines:0,source:0,live:0,peak:0,titles:[],estimates:[],key:[]}
+    const failBuffer=allocation==='allocationTwice'||allocation&&!new URLSearchParams(location.search).has('gpuRetry')
     addEventListener('click',e=>{
       if(e.target.closest?.('#intro-skip'))m.tap=performance.now()
     },true)
@@ -82,6 +84,15 @@ async function cold(mode){
         return destroy.call(this)
       }
       GPUDevice.prototype[method]=function(...args){
+        // WebKit can throw on the first allocation after the GPU process
+        // exits. Do not destroy the device here. Its lost promise must
+        // not be needed to trigger the bounded recovery.
+        if(failBuffer&&method==='createBuffer'&&!m.lost&&
+          parseInt(document.querySelector('#percent')?.textContent)>=51){
+          m.lost=true
+          console.log('LOAD allocation failed')
+          throw new RangeError('GPUDevice.createBuffer: Unable to create buffer.')
+        }
         const item=create.apply(this,args)
         let size=item.size||0
         if(item.format){
@@ -188,12 +199,27 @@ async function cold(mode){
       requestAnimationFrame(frame)
     }
     requestAnimationFrame(frame)
-  },{step:+STEP,gate:mode==='lens'?(modern-2)*1000:0,preflight,modern})
+  },{step:+STEP,gate:mode==='lens'?(modern-2)*1000:0,preflight,allocation:allocation&&mode,modern})
   try{
     await page.goto(URL_BASE,{waitUntil:'domcontentloaded'})
-    if(preflight){
-      await page.waitForURL(url=>url.searchParams.has('gpuRetry'),{waitUntil:'domcontentloaded'})
-      assert.equal(marks[0],'LOAD 99% loss')
+    if(preflight||allocation){
+      await page.waitForFunction(()=>new URLSearchParams(location.search).has('gpuRetry')||
+        document.querySelector('#problem')?.textContent)
+      assert.ok(new URL(page.url()).searchParams.has('gpuRetry'),'Missed automatic retry on '+mode)
+      await page.waitForLoadState('domcontentloaded')
+      assert.equal(marks[0],preflight?'LOAD 99% loss':'LOAD allocation failed')
+      if(mode==='allocationTwice'){
+        await page.locator('#retry').waitFor({state:'visible'})
+        assert.equal(await page.locator('#journal h2').textContent(),'Graphics interrupted')
+        assert.match(await page.locator('#problem').textContent(),/GPUDevice\.createBuffer: Unable to create buffer/)
+        assert.deepEqual(marks,['LOAD allocation failed','LOAD allocation failed'])
+        assert.equal(pages.length,2)
+        assert.equal(starts.length,1)
+        assert.deepEqual(legacy,[])
+        assert.deepEqual(errors,[])
+        console.log(mode,'stopped after one retry and showed the WebKit error')
+        return
+      }
     }else{
       await page.waitForFunction(t=>window.roadIntro?.ready&&roadIntro.time>=t||
         document.querySelector('#recover').open||document.querySelector('#problem').textContent,
@@ -359,5 +385,5 @@ async function cold(mode){
 }
 try{
   console.log('WebKit',browser.version(),URL_BASE)
-  for(const mode of ONLY?.split(',')??['preflight','reload','evict','twice','loss','skipLoss','running','early','lens','full'])await cold(mode)
+  for(const mode of ONLY?.split(',')??['preflight','allocation','allocationTwice','reload','evict','twice','loss','skipLoss','running','early','lens','full'])await cold(mode)
 }finally{await browser.close()}

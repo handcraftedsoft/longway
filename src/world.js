@@ -1,3 +1,4 @@
+import {allocationFailure} from './gpu-allocation.js'
 import {gridView} from './grid-view.js'
 import {compactGraphics,picture} from './picture.js'
 import {secondaryViews} from './develop.js'
@@ -226,7 +227,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         if(maps)releaseMaps(maps)
         if(signal.aborted)return
         console.warn('Keeping reduced terrain detail for '+layer.join(', '),error)
-        if(error.name==='GPUOutOfMemoryError')return
+        if(allocationFailure(error))return
       }
     }
   }
