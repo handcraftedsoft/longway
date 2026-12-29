@@ -292,8 +292,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   // snow and exposed stone already on hand in the winter corridor.
   const towns=sharedLoad(async()=>{
     const [{district},base,port]=await Promise.all([import('./italy/district.js'),fittings(),
-      compact?null:library.load(['fronde','botteghe'])])
+      compact?null:library.load(['fronde','botteghe','ormeggi'])])
     signal.throwIfAborted()
+    if(port)reflection.moor(port.ormeggi)
     return district({...base,...port},light,cube.texture)
   })
   const highlands=compact?towns:sharedLoad(async()=>{

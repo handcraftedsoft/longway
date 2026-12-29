@@ -1,4 +1,5 @@
 import {riva,supported} from './riva.js'
+import {lampione,panchina} from './lungolago.js'
 import {terrace} from './terrace.js'
 import {band} from '../route.js'
 import {pattern as P} from './patterns.js'
@@ -32,6 +33,19 @@ function waterside(m,line){
       ribbon(edge,-.451,edge,top,stone,P.wall,2.417,-.451,edge,after,edge,.59)
       ribbon(edge,top,cap,top,marble,P.plaster,1.68,after,edge,after,cap)
       ribbon(cap,top,verge,top-.025,side>0?0xdfd4c2:0xebddd2,side>0?P.paving:P.setts,2.5,after,cap,after-.025,far)
+      if(!m.compact){
+        const edgeWidth=.116*side
+        // Course of contrasting setts and a warm granite arris.
+        ribbon(cap,top+.003,cap+edgeWidth,top+.003,0x978678,P.setts,1.166,
+          after+.003,cap,after+.003,cap+edgeWidth,.75)
+        const slab=side*3.546
+        ribbon(edge,top,slab,top+.012,stone,P.plaster,1.41,after,edge,after+.012,slab,.766)
+        if(taper*next>.998){
+          m.origin(a)
+          const y=top+.006
+          m.face([edge,y,-.007],[cap,y,-.007],[cap,y,.007],[edge,y,.007],0x695746)
+        }
+      }
       if(side<0){
         ribbon(verge,top-.025,verge,-1.21,stone,P.wall,2.914,after-.025,far,-1.21,far)
         continue
@@ -64,7 +78,8 @@ function waterside(m,line){
           const t=u+step*j/8
           m.origin(line.at(t))
           const d=quayWidth(t)-.239
-          m.face([d,.349,-.017],[d,.349,.014],[d,1.134,.014],[d,1.134,-.017],iron)
+          m.face([d,.349,-.017],[d,.349,.014],[d,1.134,.014],[d,1.134,-.017],oxide)
+          m.face([d-.027,.349,.012],[d+.007,.349,.012],[d+.007,1.133,.012],[d-.027,1.133,.012],dim(oxide,.746))
         }
       }
       m.layer='structure'
@@ -221,14 +236,18 @@ export function promenade(m,line){
     const p=line.at(u)
     if(m.owns(p.s)){
       m.layer='trim'
-      lamp(m,p,4.81)
+      if(m.compact)lamp(m,p,4.81)
+      else lampione(m,p,4.771,Math.round(u))
       m.layer='structure'
     }
   }
   m.layer='detail'
   for(const u of [414,433,468,510,545,580,611,656,738]){
     const p=line.at(u)
-    if(m.owns(p.s))bench(m,p)
+    if(m.owns(p.s)){
+      if(m.compact)bench(m,p)
+      else panchina(m,p,u)
+    }
   }
   m.layer='structure'
   caffe(m,line)

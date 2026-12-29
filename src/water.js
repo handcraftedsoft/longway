@@ -6,6 +6,7 @@ import * as T from 'three/webgpu'
 import {wgslFn,attribute,varying,texture,sampler,cubeTexture,uv,positionGeometry,positionLocal,positionWorld,cameraPosition,vec2,vec3,vec4,uniform} from 'three/tsl'
 import {LENGTH,mod,smooth,phaseRate,crossings} from './route.js'
 import {lakes} from './basin.js'
+import {berths} from './italy/berths.js'
 import {waterReach} from './route-assets.js'
 import {air,clearAir,seaLine} from './light.js'
 import {horizontalMirror} from './mirror.js'
@@ -138,7 +139,7 @@ const outwash=crossings.find(c=>c.outwash)
 const glacial=wgslFn(`
 fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:vec3f,noise:vec3f,detail:vec3f,
    depth:f32,sounding:f32,pebbles:vec3f,visible:f32,wind:vec4f,gust:f32,silt:f32,flow:vec4f,breakers:vec4f,raft:vec3f,station:f32,
-   inflow:vec2f,ocean:f32,lut:texture_2d<f32>,sm:sampler)->vec3f{
+   inflow:vec2f,ocean:f32,contact:vec3f,lut:texture_2d<f32>,sm:sampler)->vec3f{
   let v=normalize(eye-p);
   let distance=length(eye-p);
   let river=1.-min(1.,abs(site.y));
@@ -286,14 +287,21 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   if(cove>.001){
     let lightDepth=max(1.97,z)*mix(1.26,.996,viewing);
     let columnT=exp(-lightDepth*vec3f(.36,.174,.183));
-    let basin=mix(vec3f(.012,.034,.041),vec3f(.092,.128,.115),columnT);
+    let basin=mix(vec3f(.014,.032,.041),vec3f(.102,.134,.118),columnT);
     let fineWave=dot(wind.xy,vec2f(.556,.83));
     let backscatter=basin*(.351+.649*visible)*(.826+.298*gust+.255*detail.g+.43*fineWave);
     let skyLight=pow(max(0.,n.y),48.);
-    let glancing=clamp(.053+.91*pow(1.-viewing,4.33)+.059*skyLight,.018,.94);
-    let glass=mix(backscatter,sheen*vec3f(.845,.912,.942),glancing);
-    let glint=visible*sky*(pow(nl,550.)*2.61+pow(nl,5276.)*48.);
-    colourOut=mix(colourOut,glass+glint*vec3f(1.,.891,.683),cove);
+    let glancing=clamp(.077+.923*pow(1.-viewing,3.74)+.081*skyLight,.026,.962);
+    let glass=mix(backscatter,sheen*vec3f(.914,.958,.997),glancing);
+    // Block the sky over small crevices around fenders and pilings.
+    // Separate lengths for fixed stone and the shallow draft of a boat.
+    let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);
+    let rim=max(0.,max(contact.g,contact.b)-1.04*contact.r);
+    let crest=smoothstep(.219,.911,.847*raft.r+.561*detail.g+fineWave*.926-.321);
+    let splash=vec3f(.107,.118,.112)*rim*crest*crest*crest*(.45+.55*visible);
+    let glint=visible*sky*(pow(nl,492.)*3.61+pow(nl,4876.)*55.);
+    let moorings=glass*(1.-.883*cavity)+splash+glint*vec3f(1.,.891,.683);
+    colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);
   }
   if(river>.99&&station<${outwash.to+500}.){
@@ -470,7 +478,22 @@ export function water(scene,a,l,cube,renderer,rich,views){
   const shelter=exposure.add(airFlow.b.sub(.5).mul(.19)).smoothstep(.224,.766)
   const gust=lake.mix(unbroken,shelter)
   const field=texture(swell.map)
-  const n=ripple(p,l.mapPoint(cameraPosition),st,time,coarse,fine,wind,gust,flow,surf,field,sampler(field))
+  const wave=ripple(p,l.mapPoint(cameraPosition),st,time,coarse,fine,wind,gust,flow,surf,field,sampler(field))
+  // The mooring chart arrives with the village. A single black texel
+  // keeps the pipeline stable as the boat geometry streams in.
+  let chart,contact=vec3(0),n=wave
+  if(!views.compact){
+    const blank=new T.DataTexture(new Uint8Array(4),1,1)
+    blank.needsUpdate=true
+    chart=texture(blank)
+    const at=vec2(positionWorld.x.sub(berths.x),station.sub(berths.s)).add(wind.xy.mul(.716))
+    contact=chart.sample(at.div(vec2(berths.w,berths.h)).clamp(.001,.999)).rgb
+    const harbour=contact.g.max(contact.b)
+    const lee=harbour.mul(-.49).add(1)
+    const lap=fine.rg.sub(.5).mul(contact.r.mul(.157))
+    const crown=wave.xz.mul(lee).add(lap)
+    n=vec3(crown.x,wave.y,crown.y).normalize()
+  }
   const ray=positionWorld.sub(cameraPosition).normalize().reflect(n)
   const env=cubeTexture(cube,ray,1),image=texture(mirror.image.texture)
   const reflected=mirrored(positionWorld,n,cameraPosition,image,sampler(image),mirror.projection,env.rgb,elevation,gust,st.y,coarse)
@@ -480,7 +503,7 @@ export function water(scene,a,l,cube,renderer,rich,views){
   const barUV=vec2(positionWorld.x.sub(1462.5).div(1350).add(.5/768),station.sub(9112.5).div(2025).add(.5/1536))
   const bar=texture(a.soundings,barUV.clamp(.001,.999)).bias(-.73).gb
   const airMap=texture(l.lut)
-  mat.colorNode=glacial(positionWorld,cameraPosition,st,n,l.dir,l.gold,reflected,coarse,fine,varying(elevationData),sounding,bed,l.visibility(positionWorld,n),wind,gust,silt,flow,vec4(surf,varying(shore).y),raft,station,bar,l.ocean,airMap,sampler(airMap))
+  mat.colorNode=glacial(positionWorld,cameraPosition,st,n,l.dir,l.gold,reflected,coarse,fine,varying(elevationData),sounding,bed,l.visibility(positionWorld,n),wind,gust,silt,flow,vec4(surf,varying(shore).y),raft,station,bar,l.ocean,contact,airMap,sampler(airMap))
   mat.colorNode=l.aerial.mix(vec3(.103,.262,.294),mat.colorNode)
   const patches=new Map()
   function discard(old){
@@ -507,7 +530,13 @@ export function water(scene,a,l,cube,renderer,rich,views){
   }
   const has=(id,lap)=>patches.get(id)?.userData.lap===lap
   let level,datum,refresh=false
-  return {group,mirror,install,has,trim,update(s,origin){
+  return {group,mirror,install,has,trim,moor(map){
+    map.flipY=false
+    map.wrapS=map.wrapT=T.ClampToEdgeWrapping
+    const old=chart.value
+    chart.value=map
+    old.dispose()
+  },update(s,origin){
     refresh=origin!==datum
     datum=origin
     silt.value=1-smooth(9200,14400,mod(s,LENGTH))

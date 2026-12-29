@@ -36,11 +36,12 @@ function float(m,a,bow,tint,size){
   }
 }
 function buildHull(m,length,width,freeboard,clr,launch,covered,decked=false){
-  const n=decked?20:13
+  const n=decked?24:17
   const trim=decked?0x334356:oak
   const sample=(t,sign=1)=>{
     const u=t*2-1
-    const x=width*.5*max(.041,Math.pow(1-u*u,.672),launch?.662*t:0)
+    const flare=.016+.984*Math.pow(1-u*u,.819)
+    const x=width*.5*(launch?Math.hypot(flare*(1-.16*t*t),.724*t**1.57):flare)
     const y=freeboard*(1+.261*u*u-.177*u)
     const z=length*(t-.5)
     return [sign*x,y,z]
@@ -52,7 +53,7 @@ function buildHull(m,length,width,freeboard,clr,launch,covered,decked=false){
       const aft=t===1&&launch
       const pos=(a,b,l=0)=>[x*a,b,z+l]
       const body=pos(aft?.652:.368,-.154,.261*(1-t)**8)
-      const q=pos(.831,.017)
+      const q=pos(.773,.017,.131*(1-t)**9)
       const rub=pos(.989,y-.14)
       const gunwale=pos(1,y-.044)
       const top=pos(.997,y)
@@ -61,14 +62,20 @@ function buildHull(m,length,width,freeboard,clr,launch,covered,decked=false){
         pos(decked?.784:.818,decked?y-.081:.091),pos(0,decked&&t<.635?y-.048:.116)]
     })
     rail.push(rows)
-    for(let j=0;j<n;j++){
-      const a=rows[j],b=rows[j+1]
-      for(let i=0;i<(covered?6:8);i++){
-        const colour=[0x423632,trim,clr,decked?trim:dim(white,.932),white,decked?white:oak,
-          decked?0xc5a077:0xbe9c76,decked?white:0xa77757][i]
-        m.face(a[i],b[i],b[i+1],a[i+1],colour,i>=6&&!decked?P.boards:P.hull,
-          .243,.602,i===2?.714:i==6?.531:.941,0,j*.243)
-      }
+    // Share normals from stem to stern. Keep separate hard edges at
+    // the spray rail, rubbing strip and the seam of the painted boot.
+    const colours=[0x423632,trim,clr,decked?trim:dim(white,.932),white,
+      decked?white:oak,decked?0xc5a077:0xbe9c76,decked?white:0xa77757]
+    for(let i=0;i<(covered?6:8);i++){
+      const slot=i>=6&&!decked?P.boards:P.hull
+      m.grid(n,i===2?2:1,slot,(j,k)=>{
+        const stations=rows[j]
+        const t=direction<0?1-(i===2?k*.5:k):i===2?k*.5:k
+        const p=t===0?stations[i]:t===1?stations[i+1]:stations[i].map((v,q)=>
+          .5*(v+stations[i+1][q])*(q===0?1.035:1))
+        const shade=i===2?.59+.433*Math.sqrt(t):i===6?.513+t*.475:.917+.072*t
+        return [m.coords(...p),j*length/(n*2.151),.562*t,dim(colours[i],shade)]
+      })
     }
     m.pipe(rows.map(R=>R[5]),decked?.033:.023,decked?fitting:trim,5)
     // Narrow lapstrake seams run the length of a rowing boat.
@@ -93,24 +100,33 @@ function buildHull(m,length,width,freeboard,clr,launch,covered,decked=false){
 }
 // A sheet is drawn over the boat. Its centre seam is held up by a
 // single prop. There are tied corners, wrinkles and a hanging skirt.
-function cover(m,sample,color,arch){
-  let previous
-  const shade=dim(color,.899),n=13
-  for(let i=0;i<=n;i++){
-    const t=i/n
+function cover(m,sample,color){
+  const n=23,folds=14
+  function fabric(t,j){
     const [x,y,z]=sample(t)
-    const row=arc(10,(u,j)=>{
-      const a=(u-.5)*2
-      const hang=j===0||j===10
-      const strain=.029*sin(j*9+t*18)*a*a
-      const ridge=arch&&i>2&&i<n-2?.539*(1-a*a):.316*(1-Math.abs(a))*sin(t*PI)
-      return [a*x*(hang?1.117:1.032),y+ridge+(hang?-.137:strain+.037),z]
+    const a=2*j/folds-1,v=Math.abs(a)
+    const hang=v>.861
+    const prop=.086+.53*(1-Math.abs(t-.555)*1.94)
+    const ridge=Math.max(0,prop)*Math.pow(1-v,.947)*Math.pow(sin(PI*t),.45)
+    const wrinkle=.024*sin(t*49+a*6)*v*v+.014*cos(t*22-a*6.67)
+    const seam=.009*cos(PI*j)
+    return [a*x*(hang?1.102:1.167),y+ridge+(hang?-.161:.031)+wrinkle+seam,z]
+  }
+  m.grid(n,folds,P.linen,(i,j)=>{
+    const t=i/n
+    const c=dim(color,j===0||j===folds?.632:.953+.073*cos(t*42+j*2))
+    return [m.coords(...fabric(t,j)),j*.147,t*2.324,c]
+  })
+  for(const k of [0,folds])m.pipe(arc(n,t=>fabric(t,k)),.009,dim(color,.779),3)
+  for(const i of [3,8,13,18,21]){
+    const t=i/n
+    const tie=arc(folds,(v,j)=>{
+      const p=fabric(t,j)
+      p[1]+=.014
+      p[0]*=1.013
+      return p
     })
-    if(previous)for(let j=0;j<10;j++)
-      m.face(previous[j],previous[j+1],row[j+1],row[j],j%4?color:shade,P.linen,.361,.394,.964)
-    if(i%3===1&&i>1&&i<n-1)for(const sign of [-1,1])
-      m.pipe([[sign*x*1.065,y-.154,z],[sign*x*1.032,y+.068,z+.02],[0,row[5][1]+.019,z]],.009,rope,3)
-    previous=row
+    m.pipe(tie,.009,rope,3)
   }
 }
 function lucia(m,length,r,tint,tent){
@@ -152,7 +168,7 @@ function lucia(m,length,r,tint,tent){
 function tender(m,length,color,tarp,seed){
   const r=rng(seed),h=length*.104
   const sample=buildHull(m,length,length*.39,h,color,true,!!tarp)
-  if(tarp)cover(m,sample,tarp,false)
+  if(tarp)cover(m,sample,tarp)
   else for(const t of [.26,.54,.748]){
     const [w,y,z]=sample(t)
     m.box(0,y-.154,z,w*1.787,.048,.28,deck,P.boards,.82)

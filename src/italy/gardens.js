@@ -1,6 +1,7 @@
 import {route,rng,noise,TILE} from '../route.js'
 import {meadowPerTile} from '../plant-pages.js'
 import {limb,puff,spray} from './boughs.js'
+import {platanus,promenadeTrees,setback} from './platanus.js'
 import {besideLane,dim} from './kit.js'
 import {pattern as P} from './patterns.js'
 
@@ -62,65 +63,10 @@ function shrub(m,site,seed,height){
     m.spray(cos(a)*d,-h*.279,sin(a)*d,width*(.991+r()*.552),h,r(),.95)
   }
 }
-// Platanus at the edge of the promenade. Suckers and knuckles grow
-// around an old pollard cut. The outer twigs droop over the rail.
-function sycamore(m,p,seed){
-  m.origin(p)
-  const r=rng(seed)
-  const index=seed%3,skin=[0xd6c8af,0xd0bea2,0xeadac7][index]
-  const leaf=[0xd2d2c6,0xbed1c4,0xc2cfdb][index]
-  const scale=.849+r()*.349
-  const height=1.78+.775*r()
-  const lean=(r()-.5)*.563,turn=2*PI*r()
-  m.rings(7,11,P.bark,1,(t,a)=>{
-    const d=(.194+.218*(1-t)**6+.084*t**4+.027*sin(a*4+1.3*t)+.022*r())*scale
-    return [lean*t+d*cos(a),height*t,.284*t*t+d*sin(a),dim(skin,.58+.362*t+.24*r())]
-  })
-  const arms=4+(r()*3|0)
-  for(let i=0;i<arms;i++){
-    const a=turn+2*PI*i/arms+.264*(r()-.5)
-    const branch=(1.154+r()*.984)*scale
-    const dx=cos(a)*branch,dz=sin(a)*branch
-    const bend=[lean+.462*dx-.202*sin(a),height+scale*(.553+r()*.561),.245+.489*dz+.166*cos(a)]
-    const cut=[lean+dx,height+(1.24+r()*.814)*scale,.244+dz]
-    limb(m,[lean,height-.241,.24],bend,.158*scale,.133*scale,skin,8)
-    limb(m,bend,cut,.137*scale,.112*scale,skin,7)
-    m.rings(4,6,P.bark,1,(t,q)=>{
-      const w=(.162+.067*r())*sin(t*PI)*scale
-      return [cut[0]+w*cos(q),cut[1]+(t-.533)*w*3,cut[2]+w*sin(q),dim(skin,.819+.207*r())]
-    })
-    const shoots=5+(r()*5|0)
-    for(let j=0;j<shoots;j++){
-      const c=a+j*2.39+.093*r()
-      const k=(j+r())/shoots,reach=(.452+r()*1.303)*scale
-      const x=cut[0]+cos(c)*reach,z=cut[2]+sin(c)*reach
-      const y=cut[1]+(.435+k*1.361+.379*r())*scale
-      const mid=[x*.457+.543*cut[0],y*.376+.624*cut[1],z*.408+.592*cut[2]]
-      limb(m,cut,mid,.059,.042,skin,5)
-      limb(m,mid,[x,y,z],.043,.012,0x88725c,4)
-      const crown=scale*(.914+r()*.628)
-      const tint=dim(leaf,.849+.212*k+.128*r())
-      // A few forks grow out as far as the hanging tips. Keep gaps
-      // between them for the sky and small points of light below.
-      for(let b=0;b<10;b++){
-        const theta=c+2.399*b+r()*.58
-        const t=(b+r())/10,off=crown*(.101+.442*r())*(1-.58*t)
-        const u=x+cos(theta)*off,v=z+sin(theta)*off
-        const sy=y+crown*(.521*t-.164)
-        const lift=2.179*t-.84+r()*.519
-        if(b<3)limb(m,mid,[u,sy,v],.024,.007,0x746343,3)
-        spray(m,b%2,u,sy,v,crown*(.542+r()*.617),crown*(.741+r()*.573),
-          PI*.5-theta,lift,(r()-.5)*.924,dim(tint,.795+.241*t+.117*r()),.644)
-      }
-    }
-  }
-  puff(m,r,0,lean,height+scale*1.96,.27,2.15*scale,2.309*scale,leaf,47)
-}
-
 // Pollarded planes along the quay. Split the trunk low, then bend
 // each arm towards its own crown. Leave open sky between the elbows.
 function planeTree(m,p,seed){
-  if(!m.compact)return sycamore(m,p,seed)
+  if(!m.compact)return platanus(m,p,seed)
   const r=rng(seed),bark=0xbaa38b
   const h=4.91+r()*2.07
   const col=laurel[Math.floor(r()*4)]
@@ -197,12 +143,14 @@ export function gardens(m,line,seat,tile){
     cypress(m,place,u,(offset>-10?8.56:11.419)+noise(3.1,u)*5.792)
     if(u<405||u>733)shrub(m,place,u*14,.92+noise(1,u)*1.34)
   }
-  for(const u of [396,421,442,492,518,541,570,592,605,627,650,685,724,743,755]){
+  for(const u of promenadeTrees){
     const p=line.at(u)
     if(!m.owns(p.s))continue
-    const place=besideLane(p,7.72,.132)
-    m.origin(place)
-    m.box(0,.046,0,1.52,.119,1.52,0x695139,P.wall,1.33)
+    const place=besideLane(p,m.compact?7.72:setback(u),.132)
+    if(m.compact){
+      m.origin(place)
+      m.box(0,.046,0,1.52,.119,1.52,0x695139,P.wall,1.33)
+    }
     planeTree(m,place,u*661)
   }
   m.layer='trim'
