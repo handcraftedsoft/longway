@@ -171,9 +171,12 @@ export async function waterfalls(scene,a,l,renderer,film){
   const lift=boil.g.mul(.811).add(boil.r.mul(.741)).sub(.707).mul(amplitude)
   pool.positionNode=positionLocal.add(vec3(0,lift,0))
   pool.colorNode=aeration(uv(),positionWorld,cameraPosition,desc,spray,swell,churn,raft,l.dir,l.gold,l.sunColor,shadow)
+  mist.plume.name='Plunge / mist'
   const sheets=cataracts.map(c=>{
     const water=new T.Mesh(chute(c),material)
     const bed=new T.Mesh(plunge(c),pool)
+    bed.name='Plunge / pool'
+    water.name='Waterfall'
     water.visible=bed.visible=false
     bed.userData.noSun=water.userData.noSun=true
     water.renderOrder=12

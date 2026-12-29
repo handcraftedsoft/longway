@@ -1,6 +1,6 @@
 import {alluvium,riverbed} from './shingle.js'
 import {setBounds} from './relief.js'
-import {phaseRate,mod,TILE,LENGTH} from './route.js'
+import {phaseRate,mod,TILE,LENGTH,forestCover,snowCover} from './route.js'
 import {fissures,stratumSamples,rockFace} from './fissures.js'
 import {poolsOfLight} from './pool-light.js'
 import * as T from 'three/webgpu'
@@ -354,9 +354,13 @@ export function planes(p,n,bias=0){
 // Only specialise whole tiles. The last outwash channel ends at
 // 11.4 km. The valley floor starts returning before the lap boundary.
 export function groundVariant({id,snowy,openCountry}){
-  if(snowy)return 'ground'
-  if(!openCountry)return 'wood'
   const start=mod(id*TILE,LENGTH)
+  // A covered arrival can see the next material before the worker
+  // builds the tile. Both climate bands are wider than a whole tile.
+  const end=mod(start+TILE,LENGTH)
+  if(snowy??(snowCover(start)||snowCover(end)))return 'ground'
+  const clearing=openCountry??!(forestCover(start)||forestCover(end))
+  if(!clearing)return 'wood'
   return start>11400&&start+TILE<31938?'coast':'open'
 }
 
@@ -481,6 +485,7 @@ export function surfaceMaterials(a,l,cube,limited=false) {
   // line still uses the full material right up to its edge.
   function terrain(open,snow,lowland=false){
     const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
+    mat.name=snow?'Snow line':!open?'Beech forest':lowland?'Coastal shelf':'Open basin'
     const biome=snow?weather:vec4(weather.x,open?float(0):weather.y,0,weather.w)
     const powder=snow?(limited?vec3(tri(a.shale,.131).r.mul(.81).add(.3)):tri(a.powder,.131)):vec3(.5)
     mat.colorNode=landscape(v,biome,p,l.mapPoint(cameraPosition),n,l.dir,l.sunColor,l.gold,l.ocean,l.visibility(positionWorld,n),l.local(n),

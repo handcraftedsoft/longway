@@ -241,6 +241,21 @@ test('Valley materials reach the entire outwash and both sides of the lap seam',
   }
 })
 
+test('Preflight predicts the first forest, snow and coastal materials across the lap seam',()=>{
+  for(let id=-5;id<LENGTH/TILE+14;id++){
+    let snowy=false,openCountry=true
+    for(let i=0;i<=90;i++){
+      const r=route(TILE*(id+i/90))
+      if(r.snow)snowy=true
+      if(r.snow||r.wood)openCountry=false
+    }
+    assert.equal(groundVariant({id}),groundVariant({id,snowy,openCountry}),'tile '+id)
+  }
+  const snow=Math.floor(14060/TILE)
+  assert.equal(groundVariant({id:snow+11}),'ground')
+  assert.equal(groundVariant({id:snow+12}),'wood')
+})
+
 test('An open-country tile never omits snow or forest at a transition',()=>{
   for(const id of [31,56,57,88,89,90,126,127,237]){
     const {ground,openCountry,snowy}=makeTile(id,true)

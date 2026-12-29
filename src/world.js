@@ -359,7 +359,24 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // A folded lamp is invisible during preflight, but a player can
     // flash it on the very first driving frame. Warm both lenses as
     // part of the covered arrival on phones, without raising the lids.
-    if(compact)auto.popups?.traverse(o=>{if(o.isMesh)enqueue(o)})
+    if(compact){
+      auto.popups?.traverse(o=>{if(o.isMesh)enqueue(o)})
+      // WebKit can stop presentation while Metal creates a pipeline,
+      // even through its async API. Finish the local waterfall set as
+      // a unit and borrow the current grid for the first two incoming
+      // strips. Never load the pass or the falls just to compile them.
+      if(cascade&&nearFalls(s))cascade.prepare(mod(s,LENGTH),(mesh,d)=>{
+        if(d>=0)enqueue(mesh)
+      })
+      const tile=Math.floor(s/TILE)
+      const ground=corridor.get(tile)?.ground
+      if(ground)for(const ahead of [11,12,13]){
+        const variant=groundVariant({id:tile+ahead})
+        if(variant==='ground'&&!installed.has('pass'))continue
+        const material=mats[variant]
+        if(material!==ground.material)enqueue(ground,true,true,material)
+      }
+    }
     landmarks(s,(mesh,distance)=>{if(imminent(distance,cold||compact))enqueue(mesh)})
     for(const [id,{ground,road,items,district}] of corridor){
       if(!imminent((id+.5)*TILE-s-terrainReach))continue
