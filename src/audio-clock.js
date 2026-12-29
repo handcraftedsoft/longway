@@ -1,3 +1,5 @@
+import {listeners} from './platform.js'
+
 // One optional clock on the master the driver already opened. The
 // opening, live drive and later replays all share the same device.
 const clocks=new WeakMap()
@@ -30,7 +32,7 @@ export async function audioClock(context,master,pulse,signal){
   if(!port||signal?.aborted)return
   // The driving listener owns the port for the lifetime of the mix.
   // A live film can borrow it, including on replay, until skip or close.
-  if(signal)port.addEventListener('message',pulse,{signal})
+  if(signal)listeners(signal)(port,'message',pulse)
   else port.onmessage=pulse
 }
 

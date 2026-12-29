@@ -248,5 +248,6 @@ export function offerRestart(station,detail,preference){
   dialog.oncancel=e=>e.preventDefault()
   if(detail)dialog.querySelector('p').textContent=detail+' Restart here with reduced graphics memory use.'
   dialog.querySelector('button').onclick=()=>restartGraphics(lowRetryURL(location.href,station,preference),detail)
-  dialog.showModal()
+  if(dialog.showModal)dialog.showModal()
+  else dialog.setAttribute('open','')
 }

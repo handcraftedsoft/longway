@@ -4,7 +4,7 @@ import {readdirSync,readFileSync,statSync} from 'node:fs'
 import sharp from 'sharp'
 import {gzipSync} from 'node:zlib'
 import {packPosts} from './src/elevation.js'
-import {compactModel} from './tools/compact-model.mjs'
+import {compactModel,webGLCar} from './tools/compact-model.mjs'
 import {surveyMaps} from './src/route-assets.js'
 import {mediaPath} from './src/media.js'
 
@@ -65,7 +65,14 @@ export default defineConfig(async({command,isPreview})=>{
         media[variant]=fingerprint(packed)
         continue
       }
-      const model=folder==='models'&&name!=='targa.glb'&&name.endsWith('.glb')
+      if(path==='models/targa.glb'){
+        const variant='models/webgl/targa.glb'
+        const car=await webGLCar(data)
+        variants.set(variant,car)
+        media[variant]=fingerprint(car)
+        continue
+      }
+      const model=folder==='models'&&name.endsWith('.glb')
       if(!model&&!/\.(jpg|webp)$/.test(path))continue
       // Desktop streams the full survey over a medium-detail first
       // exposure. Keep the smaller, permanent phone atlas independent.
@@ -123,6 +130,8 @@ export default defineConfig(async({command,isPreview})=>{
       }
     }],
     build:{
+      // Safari 15 introduced WebGL 2, years before WebGPU.
+      target:['safari15','ios15','chrome96','firefox97'],
       copyPublicDir:false,
       chunkSizeWarningLimit:1150,
       // Optional chunks share the media cache with the running entry

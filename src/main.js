@@ -1,5 +1,6 @@
 import {loader} from './loader.js'
-import {showBrowserHelp,webGPUMissing} from './browser-help.js'
+import {showBrowserHelp} from './browser-help.js'
+import {openWebGL,webgl} from './render-path.js'
 import {GraphicsError,WebGPUUnavailable,graphicsFailure} from './graphics.js'
 import loadingCSS from './loading.css?inline'
 import filmCSS from './intro/screening.css?inline'
@@ -21,19 +22,26 @@ async function main(){
     const {realtime}=await import('./realtime.js')
     window.lab=await realtime(canvas,width,height,undefined,params.get('quality')||'high')
   }else{
-    // The film itself uses newer APIs and arms the tab recovery marker.
-    // Offer a way out before starting either on older browsers.
-    if(webGPUMissing(navigator))return showBrowserHelp()
-    const loading=loader(params)
+    const context=webgl?openWebGL(canvas,!params.has('gpuRetry')):null
+    if(webgl&&!context)return showBrowserHelp()
+    const loading=loader(params,context)
     if(loading.presented?.interrupted){
       loading.fail('Graphics interrupted','The browser closed the drive while resuming. Close other graphics-heavy tabs, then retry in Low quality.')
       return
     }
     try{
-      const {game}=await import('./game.js')
+      // Keep the raw compute kernels out of the WebGL download.
+      const [{game},backend]=await Promise.all([import('./game.js'),
+        context?import('./webgl/renderer.js'):import('./realtime.js')])
       // Keep the existing diagnostics handle for saved capture scripts.
-      window.endlessRoad=window.longway=await game(canvas,params,loading)
+      window.endlessRoad=window.longway=await game(canvas,params,loading,backend)
     }catch(error){
+      if(context&&(graphicsFailure(error)||context.isContextLost())){
+        loading.stop()
+        loading.sound.toggle(false)
+        loading.presented?.allowRetry()
+        return showBrowserHelp()
+      }
       if(!loading.signal.aborted&&graphicsFailure(error))loading.onDeviceLost?.(error)
       // The device callback can win the race with a rejected readback.
       // Never replace its retry or open a second failure screen.

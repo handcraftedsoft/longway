@@ -1,4 +1,6 @@
 import {test} from 'node:test'
+import {readFile} from 'node:fs/promises'
+import {webGLCar} from '../tools/compact-model.mjs'
 import assert from 'node:assert/strict'
 import {NodeIO} from '@gltf-transform/core'
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions'
@@ -25,7 +27,7 @@ function vertices(name){
 }
 const bounds=name=>new Box3().setFromPoints(vertices(name).map(v=>v.p))
 
-test('Packing preserves the winding and area of every face, including the small castings',()=>{
+function verifyFaces(model){
   // Meshopt can round both sides of a tiny feature to the same point.
   // Run on the decoded file and include trim, gasket ends and glass.
   const u=new Vector3(),v=new Vector3(),sum=new Vector3()
@@ -51,6 +53,19 @@ test('Packing preserves the winding and area of every face, including the small 
       }
     }
   }
+}
+test('Packing preserves the winding and area of every face, including the small castings',()=>verifyFaces(model))
+
+test('WebGL trim preserves named moving parts, pivots and triangle winding in a smaller body',async()=>{
+  const bytes=await webGLCar(await readFile('public/models/targa.glb'))
+  const compact=(await io.readBinary(bytes)).getRoot()
+  assert.ok(bytes.byteLength<2_000_000)
+  const parts=root=>root.listNodes().map(n=>[n.getName(),n.getTranslation()]).sort()
+  assert.deepEqual(parts(compact),parts(model))
+  const triangles=compact.listMeshes().flatMap(m=>m.listPrimitives())
+    .reduce((sum,part)=>sum+part.getIndices().getCount()/3,0)
+  assert.ok(triangles>80000&&triangles<140000)
+  verifyFaces(compact)
 })
 
 test('The bonnet emblem reads upright to an observer in front of the car',()=>{

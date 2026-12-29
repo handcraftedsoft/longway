@@ -57,7 +57,7 @@ function strip(offsets,steps){
   return {p,uv,idx,state}
 }
 
-export function makeTile(id,local=false,delta,compact=false){
+export function makeTile(id,local=false,delta,compact=false,webgl=false){
   const start=id*TILE,road=strip(ribbon,90)
   const mid=route(start+TILE*.5)
   const base=local?start:0
@@ -137,7 +137,9 @@ export function makeTile(id,local=false,delta,compact=false){
   const marks=[],scrub=[],grass=[],shrubs=[],conifers=[],boulders=[],posts=[],fences=[],rails=[]
   const {plant,resolve}=woodland(id,base,marks)
   const rand=rng(Math.imul(id,0x369dea0f))
-  for(let i=0;i<37800;i++){
+  // The compatibility drive uses individual tufts and no compute sward.
+  const seeds=webgl?4200:37800
+  for(let i=0;i<seeds;i++){
     const s=start+rand()*TILE, r=route(s)
     const side=rand()>.5?1:-1
     const off=side*(4.19+Math.pow(rand(),1.391)*31),a=abs(off)
@@ -405,11 +407,11 @@ export function makeTile(id,local=false,delta,compact=false){
   shelfRocks(id,base,blocks)
   strandline(id,base,contact,blocks,scrub,shrubs,marks)
   foreshore(id,base,contact,delta,blocks,scrub,shrubs,marks)
-  const debris=drift(id,ground,marks)
+  const debris=webgl?[]:drift(id,ground,marks)
   const fringe=grass.length
-  terraces(id,base,contact,grass,scrub,shrubs,debris,marks)
+  if(!webgl)terraces(id,base,contact,grass,scrub,shrubs,debris,marks)
   trimScrub(base,scrub,shrubs,marks,start)
   const roots=new Float32Array(grass)
-  return {id,base,road,ground,openCountry,snowy,debris,fallen,blocks,points:lightGrid(id),sod:imprint(marks),scrub:new Float32Array(scrub),grass:roots,
+  return {id,base,road,ground,openCountry,snowy,debris,fallen,blocks,points:webgl?null:lightGrid(id),sod:webgl?imprint(marks,128,256):imprint(marks),scrub:new Float32Array(scrub),grass:roots,
     tussocks:roots.subarray(fringe),shrubs:new Float32Array(shrubs),conifers:new Float32Array(conifers),pine,boulders,posts,fences,rails}
 }

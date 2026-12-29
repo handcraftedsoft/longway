@@ -75,7 +75,7 @@ const curb=new T.MeshStandardNodeMaterial({colorNode:materialColor,color:0x98938
 const cube=new T.BoxGeometry()
 const count=32, R=4.46, onset=1.47
 const polar=(i,r=R)=>[-r*Math.cos(i*Math.PI/count),onset+r*Math.sin(i*Math.PI/count)]
-function addBore(parent,s0,s1,material,mountain,roof){
+export function addBore(parent,s0,s1,material,mountain,roof,glow=halation){
   const profile=lining(s0)
   const lamp=new T.MeshBasicNodeMaterial({colorNode:materialColor,color:new T.Color().setRGB(...profile.glass)})
   const p=[],tex=[],attr=[],index=[]
@@ -148,7 +148,7 @@ function addBore(parent,s0,s1,material,mountain,roof){
       for(const end of [-1,1])beam(duct,s+end*.485,sign*mount.x,mount.y+.037,.407,.24,.081,-sign*.338)
     }
   }
-  halation(parent,centres,profile)
+  glow?.(parent,centres,profile)
   // Voussoirs, keystone, haunches and wing walls have real thickness.
   for(const [s,sgn] of [[s0,1],[s1,-1]]){
     function face(A,B,C,D,depth,stone=.91){

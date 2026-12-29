@@ -2,9 +2,9 @@
 // ground contact, G stores undergrowth density for short directional shade.
 import {TILE} from './route.js'
 export const SOIL_W=512,SOIL_H=960,SPAN=80,PAGES=4
-export function imprint(stamps){
-  const data=new Uint8Array(SOIL_W*SOIL_H*2)
-  const sx=SOIL_W/SPAN,sy=SOIL_H/TILE
+export function imprint(stamps,width=SOIL_W,height=SOIL_H){
+  const data=new Uint8Array(width*height*2)
+  const sx=width/SPAN,sy=height/TILE
   for(let i=0;i<stamps.length;i+=4){
     const u=SOIL_W*.5+stamps[i]*sx-.5
     const v=stamps[i+1]*sy-.5
@@ -12,10 +12,10 @@ export function imprint(stamps){
     const seed=stamps[i+3]
     const rx=.68+sx*r,ry=.68+sy*r
     const l=Math.max(0,Math.floor(u-rx)),t=Math.max(0,Math.floor(v-ry))
-    const rr=Math.min(SOIL_W-1,Math.ceil(u+rx)),b=Math.min(SOIL_H-1,Math.ceil(v+ry))
+    const rr=Math.min(width-1,Math.ceil(u+rx)),b=Math.min(height-1,Math.ceil(v+ry))
     for(let y=t;y<=b;y++){
       const dy=(y-v)/ry
-      let k=(y*SOIL_W+l)*2
+      let k=(y*width+l)*2
       for(let x=l;x<=rr;x++,k+=2){
         const dx=(x-u)/rx
         const a=1-dx*dx-dy*dy

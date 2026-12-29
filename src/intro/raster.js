@@ -50,7 +50,7 @@ function scenery(w,h,eight){
   }
   const peak=(points,colors,snow,seed)=>{
     const a=points.map(([s,t])=>[X(s),Y(t)])
-    ink.poly(colors[0],[a[0][0],h,...a.flat(),a.at(-1)[0],h])
+    ink.poly(colors[0],[a[0][0],h,...a.flat(),a[a.length-1][0],h])
     for(let j=0;j<a.length-1;j++){
       const [x,y]=a[j],[nx,ny]=a[j+1]
       const base=Y(.49)

@@ -4,8 +4,9 @@ import {clamp,mix} from './math.js'
 // additional reflection passes. Optional work never moves the meter.
 const outside={chunks:0,probe:.06,shaders:.36,frame:.94}
 const inside={chunks:0,probe:.04,rear:.14,wing:.43,shaders:.64,frame:.94}
-export function viewProgress(cockpit,phase,loaded=0,total=0){
-  const steps=cockpit?inside:outside
+const compatibility={chunks:0,shaders:.48,frame:.94}
+export function viewProgress(cockpit,phase,loaded=0,total=0,webgl=false){
+  const steps=webgl?compatibility:cockpit?inside:outside
   const next=Object.values(steps).find(value=>value>steps[phase])??1
   const fraction=mix(steps[phase],next,total?clamp(loaded/total):0)
   return mix(68,98,fraction)
@@ -61,7 +62,7 @@ export class Estimate {
       if(this.rates.length>=4){
         const sorted=this.rates.slice().sort((a,b)=>a-b)
         const typical=sorted[Math.floor((sorted.length-1)/2)]
-        if(rate>typical*1.25&&sorted.at(-1)>typical*1.6)rate=typical
+        if(rate>typical*1.25&&sorted[sorted.length-1]>typical*1.6)rate=typical
       }
       const received=rate*elapsed
       // A link change can flush several queued responses at once. If

@@ -1,3 +1,4 @@
+import {lastMatch} from './platform.js'
 // Static lenses and travelling shots use the same rig as the film.
 import {mod,frame,clamp,mix,smooth,relax,LENGTH,hash} from './route.js'
 import {flight,Look,windowSeat} from './camera-rig.js'
@@ -124,7 +125,7 @@ const reel=[
 ]
 
 function cinema(v,r){
-  const i=reel.findLastIndex(([s])=>s<=r.d)
+  const i=lastMatch(reel,([s])=>s<=r.d)
   const [start,take,alternate]=reel[i]
   const end=reel[i+1]?.[0]??LENGTH
   const lap=Math.floor(v.s/LENGTH)

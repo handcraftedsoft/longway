@@ -14,7 +14,7 @@ export function lining(d){
   for(let i=1;i<tunnels.length;i++){
     if(d<(tunnels[i-1][1]+tunnels[i][0])*.5)return profiles[i-1]
   }
-  return profiles.at(-1)
+  return profiles[profiles.length-1]
 }
 
 export function* stations(from,to){

@@ -1,8 +1,10 @@
+import {focusSelector} from './platform.js'
 import {chapters,chapterAt,LENGTH,clamp,mod} from './route.js'
 import {lenses} from './director.js'
 import {swatches,available} from './paint.js'
 import {icon} from './icons.js'
 import {mobile} from './picture.js'
+import {webgl} from './render-path.js'
 import './style.css'
 
 const shortcutList=[
@@ -43,7 +45,7 @@ const touchHelp=`
       <li>${icon('horn')}<span>Tap the horn or headlight button when it appears. The wheel centre also sounds the horn.</span></li>
       <li>${icon('sound')}<span>Turn all sound on or off.</span></li>
       <li>${icon('radio')}<span>Tap the waves to pause the radio. In Driver view, turn your phone sideways and tap either end of the radio scale to tune.</span></li>
-      <li>${icon('settings')}<span>Skip a song, adjust volume, change picture quality or open the roof.</span></li>
+      <li>${icon('settings')}<span>Skip a song, adjust volume, ${webgl?'':'change picture quality '}or open the roof.</span></li>
       <li>${icon('pin')}<span>Tap a dot or drag along the route to travel to another spot.</span></li>
     </ul>
   </section>`
@@ -183,6 +185,7 @@ export function hud(app,claimFollow){
   const get=selector=>bar.querySelector(selector)
   const e=Object.fromEntries([...bar.querySelectorAll('[id]')].map(o=>[o.id,o]))
   const {views,panel}=e
+  if(webgl)e.wishes.hidden=e.visitors.hidden=get('.presets').hidden=true
   const hint=e['touch-hint'],point=e['touch-point']
   if(mobile){
     bar.classList.add('touch')
@@ -390,7 +393,7 @@ export function hud(app,claimFollow){
       tag.textContent=tag.hidden?'':i===director.mode?'Next cruise':'Cruise'
     }
     select('[data-quality]','quality',app.quality)
-    e['quality-caption'].textContent=qualityCaption[app.quality]
+    e['quality-caption'].textContent=webgl?'WebGL 2 · Low quality for this browser':qualityCaption[app.quality]
     glyph(e.sound,sound.enabled?'sound':'mute',(sound.enabled?'Mute':'Sound on')+' (M)')
     e.now.hidden=!sound.enabled
     get('#song span').textContent=sound.title
@@ -479,7 +482,7 @@ export function hud(app,claimFollow){
     if(ev.target!==signal)wake()
   })
   bar.addEventListener('focusin',ev=>{
-    if(ev.target.matches(':focus-visible')){
+    if(ev.target.matches(focusSelector)){
       tabFocus=true;locked=false;wake()
     }
   })

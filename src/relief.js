@@ -25,7 +25,7 @@ export function levels({p,idx,uv}){
     const start=extra.length
     const xs=[0]
     for(let j=1;j<cols-1;j++){
-      const at=uv[2*j],dist=at-uv[2*xs.at(-1)]
+      const at=uv[2*j],dist=at-uv[2*xs[xs.length-1]]
       if(Math.abs(at)<6||dist>=across||Math.abs(at)>33&&dist>=across*.67)xs.push(j)
     }
     xs.push(cols-1)
