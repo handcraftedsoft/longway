@@ -317,7 +317,7 @@ export function automobile(scene,a,cube,light,views,coach) {
   }
   // Black enamel plate with a fine pressed surround.
   const plate=numberPlate()
-  const plates=coach?[[2.427,.555],[-2.196,.325]]:[[2.024,.456],[-1.988,.256]]
+  const plates=coach?[[2.425,.566],[-2.211,.301]]:[[2.024,.456],[-1.988,.256]]
   for(const [z,y] of plates){
     block(body,mat.rail,0,y,z,.361,.127,.012,.005)
     const mesh=piece(body,new T.PlaneGeometry(.356,.122),plate,0,y,z+.0068*Math.sign(z))

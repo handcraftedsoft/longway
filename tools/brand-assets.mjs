@@ -24,7 +24,7 @@ const reviewed={
   'opening-small.webp':'13c821aae570d27d76edf5325d5c2139f0f82b2a40c1f7ce7f4ea940e49be412',
   'snow-small.webp':'2e0592f498ee8e8192d74f67d277048593897cbcdab8c015142bc06d1e6e9113',
   'snow.webp':'af49c2279a6fc3d01a8cec58caf0f1f924562193817f497b6ae05177604bd801',
-  'valdora.glb':'d9989b4736516deb26f10f0dfcd8ef3872d71d3f3c1a0128c6894c442c8e7386',
+  'valdora.glb':'c3579fcb596fbdfcb034d96b5ad3ba855838635c3241cfbdfe10e8c37bed6f7c',
   'targa.glb':'9d09dee8ad7d275efeddbca4b3c64b7a1c776a9e8ccf7174b55348e8737bb859',
   'touring.bin':'942fa9fba5b28e7fd845750811588902372a34b702a91cb91944fb8943ed0db0',
 }

@@ -24,17 +24,19 @@ fn reflectedRoad(ray:vec3f,p:vec3f,axle:vec3f,axes:vec2f,grade:vec2f,probe:f32)-
 
 // A narrow embossed band. The wheel mesh supplies a polar strip, so these
 // markings rotate with the actual tyre rather than the camera or chassis.
-function sidewall(){
+function sidewall(coach){
   const c=document.createElement('canvas')
   c.width=2048;c.height=128
   const ctx=c.getContext('2d')
   ctx.fillStyle='#131618';ctx.fillRect(0,0,c.width,c.height)
   ctx.textBaseline='middle'
-  ctx.font='bold 60px Arial'
-  ctx.letterSpacing='6px'
-  for(const [word,at] of [['185/70 VR15',78],['CLASSIC',685],['RADIAL',1211],['TUBELESS',1660]]){
-    ctx.fillStyle='#0a0a0c';ctx.fillText(word,at,66,302)
-    ctx.fillStyle='#292a2e';ctx.fillText(word,at-2,63,302)
+  ctx.font=coach?'bold 22px Arial':'bold 60px Arial'
+  ctx.letterSpacing=coach?'2px':'6px'
+  const marks=coach?[['VR  15',81],['RADIAL',1255],['TUBELESS',1676]]:
+    [['185/70 VR15',78],['CLASSIC',685],['RADIAL',1211],['TUBELESS',1660]]
+  for(const [word,at] of marks){
+    ctx.fillStyle='#0a0a0c';ctx.fillText(word,at,coach?99:66,302)
+    ctx.fillStyle=coach?'#1c1f21':'#292a2e';ctx.fillText(word,at-2,coach?97:63,302)
   }
   for(let i=0;i<6;i++)for(let y of [3,113]){
     ctx.fillStyle='#1e2021';ctx.fillRect(0,y+i*2,2048,1)
@@ -327,6 +329,8 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   shell.emissiveNode=reflection(coatMip,varnish).mul(fresnel.mul(.83).add(returnLight)).add(reflection(3.5).mul(.019)).mul(shellAO).mul(dirt.oneMinus())
   shell.clearcoatNode=light.specular.mul(.98)
   shell.clearcoatRoughnessNode=grain.r.mul(.055).add(.079).add(dirt.mul(.68))
+  if(coach)coach.lacquer({shell,paint,occlusion,reflection,varnish,coatMip,returnLight,
+    low,dirt,fresnel,altitude:normalWorld.y,flake:grain.r,light})
   mat.ivory=shell
   const metal=(name,c,m,r,env=0,detail=false,specular=1)=>{
     const base={metalness:m,roughness:r,side:T.DoubleSide}
@@ -362,7 +366,8 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const cut=fibre.add(knot.g.mul(.186)).add(early).smoothstep(.297,.81)
   oak.colorNode=mix(vec3(.092,.027,.011),vec3(.289,.131,.059),cut)
   oak.emissiveNode=reflection(3.4).mul(.028)
-  metal('chrome',0xaea9a6,.97,.117,.84)
+  const plating=metal('chrome',0xaea9a6,.97,.117,.84)
+  if(coach)coach.chromium(plating,relative,body,light,a,reflection,polish,occlusion)
   metal('mirror',0xdadada,.98,.059,.9)
   metal('grilleSilver',0x988f84,.78,.22,.36)
   metal('disc',0x504943,.53,.641,.065,true)
@@ -390,7 +395,8 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     const tan=metal('tan',0xca8842,.017,.56,.007)
     coach.dress(tan,a,relative)
     metal('welt',0x8f512a,.025,.41,.021,true)
-    mat.grille.outputNode=mat.grilleSilver.outputNode=null
+    mat.grille.outputNode=null
+    coach.wireScreen(mat.grilleSilver,relative)
   }
   metal('shut',0x070708,.04,.84)
   metal('leather',0x1b1816,.02,.57,0,true)
@@ -401,13 +407,18 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   // dustier than the soft sidewall, especially between the tread blocks.
   const shoulder=metal('tyre',0x17191d,0,.83,0,true,.27)
   const side=metal('sidewall',0x131618,0,.805,0,false,.211)
-  const stamp=texture(sidewall(),vec2(uv().x.oneMinus(),uv().y)).rgb
+  const stamp=texture(sidewall(coach),vec2(uv().x.oneMinus(),uv().y)).rgb
   side.colorNode=stamp.mul(occlusion).mul(fleck.g.mul(.341).add(.957))
   // The moulded lettering and sidewall ridges scatter the sky, even
   // on the dark side of the car. Reduce the lobe in the road contact.
   const shoulderLight=light.indirect(normalWorld).mul(low.smoothstep(.015,.462).mul(.34).add(.317))
   const scatter=mix(vec3(.0125,.0111,.0108),stamp,.34)
   side.emissiveNode=scatter.mul(occlusion).mul(shoulderLight)
+  if(coach){
+    const edge=uv().y.sub(.383).abs().smoothstep(.03,.441).oneMinus()
+    side.emissiveNode=side.emissiveNode.add(reflection(5.23).mul(edge).mul(occlusion)
+      .mul(fleck.g.mul(.0073).add(.0012)).mul(low.smoothstep(.034,.291)))
+  }
   shoulder.emissiveNode=shoulder.colorNode.mul(shoulderLight).mul(.66)
   metal('enamel',0x252325,.21,.291,.052)
   const rim=metal('rim',0xc4beb4,.642,.271,0,true)
@@ -510,20 +521,21 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     const f=metal(name,hex,.281,.158)
     if(name!=='prism')f.receiverNode=float(name==='amber'?.625:.5)
     const color=uniform(new T.Color(hex))
-    const u=uv().x,h=uv().y
+    const cover=coach?coach.cover(name,relative,uv()):uv()
+    const u=cover.x,h=cover.y
     const edge=u.min(u.oneMinus()).min(h.min(h.oneMinus())).smoothstep(.022,.144)
-    const facets=ribs(uv().mul(vec2(cols,name==='reflector'?13:23)))
+    const facets=ribs(cover.mul(vec2(cols,name==='reflector'?13:23)))
     const rows=facets.y,grooves=facets.x
     const prism=rows.mul(grooves).mul(.233).add(rows.mul(.19)).add(grooves.mul(.111)).add(.705)
     const aim=name==='amber'?.211:.52
     const r=vec2(u.sub(aim).mul(name==='amber'?3.44:1),h.sub(.35)).length()
     const bulb=r.smoothstep(.059,.437).oneMinus()
-    const ridge=h.sub(.545).abs().smoothstep(.01,.033)
+    const ridge=(spec?h.sub(.5).abs().smoothstep(.007,.016).mul(.56).add(.44):h.sub(.545).abs().smoothstep(.01,.033))
     const rim=prism.mul(.32).add(.65).mul(ridge.mul(.61).add(.39))
     f.colorNode=color.mul(occlusion).mul(rim).mul(edge.mul(.30).add(.35))
     // Unpowered lenses show the silvered cup through the coloured
     // prisms. Only the ruby chamber carries the two-filament lamp.
-    const lamp=name==='ruby'?braking.mul(2.01).add(beam.mul(.276)):float(0)
+    const lamp=name==='ruby'?braking.mul(spec?1.272:2.01).add(beam.mul(spec?.214:.276)):float(0)
     const cup=bulb.mul(name==='reflector'?.009:.036).add(.013).mul(occlusion)
     const lightCell=cup.add(lamp.mul(bulb.add(.231)))
     const highlight=reflection(.62,reflectVector.add(vec3(grooves,rows,0).mul(.037)))
@@ -544,7 +556,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     const look=vec2(sight.x.mul(sign),sight.y)
     const incidence=light.dir.dot(normalWorld)
     const range=vec2(amber?.297:aim,amber?2.05:1.51)
-    const sweep=chamber(uv(),look,incidence,facets,range)
+    const sweep=chamber(cover,look,incidence,facets,range)
     const lightRay=reflectVector.add(vec3(facets.x.mul(.21),.659,0)).normalize()
     const sky=reflection(4.387,lightRay)
     const energy=sky.dot(vec3(.26,.609,.131))
@@ -572,7 +584,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     const paint=(spec?.palette??swatches)[available(color,wishes)?color:0]
     ivory.value.set(paint.rgb)
     shell.metalness=paint.wishes?0:(paint.metal??.018)
-    returnLight.value=paint.wishes?.041:paint.metal?.135:.079
+    returnLight.value=paint.wishes?.041:paint.metal?.066:.079
     shell.receiverNode.value=paint.ink??.75
     lowered.value=wishes?1:0
   }

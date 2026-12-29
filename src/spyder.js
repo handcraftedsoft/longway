@@ -7,6 +7,7 @@ import {gaiter} from './spyder/gaiter.js'
 import {instruments} from './spyder/instruments.js'
 import {walnut} from './spyder/upholstery.js'
 import {dashboard,furniture} from './spyder/dashboard.js'
+export {wireScreen,lacquer,cover,chromium} from './spyder/brightwork.js'
 export {aperture,dress,laminate} from './spyder/upholstery.js'
 import chassis from './valdora.json' with {type:'json'}
 import {piece,consolidate} from './automobile.js'
@@ -18,8 +19,8 @@ import {rear} from './rearview.js'
 import {band,clamp,smooth} from './math.js'
 
 export const spec={...chassis,tunerKnob,palette:[
-  {name:'Ferro',code:'AG 42',rgb:0x767d80,metal:.332},
-  {name:'Blu notte',code:'BL 71',rgb:0x213953,chip:0x284965,metal:.292},
+  {name:'Ferro',code:'AG 42',rgb:0x5e5d59,chip:0x777672,metal:.494},
+  {name:'Blu notte',code:'BL 71',rgb:0x1c3653,chip:0x284965,metal:.383},
   ...swatches.slice(2)
 ]}
 export const mirror={...rear,mount:[0,1.062,.096],eye:[0,1.062,.120],aim:[-.001,1.072,1.105]}
