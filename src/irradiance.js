@@ -116,7 +116,19 @@ var<workgroup> dir:array<vec3f,128>;
     let basis=array<f32,9>(1.,2.*e.x,2.*e.y,2.*e.z,3.75*e.x*e.y,3.75*e.y*e.z,3.75*e.z*e.x,.9375*(e.x*e.x-e.z*e.z),.3125*(3.*e.y*e.y-1.));
     sum+=basis[i]*w*samples[j].rgb;
   }
-  textureStore(result,vec2i(i32(i),0),vec4f(sum*(3.14159265/128.),1.));
+  var energy=sum*(3.14159265/128.);
+  if(i==0u&&params.z>0u){
+    // Higher bounces from the snowfield are broad. Integrate that
+    // return once into the constant SH band. The other eight bands
+    // retain the directional window and the sunlit edge of the cut.
+    // In open sun the probe already sees the bright upper faces.
+    let level=dot(energy,vec3f(.244,.661,.095));
+    let white=vec3f(level)*vec3f(1.046,1.012,.952);
+    let field=f32(params.z)/1024.;
+    let fraction=field*mix(.432,.139,smoothstep(.382,1.677,level));
+    energy+=mix(energy,white,.832)*fraction/(1.-fraction);
+  }
+  textureStore(result,vec2i(i32(i),0),vec4f(energy,1.));
 }`
 
 export function radiance(renderer,scene,light,cube){
@@ -153,7 +165,7 @@ export function radiance(renderer,scene,light,cube){
         device.createSampler({}),gpu(field).createView({mipLevelCount:1}),{buffer:points},{buffer:params}
       ].map((resource,binding)=>({resource,binding}))})
     }
-    device.queue.writeBuffer(params,0,new Uint32Array([index%4,all||!index?1:0,0,0]))
+    device.queue.writeBuffer(params,0,new Uint32Array([index%4,all||!index?1:0,Math.round(1024*light.snowReturn),0]))
     const enc=device.createCommandEncoder()
     const pass=enc.beginComputePass()
     pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(1);pass.end()

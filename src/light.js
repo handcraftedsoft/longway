@@ -277,7 +277,9 @@ export function lighting(scene,a,renderer,quality){
     const late=mix(daylight.azimuth,-2.12,smooth(16400,25200,r.d)*smooth(32400,28600,r.d))
     l.highland.value=high
     const angle=mix(late,daylight.passAzimuth,high)
-    const elevation=mix(mix(daylight.elevation,daylight.passElevation,high),.063,g)+jitter[1]
+    const shelf=smooth(11800,13360,r.d)*smooth(15820,14505,r.d)
+    const elevation=mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g)+jitter[1]
+    l.snowReturn=r.snow*(1.-r.tunnel)
     l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
     if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work)
     l.sunColor.value.set(1.59+.19*g,1.33-.71*g,1.1-.84*g)
