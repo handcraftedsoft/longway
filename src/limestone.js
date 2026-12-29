@@ -1,7 +1,7 @@
 // Frost-shattered dolomite. The normal and horizon atlases are measured
 // from the same surface as the silhouette (tools/dolomites.py).
 import * as T from 'three/webgpu'
-import {texture,positionWorld,cameraPosition,uv,wgslFn,vec3} from 'three/tsl'
+import {texture,positionWorld,cameraPosition,uv,wgslFn,vec3,normalWorld} from 'three/tsl'
 import {planes} from './materials.js'
 import {fissures} from './fissures.js'
 import {air} from './light.js'
@@ -38,15 +38,26 @@ fn dolomite(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,marble:vec3f,granite:vec3f,face:
 
 }`,[air,fissures])
 
-export function limestone(a,l){
+export function limestone(a,l,local=false){
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
   const p=l.ridgePoint(positionWorld),st=uv()
-  const grad=texture(a.karst,st).bias(-.51).rgb.mul(2).sub(1)
-  const n=grad.normalize()
-  const horizon=texture(a.gorge,st).rg
-  const tri=planes(p,n)
+  const n=local?normalWorld:texture(a.karst,st).bias(-.51).rgb.mul(2).sub(1).normalize()
+  const horizon=local?st:texture(a.gorge,st).rg
+  const tri=planes(local?p.mul(2.3):p,n)
   mat.colorNode=cliff(p,l.ridgePoint(cameraPosition),n,horizon,tri(a.rock,.0032),tri(a.shale,.0061),
-    tri(a['rock-n'],.0032,true),tri(a['shale-n'],.0061,true),
+    tri(a['rock-n'],.0032,true).mul(local?.64:1),tri(a['shale-n'],.0061,true).mul(local?.51:1),
     tri(a.clouds,.00062),tri(a.clouds,.0041),l.sunColor.mul(l.direct(positionWorld)),l.dir,l.gold)
   return mat
+}
+
+export function pinnacles(data,a,l){
+  const geo=new T.BufferGeometry()
+  for(const [key,k,count] of [['position','p',3],['normal','n',3],['uv','uv',2]])
+    geo.setAttribute(key,new T.BufferAttribute(data[k],count))
+  geo.setIndex(new T.BufferAttribute(data.idx,1))
+  const mesh=new T.Mesh(geo,limestone(a,l,true))
+  mesh.castShadow=true
+  mesh.name='Le Torri'
+  mesh.visible=false
+  return mesh
 }

@@ -270,7 +270,10 @@ export function lighting(scene,a,renderer,quality){
     l.wind.value.set(mod(weatherX/32.4+windX*time/32400,1),mod(weatherZ/32.4+(windZ*time-l.origin.value)/32400,1))
     l.cirrus.value.set(.326*Math.sin((station*.24+time*2.8)/9754),-.574*Math.sin((station+1.2*time)/12460))
     const g=smooth(15900,26900,r.d)*smooth(32400,28400,r.d)
-    const angle=mix(daylight.azimuth,-2.12,smooth(16400,25200,r.d)*smooth(32400,28600,r.d))
+    // Follow the shoulder of the cirque into afternoon sunlight. Hold
+    // the direction across both switchbacks (station can run backwards).
+    const high=smooth(10200,13320,r.d)*smooth(17560,14505,r.d)
+    const angle=mix(daylight.azimuth,-2.12,Math.max(high,smooth(16400,25200,r.d)*smooth(32400,28600,r.d)))
     const elevation=mix(daylight.elevation,.063,g)+jitter[1]
     l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
     if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work)

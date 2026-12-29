@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {makeTile} from '../src/tiles.js'
+import {LENGTH,TILE,route} from '../src/route.js'
+import {meadowPerTile,meadowCapacity,canopyCapacity} from '../src/plant-pages.js'
+import {neighborhood,tileRequest} from '../src/requests.js'
+import {turnForTile,layby,path} from '../src/turnoffs.js'
+import {Drive} from '../src/drive.js'
+import {station} from '../src/intro/bend.js'
+import {earthworks,scene,slip} from '../src/italy/scene.js'
+import {torri} from '../src/italy/torri.js'
+import {pattern} from '../src/italy/patterns.js'
+import {besideLane} from '../src/italy/kit.js'
+
+test('The film and a fresh drive do not request the port, the refuge or the extra rock survey',()=>{
+  for(const s of [0,112,station,station+192.78]){
+    const jobs=neighborhood(s,true).map(j=>tileRequest(j,true))
+    assert.ok(!jobs.some(j=>Number.isInteger(j)&&turnForTile(j)||j.torri))
+    assert.equal(jobs.some(j=>j.backdrop!==undefined),s>=station)
+    for(const job of jobs)if(job.backdrop!==undefined)assert.equal(job.key,job.backdrop)
+  }
+  for(const lap of [0,1,5]){
+    const approach=neighborhood(lap*LENGTH+3800).map(j=>tileRequest(j,false))
+    assert.ok(approach.some(j=>Number.isInteger(j)&&turnForTile(j)?.id==='harbour'))
+    assert.ok(!approach.some(j=>j.torri))
+    assert.ok(neighborhood(lap*LENGTH+11500).some(j=>j.torri))
+  }
+})
+test('Nested moorings correctly rotate their offsets along the jetty even as the road changes tangent',()=>{
+  for(const lap of [0,3,27]){
+    const line=path('harbour',lap*LENGTH)
+    for(const u of [509,576,666]){
+      const p=line.at(u),q=besideLane(p,23,0,Math.PI*.5),r=besideLane(q,4)
+      const dx=r.x-q.x,ds=r.s-q.s
+      assert.ok(Math.abs(Math.hypot(dx,ds)-4)<1e-8)
+      assert.ok(Math.abs((q.x-p.x)*dx+(q.s-p.s)*ds)<1e-8)
+    }
+  }
+})
+function validate({p,idx,n,uv,bounds,ink}){
+  assert.equal(idx.length%3,0)
+  assert.ok(idx.length&&p.length/3<65536)
+  assert.equal(p.length,n.length)
+  assert.equal(p.length/3,uv.length/2)
+  assert.ok(idx.every(i=>i<p.length/3))
+  assert.ok(n.every(Number.isFinite)&&p.every(Number.isFinite)&&uv.every(Number.isFinite))
+  assert.ok(bounds.every(Number.isFinite)&&bounds[6]>0)
+  if(ink)assert.equal(ink.length,p.length/3*4)
+}
+const bytes=mesh=>Object.values(mesh).reduce((n,arr)=>n+arr.byteLength,0)
+for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and pass use indexed batches within the tile and vegetation budgets',()=>{
+  const totals={pass:0,harbour:0},seen=new Set(),cells=new Set()
+  const belt=[]
+  for(let id=19;id<=84;id++){
+    const turn=turnForTile(id)
+    if(!turn&&id>46)continue
+    const grade=earthworks(id,compact)
+    const tile=makeTile(id,true,undefined,compact,grade)
+    const old=tile.shrubs.length
+    const parts=grade?scene(grade,compact,tile):[]
+    if(id<=46){
+      // Three meadows and eleven shrub/conifer tiles share one buffer.
+      // Tall distant crowns fill spare space only.
+      belt.push({green:tile.grass.length/8,woody:(tile.shrubs.length+tile.conifers.length)/8})
+      if(belt.length>11)belt.shift()
+      if(belt.length===11){
+        const live=belt.reduce((n,{green,woody},k)=>n+woody+(k>=4&&k<=6?green:0),0)
+        assert.ok(live<=meadowCapacity+canopyCapacity,'Too many roots near '+(id-5)*TILE)
+      }
+    }
+    if(!grade)continue
+    const pavement=slip(grade)
+    if(pavement){validate(pavement);totals[turn.id]+=bytes(pavement)}
+    assert.ok(tile.grass.length/8<=meadowPerTile)
+    assert.ok((tile.shrubs.length-old)/8<(compact?2180:3650))
+    for(let j=old;j<tile.shrubs.length;j+=8){
+      const s=id*TILE-tile.shrubs[j+2]
+      assert.ok(tile.shrubs[j]-route(s).x>4.26)
+    }
+    for(const {layer,data} of parts){
+      validate(data)
+      seen.add(layer)
+      for(let i=3;i<data.ink.length;i+=4)cells.add(data.ink[i])
+      totals[turn.id]+=bytes(data)
+    }
+  }
+  for(const key of ['structure','watercraft','trim'])assert.ok(seen.has(key))
+  for(const key of ['arrival','summit','cafe','porto','torri','clock','left','right'])
+    assert.ok(cells.has(pattern[key]),key)
+  assert.ok(Math.max(...cells)<32)
+  const pinnacles=torri(compact)
+  validate(pinnacles)
+  assert.ok(totals.harbour<(compact?5.4:8.1)*1048576)
+  assert.ok(totals.pass+bytes(pinnacles)<(compact?3.4:4.6)*1048576)
+})
+test('Manual steering clears the right lane to park at the summit and the taper returns smoothly',()=>{
+  for(const park of [true,false]){
+    const d=new Drive(),v=d.state
+    d.place('pass',1304)
+    d.pilot(false)
+    let far=0,stopped=false
+    for(let n=0;n<600&&v.u<1460;n++){
+      const off=v.offset
+      const brake=park&&v.u>1352
+      d.tick(1/24,{throttle:brake?0:.26,brake:+brake,steering:v.u<1352?1:0})
+      assert.ok(Math.abs(off-v.offset)<.125)
+      assert.ok(v.offset<2.42+layby(v.u))
+      far=Math.max(far,v.offset)
+      if(brake&&v.speed===0){stopped=true;break}
+    }
+    assert.ok(far>5.9)
+    if(park)assert.ok(stopped&&v.offset>5.9)
+    else assert.ok(v.u>=1460&&v.offset<=2.4)
+  }
+})

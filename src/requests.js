@@ -1,5 +1,6 @@
+import {turnForTile} from './turnoffs.js'
 import {lakes} from './basin.js'
-import {LENGTH,TILE,tunnels} from './route.js'
+import {LENGTH,TILE,tunnels,mod} from './route.js'
 import {waterReach} from './route-assets.js'
 
 export const portalReach=1670
@@ -8,6 +9,8 @@ export const portalReach=1670
 // The coast crosses station zero. Choose by basin centre, not car lap.
 export function neighborhood(s,arrival=false){
   const jobs=[]
+  const torri=Math.abs(mod(s,LENGTH)-14700)
+  if(torri<(arrival?4960:5680))jobs.push({key:'torri',torri:true})
   for(const [water,[from,to]] of lakes.entries()){
     const middle=(from+to)*.5
     const lap=Math.round((s-middle)/LENGTH)
@@ -26,6 +29,15 @@ export function neighborhood(s,arrival=false){
     if(distance<portalReach+(arrival?TILE:940))jobs.push({bore,key:'bore'+bore})
   }
   return jobs
+}
+
+// The title tracks the original lake road. The last camera starts
+// beyond the village and can't see the district behind it. Use the
+// original tiles for that cut and discard them on a driving seek.
+export function tileRequest(job,title){
+  if(title&&Number.isInteger(job)&&turnForTile(job)?.id==='harbour')
+    return {key:job,backdrop:job}
+  return job
 }
 
 // Keep one pending request per tile or basin. Worker start and decode

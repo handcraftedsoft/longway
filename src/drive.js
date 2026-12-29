@@ -2,7 +2,7 @@
 // tyres travel further across a traverse. Keep the odometer and gauges in
 // metres along the actual driven path, independently of the chapter clock.
 import {CRUISE,LANE,clamp,mix,relax,frame,noise} from './route.js'
-import {junction,path,roadFrame} from './turnoffs.js'
+import {junction,path,roadFrame,layby} from './turnoffs.js'
 import {curvature,gripLimit,steeringRatio,wheelbase} from './steering.js'
 import {drivetrain,ignition,select,nextGear,transmission,mounts,speedLimit} from './gearbox.js'
 
@@ -142,7 +142,11 @@ export class Drive {
     // walking pace. The verge gently pushes back before a tyre leaves the road.
     const lane=LANE+.059*sin(v.s*.0137)+.046*cos(v.s*.0263)
     const laneRate=clamp((lane-v.offset)*1.14,-1.53,1.53)
-    const rate=v.cruise?laneRate*mix(.55,1,trust):v.steering*steeringLock
+    const bay=v.branch==='pass'?layby(v.u):0
+    const right=2.4+bay
+    const shrink=bay?max(0,bay-layby(v.u+v.speed*.83)):0
+    const rate=min(v.cruise?laneRate*mix(.55,1,trust):v.steering*steeringLock,
+      shrink?max(-v.speed*.156,(right-shrink-v.offset-.195)*1.46):Infinity)
     // At crawling speed it can take several metres of forward travel
     // to straighten up. Reserve the transverse distance of that arc,
     // including the time the steering wheel takes to cross centre.
@@ -152,9 +156,9 @@ export class Drive {
       sin(outward)*(v.speed*.125-base*.44))/width
     const lead=max(0,recovery,.146*this.lat*toward)
     const left=v.visits?.left??-2.4
-    const boundary=toward<0&&left>-2.4?-left-.058:2.342
+    const boundary=toward<0?-left-.058:right-.058
     const margin=clamp((boundary-v.offset*toward-lead)/.47)
-    const verge=clamp((abs(v.offset)-2.29)/.11)*Math.sign(v.offset)
+    const verge=clamp((abs(v.offset)-(v.offset<0?2.29:right-.11))/.11)*Math.sign(v.offset)
     const need=(rate*margin-verge*.74)*wheels
     // The lane controller asks for a direction of travel. The rack
     // drives the front axle and yaw together, with a little lead for
@@ -212,12 +216,12 @@ export class Drive {
     v.steer+=turn-(then.yaw-road.yaw)
     const previous=this.lat
     this.lat=shift/dt
-    v.offset=clamp(v.offset+shift,left,2.4)
+    v.offset=clamp(v.offset+shift,left,right)
     const yawRate=(then.yaw-road.yaw)/dt
     this.rate=relax(this.rate,yawRate,8,dt)
     this.road=then
 
-    const shoulder=clamp((abs(v.offset)-1.95)*2.5)
+    const shoulder=clamp((abs(v.offset)-1.95-(v.offset>0?bay:0))*2.5)
     const pressure=(this.lat-previous)/dt
     const bank=clamp((pressure*.33-this.rate*v.speed)*.0067,-.032,.032)
     // Static crossfall is in the wheel plane. Only the spring response

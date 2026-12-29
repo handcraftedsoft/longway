@@ -44,7 +44,9 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let along=max(.026,.5*fwidth(v.y));
   let dash=(marking(v.y+.06+along,10.,3.)-marking(v.y+.06-along,10.,3.))/(2.*along);
   let white=vec3f(1.73,1.705,1.571)*(.593+.448*worn)*(.89+.194*noise0.r+.53*rough);
-  let dist=vec2f(abs(u),abs(abs(u)-3.281));
+  // The turnout moves the kerb paint, not the aggregate texture.
+  let widening=min(weather.y,0.);
+  let dist=vec2f(abs(u),abs(abs(u)+widening-3.281));
   let band=vec2f(.061,.067);
   let paint=saturate((min(dist+w,band)-max(dist-w,-band))/(2.*w));
   // A negative bridge weight marks shared tarmac through a fork.
@@ -52,7 +54,7 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let line=paint.x*dash*markings;
   let edge=paint.y*markings;
   let pavement=mix(asphalt,white,max(edge,line)*(.26+.74*worn)*(1.-.24*bloom));
-  let dust=markings*smoothstep(3.377,3.642,x+warp*8.14+(local.a-.5)*.437+(noise0.g-.5)*.374+.277*(grit.g-.531));
+  let dust=markings*smoothstep(3.377,3.642,x+widening+warp*8.14+(local.a-.5)*.437+(noise0.g-.5)*.374+.277*(grit.g-.531));
   let ballast=dot(grit,vec3f(.26,.577,.163));
   let shoulder=vec3f(.614,.696,.741)*ballast*ballast*(.82+.28*local.a)*chips;
   let road=mix(pavement,shoulder,dust);

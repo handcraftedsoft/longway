@@ -70,9 +70,9 @@ function createView(world,width,height){
     temporalPass.size(w,h)
     Object.assign(profile,{scale:factor,w,h})
   }
-  async function stream(s,arrival=true,progress){
+  async function stream(s,arrival=true,progress,title=false){
     previousTile=Math.floor(s/TILE)
-    await world.stream(s,arrival,progress)
+    await world.stream(s,arrival,progress,title)
     if(!arrival&&travelling)world.prepareAhead(s,preparation)
   }
   // Hidden views need every pipeline, including mirrors and the probe.

@@ -8,7 +8,7 @@ import {compactUniformWrites,reserveDetail,transientPrograms} from './gpu.js'
 import {retireMesh} from './warmup.js'
 import {deltaBlocks} from './floodplain.js'
 import {BLOCK} from './mountain-grid.js'
-import {neighborhood,requests} from './requests.js'
+import {neighborhood,requests,tileRequest} from './requests.js'
 import {terrainLayer,groundView,stageTerrain} from './relief.js'
 import {shade} from './shade.js'
 import {probes} from './probes.js'
@@ -22,10 +22,11 @@ import * as T from 'three/webgpu'
 import {assets,releaseMaps} from './assets.js'
 import {regional,regionsAt,sharedLoad,surveyLayers,nearFalls,waterReach,terrainReach,imminent} from './route-assets.js'
 import { lighting } from './light.js'
+import {pinnacles} from './limestone.js'
 import { massif } from './massif.js'
 import { outcrops,simplifierReady } from './outcrops.js'
 import { nature,woodland } from './nature.js'
-import {roadFrame} from './turnoffs.js'
+import {roadFrame,turnById} from './turnoffs.js'
 import { automobile } from './automobile.js'
 import { probeHeight } from './finish.js'
 import { surface,surfaceMaterials,groundVariant } from './materials.js'
@@ -96,7 +97,13 @@ export async function prepare(canvas,width,height,loading,quality='film'){
   }
 }
 async function assemble(renderer,worker,manager,width,height,loading,quality){
+  let torri
   const request=requests(worker,buf=>{
+    if(buf.torri){
+      torri=pinnacles(buf.mesh,a,light)
+      scene.add(torri)
+      return
+    }
     if(buf.bore!==undefined){
       if(!a['powder-n'])return regions.pass().then(()=>cuttings.install(buf))
       return cuttings.install(buf)
@@ -105,7 +112,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // At a lap seam a trailing tile can straddle the last stand.
     if(!shapes.pine0&&(buf.snowy||Object.keys(buf.placements).some(k=>k.startsWith('pine')||k==='windfall')))
       return regions.pass().then(()=>addTile(buf))
-    addTile(buf)
+    return addTile(buf)
   })
   const {signal}=manager.abortController
   const stop=()=>request.stop('The graphics device disconnected.')
@@ -267,7 +274,13 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     props.camera(camera,target,encoder,light.detail)
     device.queue.submit([encoder.finish()])
   }
-  function addTile(buf){
+  const towns=sharedLoad(async()=>{
+    const [{district},{borghi}]=await Promise.all([import('./italy/district.js'),library.load(['borghi'])])
+    signal.throwIfAborted()
+    return district(borghi,light)
+  })
+  async function addTile(buf){
+    const district=buf.italy?.length?buf.italy.map(await towns()):[]
     const group=new T.Group()
     // The next world update places the tile relative to the car and
     // opens it only when it has entered the visible corridor.
@@ -278,26 +291,27 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     road.userData.damp=buf.road.state.some((v,i)=>i%4===0&&v>0)
     if(road.userData.damp)road.material=mats.damp
     group.add(road,ground)
-    if(buf.slip)group.add(surface(buf.slip,mats.road))
+    const slip=buf.slip&&surface(buf.slip,mats.road)
+    if(slip)group.add(slip)
+    for(const mesh of district)group.add(mesh)
     scene.add(group)
     const items=props.collect(buf)
-    corridor.set(buf.id,{group,ground,road,items,grass:buf.grass,tussocks:buf.tussocks,sward:buf.sward,
+    corridor.set(buf.id,{group,ground,road,items,slip,district,backdrop:buf.backdrop,grass:buf.grass,tussocks:buf.tussocks,sward:buf.sward,
       shrubs:buf.shrubs,highCrowns:buf.highCrowns,conifers:buf.conifers,points:buf.points,sod:buf.sod})
   }
   function missing(job){
     if(typeof job==='number')return !corridor.has(job)
+    if(job.torri)return !torri
     if(job.bore!==undefined)return !cuttings.has(job.bore)
     return !reflection.has(job.water,job.lap)
   }
-  function stream(s,arrival=true,progress) {
+  function stream(s,arrival=true,progress,title=false) {
     const id=Math.floor(s/TILE)
     if(compact)reflection.trim(s)
     const pending=prerequisites(s)
-    for(const job of neighborhood(s,arrival)){
-      if(missing(job))pending.push(request(job))
-    }
-    for(const [key,{group}] of corridor){
-      if(key<id-5||key>id+12){
+    const revisit=arrival&&!title&&mod(s,LENGTH)<=turnById('harbour').to
+    for(const [key,{group,backdrop}] of corridor){
+      if(key<id-5||key>id+12||backdrop&&revisit){
         group.removeFromParent()
         group.traverse(m=>{
           // r188 caches each mesh in RenderObjects, even after removal
@@ -312,6 +326,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         corridor.delete(key)
       }
     }
+    for(const job of neighborhood(s,arrival)){
+      if(missing(job))pending.push(request(tileRequest(job,title)))
+    }
     if(!progress)return Promise.all(pending)
     let done=0
     progress(0,pending.length)
@@ -320,6 +337,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   function landmarks(s,visit){
     const station=mod(s,LENGTH)
     peaks.prepare(station,visit)
+    if(torri)visit(torri,14700-station-4750)
     cuttings.prepare(station,visit)
     cascade?.prepare(station,visit)
     for(const w of reflection.group.children){
@@ -329,10 +347,11 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   }
   function approach(s,enqueue,cold){
     landmarks(s,(mesh,distance)=>{if(imminent(distance,cold))enqueue(mesh)})
-    for(const [id,{ground,road,items}] of corridor){
+    for(const [id,{ground,road,items,district}] of corridor){
       if(!imminent((id+.5)*TILE-s-terrainReach))continue
       enqueue(ground)
       enqueue(road)
+      if(district.length)enqueue(district[0])
       if(road.userData.damp)enqueue(road,false,true,mats.road)
       props.prepare(items,enqueue,true)
     }
@@ -350,13 +369,14 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // with a cached pipeline. Keep one resident tile per material and
     // leave the other leading tiles to stageTerrain's paced uploads.
     for(const [material,mesh] of representatives)if(!mesh.parent?.parent)representatives.delete(material)
-    for(const [id,{ground,road,items}] of corridor){
+    for(const [id,{ground,road,items,district}] of corridor){
       // The trailing tile at station zero belongs to the previous
       // coastline. Its shaders can never enter the travelling view.
       const distance=(id+.5)*TILE-s
       if(distance<=-rearReach)continue
       if(distance>=terrainReach)props.prepare(items,leading,true)
       props.prepare(items,enqueue)
+      for(const mesh of district)if(!representatives.has(mesh.material))representatives.set(mesh.material,mesh)
       if(!representatives.has(ground.material))representatives.set(ground.material,ground)
       if(!representatives.has(mats.road))representatives.set(mats.road,road)
       if(road.userData.damp&&!representatives.has(mats.damp))representatives.set(mats.damp,road)
@@ -390,14 +410,25 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     const complete=arrival==='start'&&TILE-offset<40
     meadow.roots(s,corridor,live&&(complete?'complete':true))
     crowns(s,corridor)
+    if(torri){
+      torri.visible=Math.abs(r.d-14700)<4750
+      torri.position.z=origin-s+r.d
+    }
     reflection.update(s,origin)
     cuttings.update(s,origin)
     cascade?.update(s,time,origin)
-    for(const [id,{group,ground}] of corridor){
+    for(const [id,{group,ground,district}] of corridor){
       ground.visible=true
       const dist=(id+.5)*TILE-s
       group.position.z=origin-id*TILE
       group.visible=dist> -rearReach&&dist<terrainReach
+      if(group.visible)for(const mesh of district){
+        const kind=mesh.userData.layer
+        const reach=kind==='detail'?(quality==='low'?133:quality==='medium'?205:300):
+          kind==='trim'?(quality==='low'?234:quality==='medium'?419:603):terrainReach
+        mesh.visible=Math.abs(dist)<reach+TILE*.5
+        if(kind==='watercraft')mesh.position.y=.052*Math.sin(1.63*time+id*17)+.016*Math.sin(time*3.71)
+      }
     }
     props.update(corridor,origin,s)
     if(live&&offset>=82){

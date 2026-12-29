@@ -1,0 +1,111 @@
+// Only imported in the terrain worker as the distant junction enters
+// the staging corridor. All output buffers transfer without cloning.
+import {frame} from '../route.js'
+import {footing} from '../footing.js'
+import {gardens} from './gardens.js'
+import {marina} from './marina.js'
+import {promenade} from './promenade.js'
+import {palazzi} from './palazzi.js'
+import {refuge} from './refuge.js'
+import {masonry,besideLane} from './kit.js'
+import {pattern as P} from './patterns.js'
+export {earthworks,slip} from './earthworks.js'
+
+const white=0xffffff,steel=0x9ca1a1
+function panel(m,p,off,bottom,w,h,cell,rotation=0,posts=2){
+  if(!m.owns(p.s))return
+  m.origin(besideLane(p,off,0,rotation))
+  const top=bottom+h
+  for(let i=0;i<posts;i++){
+    const x=(i-(posts-1)/2)*w*.62
+    m.box(x,(top-2.1)*.5,-.079,.062,top+1.92,.065,steel,0,0,.72,'u')
+  }
+  m.box(0,bottom+h*.5,0,w,h,.064,0x93958e,0,0,1,'f')
+  m.front(0,bottom+h*.5,.032,w,h,white,cell)
+}
+
+function wayfinding(m,{line,pass}){
+  // A paired advance and gore sign; the latter sits on the outside
+  // of the chosen lane where both roads are easy to distinguish.
+  panel(m,frame(line.from-150),5.95,1.35,3.16,1.35,pass?P.torri:P.porto,-.19)
+  panel(m,line.at(20),5.46,1.32,2.87,1.16,pass?P.passExit:P.portExit,-.29)
+  if(!pass){
+    panel(m,line.at(351),5.97,1.41,2.83,.74,P.arrival,-.18)
+    panel(m,line.at(817),-5.3,1.45,2.8,.72,P.arrival,Math.PI+.18)
+    return
+  }
+  panel(m,line.at(1343),10.36,1.27,2.69,1.83,P.summit,-.21)
+  panel(m,line.at(1398),-6.43,1.37,2.69,1.83,P.summit,Math.PI+.23)
+  for(const [u,sign] of [[475,-1],[878,1],[1859,1],[2262,-1]]){
+    panel(m,line.at(u-106),4.86,1.38,1.12,1.12,P.hairpin,-.29,1)
+    for(const d of [-49,-18,13,44]){
+      const at=u+d
+      panel(m,line.at(at),sign*5.09,.81,2.21,.627,sign===1?P.left:P.right,-sign*.54)
+    }
+  }
+}
+function guard(m,line,pass){
+  // W-beams follow the actual downhill edge, changing hands as the
+  // road turns back on itself. Keep the inside of a bend low.
+  const silver=0xb1b6b6
+  const pole=(p,d,sign)=>{
+    const x=d+sign*.118
+    m.origin(p)
+    m.box(x,-.192,0,.111,1.916,.09,0x837d70,0,0,.65,'u')
+    m.box(x,.695,.07,.069,.125,.027,sign>0?0xcc3515:0xf5f2e7)
+  }
+  function rail(a,b,sign,i){
+    if(!m.owns((a.s+b.s)/2))return
+    const d=4.18*sign
+    const section=p=>{
+      m.origin(p)
+      return [[.43,.018],[.537,-.038],[.595,.021],[.692,-.028],[.747,.045]]
+        .map(([y,x])=>m.coords(d+x*sign,y,0))
+    }
+    const A=section(a),B=section(b)
+    for(let j=0;j<4;j++)m.poly(A[j],B[j],B[j+1],A[j+1],j===1||j===3?silver:0x82888b)
+    if(!m.compact||i%2===0)pole(a,d,sign)
+  }
+  m.layer='trim'
+  const segments=pass?[[87,511,-1],[539,864,1],[902,1301,-1],[1430,1886,-1],[1920,2242,1],[2305,line.length-86,-1]]:
+    [[98,343,1],[807,line.length-97,1]]
+  for(const [start,stop,sign] of segments){
+    const n=Math.ceil((stop-start)/4.86)
+    let a=line.at(start)
+    for(let i=0;i<n;i++){
+      const b=line.at(start+(i+1)*(stop-start)/n)
+      rail(a,b,sign,i)
+      a=b
+    }
+  }
+  for(let u=92;u<line.length-84;u+=pass?26:21){
+    const p=line.at(u)
+    if(!m.owns(p.s)||(pass?u>1283&&u<1444:u>327&&u<824))continue
+    m.origin(p)
+    for(const side of [-1,1]){
+      if(pass){
+        m.box(4.51*side,.303,0,.056,3.28,.058,0xff6722,0,0,.67,'u')
+        m.box(4.51*side,1.58,0,.059,.796,.063,white,P.pole)
+      }else{
+        m.box(4.6*side,.1,0,.125,1.67,.1,0xe3dbbe,0,0,.54,'u')
+        m.front(4.6*side,.802,.051,.123,.234,0x202126)
+        m.front(4.6*side,.81,.054,.077,.112,side>0?0xc83213:white)
+      }
+    }
+  }
+  m.layer='structure'
+}
+export function scene(grade,compact,tile){
+  const m=masonry(grade,compact)
+  wayfinding(m,grade)
+  guard(m,grade.line,grade.pass)
+  if(grade.pass)refuge(m,grade.line)
+  else{
+    const ground=footing(tile.ground,tile.id)
+    palazzi(m,grade.line,ground)
+    gardens(m,grade.line,ground,tile)
+    promenade(m,grade.line)
+    marina(m,grade.line)
+  }
+  return m.finish()
+}

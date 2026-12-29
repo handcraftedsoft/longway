@@ -8,6 +8,9 @@ export const turns=[
 ]
 export const turnById=id=>turns.find(t=>t.id===id)
 export const advanceSign=280
+// Part of the pass surface, so a stopped driver can actually pull
+// clear of the lane in front of the refuge. Distances are metres.
+export const layby=u=>4.56*band(1290,1332,1398,1455,u)
 export function junction(s,reach=advanceSign){
   const d=mod(s,LENGTH)
   return turns.find(t=>d<=t.from&&t.from-d<=reach)

@@ -23,7 +23,7 @@ function fingerprint(data){
 // Reduce before download and decode. A full-size survey plus its resized
 // copy would otherwise coexist in Safari's image cache. Halving both axes
 // preserves the atlas layout and keeps compression blocks aligned.
-async function compactImage(path,bytes,limit=path.startsWith('terrain/')?768:512){
+async function compactImage(path,bytes,limit=path.startsWith('terrain/')||path==='textures/borghi.webp'?768:512){
   const image=sharp(bytes)
   const {width,height,channels}=await image.metadata()
   let divisor=1

@@ -2,7 +2,7 @@
 // lives on a grid of constant Z. The spurs are strips of road distance
 // which can cross a row of that grid three times in opposite directions.
 import {TILE,route,smooth,band,noise,mix,clamp} from '../route.js'
-import {turnForTile,path,lanePosition} from '../turnoffs.js'
+import {turnForTile,path,lanePosition,layby} from '../turnoffs.js'
 import {sealHeight} from '../road-profile.js'
 import {normals} from '../normals.js'
 import {extent} from '../extent.js'
@@ -142,12 +142,17 @@ export function earthworks(id,compact=false){
     let y=pass?saddle(r,off,q,profile):shore(r,off,bank,q)
     const near=closest(r.x+off,r.s)
     if(near){
-      const e=near.dist
+      const e=near.dist-(pass&&near.side>0?layby(near.u):0)
       const t=smooth(pass?44:21,compact?10.5:8.4,e)
       const pad=near.h-.236+(noise(off*.48,r.s*.48)-.61)*.116
       const rise=max(0,e-(compact?9.5:7.5))
       const wall=pad+clamp(y-pad,-rise,rise)
       y=mix(y,wall,t)
+      if(!pass&&near.side>0){
+        const port=band(370,398,768,794,near.u)
+        y=mix(y,min(y,near.h-.32-smooth(5.8,10.43,e)*5.31),port)
+        q.wet=max(q.wet,smooth(5.53,3.7,y)*port)
+      }
       if(pass){
         const view=band(1287,1331,1413,1457,near.u)
         const apron=smooth(near.side<0?19:39,near.side<0?13:24,e)
@@ -164,7 +169,10 @@ export function earthworks(id,compact=false){
   }
   function clear(x,s,margin=0){
     const p=closest(x,s)
-    return !!p&&p.dist<5.85+margin
+    if(!p)return false
+    if(!pass&&p.u>365&&p.u<798&&p.dist<(p.side<0?81:18)+margin)return true
+    if(pass&&p.u>1310&&p.u<1415&&p.dist<(p.side>0?32:14)+margin)return true
+    return p.dist<5.85+margin+(pass&&p.side>0?layby(p.u):0)
   }
   function mouth(s){
     const delta=min(s-line.from,line.to-s)
@@ -200,7 +208,7 @@ export function earthworks(id,compact=false){
   return {line,start,pass,grade,clear,mouth,offsets,seam}
 }
 
-const lanes=[-6.15,-4.21,-3.65,-3.47,-3.25,-1.63,0,1.63,3.25,3.47,3.65,4.21,6.15]
+const lanes=[-6.15,-4.21,-3.65,-3.47,-3.25,-1.63,0,1.63,3.12,3.25,3.47,3.65,4.21,6.15]
 function height(off){
   const d=abs(off)
   if(d<3.64)return sealHeight(off)
@@ -222,18 +230,20 @@ function row(p,line,buffer,base){
     }
   }
   const start=buffer.p.length/3
+  const bay=line.turn.id==='pass'?layby(p.u):0
+  const village=line.turn.id==='harbour'?band(350,378,773,808,p.u):0
   for(const off of lanes){
-    const x=max(off,boundary),at=lanePosition(p,x)
-    let y=p.h+height(x)
+    const x=max(off,boundary),extra=off>=3.25?bay:0,at=lanePosition(p,x+extra)
+    let y=p.h+(extra&&x<=3.65?sealHeight(x+extra):height(x)-min(.09,extra*.021))
     if(separation<14){
       const r=route(at.s)
       const d=at.x-r.x
       y=mix(r.h+sealHeight(3.421)+.007,y,smooth(3.43,6.93,d))
     }
     buffer.p.push(at.x,y,base-at.s)
-    buffer.uv.push(x,p.u)
-    const fork=smooth(x<0?12:6.4,x<0?6:2.2,separation)
-    buffer.state.push(0,line.turn.id==='pass'?1:0,0,-fork)
+    buffer.uv.push(x+extra,p.u)
+    const fork=max(village,smooth(x<0?12:6.4,x<0?6:2.2,separation))
+    buffer.state.push(0,off>0?-bay:0,0,-fork)
   }
   return start
 }

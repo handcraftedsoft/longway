@@ -16,7 +16,7 @@ async function cold(mode){
   const context=await browser.newContext({...devices['iPhone 15'],viewport:{width:393,height:852},deviceScaleFactor:3})
   const page=await context.newPage()
   page.setDefaultTimeout(180000)
-  const errors=[],pages=[],scripts=[],starts=[],marks=[],lake=[],optional=[],legacy=[]
+  const errors=[],pages=[],scripts=[],starts=[],marks=[],lake=[],optional=[],legacy=[],detours=[]
   let metrics
   const preflight=mode==='preflight'
   const allocation=mode==='allocation'||mode==='allocationTwice'
@@ -25,6 +25,7 @@ async function cold(mode){
   const shot=name=>page.screenshot({path:OUT+'/'+mode+'-'+name+'.jpg',quality:88,scale:'css'})
   page.on('request',r=>{
     if(r.isNavigationRequest())pages.push(r.url())
+    if(/\/(?:borghi\.webp|valdora\.glb|otto\.flac|torri\.mp3|lario\.mp3|(?:spyder|district|scene|torri)-[^/]+\.js)\b/.test(r.url()))detours.push(r.url())
     if(/\/cover\.webp\b/.test(r.url()))legacy.push(r.url())
     if(/\/(?:sofia\.glb|labradoodle\.glb|bark\.mp3|(?:passengers|portrait\.worker)-[^/]+\.js)\b/.test(r.url()))optional.push(r.url())
     if(/\/(?:needles\.bin|cascades-[^/]+\.js)\b/.test(r.url()))lake.push(r.url())
@@ -342,6 +343,7 @@ async function cold(mode){
       assert.ok(metrics.skipMs!==null&&metrics.skipMs<4500,'Slow handoff from the lake')
       assert.ok(metrics.station>40&&metrics.station<600,'Skip did not drive away in the starting valley')
     }
+    assert.deepEqual(detours,[],'The title or starting valley fetched the other car or a distant turn-off')
     if(mode==='lens'||mode==='full')assert.ok(lake.length,'The live lake sequence was never loaded')
     assert.equal(starts.length,1,'Opening film started more than once')
     assert.equal(pages.length,mode==='twice'?4:recovery?2:1)
@@ -379,7 +381,7 @@ async function cold(mode){
     assert.ok(metrics.shaderKiB<(WISHES?2100:mode==='lens'?1800:1650),'Mobile shader budget exceeded')
     assert.deepEqual(errors,[])
   }finally{
-    await writeFile(OUT+'/'+mode+'.json',JSON.stringify({pages,scripts,starts,marks,optional,metrics,errors},null,2))
+    await writeFile(OUT+'/'+mode+'.json',JSON.stringify({pages,scripts,starts,marks,optional,detours,metrics,errors},null,2))
     await context.close()
   }
 }

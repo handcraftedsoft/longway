@@ -1,0 +1,123 @@
+// Worker-side kit. Model in metres, local +Z out of the façade. Bake
+// its instances into a small number of indexed, tile-relative batches
+// (including the shadow draw). A single batch never promotes indices.
+import {normals} from '../normals.js'
+import {extent} from '../extent.js'
+import {TILE} from '../route.js'
+import {lanePosition} from '../turnoffs.js'
+
+const {hypot,sin,cos,max,PI}=Math
+const white=0xffffff
+const batch=()=>({p:[],uv:[],ink:[],idx:[]})
+export function besideLane(p,off=0,y=0,angle=0){
+  const yaw=p.yaw+angle
+  return {...lanePosition(p,off),h:p.h+y,yaw,nx:cos(yaw),ns:sin(yaw)}
+}
+export const dim=(color,v)=>[16,8,0].reduce((t,k)=>t+(Math.min(255,Math.round(v*(color>>k&255)))<<k),0)
+
+export function masonry(works,compact=false){
+  const {start}=works,results=[],batches={}
+  let baseX=0,baseY=0,baseZ=start,c=1,s=0,layer='structure'
+  function origin(r){
+    baseX=r.x;baseY=r.h;baseZ=start-r.s
+    c=cos(r.yaw);s=sin(r.yaw)
+  }
+  function save(name){
+    const b=batches[name]
+    if(!b?.idx.length)return
+    const data={p:new Float32Array(b.p),uv:new Float32Array(b.uv),
+      ink:new Uint8Array(b.ink),idx:new Uint16Array(b.idx)}
+    data.n=normals(data)
+    data.bounds=extent(data.p)
+    results.push({layer:name,data})
+    batches[name]=batch()
+  }
+  function coords(x,y,z){return [baseX+c*x+s*z,baseY+y,baseZ-s*x+c*z]}
+  function vertex(buf,M,u,v,col,i){
+    buf.p.push(M[0],M[1],M[2])
+    buf.uv.push(u,v)
+    buf.ink.push(col>>16&255,col>>8&255,col&255,i)
+  }
+  function poly(a,b,f,g,col=white,i=0,u=1,v=1,shade=1,t=0,phase=0){
+    let buf=batches[layer]??=batch()
+    if(buf.p.length/3>65530){save(layer);buf=batches[layer]}
+    const n=buf.p.length/3,k=shade===1?col:dim(col,shade)
+    vertex(buf,a,phase,t,k,i)
+    vertex(buf,b,u+phase,t,k,i)
+    vertex(buf,f,phase+(g?u:u*.5),t+v,col,i)
+    buf.idx.push(n,n+1,n+2)
+    if(g){
+      vertex(buf,g,phase,t+v,col,i)
+      buf.idx.push(n,n+2,n+3)
+    }
+  }
+  function face(a,b,f,g,...paint){
+    poly(coords(...a),coords(...b),coords(...f),g&&coords(...g),...paint)
+  }
+  function front(x,y,z,w,h,...paint){
+    const a=x-w*.5,b=x+w*.5,l=y-h*.5,r=y+h*.5
+    poly(coords(a,l,z),coords(b,l,z),coords(b,r,z),coords(a,r,z),...paint)
+  }
+  // Leave out the bottom on footings and the back on attached objects.
+  function box(x,y,z,w,h,d,col=white,i=0,span=0,shade=1,omit=''){
+    const a=x-w*.5,b=x+w*.5,k=y-h*.5,l=y+h*.5,e=z+d*.5,f=z-d*.5
+    const A=coords(a,k,e),B=coords(b,k,e),C=coords(b,l,e),D=coords(a,l,e)
+    const E=coords(a,k,f),F=coords(b,k,f),G=coords(b,l,f),H=coords(a,l,f)
+    const u=span?w/span:1,v=span?h/span:1,t=span?d/span:1
+    if(!omit.includes('f'))poly(A,B,C,D,col,i,u,v,shade)
+    if(!omit.includes('b'))poly(F,E,H,G,col,i,u,v,shade)
+    if(!omit.includes('s')){
+      poly(E,A,D,H,col,i,t,v,shade)
+      poly(B,F,G,C,col,i,t,v,shade)
+    }
+    if(!omit.includes('t'))poly(D,C,G,H,col,i,u,t)
+    if(!omit.includes('u'))poly(E,F,B,A,dim(col,.73),i,u,t)
+  }
+  function beam(p,q,width,col=white,i=0,depth=width){
+    const [x,y,z]=p,[a,b,d]=q
+    const k=hypot(a-x,d-z),length=hypot(k,b-y)
+    if(k<.0001)return box(x,(b+y)/2,z,width,length,depth,col,i)
+    const nx=(z-d)/k*width*.5,nz=(a-x)/k*width*.5
+    const f=(y-b)/length*depth*.5
+    const ux=(a-x)/k*f,uy=k/length*depth*.5,uz=(d-z)/k*f
+    const ring=([x,y,z])=>[[1,-1],[1,1],[-1,1],[-1,-1]].map(([i,j])=>coords(x+i*nx+j*ux,y+j*uy,z+i*nz+j*uz))
+    const A=ring(p),B=ring(q)
+    for(let h=0;h<4;h++){
+      const j=(h+1)%4
+      poly(A[h],B[h],B[j],A[j],col,i,max(1,length*.47))
+    }
+    poly(...A,col,i)
+    poly(...B.reverse(),col,i)
+  }
+  function frustum(x,y,z,rx,rz,h,top,col,i=0,n=8,rotation=0,shade=.75){
+    for(let j=0;j<n;j++){
+      const a=j*2*PI/n+rotation,b=a+2*PI/n
+      const point=(angle,r,d)=>coords(x+rx*sin(angle)*r,y+d,z+rz*cos(angle)*r)
+      poly(point(a,1,0),point(b,1,0),point(top?b:a+PI/n,top,h),top&&point(a,top,h),Array.isArray(col)?col[j%col.length]:col,i,1,1,shade)
+    }
+  }
+  // Share neighbouring normals around a crown. Keeping one vertex per
+  // post also makes the hillside plantings markedly cheaper on phones.
+  function rings(rows,cols,cell,tiles,sample){
+    let buf=batches[layer]??=batch()
+    const stride=cols+1
+    if(buf.p.length/3+(rows+1)*stride>65535){save(layer);buf=batches[layer]}
+    const offset=buf.p.length/3
+    for(let j=0;j<=rows;j++){
+      // A duplicate boundary post avoids either a pinched UV seam or
+      // a flat world-space projection down the sides of the crowns.
+      const first=sample(j/rows,0)
+      for(let i=0;i<=cols;i++){
+        const [x,y,z,color]=i===0||i===cols?first:sample(j/rows,2*PI*i/cols)
+        vertex(buf,coords(x,y,z),tiles*i/cols,y*.79,color,cell)
+        if(j===rows||i===cols)continue
+        const q=offset+j*stride+i,r=q+1
+        buf.idx.push(q,q+stride,r,r,q+stride,r+stride)
+      }
+    }
+  }
+  return {compact,origin,face,front,box,beam,frustum,poly,coords,rings,
+    owns:s=>s>=start&&s<start+TILE,
+    set layer(name){layer=name},get layer(){return layer},
+    finish(){for(const name of Object.keys(batches))save(name);return results}}
+}

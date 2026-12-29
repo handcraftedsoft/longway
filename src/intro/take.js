@@ -74,7 +74,7 @@ export function take(rt,{size,restore,start,arrive,origin=0}){
     if(!strip)return
     cachedAspect=ratio
     profile.phoneBytes=strip.bytes
-    await rt.stream(parked)
+    await rt.stream(parked,true,undefined,true)
     const lens=shot(ratio)
     const pose=chase(parked,pullback)
     world.update(pose,pose.time,undefined,'start')
@@ -119,7 +119,7 @@ export function take(rt,{size,restore,start,arrive,origin=0}){
     previous=count
     if(cut){
       await rt.streaming
-      await rt.stream(s)
+      await rt.stream(s,true,undefined,!local)
     }
     if(strip&&(cachedAspect!==aspect()||pov&&!state.intro.device?.power))release()
     if(state.intro?.device?.power&&!(strip&&handset.project(strip,t-pullback))){
@@ -181,7 +181,7 @@ export function take(rt,{size,restore,start,arrive,origin=0}){
     await rt.streaming
     if(cancelled())return
     moved=true
-    await rt.stream(station)
+    await rt.stream(station,true,undefined,true)
     if(cancelled())return
     progress(.36)
     resize()

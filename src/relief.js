@@ -71,11 +71,13 @@ export function terrainLayer(mesh,buf){
 // draw range. Upload one attribute per exposure during that interval.
 // A seek or a late worker reply can still use the usual first draw path.
 export function stageTerrain(renderer,grids){
-  function* upload({ground,road}){
+  function* upload({ground,road,slip,district}){
     yield* primeGeometry(renderer,ground.geometry,false)
     grids.prepare(ground)
     yield
     yield* primeGeometry(renderer,road.geometry)
+    if(slip)yield* primeGeometry(renderer,slip.geometry)
+    for(const mesh of district??[])yield* primeGeometry(renderer,mesh.geometry)
   }
   let current,steps
   return (next,complete=false)=>{

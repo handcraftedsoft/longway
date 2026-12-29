@@ -4,7 +4,7 @@ import * as T from 'three/webgpu'
 import {attribute,positionWorld,positionLocal,cameraPosition,varying,uv,wgslFn,vec3} from 'three/tsl'
 import {countIndirect,gpuAttribute,indirect,compute,makeBuffer} from './gpu.js'
 import {rng} from './route.js'
-import {plantPages,meadowCapacity} from './plant-pages.js'
+import {plantPages,meadowCapacity,canopyCapacity} from './plant-pages.js'
 import {bladeMat,fescue} from './nature.js'
 
 const scatter=`
@@ -132,7 +132,7 @@ function plant(){
 }
 
 export function grass(renderer,scene,l,a){
-  const {device}=renderer.backend,max=meadowCapacity,capacity=max+64000
+  const {device}=renderer.backend,max=meadowCapacity,capacity=max+canopyCapacity
   const geo=plant()
   const site=new T.StorageInstancedBufferAttribute(max,4)
   const spec=new T.StorageInstancedBufferAttribute(max,4)

@@ -20,6 +20,14 @@ self.onmessage=({data})=>{
     waiting.length=0
     return
   }
+  if(data.backdrop!==undefined)return produce(data.backdrop,null,null,true)
+  if(data.torri){
+    import('./italy/torri.js').then(({torri})=>{
+      const mesh=torri(compact)
+      self.postMessage({...data,mesh},Object.values(mesh).map(a=>a.buffer))
+    }).catch(error=>setTimeout(()=>{throw error}))
+    return
+  }
   if(data.bore!==undefined){
     const roof=boreRoof(...tunnels[data.bore])
     self.postMessage({...data,roof},Object.values(roof).map(a=>a.buffer))
@@ -37,15 +45,19 @@ self.onmessage=({data})=>{
 }
 function prepare(data){
   if(!turnForTile(data))return produce(data)
-  import('./italy/earthworks.js')
+  import('./italy/scene.js')
     .then(m=>produce(data,m.earthworks(data,compact),m))
     .catch(error=>setTimeout(()=>{throw error}))
 }
-function produce(data,grade,italy){
+function produce(data,grade,italy,backdrop=false){
   const tile=makeTile(data,true,delta,compact,grade)
+  if(grade){
+    tile.slip=italy.slip(grade)
+    tile.italy=italy.scene(grade,compact,tile)
+  }
   const {scrub,pine,boulders,posts,fences,rails,debris,fallen,blocks,...output}=tile
+  output.backdrop=backdrop
   output.placements=placements(tile,grade)
-  if(grade)output.slip=italy.slip(grade)
   output.highCrowns=highCrowns(output.shrubs)
   output.sward=swardData(data,tile.ground)
   const {uv,p}=output.ground
@@ -58,5 +70,6 @@ function produce(data,grade,italy){
   output.road.bounds=extent(output.road.p)
   const buffers=[...Object.values(output.road),...Object.values(output.ground),...Object.values(output.placements),output.sod,output.points,output.grass,output.shrubs,output.conifers]
   if(output.slip)buffers.push(...Object.values(output.slip))
+  for(const part of output.italy||[])buffers.push(...Object.values(part.data))
   self.postMessage(output,[...buffers,output.sward,output.highCrowns].map(x=>x.buffer))
 }
