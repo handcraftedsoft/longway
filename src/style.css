@@ -112,6 +112,22 @@ nav button svg{width:24px;height:24px}
 #views>div,#quality-caption{color:var(--muted);font-size:12px;line-height:1.45;text-align:center;margin-top:8px}
 #views>div{border-top:1px solid var(--line);padding:9px 0 5px}
 #panel{top:calc(var(--top) + 59px);right:var(--edge);width:min(337px,100% - 24px);max-height:calc(100% - var(--top) - 81px);padding:16px 23px 14px}
+#follow{padding:15px 16px 16px}
+#ui>#follow{top:calc(var(--top) + 60px);right:var(--edge);width:min(294px,100% - 2 * var(--edge))}
+#setup>#follow{
+  position:relative;z-index:auto;margin-bottom:12px;border-radius:16px;background:#ffdaa00c;
+  box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+#follow h2{font:italic 400 25px/1.1 var(--book);letter-spacing:-.03em;margin:0 30px 13px 1px}
+#dismiss-follow{position:absolute;right:5px;top:5px;width:44px;height:44px;color:var(--muted);border-radius:50%}
+#dismiss-follow svg{width:19px}
+#follow a{
+  display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;
+  font-weight:600;color:#20241f;background:var(--cream);border-radius:24px;text-decoration:none;
+  touch-action:manipulation;outline-offset:3px
+}
+#follow a:is(:hover,:focus-visible,:active){background:var(--light)}
+#follow a svg{width:17px;height:17px;transform:rotate(45deg)}
 .title{display:flex;align-items:center;justify-content:space-between;margin:0 -10px 16px 0}
 .title h2{font:400 28px/1 var(--book);letter-spacing:-.025em}
 #panel p{font:600 10px/1.4 var(--type);letter-spacing:.155em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
@@ -262,6 +278,7 @@ kbd{padding:2px 8px;border-radius:5px;border:1px solid #fff4;font:12px/16px var(
   #performance{font-size:10px}
 }
 @media(max-width:540px){
+  #ui>#follow{right:50%;transform:translateX(50%)}
   :root{--top:calc(14px + env(safe-area-inset-top));--base:calc(21px + env(safe-area-inset-bottom))}
   #ui{background:linear-gradient(#0a151a80,transparent 16%,transparent 68%,#101513b8)}
   header h1.signature{font-size:clamp(25px,7.3vw,32px)}
@@ -327,6 +344,15 @@ kbd{padding:2px 8px;border-radius:5px;border:1px solid #fff4;font:12px/16px var(
   #panel #setup>p:first-of-type{margin-bottom:6px}
   .swatches{gap:5px}
   .swatches button{min-height:44px;padding-block:3px}
+}
+@media(max-height:335px) and (min-width:470px){
+  /* Leave the manual shifter clear when Safari's bars are expanded. */
+  #ui>#follow{
+    left:var(--edge);right:auto;transform:none;display:flex;align-items:center;gap:14px;
+    width:max-content;max-width:calc(100% - 2 * var(--edge));padding:5px 49px 5px 16px;border-radius:28px
+  }
+  #ui>#follow h2{margin:0;font-size:21px}
+  #ui>#follow a{padding-inline:16px}
 }
 @media(max-width:360px){
   .touch nav{gap:0}

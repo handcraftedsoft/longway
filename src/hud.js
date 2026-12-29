@@ -71,6 +71,11 @@ const template=`
     <small>Look around in the upper half <i></i> ${icon('help')} for help</small>
   </aside>
   <div id="touch-point" aria-hidden="true"><i></i></div>
+  <aside id="follow" class="glass" aria-labelledby="follow-title" hidden>
+    <h2 id="follow-title">Love the game?</h2>
+    ${button('dismiss-follow','Dismiss follow suggestion','close')}
+    <a href="https://x.com/NekDenis" target="_blank" rel="noopener noreferrer" aria-label="Follow @NekDenis on X (opens in a new tab)">Follow @NekDenis on X ${icon('up')}</a>
+  </aside>
   <div id="controls">
     <div id="stalks" role="group" aria-label="Steering column">
       ${button('leftLamp','Signal left (,)','blink','','aria-pressed="false"')}
@@ -154,7 +159,7 @@ function glyph(b,id,label){
   b.querySelector('svg').dataset.icon=id
   b.title=label;b.setAttribute('aria-label',label)
 }
-export function hud(app){
+export function hud(app,claimFollow){
   const {drive,director,sound}=app
   const bar=document.createElement('div'),note=document.createElement('div'),debug=document.createElement('output')
   bar.id='ui';bar.innerHTML=template
@@ -309,7 +314,17 @@ export function hud(app){
     encounters(drive.state)
     map.update(visible,!locked&&!bar.inert&&!active)
   }
+  function dismissFollow(){e.follow.hidden=true}
+  e['dismiss-follow'].onclick=dismissFollow
+  e.follow.querySelector('a').onclick=dismissFollow
+  function offerFollow(settings){
+    if(!claimFollow())return
+    dismissHint()
+    if(settings)e.setup.prepend(e.follow)
+    e.follow.hidden=false
+  }
   function close(){
+    dismissFollow()
     if(active){
       if(active===e.turnNote)map.release()
       active.hidden=true
@@ -333,6 +348,7 @@ export function hud(app){
       get('#panel h2').textContent=help?(mobile?'Touch controls':'Controls'):'Settings'
       const trigger=help&&mobile?e.guide:e.settings
       trigger.setAttribute('aria-expanded','true')
+      if(!help)offerFollow(true)
       panel.scrollTop=0
     }else if(box===views)e.lens.setAttribute('aria-expanded','true')
     map.update(visible,false)
@@ -460,7 +476,16 @@ export function hud(app){
     if(b&&ev.detail)b.blur()
     wake();update()
   })
-  function resumeHud(){if(app.paused)locked=false;else teach();wake();update()}
+  function resumeHud(){
+    if(app.paused){
+      locked=false
+      if(!active)offerFollow(false)
+    }else{
+      dismissFollow()
+      teach()
+    }
+    wake();update()
+  }
   function diagnostics(p,stats) {
     if(debug.hidden)return
     debug.textContent=[
@@ -497,5 +522,5 @@ export function hud(app){
       if(clearView)arrival=setTimeout(()=>wake(5400),clearView)
       else teach()
     },
-    debug:()=>{debug.hidden=!debug.hidden},help:()=>open(panel,true),get active(){return !!active}}
+    debug:()=>{debug.hidden=!debug.hidden},help:()=>open(panel,true),get active(){return !!active||!e.follow.hidden}}
 }
