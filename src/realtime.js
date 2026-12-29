@@ -86,6 +86,11 @@ function createView(world,width,height){
     // Even an async pipeline can block WebKit's GPU process for several
     // frames on a cold Metal cache. Measure compilation, not the download.
     profile.cold=compactGraphics&&count>0&&performance.now()-start>count*150
+    // On a cold Metal compiler even this one asynchronous pipeline can
+    // stop presentation for ~400 ms. Prime it under cover before Skip.
+    // The travelling queue cannot run until resume(), so use the same
+    // detached camera pass directly, with no concurrent scene draws.
+    if(profile.cold)await stageTraces(prepareVisitor)
     return count
   }
   // Compact views share the driving lens's velocity layout. Desktop
@@ -97,6 +102,14 @@ function createView(world,width,height){
     if(!world.views.compact&&mode&2)await compileVisitor(renderer,group,scene,mirror.view,mirror.image)
   }
   let travelling=false,stagingTraces=false
+  async function stageTraces(compile){
+    stagingTraces=true
+    try{await world.prepareTraces(compile)}
+    catch(e){
+      world.signal.throwIfAborted()
+      console.warn('Skipping optional weather',e)
+    }
+  }
   let lastExposure=0,pendingFrames=0,presented=0
   const idle=()=>performance.now()-lastExposure>145
   function canStart(promoted){
@@ -145,10 +158,7 @@ function createView(world,width,height){
     v.cockpit=!!shot.cockpit
     if(!stagingTraces&&!preflight&&!v.intro&&travelling&&
       (presented>=86||v.brake>.18||v.screen?.snow||v.offset>2.43)){
-      stagingTraces=true
-      world.prepareTraces(preparation.visitor).catch(e=>{
-        if(!world.signal.aborted)console.warn('Skipping optional weather',e)
-      })
+      stageTraces(preparation.visitor).catch(e=>{fault=e})
     }
     if(!v.intro){
       const view=vehicleView(shot)
@@ -261,5 +271,5 @@ function createView(world,width,height){
     if(index===1)scale(1)
     return render(v,shot,1/24,index===1,index===1,0,0,false,{index,count})
   }
-  return {world,budget,stream,preflight,prepareVisitor:preparation.visitor,preparation,waitForCamera,preset,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
+  return {world,budget,stream,preflight,underCover:group=>prepareVisitor(group),prepareVisitor:preparation.visitor,preparation,waitForCamera,preset,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
 }

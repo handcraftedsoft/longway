@@ -429,6 +429,6 @@ export function makeTile(id,local=false,delta,compact=false,grade){
     }
   }
   const roots=new Float32Array(grass)
-  return {id,base,road,ground,openCountry,snowy,debris,fallen,blocks,points:lightGrid(id),sod:imprint(marks),scrub:new Float32Array(scrub),grass:roots,
+  return {id,base,road,ground,openCountry,snowy,debris,fallen,blocks,points:lightGrid(id),sod:imprint(marks,compact),scrub:new Float32Array(scrub),grass:roots,
     tussocks:roots.subarray(fringe),shrubs:new Float32Array(shrubs),conifers:new Float32Array(conifers),pine,boulders,posts,fences,rails}
 }

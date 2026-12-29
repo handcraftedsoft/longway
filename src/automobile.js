@@ -348,7 +348,7 @@ export function automobile(scene,a,cube,light,views,coach) {
   const coachwork=new WeakSet()
   car.traverse(o=>coachwork.add(o))
   const contact=new T.Vector3()
-  return {car,body,passenger,cell,dash,occupant,coachwork,rollingRadius,paintColor:ivory,wheels,bags,rack,deck,panel,update(state,r){
+  return {car,body,passenger,cell,dash,popups:raiseLights?.units,occupant,coachwork,rollingRadius,paintColor:ivory,wheels,bags,rack,deck,panel,update(state,r){
     const {s,offset=0,steer=0,roll=0,bob=0,nod=0}=state
     const plane=stance(r,offset,steer,spec)
     const at=lanePosition(r,offset)

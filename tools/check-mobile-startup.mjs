@@ -185,6 +185,8 @@ async function cold(mode){
       }
       if(g?.started&&!m.started){
         m.started=performance.now()
+        m.contactReady=!!g.rt.world.auto.traces
+        m.passengersReady=!!g.rt.world.auto.companions?.ready
         const render=g.rt.render
         g.rt.render=function(...args){
           const now=performance.now()
@@ -229,7 +231,10 @@ async function cold(mode){
       assert.equal(await page.locator('#percent').textContent(),'100%')
       assert.equal(starts.length,1)
       assert.equal(pages.length,1)
-      assert.deepEqual(optional,[],'Passenger content requested during the intro')
+      if(WISHES){
+        assert.equal(optional.filter(path=>path.endsWith('.glb')).length,2,'Missing opted-in occupants at handoff')
+        assert.ok(!optional.some(url=>url.includes('bark.mp3')))
+      }else assert.deepEqual(optional,[],'Passenger content requested during the intro')
       console.log(mode,'ready',await page.evaluate(()=>[roadIntro.time,Math.round(handoff.peak/2**20)]),scripts[0])
     }
     if(mode==='loss'||mode==='skipLoss'){
@@ -298,7 +303,7 @@ async function cold(mode){
         driveAt:started,readyAt:handoff.readyAt,liveAt:handoff.liveAt,
         skipMs:handoff.tap===undefined?null:Math.round(started-handoff.tap),
         p95:p95(times),maxGap:Math.max(...gaps),peakMiB:Math.ceil(peak/2**20),pipelines,
-        overlap:handoff.overlap,cold:rt.profile.cold,
+        overlap:handoff.overlap,cold:rt.profile.cold,contactReady:handoff.contactReady,
         shaderKiB:Math.ceil(handoff.source/1024),distinctKiB:Math.ceil(handoff.distinct/1024),
         station:drive.state.s,slots:rt.world.renderer.backend.device.limits.maxSampledTexturesPerShaderStage,
         marked:!!(history.state?.endlessRoadOpening||sessionStorage.endlessRoadOpening)}
@@ -314,6 +319,7 @@ async function cold(mode){
         left!=null&&Math.abs(ms+left*1000-metrics.driveAt)<1000),'Countdown out of sync with handoff')
     }
     if(WISHES){
+      assert.ok(await page.evaluate(()=>handoff.passengersReady),'Compiled passengers after the start')
       assert.ok(await page.evaluate(()=>endlessRoad.rt.world.auto.companions?.root.visible&&endlessRoad.drive.state.wishTime>0))
       assert.equal(optional.filter(url=>url.includes('.glb')).length,2)
       assert.ok(!optional.some(url=>url.includes('bark.mp3')))
@@ -340,6 +346,7 @@ async function cold(mode){
     }
     if(mode==='lens'){
       assert.ok(metrics.cold,'Missed the slow native compiler')
+      assert.ok(metrics.contactReady,'Deferred a blocking contact pipeline past Skip')
       assert.ok(metrics.skipMs!==null&&metrics.skipMs<4500,'Slow handoff from the lake')
       assert.ok(metrics.station>40&&metrics.station<600,'Skip did not drive away in the starting valley')
     }

@@ -164,9 +164,9 @@ export async function game(canvas,params,loading){
     v.boarding=false
     sound.bark?.stop()
   }
-  // Opt in as a pair. Never hold up preflight or the intro for the
-  // download, and start the animation and bark clocks together.
-  async function board(){
+  // Keep both passengers out of the car until their poses and their
+  // shaders are ready. A live pickup waits for a gap in the frame queue.
+  async function board(compile=rt.prepareVisitor){
     if(auto.companions||pickup)return
     const request=pickup=new AbortController()
     const signal=AbortSignal.any([world.signal,request.signal])
@@ -175,7 +175,7 @@ export async function game(canvas,params,loading){
       const {passengers,puppyVoice}=await import('./wishes/passengers.js')
       if(signal.aborted)return
       const crew=passengers(auto.passenger,world.light,auto.coachwork,signal)
-      if(await crew.prepare(rt.prepareVisitor)){
+      if(await crew.prepare(compile)){
         auto.companions=crew
         sound.bark=puppyVoice(sound)
         dirty=true
@@ -618,6 +618,10 @@ export async function game(canvas,params,loading){
     applyPicture()
     const first=director.frame(v,0,profile.width/profile.height).shot
     await rt.preflight({...v},first,loading.view(v.s,first))
+    // A stored opt-in is the only case where mobile needs to prepare
+    // the passengers before driving. Do it after the core view is ready.
+    // Four cold Metal programs can otherwise freeze the first 3 seconds.
+    if(v.wishes&&world.views.compact)await board(rt.underCover)
     await loading.stage('first')
     do{
       applyPicture()

@@ -1,12 +1,13 @@
 import * as T from 'three/webgpu'
 import {texture,vec2,uv,positionWorld} from 'three/tsl'
-import {PAGES,SOIL_W,SOIL_H,SPAN} from './sod.js'
+import {PAGES,soilLayout,SPAN} from './sod.js'
 import {TILE,mod} from './route.js'
 
 // Each row maps to a fixed position in road space, independent of camera
 // direction, lens cuts and world recentering.
-export function shade(renderer,light){
-  const map=new T.DataTexture(new Uint8Array(SOIL_W*SOIL_H*PAGES*2),SOIL_W,SOIL_H*PAGES,T.RGFormat)
+export function shade(renderer,light,compact=false){
+  const {width,height}=soilLayout(compact)
+  const map=new T.DataTexture(new Uint8Array(width*height*PAGES*2),width,height*PAGES,T.RGFormat)
   map.name='Meadow / crown contact'
   map.wrapT=T.RepeatWrapping
   map.minFilter=map.magFilter=T.LinearFilter
@@ -26,7 +27,7 @@ export function shade(renderer,light){
       const image=corridor.get(i)?.sod
       if(!image||seen[page]===image)continue
       seen[page]=image
-      device.queue.writeTexture({texture:gpu,origin:[0,page*SOIL_H,0]},image,{bytesPerRow:SOIL_W*2},[SOIL_W,SOIL_H])
+      device.queue.writeTexture({texture:gpu,origin:[0,page*height,0]},image,{bytesPerRow:width*2},[width,height])
     }
   }
 }

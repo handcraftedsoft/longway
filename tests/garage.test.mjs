@@ -49,6 +49,7 @@ test('The GT raises flush lids before a flash and holds them open across a tunne
   doors.name='eyelids';units.name='reflectors'
   car.add(doors,units)
   const motion=linkHeadlamps(car)
+  assert.equal(motion.units,units)
   const drive=new Drive(0,spec).state
   const visits=new Visits(0,false)
   visits.flash(drive)

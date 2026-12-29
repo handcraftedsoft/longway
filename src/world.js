@@ -162,7 +162,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const changedFaces=new Set()
   const probe=new T.CubeCamera(.45,41000,cube)
   const bounce=radiance(renderer,scene,light,cube)
-  const crowns=shade(renderer,light)
+  const crowns=shade(renderer,light,compact)
   const volume=probes(renderer,light,sun)
   const pavementCache=pavement(renderer,compression,compact)
   a.wear=pavementCache.pages
@@ -356,7 +356,11 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
   }
   function approach(s,enqueue,cold){
-    landmarks(s,(mesh,distance)=>{if(imminent(distance,cold))enqueue(mesh)})
+    // A folded lamp is invisible during preflight, but a player can
+    // flash it on the very first driving frame. Warm both lenses as
+    // part of the covered arrival on phones, without raising the lids.
+    if(compact)auto.popups?.traverse(o=>{if(o.isMesh)enqueue(o)})
+    landmarks(s,(mesh,distance)=>{if(imminent(distance,cold||compact))enqueue(mesh)})
     for(const [id,{ground,road,items,district}] of corridor){
       if(!imminent((id+.5)*TILE-s-terrainReach))continue
       enqueue(ground)
@@ -396,7 +400,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       queue(mesh,true,true,material)
     }
   }
-  // Dry startup and the intro never allocate the contact batch. Prepare
+  // On fast compilers this runs after the handoff. Always prepare
   // its one material in isolation before attaching it to a live scene.
   let effects
   function prepareTraces(warm){

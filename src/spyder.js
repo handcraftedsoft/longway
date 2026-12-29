@@ -29,7 +29,7 @@ export function linkHeadlamps(shell){
   const units=shell.getObjectByName('reflectors')
   const {y,z,travel}=chassis.headlamps
   let angle
-  return (level,time,flashed=-Infinity)=>{
+  function move(level,time,flashed=-Infinity){
     const stroke=Math.max(smooth(.01,.37,level),band(0,.224,.535,.853,time-flashed))
     if(angle===stroke)return
     angle=stroke
@@ -39,6 +39,7 @@ export function linkHeadlamps(shell){
     doors.position.set(0,y*c+z*s,z*c-y*s)
     units.position.copy(doors.position)
   }
+  return Object.assign(move,{units})
 }
 
 // The driver sits 116 mm lower. Flex at the knee to put the soles on
