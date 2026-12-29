@@ -50,13 +50,16 @@ function strip(offsets,steps){
   return {p,uv,idx,state}
 }
 
-export function makeTile(id,local=false,delta){
+export function makeTile(id,local=false,delta,compact=false){
   const start=id*TILE,road=strip(ribbon,90)
   const mid=route(start+TILE*.5)
   const base=local?start:0
   const channel=!!mid.crossing
   const shape=channel?bank:dirt
-  const sections=channel?Math.min(244,Math.floor(65535/shape.length)-1):(mid.alpine+mid.coast+mid.lake+mid.wood)>.2?270:90
+  // Keep river channels dense and the full transverse profile on both
+  // sides. Compact banks use the same two-metre spacing as the road.
+  const dense=!compact&&mid.alpine+mid.coast+mid.lake+mid.wood>.2
+  const sections=channel?Math.min(244,Math.floor(65535/shape.length)-1):dense?270:90
   const ground=strip(shape,sections)
   let openCountry=true,snowy=false
   ground.depth=new Float32Array(ground.p.length/3)

@@ -6,12 +6,12 @@ import {boot,chapter,eras,prepareAt} from './timeline.js'
 
 const speed=18.36
 const travel=seconds=>Math.max(0,seconds-boot)*speed
-const loadScene=solid=>import('./polygons.js').then(({polygons})=>polygons(solid))
+const loadScene=(solid,compact)=>import('./polygons.js').then(({polygons})=>polygons(solid,compact))
 // The worker hands its canvas to the document at the end of a rendering
 // step. One more callback confirms the new surface has been submitted.
 const transfer=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
 
-export function projector(plot,solid,createScene=loadScene){
+export function projector(plot,solid,createScene=loadScene,compact=false){
   // Leave the HTML prompt behind this transparent layer until 1976.
   // WebKit can present the transferred surface before its first pixels.
   // Every completed 2D frame paints its entire background.
@@ -22,7 +22,7 @@ export function projector(plot,solid,createScene=loadScene){
   }
   function prepare(t){
     if(t>=prepareAt.polygons&&!glass&&solid){
-      glass=createScene(solid).then(scene=>{
+      glass=createScene(solid,compact).then(scene=>{
         // Allocate and present the first wireframe behind the raster.
         // A newly mounted WebGL surface can otherwise flash a blank
         // backing store before the first draw reaches the compositor.
@@ -68,5 +68,5 @@ export function projector(plot,solid,createScene=loadScene){
     if(!hold&&canvas===solid&&preview)return preview
     return transfer()
   }
-  return {render,resize,prepare,presented,dispose(){glass?.then(scene=>scene.dispose(),()=>{})}}
+  return {render,resize,prepare,presented,dispose(){return glass?.then(scene=>scene.dispose(),()=>{})}}
 }

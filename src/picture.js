@@ -7,10 +7,14 @@ export function touchDevice(coarse,agent,points){
 export const mobile=typeof window!=='undefined'&&touchDevice(
   matchMedia('(pointer: coarse)').matches,navigator.userAgent,navigator.maxTouchPoints)
 
+// Keep a reduced memory budget for this device's whole lifetime, even
+// after the loader clears the retry marker. Input still follows mobile.
+export const compactGraphics=mobile||new URLSearchParams(globalThis.location?.search).has('gpuRetry')
+
 // Limit both the display history and the primary colour, motion and depth
 // buffers. Still photographs use every display pixel even at reduced scale.
 const compact={
-  low:   {shown:540000, drawn:360000, sampling:.82,cube:128,sun:1024,sky:1024},
+  low:   {shown:480000, drawn:245000, sampling:.72,cube:128,sun:1024,sky:1024},
   medium:{shown:900000, drawn:620000, sampling:.91,cube:192,sun:1536,sky:1536},
   high:  {shown:1440000,drawn:1060000,cube:256,sun:2048,sky:2304}
 }
@@ -20,6 +24,6 @@ const desktop={
   high:  {shown:5200000,drawn:3700000,cube:512,sun:4096,sky:5120},
   film:  {cube:512,sun:4096,sky:6144}
 }
-export function picture(quality,small=mobile){
+export function picture(quality,small=compactGraphics){
   return (small&&quality!=='film'?compact:desktop)[quality]
 }

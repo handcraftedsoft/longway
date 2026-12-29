@@ -1,6 +1,7 @@
 import {Adaptive,ExposureQueue} from '../cadence.js'
 import {Drive,initial} from '../drive.js'
 import {compileView} from '../gpu.js'
+import {compactGraphics} from '../picture.js'
 import {crank,cabinSeconds,poseTime,fps,layer,modern,pullback,length} from './timeline.js'
 import {shot,station} from './bend.js'
 import {reveal,starter} from './reveal.js'
@@ -160,7 +161,10 @@ export function take(rt,{size,restore,start,arrive}){
     resize()
     const pose=initial(station)
     await compileView(world.renderer,async()=>{
-      await rt.render(pose,{cockpit:true},1/24,true,true)
+      // Share the cold cabin pass with the title. Use the same single
+      // probe bounce and separate mirror submissions as preflight.
+      const report=compactGraphics?(phase,n)=>n===undefined&&new Promise(resolve=>setTimeout(resolve,8)):false
+      await rt.render(pose,{cockpit:true},1/24,true,true,1,0,report)
       if(cancelled())return
       handset.draw(rt,chase(station,pullback),shot(aspect()),aspect(),1/24)
       for(const pose of [2.3,3.41,5.9,8.5]){
@@ -169,7 +173,7 @@ export function take(rt,{size,restore,start,arrive}){
         await rt.render(v,reveal(v,pose,aspect()),1/fps,true,false)
       }
       if(cancelled())return
-      await rt.render(chase(station,modern),shot(aspect()),1/24,true,true)
+      await rt.render(chase(station,modern),shot(aspect()),1/24,true,!compactGraphics)
     })
     if(cancelled())return
     const lock=cabin(station,pullback+cabinSeconds(5.1))

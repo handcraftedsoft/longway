@@ -36,7 +36,7 @@ function batch(list,compile){
 // and the reflections require different fragment outputs. Submit only a
 // handful of parts per opportunity. The visible view keeps its normal
 // synchronous fallback, never the loader's global async override.
-export function warmup(prepare,signal,onError,room=()=>true){
+export function warmup(prepare,signal,onError,room=()=>true,canStart){
   const known=new WeakMap(),vehicleParts=new WeakSet(),jobs=[],visitors=new Set()
   let ready=Promise.withResolvers()
   let active=null,timer,enabled=false,skips=0
@@ -134,12 +134,16 @@ export function warmup(prepare,signal,onError,room=()=>true){
     if(!enabled||signal.aborted)return
     if(document.hidden)return schedule(500)
     if(visitors.size)return schedule()
+    // A full device queue is not idle time. Neither a long stall nor
+    // a promoted camera change can override this admission check.
+    if(canStart&&!canStart(expedited))return schedule(17)
     // Yield to an expensive exposure but don't starve a slower device.
     // Even the busiest drive can afford a single part on the approach.
     const spare=room()
     if(!expedited&&!spare&&skips++<3)return schedule()
     skips=0
-    const limit=expedited?Math.min(throughCar,6):spare?2:1
+    const limit=canStart?(expedited?Math.min(throughCar,2):1):
+      expedited?Math.min(throughCar,6):spare?2:1
     const list=slice(jobs,limit)
     active=run(list).catch(e=>{
       if(!signal.aborted)onError(e)

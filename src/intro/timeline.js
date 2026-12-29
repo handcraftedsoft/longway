@@ -113,6 +113,7 @@ export function advanceTitle(t,dt,progress,warm,prepared){
   return Math.min(ceiling,playhead(t+limit(dt,0,maxStep),progress,warm))
 }
 export function wantsIntro(params,reduced=false){
+  if(params.has('gpuRetry'))return false
   if(params.has('rehearse'))return true
   if(params.has('intro'))return params.get('intro')!=='0'
   return !reduced&&!['s','view','paused','clean','debug'].some(k=>params.has(k))

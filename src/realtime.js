@@ -1,6 +1,6 @@
 import {ViewBudget} from './budget.js'
 import {waterMeter} from './reflection-meter.js'
-import {stopwatch,compileView,compileVisitor} from './gpu.js'
+import {finishWork,stopwatch,compileView,compileVisitor} from './gpu.js'
 import {motion,temporal} from './temporal.js'
 import {prepare} from './world.js'
 import {frameCar} from './lens.js'
@@ -10,6 +10,7 @@ import {pixels} from './cadence.js'
 import {TILE} from './route.js'
 import {warmup} from './warmup.js'
 import {vehicleView} from './director.js'
+import {compactGraphics} from './picture.js'
 
 const faces=[5,0,4,1,2,3]
 export function dimensions(quality){
@@ -20,6 +21,13 @@ export async function realtime(canvas,width,height,loading,quality='high'){
   try{
     await loading?.stage('camera')
     if(loading){
+      // A reset while uploading the scene can arrive one GPU poll
+      // after the last submission. Drain those uploads and let the
+      // loss handler run before allocating the camera pipelines.
+      loading.signal.throwIfAborted()
+      await finishWork(world.renderer.backend.device.queue,'the scene uploads')
+      await loading.yieldForInput()
+      loading.signal.throwIfAborted()
       const size=dimensions(loading.quality)
       width=size.width
       height=size.height
@@ -83,14 +91,22 @@ function createView(world,width,height){
     if(mode&2)await compileVisitor(renderer,group,scene,mirror.view,mirror.image)
   }
   let travelling=false
-  let lastExposure=0
+  let lastExposure=0,pendingFrames=0,presented=0
+  const idle=()=>performance.now()-lastExposure>145
+  function canStart(promoted){
+    // Give Skip two seconds of submitted AND retired pictures before
+    // warming optional views. A paused camera can use the idle device.
+    if(pendingFrames)return false
+    return promoted||presented>=48||idle()
+  }
   const preparation=warmup(prepareVisitor,world.signal,e=>{fault=e},()=>
-    performance.now()-lastExposure>145||Math.max(profile.cpu,profile.gpu??profile.ms)<34)
+    idle()||Math.max(profile.cpu,profile.gpu??profile.ms)<34,compactGraphics?canStart:null)
   function resume(s){
     if(travelling)return
     travelling=true
+    presented=0
     // The first cinematic cut, the mirrors and the next roadside
-    // batches can compile behind the early eras or during the drive.
+    // batches can compile between driving frames.
     world.prepareAhead(s,preparation,true)
     preparation.resume()
   }
@@ -198,12 +214,15 @@ function createView(world,width,height){
     const complete=stop(still||water===undefined?null:meter.read(temporalPass.image,frame))
     const cpu=profile.cpu=performance.now()-start
     profile.frame=++frame
-    return complete.then(gpu=>{
+    pendingFrames++
+    try{
+      const gpu=await complete
       const ms=performance.now()-start
       profile.ms=ms
       profile.gpu=gpu
+      presented++
       return {frame:primary,ms,cpu,gpu}
-    })
+    }finally{pendingFrames--}
   }
   function freeze(v,shot,index,count){
     if(index===1)scale(1)

@@ -116,14 +116,14 @@ export function postShadows(field,geometry){
   for(const patch of Array.isArray(field)?field:[field])transfer(patch,geometry,cover)
   return cover
 }
-function transfer(field,{xyz,boxes},cover){
+function transfer(field,{xyz,boxes,posts=COUNT},cover){
   const map=understory(field)
   const {left,start,width:W,height:H}=field.window??shadowWindow
   for(let i=0;i<boxes.length;i+=8){
     if(boxes[i]+boxes[i+4]<left||boxes[i]-boxes[i+4]>=left+W)continue
     if(-boxes[i+2]+boxes[i+6]<start||-boxes[i+2]-boxes[i+6]>=start+H)continue
-    const first=i/8*COUNT
-    for(let j=first;j<first+COUNT;j++){
+    const first=i/8*posts
+    for(let j=first;j<first+posts;j++){
       const x=xyz[3*j]-left,z=-xyz[3*j+2]-start
       if(x<0||z<0||x>=W-1||z>=H-1)continue
       const a=Math.floor(x),b=Math.floor(z),k=a+b*W,e=x-a,f=z-b

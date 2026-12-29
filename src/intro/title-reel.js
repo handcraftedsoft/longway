@@ -1,4 +1,5 @@
 import {filmClock} from '../audio-clock.js'
+import {compactGraphics as compact} from '../picture.js'
 
 // Own the transferable surfaces. The WebGPU canvas always stays on the
 // document thread and remains the first canvas in the DOM.
@@ -48,7 +49,7 @@ export function titleReel(root,sound){
       return fresh
     }
     plot=renew(plot);solid=renew(solid)
-    local=animator({plot,solid},notify)
+    local=animator({plot,solid,compact},notify)
     if(latest)await local.sync(latest)
   }
   try{
@@ -57,7 +58,7 @@ export function titleReel(root,sound){
     worker.onmessage=({data})=>notify(data)
     worker.onerror=event=>{event.preventDefault();fallback()}
     const a=plot.transferControlToOffscreen(),b=solid.transferControlToOffscreen()
-    worker.postMessage({plot:a,solid:b},[a,b])
+    worker.postMessage({plot:a,solid:b,compact},[a,b])
   }catch{fallback()}
   return {
     sync(clock,wait=false){
@@ -73,7 +74,16 @@ export function titleReel(root,sound){
       if(closed)return
       closed=true
       listen(false)
-      worker?.terminate()
+      // Give the worker a chance to explicitly release its GL context.
+      // A busy, failed or not-yet-imported worker must never delay Skip.
+      if(worker){
+        const timeout=setTimeout(()=>worker.terminate(),300)
+        worker.onerror=null
+        worker.onmessage=({data})=>{
+          if(data.stopped){clearTimeout(timeout);worker.terminate()}
+        }
+        worker.postMessage({stop:true})
+      }
       local?.stop()
       plot.remove();solid.remove()
       complete(Infinity)

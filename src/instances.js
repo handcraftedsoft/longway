@@ -2,6 +2,7 @@
 // A view (lens, mirror, water, probe or the sun) builds its own compact list
 // of matrices immediately before drawing. Nothing travels back to the CPU.
 import * as T from 'three/webgpu'
+import {compactGraphics} from './picture.js'
 import {countIndirect,gpuAttribute,indirect,makeBuffer} from './gpu.js'
 import {route,TILE} from './route.js'
 import {crownFade} from './scrub.js'
@@ -238,7 +239,11 @@ export function populations(renderer,scene,sun,registry,cards){
   let submitted=0
   function reserve(bucket,count,first=count){
     const n=count/stride
-    const capacity=2**Math.ceil(Math.log2(Math.max(1024,n*1.6,first/stride*6)))
+    // Each slot also reserves transforms and colours for every LOD.
+    // On phones round up in smaller increments and size to the visible
+    // population, avoiding six copies of one unusually dense lake tile.
+    const capacity=compactGraphics?Math.max(256,256*Math.ceil(n*1.25/256)):
+      2**Math.ceil(Math.log2(Math.max(1024,n*1.6,first/stride*6)))
     if(bucket.pool){
       // Growing an instance buffer does not change its shader. r188
       // drops the pipeline if its last mesh is disposed before the
@@ -256,7 +261,7 @@ export function populations(renderer,scene,sun,registry,cards){
   function prepare(items,enqueue,unseenOnly=false){
     for(const {bucket,values} of items){
       if(!bucket.pool){
-        reserve(bucket,values.length)
+        reserve(bucket,compactGraphics?0:values.length)
         for(const {mesh} of bucket.pool.levels)mesh.visible=false
       }
       for(const {mesh} of bucket.pool.levels){

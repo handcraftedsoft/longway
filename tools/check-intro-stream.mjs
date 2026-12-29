@@ -102,6 +102,9 @@ try{
     const keys=new Set((await store.keys()).map(k=>k.url))
     return urls.every(u=>keys.has(u))
   },[...cold])
+  // An immediate reload during handoff exercises recovery. Wait for a
+  // stable drive here so this is an ordinary warm visit with the film.
+  await page.waitForFunction(()=>!history.state?.endlessRoadOpening)
   requests.length=0
   await page.reload({waitUntil:'domcontentloaded'})
   await checkReady()

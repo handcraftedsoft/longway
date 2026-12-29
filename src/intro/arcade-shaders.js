@@ -165,7 +165,7 @@ float visibility(vec3 n){
   float border=max(abs(sc.x-.5),abs(sc.y-.5));
   if(border>.499)return 1.;
   sc.z-=.00021;
-  float d=1./1536.;
+  float d=1./float(textureSize(shadowMap,0).x);
   float f=0.;
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)f+=texture(shadowMap,sc+vec3(float(i)*d,float(j)*d,0.));
   return mix(f/9.,1.,smoothstep(.407,.499,border));

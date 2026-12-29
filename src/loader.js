@@ -6,7 +6,7 @@ import {routeNotes} from './route-notes.js'
 import {loadingRadio} from './loading-radio.js'
 import {Estimate,downloadProgress,viewProgress} from './load-progress.js'
 import {mobile} from './picture.js'
-import {highTrial} from './graphics.js'
+import {GraphicsError,graphicsDetail,guardOpening,highTrial,lowRetryURL,previousGraphicsFailure,restartGraphics} from './graphics.js'
 
 const stages={
   webgpu:[1,'Initializing WebGPU'],
@@ -42,7 +42,9 @@ export function loader(params){
   const events=new AbortController(),{signal}=events
   const prefs=memory()
   const trial=highTrial()
-  const recovering=params.has('gpuRetry')
+  // A retry can carry the preference that failed. Older links use 1.
+  const recovering=document.documentElement.classList.contains('recovering')&&(params.get('gpuRetry')||'1')
+  const previousFailure=recovering&&previousGraphicsFailure()
   const selected=trial.interrupted||recovering?'low':params.get('quality')||prefs.quality
   let quality=valid(selected)?selected:mobile?'low':'high'
   if(recovering)select.disabled=true
@@ -68,7 +70,9 @@ export function loader(params){
   const sound=new Sound()
   for(const k of ['gain','nature','level'])if(typeof prefs[k]==='number')sound[k]=clamp(prefs[k])
   let intro,releaseRadio
-  if(wantsIntro(params,matchMedia('(prefers-reduced-motion: reduce)').matches)){
+  const opening=!recovering&&wantsIntro(params,matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const presented=opening||recovering?guardOpening():undefined
+  if(opening){
     intro=screening({prefs,sound,params,quality,select})
   }else{
     const cover=get('#cover')
@@ -178,21 +182,29 @@ export function loader(params){
     sound.toggle(false)
     text(status,'Unable to start the drive')
     root.classList.add('failed')
+    if(intro)get('#cover').src=get('#cover').dataset.src
     const heading=get('#journal h2'),retry=get('#retry')
     text(heading,title)
     text(document.querySelector('#problem'),detail)
     retry.hidden=false
     retry.onclick=()=>location.reload()
     get('#journal').replaceChildren(heading,document.querySelector('#problem'),retry)
+    retry.setAttribute('aria-describedby','problem')
+    retry.focus({preventScroll:true})
   }
-  function abort(retry){
+  function retryGraphics(error,preference){
+    const retry=lowRetryURL(location.href,undefined,preference)
+    const detail=graphicsDetail(error)
     quality='low'
-    trial.clear()
-    stop()
     if(retry){
+      trial.clear()
+      stop()
       text(status,'Retrying graphics in Low quality')
-      location.replace(retry)
-    }else root.remove()
+      return restartGraphics(retry,detail)
+    }
+    const reason=previousFailure&&!detail.includes(previousFailure)?detail+'\n\nFirst attempt — '+previousFailure:detail
+    if(error instanceof GraphicsError)fail('Graphics unavailable',reason)
+    else fail('Graphics interrupted','Graphics setup stopped in Low quality. '+reason)
   }
-  return {start,sound,prefs,trial,signal,intro,recovering,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,abort}
+  return {start,sound,prefs,trial,signal,intro,recovering,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
 }

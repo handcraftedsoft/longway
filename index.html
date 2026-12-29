@@ -31,7 +31,12 @@
   {
     const p=new URLSearchParams(location.search)
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches||['s','view','paused','clean','debug'].some(key=>p.has(key))
+    // A WebKit content process can disappear without firing device.lost.
+    // Decide before painting the DOS prompt, even on a cold reload.
+    let recovering=p.has('gpuRetry')||history.state?.endlessRoadOpening
+    try{recovering||=sessionStorage.getItem('endlessRoadOpening')==='1'}catch{}
     if(p.has('film')||p.has('lab'))document.documentElement.className='lab'
+    else if(recovering)document.documentElement.className='still recovering'
     else if(!p.has('rehearse')&&(p.has('intro')?p.get('intro')==='0':still))document.documentElement.className='still'
   }
 </script>

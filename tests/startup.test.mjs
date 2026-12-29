@@ -1,9 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {compileView,compileVisitor,targetLifetime} from '../src/gpu.js'
+import {compileView,compileVisitor,stopwatch,targetLifetime} from '../src/gpu.js'
+import {GraphicsError} from '../src/graphics.js'
 import {pressSurfaces,surfaceMaps,surfaceSequence} from '../src/press.js'
 
 const image=(name,decode)=>({name,image:{decode}})
+
+test('A queue failure before device.lost keeps its graphics origin on devices without timestamps',async()=>{
+  const fault=new DOMException('D3D queue reset','OperationError')
+  const start=stopwatch({features:new Set(),queue:{async onSubmittedWorkDone(){throw fault}}})
+  await assert.rejects(start()(),error=>error instanceof GraphicsError&&error.cause===fault&&/D3D queue reset/.test(error.message))
+})
 function sources(){
   return new Map(surfaceMaps.map(name=>[name,Promise.resolve(image(name))]))
 }
@@ -101,7 +108,10 @@ test('Failed preflight keeps the image covered and restores the renderer on ever
   const glass=item()
   glass.failed=true
   glass.job.resolve()
-  await assert.rejects(compileView({backend},()=>backend.createRenderPipeline(glass)),/glass/)
+  await assert.rejects(compileView({backend},()=>backend.createRenderPipeline(glass)),error=>{
+    assert.match(error.message,/glass/)
+    return error instanceof GraphicsError
+  })
   assert.equal(backend.createRenderPipeline,create)
   await assert.rejects(compileView({backend},()=>{throw Error('Viewer lost')}),/Viewer lost/)
   assert.equal(backend.createRenderPipeline,create)

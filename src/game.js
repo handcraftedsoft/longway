@@ -11,7 +11,7 @@ import {realtime,dimensions} from './realtime.js'
 import {atRest,take} from './intro/take.js'
 import {screening} from './intro/screening.js'
 import {compileView} from './gpu.js'
-import {offerRestart,lowRetryURL} from './graphics.js'
+import {graphicsDetail,graphicsFailure,offerRestart} from './graphics.js'
 import {dashboardTap} from './encounters/dashboard.js'
 import {Visits} from './encounters/visits.js'
 import {cast} from './encounters/cast.js'
@@ -20,6 +20,7 @@ import {foley} from './encounters/foley.js'
 export async function game(canvas,params,loading){
   const start=performance.now()
   const {prefs,quality,sound,trial}=loading
+  let presented=loading.presented
   const view=clamp(Math.floor(+params.get('view')||0),0,lenses.length-1)
   const drive=new Drive(loading.start)
   const v=drive.state
@@ -55,23 +56,17 @@ export async function game(canvas,params,loading){
     app.rt?.world.renderer.setAnimationLoop(null)
     sound.pause(true)
   }
-  let preflight=true
+  let preference
+  loading.onAdapter=hint=>{preference=hint}
   function disconnect(info){
     if(app.disconnected)return
     app.disconnected=true
     if(!stopped)halt()
     app.quality='low'
     trial.clear()
-    const detail=info?.message||'The graphics device disconnected.'
-    if(preflight){
-      const retry=lowRetryURL(location.href)
-      if(retry)loading.abort(retry)
-      else loading.fail('Graphics interrupted','Graphics setup stopped in Low quality. '+detail)
-      return
-    }
-    loading?.abort()
+    if(loading)return loading.retryGraphics(info,preference)
     save()
-    offerRestart(v.s,detail)
+    offerRestart(v.s,graphicsDetail(info),preference)
   }
   loading.onDeviceLost=disconnect
   const rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
@@ -97,16 +92,11 @@ export async function game(canvas,params,loading){
     clock=active&&tickerGate()
     ticker.postMessage(clock||active)
   }
-  let startupError
   const fail=e=>{
     if(stopped)return
-    if(loading&&!app.started&&!repeat){
-      startupError??=e
-      return
-    }
     // WebKit may reject an in-flight GPU readback before resolving
     // device.lost. Both paths must reach the same restart prompt.
-    if(e.name==='AbortError'||e.name==='GPUOutOfMemoryError')return disconnect(e)
+    if(graphicsFailure(e))return disconnect(e)
     halt()
     console.error(e)
     document.querySelector('#problem').textContent='The drive stopped. '+e.message+' Reload the page to restart.'
@@ -394,6 +384,7 @@ export async function game(canvas,params,loading){
     rendering.then(({ms,gpu,cpu})=>{
       done()
       if(stopped||reset||busy||document.hidden||app.paused||version!==epoch)return
+      if(presented?.())presented=null
       const load=gpu===null?ms:Math.max(gpu,cpu)
       rt.budget.sample(load)
       const change=adaptive.sample(load)
@@ -521,35 +512,27 @@ export async function game(canvas,params,loading){
     rt.preset(app.quality)
     adjust()
   }
-  const {device}=world.renderer.backend
-  const onError=event=>fail(new Error(event.error.message))
-  device.addEventListener('uncapturederror',onError)
   try{
     await nextPaint()
     applyPicture()
     const first=director.frame(v,0,profile.width/profile.height).shot
     await rt.preflight({...v},first,loading.view(v.s,first))
-    if(startupError)throw startupError
     await loading.stage('first')
     do{
       applyPicture()
       const {shot}=director.frame(v,0,profile.width/profile.height)
       await coveredArrival(shot)
-      if(startupError)throw startupError
+      loading.signal.throwIfAborted()
       if(!app.paused)await rt.render(v,shot)
       await nextPaint()
-      if(startupError)throw startupError
     }while(pictureChanged())
   }catch(error){
     world.dispose()
     throw error
-  }finally{
-    device.removeEventListener('uncapturederror',onError)
   }
-  preflight=false
   app.loadingMs=performance.now()-start
   loading.stage('ready')
-  rt.resume(v.s)
+  if(!loading.intro)rt.resume(v.s)
   // A parked photograph gets a new accumulation once the final levels
   // land. Input and the first usable image never wait for the survey.
   if(world.refine){
@@ -561,7 +544,6 @@ export async function game(canvas,params,loading){
   }
   let watched=false
   if(loading.intro){
-    trial.running()
     try{
       watched=await loading.intro.run(movie(true))
       loading.signal.throwIfAborted()

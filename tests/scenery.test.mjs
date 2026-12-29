@@ -9,6 +9,16 @@ import {flaxMesh} from '../src/harakeke.js'
 import {pineReach} from '../src/conifers.js'
 import {placements} from '../src/placement.js'
 
+test('The phone lake corridor keeps the road and both tile seams at the original positions',()=>{
+  const id=Math.floor(6340/TILE)
+  const full=makeTile(id,true),compact=makeTile(id,true,undefined,true)
+  assert.deepEqual(compact.road.p,full.road.p)
+  assert.ok(compact.ground.p.length<full.ground.p.length/2)
+  const row=compact.ground.p.length/91
+  assert.deepEqual(compact.ground.p.slice(0,row),full.ground.p.slice(0,row))
+  assert.deepEqual(compact.ground.p.slice(-row),full.ground.p.slice(-row))
+})
+
 test('Flax stands have only occasional flowering stems and keep them in the distant mesh',()=>{
   const p=placements(makeTile(135,true))
   assert.ok(p.flowering?.length>0&&p.flowering.length<p.flax.length*.25)

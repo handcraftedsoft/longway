@@ -284,6 +284,11 @@ test('First visits, saved views, motion preferences and explicit replay have sep
   assert.ok(show('rehearse',true))
 })
 
+test('A graphics retry never starts the opening film again, even on an explicit intro link',()=>{
+  for(const query of ['gpuRetry=1','gpuRetry=low-power&intro=1','gpuRetry=default&rehearse'])
+    assert.equal(wantsIntro(new URLSearchParams(query)),false)
+})
+
 function bytes(name){
   const data=readFileSync(new URL('../src/intro/'+name+'.bin',import.meta.url))
   return data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength)

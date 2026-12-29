@@ -141,7 +141,9 @@ export async function assets({progress,film,compact,renderer,compression,manager
     }
   }
   const early=streaming?regionsAt(start):Object.keys(regional)
-  const opening=['massif',...models,...textures,...surveyMaps,'bars','soundings','sight',...early.flatMap(k=>regional[k])]
+  // The occlusion table is valid only at the full survey pitch.
+  const opening=['massif',...models,...textures,...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
+  if(!compact)opening.push('sight')
   const maps=await batch(opening,progress)
   return {maps,load:names=>batch(names),upgrade:streaming&&!compact?names=>batch(names,null,true):null}
 }

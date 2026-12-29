@@ -366,7 +366,7 @@ fn visitingShadow(p:vec3f,other:vec4f,contact:texture_2d<f32>,s:sampler)->f32{
   return textureSampleLevel(contact,s,st,0.).r;
 }`)
 
-export function surfaceMaterials(a,l,cube) {
+export function surfaceMaterials(a,l,cube,limited=false) {
   const road=new T.MeshPhysicalNodeMaterial({metalness:0,roughness:.86,side:T.DoubleSide})
   const v=uv()
   const weather=varying(attribute('state','vec4'))
@@ -411,7 +411,7 @@ export function surfaceMaterials(a,l,cube) {
   road.outputNode=vec4(output.rgb.mul(through).add(varying(scatterIn)),output.a)
   const sheen=weather.x.mul(macro.g.smoothstep(.38,.72))
   const close=positionWorld.sub(cameraPosition).length().smoothstep(32,55).oneMinus()
-  const rough=a.roughness?texture(a.roughness,pageUV).r:float(.824).sub(wear.g.mul(.251)).sub(wear.b.mul(.078)).add(wear.a.sub(.5).mul(.19))
+  const rough=!limited&&a.roughness?texture(a.roughness,pageUV).r:float(.824).sub(wear.g.mul(.251)).sub(wear.b.mul(.078)).add(wear.a.sub(.5).mul(.19))
   const track=v.x.abs().sub(1.64).abs().sub(.762).abs().smoothstep(.12,.49).oneMinus()
   const finish=mix(.824,rough,close).sub(track.mul(.067)).sub(sheen.mul(.517)).add(occ.mul(.58)).clamp(.16,.96)
   road.roughnessNode=mix(finish.max(.856),finish,surface.a)
@@ -421,7 +421,7 @@ export function surfaceMaterials(a,l,cube) {
   const loose=vec2(facet.x.mul(.99396).sub(facet.y.mul(.10973)),facet.y.mul(.99396).add(facet.x.mul(.10973)))
   const xy=rake.mul(.523).add(chipNormal.mul(.72)).add(loose.mul(2.93))
   const bumps=vec3(xy,xy.dot(xy).oneMinus().max(.027).sqrt()).mul(.5).add(.5)
-  const bead=a.bead?texture(a.bead,pageUV).rg.sub(.5).mul(close):vec2(0)
+  const bead=!limited&&a.bead?texture(a.bead,pageUV).rg.sub(.5).mul(close):vec2(0)
   road.normalNode=normalMap(bumps.add(vec3(bead.mul(1.81),0)),vec2(.749,.749))
   // A shallow, patchy film sits above the chips in the spray zone.
   // The close tyre tracks retain the least water. Instead of mirroring
@@ -462,22 +462,32 @@ export function surfaceMaterials(a,l,cube) {
   const crown=texture(a.pasture,reed.add(bands.rg.mul(.044))).level(footprint)
   const duff=vec2(p.x.mul(.415).add(p.z.mul(.137)),p.z.mul(.415).sub(p.x.mul(.137)))
   const scatter=texture(a.pasture,duff.add(bands.rg.mul(.055)))
+  // The default device has 16 texture slots. Share five maps with
+  // existing samples at different scales, keeping all four shadow maps,
+  // the surveyed river, snow normals and the transition across tiles.
+  // Recenter each substitute around the original texture's channel means.
+  const blades=texture(limited?a.pasture:a.grass,p.xz.mul(.307)).bias(l.sampleBias.sub(.77)).rgb
+  const grass=limited?blades.add(vec3(.333,.146,.091)):blades
+  const marble=limited?tri(a.shale,.052).add(vec3(.063,.138,.195)):tri(a.rock,.052)
+  const ridges=limited?tri(a.splits,.052,'gb'):tri(a['rock-n'],.052,true)
+  const chips=limited?texture(a['scree-n'],fines).bias(l.sampleBias.sub(.89)).a.sub(.513).mul(1.47).add(.496):
+    texture(a.seal,fines).bias(l.sampleBias.sub(.89)).r
   // The whole valley and most of the forest have no snow. Omit the
   // seven ice and wind samples there. Every tile touching the snow
   // line still uses the full material right up to its edge.
   function terrain(open,snow,lowland=false){
     const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
     const biome=snow?weather:vec4(weather.x,open?float(0):weather.y,0,weather.w)
+    const powder=snow?(limited?vec3(tri(a.shale,.131).r.mul(.81).add(.3)):tri(a.powder,.131)):vec3(.5)
     mat.colorNode=landscape(v,biome,p,l.mapPoint(cameraPosition),n,l.dir,l.sunColor,l.gold,l.ocean,l.visibility(positionWorld,n),l.local(n),
-      texture(a.grass,p.xz.mul(.307)).bias(l.sampleBias.sub(.77)).rgb,bars,channels,
-      tri(a.rock,.052),tri(a.shale,.259),shingle,broad,bands,
-      tri(a['rock-n'],.052,true),tri(a.splits,.259,'gb'),
-      snow?tri(a.powder,.131):vec3(.5),snow?tri(a['powder-n'],.247):vec3(.5),snow?texture(a['powder-n'],fall).rgb:vec3(.5),
+      grass,bars,channels,marble,tri(a.shale,.259),shingle,broad,bands,
+      ridges,tri(a.splits,.259,'gb'),
+      powder,snow?tri(a['powder-n'],.247):vec3(.5),snow?texture(a['powder-n'],fall).rgb:vec3(.5),
       bedding,
       varying(attribute('shelter','float')),tri(a.shale,.036),tri(a.splits,.036,'gb'),l.imprint,
       vegetation.rgb,texture(a.pasture,p.xz.mul(87/9000).add(bands.rg.mul(.043))).bias(l.sampleBias.sub(.364)).rgb,
       open?scatter.bias(l.sampleBias.sub(1.38)).rg:vec2(scatter.bias(l.sampleBias.sub(.885)).a,vegetation.a),varying(attribute('flood','float')),
-      varying(attribute('verge','float')),texture(a.seal,fines).bias(l.sampleBias.sub(.89)).r,
+      varying(attribute('verge','float')),chips,
       // Downstream of the pass all three masks for the glacial basin
       // are identically zero. Use a constant station inside that stretch
       // to omit its reed beds, terrace blending and aerial river map.

@@ -72,13 +72,15 @@ lens and film pass develop both images together.
 The normal path exposes the brief phone sequence on the local GPU during
 the earlier epochs. When there's time in hand, it submits one frame at
 a time at roughly 10 Hz. A packed HDR strip uses at most 96 MiB on desktop or
-26 MiB on mobile. Its frame sizes follow the projected display. Resizing
+10 MiB on mobile. Its frame sizes follow the projected display. Resizing
 or losing access to the extra storage uses a live second lens instead.
 Skip cancels remaining preparation. A replay leaves the current Drive
 object and its station untouched.
 
 The lake survey is requested at 11 seconds and camera preparation
-starts at 28 seconds, or as soon as the drive is ready after that.
+starts at 28 seconds, subject to drive readiness. On phones both wait at
+least 1.8 seconds after readiness to keep an immediate Skip responsive.
+The title worker releases its GL context on Skip or the first live cut.
 At 54.3 seconds the live renderer draws five frames behind the HD scene and
 holds the first modern view for the cut. Each draw completes before the
 next starts. Two slow samples can reduce render scale in time for the
@@ -191,6 +193,16 @@ paint with three simulated network profiles. It needs Chrome and a local
 production build. The stream check holds back the Targa, rotates a narrow
 touchscreen during the first cut and checks for repeat downloads on reload.
 The WebKit command needs Playwright WebKit with WebGPU.
+
+Run `node tools/check-mobile-startup.mjs` against a production preview
+with `URL_BASE` set. Run it separately from other GPU benchmarks. Each case
+starts in a new iPhone-sized context with BC textures and GPU timestamps
+disabled. The playback cases share a 2.4 MB/s link and add 5 ms of work
+per animation callback. Set `ONLY=early,lens` to check the two Skip paths.
+The full run includes a page reload and a device loss at 100%. It records
+requested WebGPU allocation sizes, frame completion times and screenshots
+under `.cache/mobile-startup/`. These checks exercise WebKit on the host
+GPU. They cannot reproduce an iPhone's exact memory limit.
 
 Use `--trace` for an uninterrupted pass without mid-film screenshots.
 It checks playback duration, each title's readable interval, the five

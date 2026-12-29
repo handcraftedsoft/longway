@@ -11,7 +11,8 @@ body{margin:0;background:#141815;color:#faf8f1;overflow:hidden}
 #recover::backdrop{background:#09100dd9}
 #recover .signature{display:block;color:#ffdaa0;font-size:25px}
 #recover h2{font:400 31px/1.1 Baskerville,Georgia,serif;letter-spacing:-.035em;margin:24px 0 12px}
-#recover p{margin:0 0 24px;color:#fff9ecd9}
+#recover p{margin:0 0 24px;color:#fff9ecd9;max-height:40vh;overflow:auto}
+#recover p,#journal #problem{overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 #recover button{font:inherit;font-size:14px;font-weight:600;background:#fff9ec;border:0;color:#171d19;cursor:pointer;padding:0 19px;height:45px;border-radius:24px}
 
 /* Full-bleed chapter stills. The only continuous animation under load
@@ -116,7 +117,7 @@ body{margin:0;background:#141815;color:#faf8f1;overflow:hidden}
 #eta{margin-left:auto;color:var(--ivory)}
 #loader #retry{margin-top:20px;border:1px solid #fff9ec96;padding:0 20px}
 #loader.failed :is(#departure,#tuner,#picture){visibility:hidden}
-#journal #problem{position:static;transform:none;background:none;font:inherit;line-height:1.55;width:100%;padding:0;margin:0;text-align:left;overflow-wrap:anywhere;max-height:26vh;overflow:auto}
+#journal #problem{position:static;transform:none;background:none;font:inherit;line-height:1.55;width:100%;padding:0;margin:0;text-align:left;max-height:26vh;overflow:auto}
 @media(hover:hover){
   #loader #listen:hover i,#filmstrip>button:hover,#loader #tune-next:hover{background:var(--ivory);color:#202922}
   #listen[aria-pressed=true]:hover b{display:none}

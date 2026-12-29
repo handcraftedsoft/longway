@@ -1,5 +1,5 @@
 import {ridgeShadow,extent} from './ridge-shadow.js'
-import {mobile,picture} from './picture.js'
+import {compactGraphics,picture} from './picture.js'
 import {lightRange} from './relief.js'
 import {armShader,armSlots} from './grip.js'
 // Orthographic reverse-Z cascades. Direct depth passes share GPU buffers per
@@ -298,7 +298,7 @@ export function sunMaps(renderer,light,quality='film'){
   const device=renderer.backend.device
   const ctx=depthBindings(device,renderer)
   const resolution=q=>picture(q).sun
-  const far=mobile&&quality!=='film'?1024:2048
+  const far=compactGraphics&&quality!=='film'?1024:2048
   const size=resolution(quality)
   // The Targa, including rack and suspension movement, fits a 2.26 m
   // sphere. Crop the prior 4.35 m projection to its central 75% on both

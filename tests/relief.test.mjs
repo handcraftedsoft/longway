@@ -7,6 +7,19 @@ import {LENGTH,route} from '../src/route.js'
 
 const bytes=readFileSync(new URL('../public/terrain/massif.bin', import.meta.url))
 const survey=new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2)
+test('The compact massif stores just the posts addressed by the half-resolution view, including shared edges',()=>{
+  const patches=survey.subarray(0,BLOCK*7)
+  const full=mountainGrid(patches,false),small=mountainGrid(patches,false,2)
+  assert.deepEqual(small.boxes,full.boxes)
+  assert.equal(small.xyz.length,7*17*33*3)
+  assert.equal(small.centres.length,small.xyz.length/3)
+  let j=0
+  for(let k=0;k<7;k++)for(let y=0;y<=V;y+=2)for(let x=0;x<=U;x+=2){
+    const i=(k*(V+1)+y)*(U+1)+x
+    for(let axis=0;axis<3;axis++)assert.equal(small.xyz[3*j+axis],full.xyz[3*i+axis])
+    assert.equal(small.centres[j++],full.centres[i])
+  }
+})
 test('The western icefall rises toward the névé without opening shafts through the shelf',()=>{
   let samples=0,breaks=0
   const toe=[],rim=[]

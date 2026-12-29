@@ -1,6 +1,6 @@
 import {contactPass} from './contact.js'
 import {targetLifetime} from './gpu.js'
-import {mobile} from './picture.js'
+import {compactGraphics} from './picture.js'
 import {fineExposure} from './fine-exposure.js'
 import {rollingRadius} from './stance.js'
 import {mirrorPlane} from './rearview.js'
@@ -506,7 +506,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     pool.delete(key);pool.set(key,current)
     // Retaining old full-resolution MRTs and contact buffers across
     // adaptive scale changes can exceed a phone's entire frame budget.
-    if(pool.size>(mobile?1:3)){
+    if(pool.size>(compactGraphics?1:3)){
       const [id,first]=pool.entries().next().value
       pool.delete(id);targets.retire(first)
     }

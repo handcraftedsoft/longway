@@ -31,11 +31,12 @@ export function ridgeLines(blocks){
 // The lowlands and glacial basin store 4 survey coordinates and 2145
 // elevations per patch. The Dolomites are a different, uniform 3D survey
 // in which overhangs are represented by horizontal displacements.
-export function mountainGrid(heights,detail){
+export function mountainGrid(heights,detail,pitch=1){
   const W=detail?448:3072,H=detail?448:6144
   const dx=detail?4.4:21600/W,ds=detail?4.4:LENGTH/H
   const s0=detail?14930:-8100,x0=detail?1000:-10800
-  const clusters=detail?W*H/(U*V):heights.length/BLOCK,vertices=clusters*COUNT
+  const clusters=detail?W*H/(U*V):heights.length/BLOCK
+  const posts=(U/pitch+1)*(V/pitch+1),vertices=clusters*posts
   if(!Number.isInteger(clusters)||detail&&heights.length!==W*H*3)throw Error('Incompatible relief survey')
   // The uniform plan coordinates are recoverable from X and Z. Only
   // the folded cirque needs a separate, undisplaced pair of UVs.
@@ -61,6 +62,9 @@ export function mountainGrid(heights,detail){
       }
       high=Math.max(high,y)
       low=Math.min(low,y)
+      // Preserve conservative culling bounds and stitched boundary
+      // positions without retaining unused vertices on small devices.
+      if(col%pitch||row%pitch)continue
       xyz[cursor*3]=east
       xyz[cursor*3+1]=y
       xyz[cursor*3+2]=-station
@@ -73,7 +77,7 @@ export function mountainGrid(heights,detail){
     boxes.set([x0+(k+.5*U*step)*dx,(high+low)*.5,middle,join,
       U*step*dx*.5+extraX,(high-low)*.5+8,V*step*ds*.5+extraZ,0],id*8)
   }
-  return {clusters,xyz,uvs,centres,boxes}
+  return {clusters,xyz,uvs,centres,boxes,posts}
 }
 
 // The dense, nearly horizontal delta resolves into a handful of scanlines

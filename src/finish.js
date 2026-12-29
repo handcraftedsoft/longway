@@ -548,8 +548,11 @@ export function finishes(a,cube,light,bodyMatrix){
     const glass=name==='prism'
     const panel=glass?relative.x.abs().smoothstep(.29,.31):float(1)
     const amber=name==='amber'
-    const base=glass?.491:amber?.343:.715
-    f.colorNode=f.colorNode.mul(mix(1,base,panel))
+    // Only the clear lens shares its material with the plate light.
+    // For the other lenses panel is exactly 1. Fold the mix here so
+    // Firefox's WGSL validator never receives an all-literal mix().
+    const base=glass?mix(1,.491,panel):amber?.343:.715
+    f.colorNode=f.colorNode.mul(base)
     const look=vec2(sight.x.mul(sign),sight.y)
     const incidence=light.dir.dot(normalWorld)
     const range=vec2(amber?.297:aim,amber?2.05:1.51)

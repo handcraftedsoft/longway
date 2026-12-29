@@ -1,5 +1,5 @@
 import {icon} from '../icons.js'
-import {mobile} from '../picture.js'
+import {compactGraphics} from '../picture.js'
 import {titleReel} from './title-reel.js'
 import {wakeClock} from './clock.js'
 import {audioClock} from '../audio-clock.js'
@@ -41,7 +41,7 @@ export function screening({prefs,sound,params,quality,select}){
   const measure=params.has('rehearse')||params.has('introStats')
   let clock=0,motion=0,progress=0,prior,raf,synced=-1,serial=-1
   let scene,preparing,prepared=false,ready=false,leaving=false,closed=false
-  let prefetched=false
+  let prefetched=false,prepareAfter=0
   const exit=Promise.withResolvers()
   const inFlight=new Set()
   let painted=-Infinity,shown=false,paused=params.has('rehearse'),resized=true
@@ -115,11 +115,14 @@ export function screening({prefs,sound,params,quality,select}){
     root.classList.toggle('cabin',t>=pullback)
     const {zoom,blur}=snap(t)
     root.style.setProperty('--snap',zoom)
-    root.style.setProperty('--blur',(blur*3.9)+'px')
+    // A full-screen CSS blur makes WebKit composite another high-DPR
+    // backing surface over WebGPU. Preserve the optical zoom on phones.
+    const filter=blur&&!compactGraphics
+    root.style.setProperty('--blur',filter?(blur*3.9)+'px':'0px')
     if(prepared){
       const road=document.getElementById('road')
       road.style.transform=blur||zoom!==1?'scale('+zoom+')':''
-      road.style.filter=blur?'blur('+blur*3.9+'px)':''
+      road.style.filter=filter?'blur('+blur*3.9+'px)':''
     }
     root.classList.toggle('live',t>=modern&&prepared)
   }
@@ -127,10 +130,12 @@ export function screening({prefs,sound,params,quality,select}){
     const now=performance.now()
     if(shown||(!force&&now-synced<276&&!resized&&clock<modern))return
     synced=now
-    const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt((mobile?960000:2304000)/Math.max(1,innerWidth*innerHeight)))
+    const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt((compactGraphics?540000:2304000)/Math.max(1,innerWidth*innerHeight)))
+    const hidden=document.hidden||clock>=modern||
+      (compactGraphics&&!paused&&ready&&!prepared&&clock>=modern-.33)
     const painted=reel.sync({t:Math.min(clock,modern),motion,width:Math.max(1,Math.round(innerWidth*ratio)),
       height:Math.max(1,Math.round(innerHeight*ratio)),at:performance.timeOrigin+now,
-      limit:projectionLimit(clock,progress,ready),hold:document.hidden||paused||clock>=modern,hidden:document.hidden||clock>=modern},wait&&!document.hidden&&clock<modern)
+      limit:projectionLimit(clock,progress,ready),hold:hidden||paused,hidden},wait&&!hidden)
     resized=false
     return painted
   }
@@ -166,7 +171,10 @@ export function screening({prefs,sound,params,quality,select}){
     cancelAnimationFrame(raf)
     clearTimeout(timer)
     skip.disabled=true
-    if(!played)root.classList.add('leaving')
+    if(!played){
+      root.classList.add('leaving')
+      reel.finish()
+    }
     try{
       await Promise.all(inFlight)
       await preparing
@@ -180,8 +188,9 @@ export function screening({prefs,sound,params,quality,select}){
       const preload=!params.has('rehearse')||params.has('preroll')
       const cancelled=()=>closed||leaving
       // Run a spare handset exposure about every tenth of a second.
-      // Inspection tools and very late loads can use the GPU at full rate.
-      const interval=()=>params.has('rehearse')||clock>modern-15?0:100
+      // Even on a late download, avoid submitting the entire phone film
+      // back-to-back on the same device that's presenting the title.
+      const interval=()=>params.has('rehearse')?0:clock<modern-15?100:compactGraphics?50:0
       prepared=false
       const work=roll?scene.roll(cancelled):
         scene.prepare(()=>preload&&!cancelled()&&clock<modern-1.5,cancelled,interval,exit.promise)
@@ -208,10 +217,6 @@ export function screening({prefs,sound,params,quality,select}){
       completed=fixed?t:Math.max(completed,t)
       if(measure)api.onFrame?.(t,sample)
     }finally{inFlight.delete(frame)}
-    if(t>modern+.35&&!shown&&!params.has('rehearse')){
-      shown=true
-      reel.finish()
-    }
     // A late exposure may be waiting for a queue slot. A completion is
     // an opportunity to draw now, even when rAF is still coalesced.
     if(!fixed&&liveFrame(clock)>painted)pulse(true)
@@ -239,11 +244,12 @@ export function screening({prefs,sound,params,quality,select}){
       motion+=dt
       const last=clock
       clock=advanceTitle(clock,dt,progress,ready,prepared)
-      if(ready&&clock>=prepareAt.lake&&!prefetched){
+      const mayPrepare=ready&&time>=prepareAfter
+      if(mayPrepare&&clock>=prepareAt.lake&&!prefetched){
         prefetched=true
         scene.prefetch()
       }
-      if(ready&&clock>=prepareAt.live&&!preparing)prime().catch(error)
+      if(mayPrepare&&clock>=prepareAt.live&&!preparing)prime().catch(error)
       // Bring the main camera up to speed while the HD era is visible.
       if(prepared&&last<prepareAt.roll&&clock>=prepareAt.roll)prime(true).catch(error)
       sync(chapter(last)!==chapter(clock))
@@ -259,6 +265,11 @@ export function screening({prefs,sound,params,quality,select}){
       motion+=dt
     }
     if(clock>=modern&&prepared){
+      // The first live frame was presented behind the title in prime.
+      if(!shown&&!params.has('rehearse')){
+        shown=true
+        reel.finish()
+      }
       // A silent, blocked or suspended device still has the worker.
       if(time-lastBeat>88)cadence(true)
       if(clock>=length&&painted>=length-1/fps-.001){depart(true);return}
@@ -303,6 +314,10 @@ export function screening({prefs,sound,params,quality,select}){
   const api={close,progress:update,
     run(live){
       scene=live
+      // A cold phone may already be in the HD era when Skip appears.
+      // Give it a chance to leave before requesting a second corridor
+      // and the waterfall geometry, which can otherwise outlive Skip.
+      if(compactGraphics&&!params.has('rehearse'))prepareAfter=performance.now()+1800
       ready=true
       get('.transfer').hidden=true
       skip.hidden=false

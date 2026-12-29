@@ -2,6 +2,7 @@
 // r188 adapter in one place. Indirect draw arguments are always uint32.
 import * as T from 'three/webgpu'
 import {AttributeType} from 'three/src/renderers/common/Constants.js'
+import {GraphicsError,graphicsDetail} from './graphics.js'
 
 // Extra terrain detail is optional. Scope only synchronous allocations,
 // never a frame, a worker message or a download. Other device errors keep
@@ -36,7 +37,7 @@ export async function compileView(renderer,draw){
     // r188 reports shader errors on the pipeline and resolves the batch.
     // Keep the cover up if even one of the required views failed.
     const failed=entries.find(({state})=>state.error||!state.pipeline)
-    if(failed)throw new Error('Could not compile '+failed.material)
+    if(failed)throw new GraphicsError('Could not compile '+failed.material)
     return entries.length
   }finally{
     backend.createRenderPipeline=create
@@ -209,11 +210,18 @@ export function countIndirect(renderer){
   renderer.info.update(this,0,0)
 }
 
+// Queue completion can reject before the browser reports device.lost.
+export async function finishWork(queue,step){
+  try{await queue.onSubmittedWorkDone()}
+  catch(error){throw new GraphicsError('WebGPU couldn’t finish '+step+'. '+graphicsDetail(error),{cause:error})}
+  return null
+}
+
 // Measure the span of the actual frame on the device timeline. A delayed
 // main-thread callback from the browser is not a signal to cut resolution.
 export function stopwatch(device){
   const {queue}=device
-  const fallback=()=>queue.onSubmittedWorkDone().then(()=>null)
+  const fallback=()=>finishWork(queue,'the frame')
   if(!device.features.has('timestamp-query'))return ()=>fallback
   const querySet=device.createQuerySet({type:'timestamp',count:2})
   const output=device.createBuffer({size:16,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC})
@@ -247,7 +255,10 @@ export function stopwatch(device){
       end.resolveQuerySet(querySet,0,2,output,0)
       end.copyBufferToBuffer(output,0,slot,0,16)
       queue.submit([end.finish()])
-      await slot.mapAsync(GPUMapMode.READ)
+      // A driver reset can reject the timing readback with an ordinary
+      // OperationError before device.lost arrives. Keep its GPU origin.
+      try{await slot.mapAsync(GPUMapMode.READ)}
+      catch(error){throw new GraphicsError('WebGPU frame readback failed. '+graphicsDetail(error),{cause:error})}
       const data=slot.getMappedRange()
       const [a,b]=new BigUint64Array(data)
       receive?.(new Uint32Array(data,16,2))

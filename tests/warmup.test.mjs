@@ -5,14 +5,14 @@ import {warmup,warmCar,retireMesh} from '../src/warmup.js'
 import {imminent,terrainReach} from '../src/route-assets.js'
 import {TILE} from '../src/route.js'
 
-function queue(t,compile,room){
+function queue(t,compile,room,canStart){
   const abort=new AbortController()
   const page={hidden:false}
   t.mock.timers.enable({apis:['setTimeout']})
   Object.defineProperty(globalThis,'document',{value:page,configurable:true})
   t.after(()=>{abort.abort();delete globalThis.document})
   const errors=[]
-  const q=warmup(compile,abort.signal,e=>errors.push(e),room)
+  const q=warmup(compile,abort.signal,e=>errors.push(e),room,canStart)
   const drain=async()=>{
     for(let i=0;i<30&&q.pending;i++){
       t.mock.timers.tick(2000)
@@ -22,6 +22,25 @@ function queue(t,compile,room){
   }
   return {q,abort,page,errors,drain}
 }
+
+test('An unretired mobile frame blocks even promoted work, however long the callbacks stall',async t=>{
+  let pending=true,calls=0
+  const {q}=queue(t,()=>{calls++},()=>true,()=>!pending)
+  const car=new Group(),dash={group:new Group(),handset:{group:new Group()}}
+  car.add(new Mesh())
+  q.vehicle({car,dash})
+  q.resume()
+  for(let i=0;i<8;i++)t.mock.timers.tick(1000)
+  assert.equal(calls,0)
+  assert.ok(q.expedite())
+  for(let i=0;i<8;i++)t.mock.timers.tick(1000)
+  assert.equal(calls,0)
+  pending=false
+  t.mock.timers.tick(100)
+  await q.active
+  assert.equal(calls,2)
+  assert.equal(q.pending,0)
+})
 
 test('Preparation is deferred, deduplicated per camera pass and restores the real object hierarchy immediately',async t=>{
   const group=new Group(),mesh=new Mesh(),sliced=new MeshBasicMaterial(),seen=[]

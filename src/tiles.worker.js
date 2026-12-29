@@ -10,8 +10,9 @@ import {atDelta,deltaSurface} from './floodplain.js'
 import {boreRoof} from './bore-roof.js'
 import {tunnels} from './route.js'
 const waiting=[]
-let delta
+let delta,compact=false
 self.onmessage=({data})=>{
+  if(data.compact){compact=true;return}
   if(data.delta){
     delta=deltaSurface(data.delta)
     for(const id of waiting)prepare(id)
@@ -34,7 +35,7 @@ self.onmessage=({data})=>{
   prepare(data)
 }
 function prepare(data){
-  const tile=makeTile(data,true,delta)
+  const tile=makeTile(data,true,delta,compact)
   const {scrub,pine,boulders,posts,fences,rails,debris,fallen,blocks,...output}=tile
   output.placements=placements(tile)
   output.highCrowns=highCrowns(output.shrubs)

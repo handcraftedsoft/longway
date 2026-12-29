@@ -1,6 +1,6 @@
 import {gridView} from './grid-view.js'
-import {mobile,picture} from './picture.js'
-import {watchGraphics,requestGraphicsDevice} from './graphics.js'
+import {compactGraphics,picture} from './picture.js'
+import {GraphicsError,graphicsDetail,watchGraphics,requestGraphicsDevice,fullTextureSlots} from './graphics.js'
 import {compactUniformWrites,reserveDetail} from './gpu.js'
 import {retireMesh} from './warmup.js'
 import {deltaBlocks} from './floodplain.js'
@@ -31,10 +31,13 @@ import { frame,TILE,originAt,mod,LENGTH } from './route.js'
 
 export async function prepare(canvas,width,height,loading,quality='film'){
   loading?.stage('webgpu')
-  const device=await requestGraphicsDevice(navigator.gpu,loading?.recovering)
+  let gpu
+  try{gpu=navigator.gpu}
+  catch(error){throw new GraphicsError('WebGPU access failed. '+graphicsDetail(error),{cause:error})}
+  const device=await requestGraphicsDevice(gpu,loading?.recovering,loading?.onAdapter)
   const manager=new T.LoadingManager()
   const {signal}=manager.abortController
-  let renderer,worker
+  let renderer,worker,configured=false
   function dispose(){
     manager.abort()
     worker?.terminate()
@@ -44,7 +47,9 @@ export async function prepare(canvas,width,height,loading,quality='film'){
     renderer.dispose().finally(()=>device.destroy()).catch(error=>console.warn('Renderer cleanup failed',error))
   }
   try{
-    renderer=new T.WebGPURenderer({canvas,device,reversedDepthBuffer:true,antialias:false,alpha:false})
+    const context=canvas.getContext('webgpu')
+    if(!context)throw new Error('The browser did not provide a WebGPU canvas context.')
+    renderer=new T.WebGPURenderer({canvas,context,device,reversedDepthBuffer:true,antialias:false,alpha:false})
     // We need compute pipelines. Keep the original initialization error
     // instead of allowing r188 to silently switch this canvas to WebGL.
     renderer._getFallback=null
@@ -52,7 +57,7 @@ export async function prepare(canvas,width,height,loading,quality='film'){
       if(signal.aborted)return
       manager.abort()
       loading.onDeviceLost(info)
-    },device)
+    },device,loading.signal)
     renderer.setSize(width,height,false)
     // Alpha stores scene coverage up to the sky draw in light.js.
     renderer.setClearAlpha(0)
@@ -62,12 +67,21 @@ export async function prepare(canvas,width,height,loading,quality='film'){
     renderer.shadowMap.type=T.PCFShadowMap
     await renderer.init()
     signal.throwIfAborted()
+    // Three configures the surface lazily on first use. Fail before the
+    // terrain worker and model downloads if this driver rejects it.
+    let invalid
+    device.pushErrorScope('validation')
+    try{renderer.getContext()}finally{invalid=await device.popErrorScope()}
+    signal.throwIfAborted()
+    if(invalid)throw invalid
+    configured=true
     worker=new Worker(new URL('./tiles.worker.js',import.meta.url),{type:'module'})
     const world=await assemble(renderer,worker,manager,width,height,loading,quality)
     world.dispose=dispose
     return world
   }catch(error){
     dispose()
+    if(!configured)throw new GraphicsError('WebGPU couldn’t initialize the display. '+graphicsDetail(error),{cause:error})
     throw error
   }
 }
@@ -88,7 +102,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   if(loading?.onDeviceLost)signal.addEventListener('abort',stop,{once:true})
   else renderer.backend.device.lost.then(stop)
   // Generate just the opening corridor while its media are in flight.
-  const compact=(mobile||loading?.recovering)&&quality!=='film'
+  const compact=compactGraphics&&quality!=='film'
+  if(compact)worker.postMessage({compact:true})
   if(loading)for(const job of neighborhood(loading.start,true))request.prefetch(job)
   const compression=!new URLSearchParams(location.search).has('rawRoad')
   function onSurvey(data){
@@ -107,7 +122,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   await loading?.stage('landscape')
   quality=loading?.quality||quality
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,width/height,.06,41000)
-  const light=lighting(scene,a,renderer,quality),sun=sunMaps(renderer,light,quality),peaks=massif(scene,a,light,renderer)
+  const light=lighting(scene,a,renderer,quality),sun=sunMaps(renderer,light,quality),peaks=massif(scene,a,light,renderer,compact)
   await loading?.stage('lighting')
   const cubeSize=q=>picture(q).cube
   const edge=cubeSize(quality)
@@ -122,7 +137,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   a.bead=pavementCache.normal
   a.roughness=pavementCache.roughness
   await loading?.stage('road')
-  const mats=surfaceMaterials(a,light,cube.texture)
+  const limited=renderer.backend.device.limits.maxSampledTexturesPerShaderStage<fullTextureSlots
+  const mats=surfaceMaterials(a,light,cube.texture,limited)
   const shapes=nature(a,light)
   if(a.sprays)Object.assign(shapes,Object.fromEntries(woodland(a,light)))
   const regions={}

@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {texture,uv,uniform,vec3,normalWorld,positionWorld,cameraPosition} from 'three/tsl'
 import {target} from '../develop.js'
 import {block,consolidate,piece} from '../automobile.js'
-import {mobile} from '../picture.js'
+import {compactGraphics} from '../picture.js'
 import {frameCar} from '../lens.js'
 import {handset} from './grasp.js'
 import {shadowTravel,sealFilter} from '../optics.js'
@@ -69,7 +69,7 @@ export function phone(light){
   }
   consolidate(group)
   // Avoid allocating a GPU attachment on a visit that skips the film.
-  const unit=mobile?15:26
+  const unit=compactGraphics?11:26
   const image=target(72*unit,34*unit,true)
   image.depthTexture=new T.DepthTexture(image.width,image.height,T.FloatType)
   image.texture.name='Endless Road / handset'
@@ -134,7 +134,7 @@ export function phone(light){
   }
   function reserve(renderer,shots,height){
     const sizes=shots.map(v=>activeArea(v,height))
-    return phoneStrip(renderer,image,sizes,(mobile?26:96)*1024**2)
+    return phoneStrip(renderer,image,sizes,(compactGraphics?10:96)*1024**2)
   }
   function project(strip,t){
     const n=strip.play(t)

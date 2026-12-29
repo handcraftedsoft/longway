@@ -8,6 +8,8 @@ const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
 try{
   for(const failure of ['survey','pipeline']){
     const page=await browser.newPage({viewport:{width:1280,height:720}})
+    const pages=[]
+    page.on('request',r=>{if(r.isNavigationRequest())pages.push(new URL(r.url()).searchParams)})
     page.setDefaultTimeout(300000)
     await page.routeWebSocket(/./,()=>{})
     await page.addInitScript(scenario=>{
@@ -47,7 +49,15 @@ try{
     }
     const station=failure==='survey'?9600:12053
     await page.goto(URL_BASE+'?s='+station+'&view=2&quality=high',{waitUntil:'domcontentloaded'})
-    await page.waitForFunction(()=>window.ready!=null)
+    // A shader failure triggers one fresh Low document. A broken file
+    // must stay on the original load, with no graphics fallback.
+    await page.locator('#loader.failed #retry').waitFor()
+    assert.equal(pages.length,failure==='pipeline'?2:1)
+    const params=pages.at(-1)
+    assert.equal(params.get('quality'),failure==='pipeline'?'low':'high')
+    assert.equal(params.get('view'),'2')
+    assert.equal(params.get('s'),String(station))
+    assert.equal(await page.locator('#journal h2').textContent(),failure==='pipeline'?'Graphics unavailable':'Unable to start')
     const result=await page.evaluate(async()=>{
       // Handled startup failures resolve the boot promise after
       // installing the retry UI. Observe that actual transition.

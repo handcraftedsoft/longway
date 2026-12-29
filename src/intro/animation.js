@@ -5,8 +5,8 @@ import {wakeClock} from './clock.js'
 // This module runs in the animation worker, or on the UI thread on a
 // browser without transferable canvases. Use the document's time origin
 // to keep moving while the main thread is assembling terrain batches.
-export function animator({plot,solid},notify){
-  let display=projector(plot,solid)
+export function animator({plot,solid,compact},notify){
+  let display=projector(plot,solid,undefined,compact)
   let clock,exposure,due=0,frame,version=null,tail,width,height,stopped=false
   const elapsed=()=>performance.timeOrigin+performance.now()
   const cadence=wakeClock(pulse)
@@ -97,7 +97,7 @@ export function animator({plot,solid},notify){
     stop(){
       stopped=true
       pause()
-      display.dispose()
+      return display.dispose()
     }
   }
 }

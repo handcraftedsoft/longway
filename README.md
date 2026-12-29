@@ -99,9 +99,17 @@ Both renderers share the same world, lenses and film development. The offline pa
 
 Low, Medium and High have different moving resolution limits even on a 1× display. When the GPU falls behind, the renderer reduces sampling in proportion to each limit. Paused photos resolve at full display size. Changing quality preserves roadside sightlines and plant sizes.
 
-Phones and tablets share one set of compact textures across quality changes. The build resizes the largest maps before download. Mobile Low, Medium and High target up to 0.54, 0.90 and 1.44 million display pixels respectively. Higher presets also increase shadow, reflection and cloud detail. The game lets outstanding frames finish before resizing.
+Phones and tablets share compact textures and a smaller mountain grid across quality changes. The build resizes repeatable surface maps before download. Mobile Low, Medium and High target up to 0.48, 0.90 and 1.44 million display pixels respectively. Low draws up to 245,000 new samples per moving frame. Higher presets also increase shadow, reflection and cloud detail. The game lets outstanding frames finish before resizing.
 
-If the graphics device disconnects during startup, the game tries once more on Low with compact textures and GPU timing queries disabled, even on desktop. If the device disconnects while driving, **Resume in Low quality** restarts at the same point on the road. If a tab closes unexpectedly while applying High, the next load in that tab tries Low.
+On phones, 100% unlocks **Skip intro**. The loader gives the player 1.8 seconds to skip before starting any outstanding lake and waterfall preparation. Optional camera shaders wait for the first two seconds of driving or an idle camera. Pending GPU frames block those batches even after a long stall.
+
+If a phone reloads during the film or the first 48 completed driving frames, the same tab resumes on Low without playing the film again. The handoff marker lives in the history entry and tab storage. It clears once the drive settles. **Replay intro** remains available in Settings.
+
+The game asks for a high-performance adapter, then low power, then the browser default. Each request uses that adapter’s own capabilities. [Chrome on Windows can ignore these hints](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips#windows-specific_limitations), so a graphics failure during startup gets one fresh load on Low. It tries the failed preference last, uses the compact image and rendering budgets, and requests no optional WebGPU features. The fallback shaders fit the default 16 sampled textures per stage. The normal terrain shader uses 21.
+
+Open `?quality=low&gpuRetry=1` to start directly with this reduced budget. The game removes the retry marker once the drive starts.
+
+**WebGPU needed** means the page has no WebGPU API. If the browser exposes WebGPU but graphics setup still fails, the loader shows the error and **Try again**. A driver message from the first attempt can survive one restart in tab storage. During a drive, **Resume in Low quality** restarts at the same point on the road. If a mobile tab closes unexpectedly while applying High, the next load in that tab tries Low.
 
 See [the opening film](tools/INTRO.md) for the timeline, camera and grip controls, capture commands and verification steps. The [Targa study](tools/coachwork/README.md) documents the body dimensions and photo comparisons.
 
@@ -121,7 +129,11 @@ node tools/check-loader.mjs
 URL_BASE=http://127.0.0.1:4192/ node tools/check-intro.mjs --watch
 ONLY=mobile THROTTLE=3 node tools/check-loader.mjs  # 3 MB/s with 70 ms delay
 WEBKIT=1 node tools/check-loader.mjs  # optional, requires Playwright WebKit with WebGPU
-node tools/check-graphics.mjs        # Chrome adapter failures, preflight loss and retry
+node tools/check-graphics.mjs        # Chrome adapter failures, 67% device loss, recovery and all five regions
+WEBKIT=1 PHONE=1 node tools/check-graphics.mjs
+node tools/check-mobile-startup.mjs  # fresh iPhone WebKit contexts, early and lens Skip, full film and interrupted startup
+FIREFOX=1 node tools/check-graphics.mjs  # desktop Firefox with a display and WebGPU
+URL_BASE=http://127.0.0.1:4192/ node tools/check-load-errors.mjs  # failed terrain survey or shader
 node tools/check-touch.mjs           # mobile gestures, High, rotation and device recovery
 WEBKIT=1 node tools/check-touch.mjs
 URL_BASE=http://127.0.0.1:4192/ node tools/check-encounters.mjs

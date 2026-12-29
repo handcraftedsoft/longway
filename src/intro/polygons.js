@@ -43,7 +43,7 @@ const dome=[
   [[1,0,0],[0,0,1],[0,1,0]],[[1,0,0],[0,0,-1],[0,-1,0]],
   [[1,0,0],[0,-1,0],[0,0,1]],[[-1,0,0],[0,-1,0],[0,0,-1]]
 ].map(q=>xyz(...q))
-export async function polygons(canvas){
+export async function polygons(canvas,compact=false){
   const load=url=>fetch(url).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
   // The first two generations of polygons have no network dependency.
   // A slow optional survey must never delay the wireframe flash.
@@ -169,13 +169,14 @@ export async function polygons(canvas){
   const photo=texture(),zPlane=texture(),picture=target(photo,zPlane)
   const lake=texture(),bed=texture(),mirror=target(lake,bed)
   storage(lake,1,1)
-  const shadow=texture(),shadowSize=1536
+  const shadow=texture(),shadowSize=compact?768:1536
   storage(shadow,shadowSize,shadowSize,true)
   gl.texParameteri(T,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
   gl.texParameteri(T,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)
   gl.texParameteri(T,MIN,LINEAR);gl.texParameteri(T,MAG,LINEAR)
   const sunPass=target(null,shadow)
-  const reflections=texture(CUBE),cubeSize=256
+  const reflections=texture(CUBE),cubeSize=compact?128:256
+  const lakeWidth=compact?384:768,lakeHeight=compact?256:512
   for(let i=0;i<6;i++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,0,RGBA,cubeSize,cubeSize,0,RGBA,UNSIGNED_BYTE,null)
   const probe=own('Framebuffer')
   gl.bindFramebuffer(F,probe)
@@ -222,8 +223,8 @@ export async function polygons(canvas){
     storage(zPlane,w,h,true)
     record=meshes(index).finish()
     if(index===6){
-      storage(lake,768,512)
-      storage(bed,768,512,true)
+      storage(lake,lakeWidth,lakeHeight)
+      storage(bed,lakeWidth,lakeHeight,true)
       skyFor=null
     }
     if(index>=5)for(const item of uploads){
@@ -306,7 +307,7 @@ export async function polygons(canvas){
       // The ridges are static in this era. Mirror the real lens about
       // the lake plane once and perturb that image with moving normals.
       gl.bindFramebuffer(F,mirror)
-      gl.viewport(0,0,768,512)
+      gl.viewport(0,0,lakeWidth,lakeHeight)
       gl.clear(gl.DEPTH_BUFFER_BIT)
       gl.disable(gl.DEPTH_TEST)
       bind(heaven,lakeEye,undefined,lakeOrigin,true,true)

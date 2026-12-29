@@ -1,5 +1,5 @@
 import {loader} from './loader.js'
-import {GraphicsError,WebGPUUnavailable} from './graphics.js'
+import {GraphicsError,WebGPUUnavailable,graphicsFailure} from './graphics.js'
 import loadingCSS from './loading.css?inline'
 import filmCSS from './intro/screening.css?inline'
 
@@ -26,7 +26,7 @@ async function main(){
       // Keep the existing diagnostics handle for saved capture scripts.
       window.endlessRoad=window.longway=await game(canvas,params,loading)
     }catch(error){
-      if(error.name==='AbortError'||error.name==='GPUOutOfMemoryError')loading.onDeviceLost?.(error)
+      if(!loading.signal.aborted&&graphicsFailure(error))loading.onDeviceLost?.(error)
       // The device callback can win the race with a rejected readback.
       // Never replace its retry or open a second failure screen.
       if(loading.signal.aborted)return

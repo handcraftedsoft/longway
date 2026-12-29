@@ -22,7 +22,10 @@ function fingerprint(data){
 async function compactImage(path,bytes){
   const image=sharp(bytes)
   const {width,height,channels}=await image.metadata()
-  const limit=path.startsWith('terrain/')?1536:1024
+  // iPhone WebGPU often has no BC texture support. Cap repeatable detail
+  // before decode. Keep the survey, leaf cutouts and road markings sharp.
+  const detail=/^textures\/(?:grass|meadow|pasture|rock|shale|scree|powder|beds|splits|ground|talus|foam|clouds|cirrus|hide)(?:-n)?\./.test(path)
+  const limit=path.startsWith('terrain/')?1536:detail?512:1024
   let divisor=1
   while(Math.max(width,height)/divisor>limit)divisor*=2
   if(divisor===1)return

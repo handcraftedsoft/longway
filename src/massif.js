@@ -451,7 +451,7 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
 }`,[air,alluvium])
 // Relief nodes at 7–56 m, with 7 m slope and ice samples. The
 // longitudinal border wraps through a coastal saddle, behind the next range.
-export function massif(scene,assets,l,renderer){
+export function massif(scene,assets,l,renderer,small=false){
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
   const offset=vec2(positionGeometry.x.add(10800),positionGeometry.z.negate().add(8100))
   const coord=varying(offset.div(vec2(7.03125,5.2734375)).add(.5).div(vec2(3072,6144)))
@@ -494,7 +494,7 @@ export function massif(scene,assets,l,renderer){
     packed?wash.rga:wash.rgb,
     bed.bars,bed.channels,bed.broad,bed.braid,scrub.shade,l.aerial)
   const cull=computeKernel(renderer.backend.device,'Massif / cluster culling',cullShader)
-  const main=compact(scene,renderer,assets.massif,mat,l,cull,false,assets.sight,scrub.field)
+  const main=compact(scene,renderer,assets.massif,mat,l,cull,false,assets.sight,scrub.field,small?2:1)
   // All levels have identical coordinates and formats. Rebind only the
   // sampled textures, leaving the material and every pipeline intact.
   const layers={slopes:gradient,horizon,ice:satellite,channels:wash,firn:survey,deposition:deposit}
@@ -535,7 +535,7 @@ export function massif(scene,assets,l,renderer){
 const cullShader=`
 struct View {
   planes:array<vec4f,6>, station:f32,chart:f32,step:u32,offset:i32,
-  halfHeight:f32, offing:f32, axleX:f32, rowY:vec4f, rowW:vec4f
+  halfHeight:f32, offing:f32, axleX:f32, pitch:u32, rowY:vec4f, rowW:vec4f
 };
 struct Box {centre:vec4f, extent:vec4f};
 @group(0) @binding(0) var<uniform> frame:View;
@@ -556,7 +556,7 @@ fn address(x:u32,y:u32,mask:u32,span:u32,stride:u32)->u32{
   let foldY=(x==0u&&(mask&4u)!=0u)||(x==span&&(mask&8u)!=0u);
   let u=x-select(0u,x&1u,foldX);
   let v=y-select(0u,y&1u,foldY);
-  return (u+v*33u)*stride;
+  return (u+v*(32u/frame.pitch+1u))*(stride/frame.pitch);
 }
 // Bound y/w over a 4-cell patch. A flat bar may be several pixels wide
 // but pass entirely between two rows. Test the actual jittered projection.
@@ -620,7 +620,7 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
     workgroupBarrier();
   }
   if(cursor==0xffffffffu){return;}
-  let base=cluster*2145u;
+  let base=cluster*(32u/frame.pitch+1u)*(64u/frame.pitch+1u);
   let mask=u32(data.centre.w);
   // Dense border strips use the very same address rule as the full
   // survey. Subdivide into 8 x 8 patches only when a patch was removed.
@@ -650,28 +650,30 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
     index[dst+3u]=c;index[dst+4u]=select(b,a,ridge);index[dst+5u]=d;
   }
 }`
-function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field){
+function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pitch=1){
   const device=renderer.backend.device
-  const {clusters,xyz,uvs,centres,boxes}=mountainGrid(heights,detail)
+  const {clusters,xyz,uvs,centres,boxes,posts}=mountainGrid(heights,detail,pitch)
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.BufferAttribute(xyz,3))
   if(detail)geo.setAttribute('uv',new T.BufferAttribute(uvs,2))
-  else geo.setAttribute('crownShade',new T.BufferAttribute(postShadows(field,{xyz,boxes}),1))
+  else geo.setAttribute('crownShade',new T.BufferAttribute(postShadows(field,{xyz,boxes,posts}),1))
   geo.setAttribute('sector',new T.BufferAttribute(centres,1))
-  const count=clusters*U*V*6
+  // The mobile primary uses the existing reflection topology. Budget
+  // the indirect buffer for that exact upper bound, including all tiles.
+  const count=clusters*U*V*6/(pitch*pitch)
   const idx=generatedIndex(renderer,count)
   geo.setIndex(idx)
   const args=indirect(renderer,geo,0,1)
-  const posts=detail?null:deltaRanges(heights,boxes)
-  const minmax=makeBuffer(device,posts?.byteLength||4)
-  if(posts?.length)device.queue.writeBuffer(minmax,0,posts)
+  const rows=detail||pitch>1?null:deltaRanges(heights,boxes)
+  const minmax=makeBuffer(device,rows?.byteLength||4)
+  if(rows?.length)device.queue.writeBuffer(minmax,0,rows)
   const ranges=makeBuffer(device,boxes.byteLength)
   device.queue.writeBuffer(ranges,0,boxes)
   const cover=table?sightlines(table,clusters):null
   const masks=makeBuffer(device,cover?.mask.byteLength||4)
   if(cover)device.queue.writeBuffer(masks,0,cover.mask)
-  const splits=makeBuffer(device,clusters*V*4)
-  if(!detail)device.queue.writeBuffer(splits,0,ridgeLines(heights))
+  const splits=makeBuffer(device,pitch>1?4:clusters*V*4)
+  if(!detail&&pitch===1)device.queue.writeBuffer(splits,0,ridgeLines(heights))
   const params=new Float32Array(40)
   const view=makeBuffer(device,params.byteLength,GPUBufferUsage.UNIFORM)
   const run=kernel([view,ranges,gpuAttribute(renderer,idx,'INDEX'),args,masks,splits,minmax])
@@ -698,6 +700,7 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field){
   scene.add(mesh)
   const vp=new T.Matrix4(),frustum=new T.Frustum()
   const integers=new Int32Array(params.buffer)
+  integers[31]=pitch
   const eye=new T.Vector3()
   function cull(camera,target,encoder){
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
@@ -709,7 +712,7 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field){
     }
     const small=target?.isCubeRenderTarget||target?.isPlanar&&target.width<680
     const distant=detail&&Math.abs(l.chart.value-l.axle.value.z-15990)>3900
-    integers[26]=small?4:target?.isPlanar||distant?2:1
+    integers[26]=small?4:target?.isPlanar||distant?2:pitch
     params[24]=-l.axle.value.z;params[25]=l.chart.value
     // Only the stride-one surface was used to prove visibility. If the
     // camera has crossed an atlas boundary, use the complete patch.
