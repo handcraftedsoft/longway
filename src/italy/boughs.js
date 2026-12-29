@@ -42,17 +42,33 @@ export function limb(m,p,q,r1,r2,col,n=6){
   }
 }
 
-export function puff(m,r,id,x,y,z,w,h,col,n){
-  // A deep, unlit core isn't visible as cut-out planes from above.
-  // Tilt the outer sprays toward the horizon, then toward the ground.
+export function puff(m,r,id,x,y,z,w,h,col,n,stems=false){
+  // Tie the tips to a branching leader in the freestanding pots.
+  // Plants in a hedge already have a closed volume beneath the sprays.
+  if(stems)limb(m,[x,y-h*.043,z],[x,y+h*.573,z],.027,.009,0x5a4427,5)
+  const leaf=id===2||id===3
   for(let i=0;i<n;i++){
     const a=i*2.399963+r()*.711
     const v=(i+r())/n
     const reach=w*(.23+.207*r())*Math.sqrt(1-v*v)
     const size=.68+r()*.534
     const k=.796+v*.161+r()*.154
-    spray(m,id,x+reach*cos(a),y+h*(v*.628-.122),z+reach*sin(a),
-      1.17*w*size,h*size*.764,PI*.5-a,v*1.274-.099+r()*.316,.64*r()-.32,dim(col,k),.526)
+    const rise=r(),bank=r()-.5
+    const tip=stems?.684*reach:reach
+    const root=stems?.084+.46*v:v*.628-.122
+    const lift=leaf?.267+.842*v+rise*.388:v*1.274-.099+rise*.316
+    const yaw=PI*.5-a
+    const length=h*size*(stems?.702:.764)
+    const twist=leaf?w*size*.292*sin(3.79*i+a):0
+    if(stems){
+      // The atlas has a narrow gutter under the first pair of leaves.
+      // Continue the wood into the visible part of the textured twig.
+      const radial=tip+length*cos(lift)*.188
+      limb(m,[x,y+h*(root-.115),z],[x+radial*cos(a),y+h*root+length*sin(lift)*.188,z+radial*sin(a)],
+        .012,.005,0x594832,3)
+    }
+    spray(m,id,x+tip*cos(a),y+h*root,z+tip*sin(a),
+      (stems?.999:1.17)*w*size,length,yaw,lift,bank*(leaf?.98:.64),dim(col,k),.526,twist)
   }
 }
 

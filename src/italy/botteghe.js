@@ -77,7 +77,7 @@ export function kitchenGarden(m,r,x,y,z,w){
   const flat=r()<.47
   const l=flat?w*1.21:w*2.136
   if(!flat)m.frustum(x,y+h,z,.048,.048,l*.596,.67,0x62513c,P.bark)
-  puff(m,r,flat?2:3,x,y+h+(flat?0:l*.251),z,.58*w,l*(flat?1:.714),0xdcead3,32)
+  puff(m,r,flat?2:3,x,y+h+(flat?0:l*.251),z,.642*w,l*(flat?.964:.714),0xc1d3b6,32,true)
   if(flat)for(let j=0;j<6;j++)spray(m,7,x,y+h,z,.592,.642,j*2.4,.632,.3*r(),0xfdf3f0)
 }
 

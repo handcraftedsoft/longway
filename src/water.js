@@ -421,6 +421,19 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     colourOut=mix(colourOut,mix(line,whitewater,saturate(apron+.73*cap)),sea);
     reflectance*=1.-saturate(max(apron,fringe))*sea;
   }
+  // Seen at a grazing angle the long waves hide most of the sunlit
+  // glacial flour. Keep the reflected shore even beyond the sheltered
+  // cove. The sounding grid measures the irregular foot of each spur.
+  let farSide=glacier*smoothstep(146.,749.,site.x)*(1.-smoothstep(.019,.126,abs(v.y)))*
+    (1.-smoothstep(7470.,9040.,station));
+  let brokenEdge=.814*noise.g+.572*detail.b+.781*gust-.971;
+  let pocket=1.-smoothstep(.62,7.18,z+3.39*brokenEdge);
+  let offshoreLight=vec3f(.033,.084,.104)*(.722+.383*visible+.254*brokenEdge);
+  let bankLight=mix(offshoreLight,sheen*vec3f(.731,.859,.917),.376+.268*gloss);
+  let bankTint=bankLight*(1.-.423*pocket);
+  let shade=farSide*(.98+.018*pocket)*(1.-.496*cove);
+  colourOut=mix(colourOut,bankTint,shade);
+  reflectance=mix(reflectance,.902,shade);
   let surface=aerial(colourOut,p,mix(eye,p,.94*reflectance),light,gold);
   if(sea>.001 && distance>817.){
     let clear=clearAir(-v,light,gold,lut,sm);

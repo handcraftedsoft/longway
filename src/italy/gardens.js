@@ -34,10 +34,14 @@ function cypress(m,site,seed,h){
   if(!m.compact){
     for(let j=0;j<47;j++){
       const t=.07+.86*(j+r())/47,a=j*2.374
-      const radius=w*.477*sin(PI*pow(t,.72))**.512
-      const spread=w*(1.08+r()*.51)*(1-.467*t*t)
-      spray(m,4,cos(a)*radius,h*t,sin(a)*radius,spread,h*(.191+r()*.051)*(1-.71*t*t),
-        PI*.5-a,1.23+t*.274,(r()-.5)*.284,dim(0xa2a996,.573+.323*t+.238*r()),.597)
+      // A cypress has tight ascending sprays. Nest the shaded end
+      // in the crown and let just the tip catch direct light.
+      const radius=w*.414*sin(PI*pow(t,.72))**.573
+      const spread=w*(.679+r()*.413)*(1-.479*t*t)
+      const length=h*(.11+r()*.052)*(1-.538*t*t)
+      const roll=(r()-.5)*.543,twist=spread*.247*sin(5.71*j+seed)
+      spray(m,4,cos(a)*radius,h*t,sin(a)*radius,spread,length,
+        PI*.5-a,1.114+t*.361,roll,dim(0x77897f,.641+.217*t+.182*r()),.488,twist)
     }
     return
   }

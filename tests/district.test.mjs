@@ -11,6 +11,8 @@ import {earthworks,scene,slip} from '../src/italy/scene.js'
 import {torri} from '../src/italy/torri.js'
 import {pattern} from '../src/italy/patterns.js'
 import {besideLane,masonry} from '../src/italy/kit.js'
+import {gutter} from '../src/italy/gutter.js'
+import {sealHeight} from '../src/road-profile.js'
 import {signwriting} from '../src/italy/botteghe.js'
 
 test('The film and a fresh drive do not request the port, the refuge or the extra rock survey',()=>{
@@ -166,4 +168,55 @@ test('Both approaches read the projecting shop board from left to right',()=>{
     }
   }
   assert.deepEqual(sides.sort(),[-1,1])
+})
+
+test('The urban seal starts after the markings end and remains local to the harbour',()=>{
+  for(const id of ['harbour','pass']){
+    const line=path(id,0)
+    let plain=0,urban=0
+    for(let i=Math.floor(line.from/TILE);i<=Math.floor(line.to/TILE);i++){
+      const lanes=slip({start:i*TILE,line})
+      if(!lanes)continue
+      for(let j=0;j<lanes.p.length/3;j++){
+        const u=lanes.uv[j*2+1],shared=-lanes.state[4*j+3]
+        if(id==='harbour'&&u>=378&&u<=773){
+          assert.equal(shared,2)
+          urban++
+        }
+        if(id!=='harbour'||u<350||u>808){
+          assert.ok(shared<=1)
+          plain++
+        }
+      }
+    }
+    assert.ok(plain>100)
+    assert.equal(urban>500,id==='harbour')
+  }
+})
+
+test('Ironwork at the quay follows the camber and clears both wheel paths on successive laps',()=>{
+  for(const lap of [0,11]){
+    const line=path('harbour',lap*LENGTH)
+    const signed=new Set()
+    let u,drains=0
+    gutter({
+      owns:()=>true,origin(p){u=p.u},
+      face(a,b,c,d,col,k){
+        if(k!==pattern.hull)return
+        signed.add(Math.sign(a[0]))
+        const heights=[a,b,c,d].map(([x,y])=>{
+          assert.ok(Math.abs(x)>3.01&&Math.abs(x)<3.47)
+          return y-sealHeight(x)
+        })
+        assert.ok(Math.max(...heights)-Math.min(...heights)<1e-6)
+        assert.ok(heights[0]>.003&&heights[0]<.014)
+        if(col===0x161514){
+          assert.ok(u>407&&u<755)
+          drains++
+        }
+      }
+    },line)
+    assert.equal(drains,26)
+    assert.equal(signed.size,2)
+  }
 })

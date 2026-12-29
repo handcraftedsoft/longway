@@ -329,6 +329,39 @@ function campanile(m,p){
   m.box(0,44,0,1.442,.104,.126,iron)
   m.frustum(0,42.818,0,.352,.352,.634,.245,0xbd9b50)
 }
+// Both side doors have their own entrance. Carry the weight of each
+// arched opening on a continuous lintel with a pair of cut-stone jambs.
+function portal(m,x){
+  const spring=6.647,r=.864
+  m.front(x,2.179,9.646,1.891,3.544,white,P.door)
+  m.front(x,5.393,9.646,1.843,2.566,0x2e251f,P.timber)
+  // A circular fanlight over a separate set of recessed oak slats.
+  m.front(x,spring,9.659,1.932,1.937,white,P.arch)
+  m.box(x,3.992,9.744,2.413,.224,.354,pietra,P.paving,2,.876,'b')
+  m.box(x,.391,9.898,2.387,.103,.724,pietra,P.paving,1.93,.72,'b')
+  if(m.compact)return
+  for(const side of [-1,1]){
+    const u=x+side*1.023
+    m.box(u,2.154,9.711,.193,3.732,.234,pietra,P.paving,1.73,.863,'b')
+    m.box(u,.72,9.806,.264,.496,.293,dim(pietra,.973),P.paving,1.48,.753,'b')
+    m.box(x+.956*side,5.32,9.706,.167,2.613,.192,ivory,P.plaster,2.2,.84,'b')
+    m.box(x+.956*side,spring,9.755,.244,.176,.285,pietra,P.paving,1.54,.78,'b')
+  }
+  m.box(x,4.147,9.782,2.472,.111,.469,ivory,P.paving,1.71,.81,'b')
+  for(let i=0;i<10;i++){
+    m.box(x,4.269+i*.231,9.707,1.744,.127,.084,0x493a2a,P.boards,.926,.481,'b')
+  }
+  const point=(a,d,z)=>[x+Math.cos(a)*d,spring+Math.sin(a)*d,z]
+  for(let i=0;i<11;i++){
+    const a=Math.PI*i/11+.004,b=Math.PI*(i+1)/11-.004
+    const z=i===5?9.881:9.817,outer=i===5?1.136:1.052
+    const stone=dim(ivory,.872+.046*(i%3))
+    m.face(point(a,r,z),point(a,outer,z),point(b,outer,z),point(b,r,z),stone,P.plaster,.21,.205)
+    m.face(point(b,r,z),point(b,r,9.634),point(a,r,9.634),point(a,r,z),dim(stone,.74),P.plaster,.142,.138)
+    m.face(point(a,outer,z),point(a,outer,9.634),point(b,outer,9.634),point(b,outer,z),stone,P.plaster,.221,.105)
+  }
+}
+
 function chiesa(m,p){
   m.origin(p)
   const whitewash=0xf7e2bd,rose=0xd5a078
@@ -343,8 +376,7 @@ function chiesa(m,p){
       m.box(sign*x,10.026,9.835,.94,.265,.724,ivory)
     }
     m.beam([sign*8.032,10.851,9.759],[0,14.817,9.759],.361,ivory)
-    m.front(sign*5.459,6.167,9.646,1.932,4.611,white,P.arch)
-    m.front(sign*5.459,2.34,9.646,1.891,3.423,white,P.door)
+    portal(m,sign*5.459)
   }
   m.front(0,2.612,9.648,3.433,4.664,white,P.door)
   m.front(0,7.706,9.647,2.87,2.87,white,P.rose)
@@ -352,7 +384,10 @@ function chiesa(m,p){
     const ring=(r,z)=>Array.from({length:33},(_,i)=>[r*Math.cos(i*Math.PI/16),7.706+r*Math.sin(i*Math.PI/16),z])
     m.pipe(ring(1.43,9.716),.129,pietra,7)
     m.pipe(ring(1.61,9.702),.064,rose,5)
-    m.front(-6.27,2.393,9.688,1.523,.633,white,P.piazza)
+    // The enamel street plate belongs in the clear bay between the
+    // central door surround and the first pilaster.
+    m.box(-2.494,2.373,9.658,1.054,.469,.079,0x937764,0,0,.756,'b')
+    m.front(-2.494,2.373,9.701,1.023,.429,white,P.piazza)
     m.front(0,2.586,9.711,3.34,4.593,0xe6d2bb,P.portone)
     for(const side of [-1,1]){
       for(const y of [.714,2.284,3.839]){
@@ -369,7 +404,14 @@ function chiesa(m,p){
     m.beam([side*2.21,5.317,9.83],[0,6.069,9.83],.212,ivory)
   }
   m.box(0,5.019,9.769,4.042,.301,.497,pietra)
-  for(let i=0;i<4;i++)m.box(0,-.17*i+.194,10.276+i*.401,7.471,.284,.635,pietra,P.paving,2.11)
+  // A shared landing spans the three entrance bays. Sink the last
+  // riser into the existing -0.471 m court and stop short of the beds.
+  m.box(0,.219,10.241,13.91,.249,1.243,pietra,P.paving,2.341,.852,'bu')
+  for(let i=1;i<=4;i++){
+    const y=.343-.161*i,z=10.665+.39*i
+    m.box(0,y-.142,z,13.91,.284,.438,pietra,P.paving,2.321,.837,'bu')
+    if(!m.compact)m.box(0,y-.023,z+.218,13.928,.049,.082,ivory,P.paving,2.12,.89,'b')
+  }
   m.box(0,14.85,9.746,.137,2.379,.112,iron)
   m.box(0,15.291,9.746,1.427,.117,.127,iron)
 }

@@ -174,15 +174,15 @@ export function sagrato(m){
   for(const side of [-1,1]){
     // Retained soil and low box hedging between clay jars, with the
     // central stair left clear of planting.
-    const x=side*8.741
-    m.box(x,.271,11.341,5.65,.154,2.914,0x4c3d29,P.wall,2,.7,'u')
+    const x=side*9.633
+    m.box(x,.271,11.341,4.426,.154,2.914,0x4c3d29,P.wall,2,.7,'u')
     for(let i=0;i<11;i++)for(const z of [10.551,12.301]){
-      const X=x+side*(i-5)*.462,Y=.284+r()*.158
+      const X=x+side*(i-5)*.351,Y=.284+r()*.158
       puff(m,r,2,X,Y,z,.714+r()*.294,.572+r()*.34,0xc5c887,21)
       if(r()>.467)puff(m,r,r()<.79?7:6,X,Y+.156,z,.478+r()*.252,.532,0xf9dfdf,8)
     }
     for(const j of [-1,0,1]){
-      const X=x+j*2.166
+      const X=x+j*1.563
       const h=2.256+r()*2.054
       m.frustum(X,.277,11.385,.067,.067,h*.673,.49,0x624832,P.bark)
       for(let i=0;i<50;i++){
@@ -194,7 +194,7 @@ export function sagrato(m){
       }
     }
     for(const j of [-1,1]){
-      const X=x+side*j*3.016,z=12.751
+      const X=x+side*j*2.112,z=12.751
       m.lathe(X,.196,z,[[.222,0],[.254,.062],[.237,.083],[.39,.51],[.336,.672],[.311,.704],
         [.372,.725],[.376,.793],[.341,.793],[.307,.756],[0,.756,0x5a432c]],0xc67852,14,P.plaster)
       puff(m,r,2,X,.952,z,.491,.511,0xdac992,20)

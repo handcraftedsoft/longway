@@ -1,6 +1,7 @@
 import {pavement} from './berths.js'
 import {riva,supported} from './riva.js'
 import {lampione,panchina} from './lungolago.js'
+import {gutter} from './gutter.js'
 import {mercato,sagrato} from './mercato.js'
 import {terrace} from './terrace.js'
 import {band} from '../route.js'
@@ -114,8 +115,8 @@ function piazza(m,line){
   m.box(0,-.957,10.291,26.91,.972,5.249,stone,P.paving,3.412,.66,'u')
   for(let i=0;i<4;i++)m.box(0,-.584-.137*i,13.12+.346*i,10.73,.247,.41,marble,P.paving,2.411,.71,'u')
   for(const side of [-1,1]){
-    m.box(side*8.741,-.323,11.374,6.77,.767,3.719,0xc2b39a,P.wall,2.61,.6,'u')
-    m.box(side*8.741,.133,11.374,6.924,.137,3.847,ivory,P.plaster,3)
+    m.box(side*9.633,-.323,11.374,4.986,.767,3.719,0xc2b39a,P.wall,2.61,.6,'u')
+    m.box(side*9.633,.133,11.374,5.14,.137,3.847,ivory,P.plaster,3)
   }
   if(!m.compact)sagrato(m)
 }
@@ -246,6 +247,7 @@ function caffe(m,line){
 const white=0xffffff
 export function promenade(m,line){
   waterside(m,line)
+  if(!m.compact)gutter(m,line)
   riva(m,line,quayWidth)
   piazza(m,line)
   alleys(m,line)

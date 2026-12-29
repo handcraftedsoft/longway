@@ -32,6 +32,12 @@ export function district(maps,l,cube){
   const vine=slot.equal(P.glicine)
   const leaf=slot.equal(P.leaves)
   material.maskNode=vine.select(grain.g.lessThan(.562),leaf.select(grain.r.greaterThan(.046),true))
+  // Stone frames surround the curved glass. Clip the printed corners
+  // to the leadwork instead of covering patches of limewash with them.
+  const offset=uv().sub(.5)
+  const arch=slot.equal(P.arch),rose=slot.equal(P.rose)
+  const circle=vec2(offset.x,arch.select(offset.y.max(0),offset.y))
+  material.maskNode=arch.or(rose).select(circle.dot(circle).lessThan(.239),material.maskNode)
   const tint=ink.rgb.pow(2.2)
   material.colorNode=grain.rgb.mul(tint)
   if(maps.intonaco){
@@ -187,12 +193,13 @@ export function district(maps,l,cube){
     canopy=new T.MeshStandardNodeMaterial({map,alphaTest:.377,side:T.DoubleSide,roughness:.912})
     canopy.name='Lario / backlit foliage'
     const volume=slot.greaterThanEqual(8)
+    const narrow=slot.greaterThanEqual(2).and(slot.lessThanEqual(4))
     const pigment=texture(map,uv()).bias(volume.select(-.787,-.291))
     const face=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs()
     // A grazing slice tends to integrate all of its leaves into one
     // thin line. Let the perpendicular samples carry the crown here.
     const alpha=face.smoothstep(.047,.319).mul(.863).add(.137)
-    canopy.colorNode=vec4(pigment.rgb.mul(tint),pigment.a.mul(volume.select(alpha,1)))
+    canopy.colorNode=vec4(pigment.rgb.mul(tint),pigment.a.mul(volume.or(narrow).select(alpha,1)))
     const backlight=pigment.rgb.mul(tint).mul(vec3(.312,.379,.186))
     const twig=output.rgb.min(pigment.rgb.mul(2.18)).add(backlight)
     const grove=output.rgb.min(pigment.rgb.mul(tint).mul(2.956))

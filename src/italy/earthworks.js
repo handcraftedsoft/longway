@@ -284,7 +284,9 @@ function row(p,line,buffer,base){
     }
     buffer.p.push(at.x,y,base-at.s)
     buffer.uv.push(x+extra,p.u)
-    const fork=max(village,smooth(x<0?12:6.4,x<0?6:2.2,separation))
+    // The first unit retires the road markings. The second blends in
+    // the finer binder once the kerbs have closed around the road.
+    const fork=max(village*2,smooth(x<0?12:6.4,x<0?6:2.2,separation))
     // Ploughed snow melts at the edge and runs downhill in short
     // ribbons across the seal. Preserve an independent, signed width.
     const distance=abs(x)-extra
