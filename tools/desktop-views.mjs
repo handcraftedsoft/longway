@@ -56,7 +56,12 @@ try{
     if(process.env.COLD_BOOT)await p.addInitScript(freshPrograms,seed)
     const beforeStart=Date.now()
     await p.goto(URL_BASE+'?clean&intro=0&quality='+QUALITY+'&car='+CAR+'&view=1&s=305'+(LIVE?'':'&paused'))
-    await p.waitForFunction(()=>window.endlessRoad?.started)
+    await p.waitForFunction(()=>window.endlessRoad?.started||
+      document.querySelector('#retry:not([hidden]),#recover[open]'))
+    if(!await p.evaluate(()=>window.endlessRoad?.started)){
+      const failure=await p.evaluate(()=>document.body.innerText.slice(0,530))
+      assert.fail(failure)
+    }
     await p.waitForFunction(()=>endlessRoad.settled||!endlessRoad.paused)
     assert.equal(await p.evaluate(()=>endlessRoad.quality),QUALITY)
     assert.equal(await p.evaluate(()=>endlessRoad.rt.world.views.compact),!!TOUCH)

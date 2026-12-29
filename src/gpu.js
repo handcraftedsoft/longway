@@ -4,33 +4,49 @@ import * as T from 'three/webgpu'
 import {AttributeType} from 'three/src/renderers/common/Constants.js'
 import {GraphicsError,graphicsDetail} from './graphics.js'
 
-// A device loss reconstructs the world. These strips and surveys never
-// need a second upload on the same device. Keep the attribute type, item
-// count and bounds for Three's pipeline keys and culling, but release the
-// immutable RAM copy after the WebGPU backend has sent it. Local shadow
-// maps may ask for position and uv long after a tile was first displayed.
+// A device loss rebuilds the world. On the same device a shadow can
+// borrow an already uploaded float position, UV and immutable index.
+// Only the non-native layouts need their source for depth conversion.
+// Never detach animated grip data, passenger weights or luggage straps.
 const transferable=new WeakSet()
+export function directVertex(a,width){
+  return a?.array instanceof Float32Array&&!a.isInterleavedBufferAttribute&&
+    !a.isStorageBufferAttribute&&a.itemSize===width
+}
 export function staticVertices(geometry,shadows=false){
-  if(!shadows&&!geometry.boundingSphere)geometry.computeBoundingSphere()
-  for(const [name,a] of Object.entries(geometry.attributes)){
-    if(shadows&&(name==='position'||name==='uv'))continue
-    if(!a.isInterleavedBufferAttribute&&a.array.byteLength>=8192)transferable.add(a)
+  const {userData,attributes,index}=geometry
+  if(userData.strap||userData.armPose||userData.joints)return
+  if(!geometry.boundingSphere)geometry.computeBoundingSphere()
+  function retainLayout(a){
+    if(a&&!a.isStorageBufferAttribute&&!a.isInterleavedBufferAttribute&&a.usage===T.StaticDrawUsage&&
+      a.array.byteLength>=8192)transferable.add(a)
   }
+  for(const [name,a] of Object.entries(attributes)){
+    if(shadows&&(name==='position'&&!directVertex(a,3)||name==='uv'&&!directVertex(a,2)))continue
+    retainLayout(a)
+  }
+  retainLayout(index)
 }
 export function releaseUploads(backend,pairedIndices=true){
   const upload=backend.createAttribute
+  function sent(a){
+    if(transferable.delete(a))a.array=new a.array.constructor(0)
+  }
   backend.createAttribute=function(a){
     const result=upload.call(this,a)
-    if(transferable.delete(a))a.array=new a.array.constructor(0)
+    sent(a)
     return result
   }
-  if(!pairedIndices)return
   // Three normally widens storage indices to u32. Our grid culler writes
   // three packed words per quad on 16-bit tiles. Keep the native index
   // format and the static LOD tail, including when warmup uploads first.
   const index=backend.createIndexAttribute
   backend.createIndexAttribute=function(a){
-    if(!a.isStorageBufferAttribute||!(a.array instanceof Uint16Array))return index.call(this,a)
+    if(!pairedIndices||!a.isStorageBufferAttribute||!(a.array instanceof Uint16Array)){
+      const result=index.call(this,a)
+      sent(a)
+      return result
+    }
     const record=this.get(a)
     if(record.buffer)return
     record.buffer=this.device.createBuffer({label:'Terrain / paired indices',size:a.array.byteLength,

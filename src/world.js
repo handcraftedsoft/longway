@@ -264,7 +264,12 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const reflection=water(scene,a,light,cube.texture,renderer,quality==='film'||quality==='high',views)
   await loading?.stage('car')
   const auto=automobile(scene,a,cube.texture,light,views,coach)
-  if(compact)coachLight(auto.car,light,renderer.library)
+  if(compact){
+    coachLight(auto.car,light,renderer.library)
+    // The cockpit, exterior and mirrors have finished partitioning
+    // the original triangles. The animated strap and arms remain live.
+    auto.car.traverse(o=>{if(o.isMesh)staticVertices(o.geometry,true)})
+  }
   await loading?.stage('plants')
   const meadow=grass(renderer,scene,light,a)
   const props=populations(renderer,scene,sun,shapes,meadow.cards)
@@ -316,18 +321,20 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     const ground=terrainLayer(surface(buf.ground,material),buf.ground,compact)
     staticVertices(ground.geometry,true)
     const road=surface(buf.road,mats.road)
+    staticVertices(road.geometry,road.castShadow)
     road.userData.damp=buf.road.state.some((v,i)=>i%4===0&&v>0)
     if(road.userData.damp)road.material=mats.damp
     group.add(road,ground)
     const slip=buf.slip&&surface(buf.slip,mats.road)
     if(slip){
+      staticVertices(slip.geometry,slip.castShadow)
       slip.userData.damp=buf.slip.state.some((v,i)=>i%4===0&&v>0)
       if(slip.userData.damp)slip.material=mats.damp
       group.add(slip)
     }
     for(const mesh of district){
-      // Sun passes can first need the position and cut-out UVs long
-      // after a house has appeared in the water. Keep those two inputs.
+      // Crown UVs are normalised integers. Their first light pass
+      // may arrive long after they first appeared in the water.
       staticVertices(mesh.geometry,mesh.castShadow)
       group.add(mesh)
     }

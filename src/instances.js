@@ -382,7 +382,8 @@ export function populations(renderer,scene,sun,registry,cards){
       pass.setPipeline(map?ctx.leaves:ctx.opaque)
       pass.setBindGroup(0,pool.depth)
       if(map)pass.setBindGroup(1,ctx.alpha(map))
-      const buffers=ctx.bind(geometry)
+      const buffers=ctx.bind(geometry,map)
+      if(map)pass.setVertexBuffer(1,buffers.uv)
       pass.setVertexBuffer(0,buffers.base)
       if(buffers.index){
         pass.setIndexBuffer(buffers.index,buffers.format)

@@ -149,7 +149,7 @@ try{
         assert.ok(t.vertices<32000,'Desktop terrain on the phone at tile '+t.id)
       }
     }
-    for(const file of [/lario\.mp3/,/torri\.mp3/,/borghi/,/district-/,/torri-/,/scene-/])assert.ok(files.some(f=>file.test(f)),String(file))
+    for(const file of [/lario\.mp3/,/torri\.mp3/,/borghi/,/district-/,/giau-/,/dolomite-/,/scene-/])assert.ok(files.some(f=>file.test(f)),String(file))
     assert.deepEqual(errors,[])
   }finally{
     await writeFile(OUT+'/report.json',JSON.stringify({metrics,errors,files},null,2))

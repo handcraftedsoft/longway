@@ -1,6 +1,7 @@
 import {ridgeShadow,extent} from './ridge-shadow.js'
 import {compactGraphics,picture} from './picture.js'
 import {lightRange} from './relief.js'
+import {shadowStreams} from './sun-streams.js'
 import {armShader,armSlots} from './grip.js'
 // Orthographic reverse-Z cascades. Direct depth passes share GPU buffers per
 // shape, with independent transform compaction and update rates per extent.
@@ -9,6 +10,9 @@ import {Fn,normalWorld,positionWorld,samplerComparison,texture,uniform,wgslFn} f
 
 const depthCode=`
 @group(0) @binding(0) var<storage,read> transforms:array<mat4x4f>;
+@vertex fn solidDepth(@location(0) p:vec3f,@builtin(instance_index) i:u32)->@builtin(position) vec4f{
+  return transforms[i]*vec4f(p,1.);
+}
 struct Vertex{@builtin(position) clip:vec4f,@location(0) uv:vec2f};
 @vertex fn project(@location(0) p:vec3f,@location(1) uv:vec2f,@builtin(instance_index) i:u32)->Vertex{
   var v:Vertex;
@@ -182,15 +186,8 @@ fn coachShadow(p:vec3f,n:vec3f,l:vec3f,sm:sampler_comparison,
   return min(car,bank);
 }`)
 
-function upload(device,data,usage){
-  const buffer=device.createBuffer({size:(data.byteLength+3)&~3,usage,mappedAtCreation:true})
-  new data.constructor(buffer.getMappedRange(),0,data.length).set(data)
-  buffer.unmap()
-  return buffer
-}
-
 function depthBindings(device,renderer) {
-  const geometryCache=new WeakMap(),alphaCache=new WeakMap()
+  const alphaCache=new WeakMap()
   const shader=device.createShaderModule({label:'Sun / depth and foliage',code:depthCode})
   const transformLayout=device.createBindGroupLayout({entries:[
     {binding:0,visibility:GPUShaderStage.VERTEX,buffer:{type:'read-only-storage'}}
@@ -205,8 +202,8 @@ function depthBindings(device,renderer) {
   const descriptor={
     label:'Sun / opaque',
     layout:device.createPipelineLayout({bindGroupLayouts:[transformLayout]}),
-    vertex:{module:shader,entryPoint:'project',buffers:[{arrayStride:20,attributes:[
-      {format:'float32x3',offset:0,shaderLocation:0},{format:'float32x2',offset:12,shaderLocation:1}
+    vertex:{module:shader,entryPoint:'solidDepth',buffers:[{arrayStride:12,attributes:[
+      {format:'float32x3',offset:0,shaderLocation:0}
     ]}]},
     primitive:{topology:'triangle-list',cullMode:'none'},
     depthStencil:{depthWriteEnabled:true,depthCompare:'greater',format:'depth32float'}
@@ -225,6 +222,8 @@ function depthBindings(device,renderer) {
       {arrayStride:24,attributes:[3,4,5].map(i=>({format:'snorm16x4',offset:(i-3)*8,shaderLocation:i}))}]}
   })
   const leaves=device.createRenderPipeline({...descriptor,label:'Sun / foliage',
+    vertex:{module:shader,entryPoint:'project',buffers:[descriptor.vertex.buffers[0],
+      {arrayStride:8,attributes:[{format:'float32x2',offset:0,shaderLocation:1}]}]},
     layout:device.createPipelineLayout({bindGroupLayouts:[transformLayout,alphaLayout]}),
     fragment:{module:shader,entryPoint:'cut',targets:[]}
   })
@@ -239,55 +238,7 @@ function depthBindings(device,renderer) {
     }
     return group
   }
-  function bind(geo) {
-    const cached=geometryCache.get(geo)
-    if(cached){
-      if(cached.strap&&cached.version!==geo.attributes.position.version){
-        const p=geo.attributes.position
-        for(let i=0;i<p.count;i++)cached.strap[5*i+2]=p.getZ(i)
-        device.queue.writeBuffer(cached.base,0,cached.strap)
-        cached.version=p.version
-      }
-      return cached
-    }
-    const {position,uv}=geo.attributes
-    const vertices=new Float32Array(position.count*5)
-    for(let i=0;i<position.count;i++){
-      vertices[i*5]=position.getX(i);vertices[i*5+1]=position.getY(i);vertices[i*5+2]=position.getZ(i)
-      if(uv){vertices[i*5+3]=uv.getX(i);vertices[i*5+4]=uv.getY(i)}
-    }
-    const strap=geo.userData.strap
-    const base=upload(device,vertices,GPUBufferUsage.VERTEX|(strap?GPUBufferUsage.COPY_DST:0))
-    const indices=geo.userData.shadowIndices||geo.index?.array
-    const index=indices?upload(device,indices.subarray(0,geo.userData.fullCount),GPUBufferUsage.INDEX):null
-    const format=indices?.BYTES_PER_ELEMENT===4?'uint32':'uint16'
-    const size=geo.userData.fullCount||geo.index?.count||position.count
-    let arm,fingers
-    if(geo.userData.armPose){
-      const w=geo.attributes._arm,v=new Uint8Array(w.count*4)
-      for(let i=0;i<w.count;i++)for(let k=0;k<4;k++)v[i*4+k]=Math.round(w.getComponent(i,k)*255)
-      arm=upload(device,v,GPUBufferUsage.VERTEX)
-      fingers=upload(device,geo.attributes._hold.data.array,GPUBufferUsage.VERTEX)
-    }
-    let skin
-    if(geo.userData.joints){
-      // The two normalized byte attributes already contain the exact
-      // uint8x4 and unorm8x4 payloads. Interleave one word at a time.
-      const words=({array:a})=>new Uint32Array(a.buffer,a.byteOffset,a.byteLength/4)
-      const joints=words(geo.attributes._bone),weights=words(geo.attributes._weight)
-      const packed=new Uint32Array(joints.length*2)
-      for(let i=0;i<joints.length;i++){
-        packed[2*i]=joints[i]
-        packed[2*i+1]=weights[i]
-      }
-      skin=upload(device,packed,GPUBufferUsage.VERTEX)
-    }
-    const info={base,index,format,size,arm,fingers,skin}
-    if(strap){info.strap=vertices;info.version=position.version}
-    geometryCache.set(geo,info)
-    geo.addEventListener('dispose',()=>{base.destroy();index?.destroy();arm?.destroy();fingers?.destroy();skin?.destroy();geometryCache.delete(geo)})
-    return info
-  }
+  const bind=shadowStreams(renderer)
   return {data,transforms,stream,bind,opaque,driver,passenger,leaves,alpha,transformLayout}
 }
 
@@ -435,7 +386,7 @@ export function sunMaps(renderer,light,quality='film'){
           clip.multiplyMatrices(proj,o.matrixWorld).toArray(data,16*used++)
         }
         if(first===used)return
-        const {base,index,format,size,arm,fingers,skin}=bind(geo)
+        const {base,uv,index,format,size,arm,fingers,skin}=bind(geo,alpha)
         const count=used-first
         // Joint transforms follow the model matrix. Keep their storage
         // out of the instance count.
@@ -455,7 +406,10 @@ export function sunMaps(renderer,light,quality='film'){
         if(used*16>data.length)throw new Error('Sun transform buffer exceeded')
         const next=skin?ctx.passenger():arm?ctx.driver:alpha?leaves:opaque
         if(pipeline!==next){pass.setPipeline(next);pipeline=next}
-        if(alpha)pass.setBindGroup(1,ctx.alpha(alpha))
+        if(alpha){
+          pass.setVertexBuffer(1,uv)
+          pass.setBindGroup(1,ctx.alpha(alpha))
+        }
         const length=range?.count??size
         pass.setVertexBuffer(0,base)
         if(index){

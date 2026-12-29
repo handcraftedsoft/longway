@@ -35,7 +35,7 @@ test('Culled landscape instances have no host mirror or empty transfer, includin
   assert.equal(transfers.length,0)
 })
 
-test('Only uploaded immutable channels are relinquished and the raw shadow inputs survive',t=>{
+test('Uploaded immutable channels lose the host copy and keep the native depth layout',t=>{
   const {backend,transfers}=recordingBackend(t)
   function strip(){
     const geo=new BufferGeometry()
@@ -58,8 +58,8 @@ test('Only uploaded immutable channels are relinquished and the raw shadow input
     }
   }
   assert.equal(ground.attributes.state.array.length,0)
-  assert.equal(ground.attributes.position.array.length,3303)
-  assert.equal(ground.attributes.uv.array.length,2202)
+  assert.equal(ground.attributes.position.array.length,0)
+  assert.equal(ground.attributes.uv.array.length,0)
   assert.equal(rock.attributes.position.array.length,0)
   assert.equal(moving.attributes.state.array.length,4404)
 })
@@ -116,4 +116,25 @@ test('Desktop discards static survey arrays without changing the desktop storage
   assert.equal(a.array.byteLength,0)
   assert.equal(a.count,3000)
   assert.deepEqual(transfers,[36000,'wide'])
+})
+
+test('Cutout and animated sources survive, even after native indices have left the CPU',t=>{
+  const {backend}=recordingBackend(t)
+  const oak=new BufferGeometry(),strap=new BufferGeometry()
+  for(const g of [oak,strap]){
+    g.setAttribute('position',new BufferAttribute(new Float32Array(15000),3))
+    g.setAttribute('uv',new BufferAttribute(new Uint16Array(10000),2,true))
+    g.setIndex(new BufferAttribute(new Uint16Array(6402),1))
+    g.userData.strap=g===strap
+    staticVertices(g,true)
+    backend.createIndexAttribute(g.index)
+    for(const a of Object.values(g.attributes))backend.createAttribute(a)
+    assert.equal(g.attributes.uv.array.length,10000)
+    assert.equal(g.index.count,6402)
+    assert.equal(g.attributes.position.count,5000)
+  }
+  assert.equal(oak.index.array.length,0)
+  assert.equal(oak.attributes.position.array.length,0)
+  assert.equal(strap.index.array.length,6402)
+  assert.equal(strap.attributes.position.array.length,15000)
 })
