@@ -126,7 +126,20 @@ export default defineConfig(async({command,isPreview})=>{
         return command==='build'?html.replaceAll('/cover.webp','/'+artworkPath):html
       }
     }],
-    worker:{format:'es'},
+    // A deferred Italian district imports the same survey functions
+    // as the worker. They must not come from the worker's entry file.
+    // A URL variant of that entry can run it twice, replace onmessage,
+    // and reset the mobile grid and floodplain state halfway through a trip.
+    worker:{format:'es',rolldownOptions:{output:{codeSplitting:{groups:[
+      {
+        test:/[\\/]src[\\/][^\\/]+\.js$/,
+        name(id,graph){
+          const users=graph.getModuleInfo(id)?.importers
+          if(users?.some(file=>/[\\/]src[\\/]italy[\\/]/.test(file)))return 'survey-core'
+        },
+        includeDependenciesRecursively:true
+      }
+    ]}}}},
     build:{
       copyPublicDir:false,
       // Avoid embedding unused route notes in the opening JavaScript and

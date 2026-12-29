@@ -6,6 +6,7 @@ import {watchGPU,muteSpeakers} from './browser-checks.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {path,turns} from '../src/turnoffs.js'
+import {soilLayout} from '../src/sod.js'
 import {LANE} from '../src/route.js'
 const {WEBKIT,TOUCH,CAR='targa',URL_BASE='http://localhost:4493/',OUT='.cache/turnoffs'}=process.env
 await mkdir(OUT,{recursive:true})
@@ -13,6 +14,23 @@ const b=await (WEBKIT?webkit.launch():chromium.launch({channel:'chrome',args:['-
 try{
   const p=await b.newPage(TOUCH?devices['iPhone 13']:{viewport:{width:1440,height:840}})
   const errors=[],files=[],metrics=[]
+  // Give the module worker a distinct URL, as on iOS. The dynamic
+  // districts still resolve their imports relative to the plain file.
+  // A second entry evaluation used to erase the compact mobile profile.
+  if(TOUCH)await p.addInitScript(()=>{
+    window.tiles=[]
+    window.Worker=class extends Worker {
+      constructor(src,options){
+        const url=new URL(src,location.href)
+        const terrain=url.pathname.includes('/tiles.worker')
+        if(terrain)url.searchParams.set('entry','mobile')
+        super(terrain?url:src,options)
+        if(terrain)this.addEventListener('message',({data:t})=>{
+          if(t.ground)tiles.push({id:t.id,bytes:t.sod.byteLength,vertices:t.ground.p.length/3})
+        })
+      }
+    }
+  })
   p.on('console',m=>{if(m.type()==='error'||/unavailable|WebGPU error|Could not load|Keeping the current/.test(m.text()))errors.push(m.text().slice(0,255))})
   p.on('pageerror',e=>errors.push(e.stack))
   p.on('response',r=>{
@@ -119,6 +137,15 @@ try{
     await p.waitForFunction(()=>!endlessRoad.drive.state.branch&&endlessRoad.drive.state.s>=14430)
     await p.waitForFunction(()=>!endlessRoad.sound.cue)
     await shot('return')
+    if(TOUCH){
+      const tiles=await p.evaluate(()=>window.tiles)
+      const {width,height}=soilLayout(true)
+      assert.ok(tiles.some(t=>t.id===31)&&tiles.some(t=>t.id===80),'Missing branch survey')
+      for(const t of tiles){
+        assert.equal(t.bytes,2*width*height,'Lost the mobile stamp size at tile '+t.id)
+        assert.ok(t.vertices<32000,'Desktop terrain on the phone at tile '+t.id)
+      }
+    }
     for(const file of [/lario\.mp3/,/torri\.mp3/,/borghi/,/district-/,/torri-/,/scene-/])assert.ok(files.some(f=>file.test(f)),String(file))
     assert.deepEqual(errors,[])
   }finally{
