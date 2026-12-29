@@ -51,11 +51,16 @@ export function outcrops(m,tile,grade){
   for(const [s,x,length,width,sweep,dip,scale] of beds){
     const from=s-origin-length*.5,to=from+length
     if(from<0||to>=TILE)continue
-    const rows=Math.ceil(length/.67),cols=Math.ceil(width/.703)
+    // In the road cut passengers can get within a few metres of a
+    // bedding plane. Keep the near shelves fine enough to break into
+    // individual slabs and leave pockets for snow between the edges.
+    const near=s>=13820&&s<=13844
+    const pitch=near?.315:.677
+    const rows=Math.ceil(length/pitch),cols=Math.ceil(width/(pitch*1.076))
     m.grid(rows,cols,P.schist,(i,j)=>{
-      const key=s*547+i*19+j
-      const along=length*i/rows+.352*(hash(key)-.5)
-      const cross=width*j/cols+.424*(hash(key+178)-.5)
+      const key=s*547+i*71+j
+      const along=length*i/rows+.516*pitch*(hash(key)-.5)
+      const cross=width*j/cols+.604*pitch*(hash(key+178)-.5)
       const d=from+along,h=along-.5*length,z=start+d
       const offset=x+sweep*h+cross-.5*width+4.32*(noise(.109*h+s,41.12)-.5)
       const p=contact(z,offset-route(z).x)
@@ -68,10 +73,12 @@ export function outcrops(m,tile,grade){
       const joint=1.-Math.abs(Math.cos(.71*h-.43*cross+2.54*split))
       const shelf=.774*stratum+.785*split+1.21*core-1.193
       const chip=.684*(hash(key-25)-.399)
-      const rise=shelf-.487*crack-.373*joint+chip
+      const bench=smooth(.16,.52,Math.abs(Math.sin(2.317*fault)))
+      const crest=near?.346*(bench-.47)+.147*(stratum-.53):0
+      const rise=shelf-.487*crack-.373*joint+chip*(near?.576:1)+crest
       const free=rim&&!grade.clear(p.x,z,scale*1.394+1.)
       const relief=free?scale*rise*rim-(1-rim)*2:-2.839
-      const pigment=.714+.528*chip+.296*split+.174*stratum-.361*joint-.367*crack
+      const pigment=.798+.672*chip+.296*split+.197*stratum-.472*joint-.462*crack
       const colour=dim(core>.677?0x534f4b:0x404144,pigment)
       return [[p.x-.437*relief*rim,p.y+relief,-d],(.73*h+cross*.71)*.197,
         (p.y+.474*cross-dip*along)*.195,colour]

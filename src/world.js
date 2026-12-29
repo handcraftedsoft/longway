@@ -301,7 +301,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     const [{district},base,signs]=await Promise.all([import('./italy/district.js'),fittings(),
       library.load(['albergo']),regions.pass()])
     signal.throwIfAborted()
-    return district({...base,...signs,powder:a.powder,drift:a['powder-n'],shale:a.shale,rock:a['rock-n']},light,cube.texture)
+    return district({...base,...signs,powder:a.powder,drift:a['powder-n'],shale:a.shale,beds:a.beds},light,cube.texture)
   })
   async function addTile(buf){
     const district=buf.italy?.length?buf.italy.map(await (buf.snowy?highlands:towns)()):[]

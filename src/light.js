@@ -252,7 +252,7 @@ export function lighting(scene,a,renderer,quality){
   l.grade=uniform(new T.Vector2(1,0))
   l.fixture=uniform(new T.Vector4(0,0,0,0))
   l.lining=uniform(new T.Vector4())
-  l.direct=p=>shadeClouds(p,l.dir,l.wind,clouds,sampler(clouds))
+  l.direct=p=>shadeClouds(p,l.dir,l.wind,l.highland,clouds,sampler(clouds))
   const cloud=cumulus(renderer,a.clouds,quality)
   l.preset=cloud.preset
   sky.colorNode=skyColor(positionWorld,cameraPosition,l.dir,l.gold,l.t,l.wind,l.cirrus,lut,sampler(lut),clouds,sampler(clouds),high,sampler(high),
@@ -271,7 +271,7 @@ export function lighting(scene,a,renderer,quality){
     l.wind.value.set(mod(weatherX/32.4+windX*time/32400,1),mod(weatherZ/32.4+(windZ*time-l.origin.value)/32400,1))
     l.cirrus.value.set(.326*Math.sin((station*.24+time*2.8)/9754),-.574*Math.sin((station+1.2*time)/12460))
     const g=smooth(15900,26900,r.d)*smooth(32400,28400,r.d)
-    // Follow the shoulder of the cirque into afternoon sunlight. Hold
+    // Follow the shoulder of the cirque into low sunlight. Hold
     // the direction across both switchbacks (station can run backwards).
     const high=smooth(10200,13320,r.d)*smooth(17560,14505,r.d)
     const late=mix(daylight.azimuth,-2.12,smooth(16400,25200,r.d)*smooth(32400,28600,r.d))
@@ -281,7 +281,7 @@ export function lighting(scene,a,renderer,quality){
     const elevation=mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g)+jitter[1]
     l.snowReturn=r.snow*(1.-r.tunnel)
     l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
-    if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work)
+    if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work,high)
     l.sunColor.value.set(1.59+.19*g,1.33-.71*g,1.1-.84*g)
     const fixture=bay(r,l.origin.value)
     const {light,paint}=lining(r.d)

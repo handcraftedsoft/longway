@@ -2,16 +2,18 @@
 // Reuse the snow survey for the pale windward ridge and the current
 // lane position for both edges as the road doubles back on itself.
 import {noise,band,smooth,mix,rng} from '../math.js'
+import {route,TILE} from '../route.js'
+import {footing} from '../footing.js'
 import {layby} from '../turnoffs.js'
 import {dim} from './kit.js'
 import {pattern as P} from './patterns.js'
 
 // Distance from the cut, fraction of peak thickness, response to salt.
 const sections=[
-  [-.29,-.138,0x524941],[-.16,.052,0x756d69],[-.059,.138,0xb8b5ad],
-  [.018,.309,0xb2bfcb],[.094,.594,0xe1e3e6],[.206,.931,0xeaf1ff],
+  [-.29,-.138,0x524941],[-.16,.052,0x756d69],[-.037,.138,0xb4a798],
+  [.018,.309,0xb9b1a3],[.094,.594,0xe1e3e6],[.206,.931,0xeaf1ff],
   [.438,1.,0xf7fbff],[.76,.758,0xf2f6ff],[1.193,.431,0xf2f9ff],
-  [1.738,.149,0xf2f8ff],[2.47,-.235,0xe4ebfc]
+  [1.738,.149,0xfcfbff],[2.47,-.235,0xfffcff]
 ]
 
 // The blade leaves a fairly regular kerb on the lane side. Behind it
@@ -27,12 +29,25 @@ function berm(u,inner,side,line){
   const volume=.068+.452*run**2.1+.229*lobe+.221*(scrape-.45)+.147*drift
   const h=cut*Math.max(0,volume*(1.-.947*cutback)+.128*smooth(.59,.831,run))
   const pad=side<0?0:layby(u)
-  const spread=.494+.471*h+.315*run+.287*noise(.3*u,inner+.164)
+  const spread=.381+.478*h+.389*run+.414*noise(.3*u,inner+.164)
   const x=3.773+.264*(scrape-.53)+.164*lobe+.391*cutback+pad
   return {u,h,x,spread,cut,cutback,drift}
 }
 
-export function windrows(m,line){
+export function windrows(m,line,tile){
+  const contact=footing(tile.ground,tile.id),baseStation=tile.id*TILE
+  // Roll the lee of the drift into the underlying triangles. The
+  // shoulder is lower than the asphalt and can fall away steeply on
+  // the outside of the turn. At a tile cut use the shared grade row.
+  function base(row,lateral,z){
+    const p=row.road
+    const at=m.coords(lateral,0,z),s=baseStation-at[2]
+    const edge=Math.min(s-baseStation,baseStation+TILE-s,p.s-baseStation,baseStation+TILE-p.s)
+    const fallback=-.243-z*Math.tan(p.pitch)
+    if(edge<.56)return fallback
+    const y=contact(s,at[0]-route(s).x).y-p.h
+    return mix(fallback,y,smooth(.56,2.9,edge))
+  }
   const step=.495,count=Math.floor((line.length-49)/step)
   m.layer='trim'
   function patch(start,end,side){
@@ -41,8 +56,9 @@ export function windrows(m,line){
     m.grid(end-start,sections.length-1,P.firn,(i,j)=>{
       if(!j){
         const u=(start+i)*step
-        m.origin(line.at(u))
         row=berm(u,inner,side,line)
+        row.road=line.at(u)
+        m.origin(row.road)
       }
       const k=side===1?j:sections.length-1-j
       const [off,v,dye]=sections[k]
@@ -53,15 +69,19 @@ export function windrows(m,line){
       const chaos=.29*(chunk-.46)+.092*seam
       const lateral=x+off*spread+chaos*smooth(.03,.952,off)
       const churn=noise(3.27*u+inner,k*.74)
-      const ledge=k>=4?.134*(dirty-.42):.048*(dirty-.54)
-      const dome=v+.318*(chunk-.5)+.254*(dirty-.5)+.222*seam
+      const ledge=k>=4?.169*(dirty-.42):.092*(dirty-.54)
+      const dome=v+.396*(chunk-.5)+.277*(dirty-.5)+.298*seam
       const face=mix(v+.132*seam,dome,smooth(-.091,.576,off))
-      const base=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
-      const y=h*face+base+.082*(churn-.5)+ledge
-      const skirt=mix(y,-.254+.085*(churn-.6),smooth(.95,2.46,off))
-      const lip=k===0?-.36:k===sections.length-1?-.37:Math.min(skirt,1.137)
-      const earth=.411+.377*dirty+.373*churn
-      const tint=mix(earth,.875+.156*chunk+.184*(churn-.5),smooth(.073,.68,v+(.56-dirty)*.316+.12*drift))
+      const salt=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
+      const y=h*face+salt+.082*(churn-.5)+ledge
+      const merge=smooth(.541,1.712,off+.184*(chunk-.39)+.172*(dirty-.5))
+      const level=merge||!k?base(row,side*lateral,.084*seam):0
+      const taper=level-.043+.079*(chunk-.5)+.081*(dirty-.48)-.28*(1-cut)
+      const skirt=mix(y,taper,merge)
+      const lip=k===0?level-.104:k===sections.length-1?level-.047:Math.min(skirt,1.137)
+      const earth=.327+.397*dirty+.438*churn
+      const cutFace=mix(earth,.875+.156*chunk+.184*(churn-.5),smooth(.073,.68,v+(.56-dirty)*.316+.12*drift))
+      const tint=mix(cutFace,.971+.123*(dirty-.52),smooth(.46,1.43,off))
       // Anchor the grains to actual horizontal run and vertical height.
       // A little cross-slope skew prevents the back of a drift stretching
       // into lines parallel to the road when the pile grows or slumps.

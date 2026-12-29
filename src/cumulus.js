@@ -5,7 +5,7 @@ import * as T from 'three/webgpu'
 import {texture,uniform} from 'three/tsl'
 import {makeBuffer} from './gpu.js'
 import {compactGraphics,picture,cloudStrips} from './picture.js'
-import {weatherX,weatherZ,windX,windZ,weatherBias} from './clouds.js'
+import {weatherX,weatherZ,windX,windZ,weatherBias,drying} from './clouds.js'
 
 const cells=`
 @group(0) @binding(0) var volume:texture_storage_3d<rgba8unorm,write>;
@@ -44,7 +44,7 @@ struct Dome { eye:vec4f, sun:vec4f, window:vec4u }
 fn front(p:vec3f)->f32{
   let at=p.xz/32.4;
   let low=textureSampleLevel(weather,periodic,at,5.71+${weatherBias('weather')}).rgb;
-  let cover=dot(low,vec3f(.807,.344,.139));
+  let cover=dot(low,vec3f(.807,.344,.139))-view.sun.w*${drying};
   return saturate((cover-.649)*3.13);
 }
 fn density(p:vec3f,cover:f32,fine:bool)->f32{
@@ -164,11 +164,12 @@ export function cumulus(renderer,density,quality){
   const inputs=new Float32Array(12),ints=new Uint32Array(inputs.buffer)
   const base=new T.Vector3(),centres=[new T.Vector3(),new T.Vector3(),new T.Vector3()]
   let lastX=Infinity,lastZ=Infinity,block=0,prev=0,current=0,next=1
-  function draw(target,offset,full,dir){
+  function draw(target,offset,full,dir,highland){
     if(!offset){
       centres[target].copy(base)
       base.toArray(inputs)
       dir.toArray(inputs,4)
+      inputs[7]=highland
       ints.set([0,target*height,width,height],8)
     }else ints[8]=offset*width/parts
     device.queue.writeBuffer(params,0,inputs)
@@ -180,7 +181,7 @@ export function cumulus(renderer,density,quality){
     device.queue.submit([encoder.finish()])
   }
   let fraction=0
-  function update(r,time,dir,work){
+  function update(r,time,dir,work,highland=0){
     // Keep the chart continuous at the origin shifts and over many laps.
     base.set(weatherX+.001*(r.x+windX*time),r.h*.001,weatherZ+.001*(windZ*time-r.s))
     const jump=Math.abs(base.x-lastX)+Math.abs(base.z-lastZ)
@@ -188,13 +189,13 @@ export function cumulus(renderer,density,quality){
     if(film||jump>.079){
       if(film&&jump<.0001)return
       fraction=block=prev=current=0;next=1
-      draw(0,0,true,dir)
+      draw(0,0,true,dir,highland)
     }else{
       // Continue interpolating every exposure while the next atlas builds.
       fraction+=work===0?1:work<=1?.5:.25
       if(fraction>=1){
         fraction-=1
-        draw(next,block,false,dir)
+        draw(next,block,false,dir,highland)
         if(++block===parts){
           prev=current;current=next;next=(next+1)%3;block=0
         }

@@ -2,9 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {unpack} from '../src/italy/giau.js'
-import {surveyField} from '../src/italy/earthworks.js'
+import {makeTile} from '../src/tiles.js'
+import {footing} from '../src/footing.js'
+import {masonry} from '../src/italy/kit.js'
+import {windrows} from '../src/italy/windrows.js'
+import {earthworks,surveyField} from '../src/italy/earthworks.js'
 import {path} from '../src/turnoffs.js'
-import {route} from '../src/route.js'
+import {route,TILE,LENGTH} from '../src/route.js'
 
 const survey=readFileSync(new URL('../public/terrain/gusela.bin',import.meta.url))
 test('The pass rejects partial, oversized and misrouted surveys before mesh allocation',async()=>{
@@ -50,4 +54,58 @@ test('Ra Gusela, the towers and the high ridge retain their survey crests, sun p
   }
   for(let j=0;j<spans.length;j++)assert.ok(Math.abs(top[j]-spans[j][2])<.2)
   assert.equal(coverage,4095,'flat visibility, cavity, drift, wind or slope field')
+})
+
+test('The talus apron stays below the north buttress and rejoins the old contour each lap',()=>{
+  for(const lap of [0,2]){
+    const id=80+lap*(LENGTH/TILE)
+    const grade=earthworks(id)
+    const ground=makeTile(id,true,undefined,false,grade).ground
+    const surface=footing(ground,id)
+    let highest=-Infinity
+    for(let d=14502;d<14537;d+=3){
+      const s=d+lap*LENGTH
+      for(let x=3350;x<3410;x+=3){
+        highest=Math.max(highest,surface(s,x-route(s).x).y)
+      }
+    }
+    assert.ok(highest<248,'The former 264 m hump hides the bottom of the cliffs')
+    // Each lap has different relief behind the pass. Keep low gullies
+    // open and leave the outermost row exactly where the next tile expects.
+    for(const [d,y,dx] of [[14533,181,0],[14580,282,1.122]]){
+      const r=route(d+lap*LENGTH),q={y}
+      assert.equal(grade.grade(r,3381-r.x,q,1.122),dx)
+      assert.equal(q.y,y)
+    }
+  }
+})
+
+test('Ploughed snow reaches below the terrain triangles and uses identical end sections across tile cuts',()=>{
+  const ends=new Map()
+  let checked=0
+  for(const id of [75,76]){
+    const grading=earthworks(id),tile=makeTile(id,true,undefined,false,grading)
+    const surface=footing(tile.ground,id)
+    // Capture full rows at a seam before the normals and UVs are packed.
+    const m=masonry(grading,false)
+    windrows({...m,rings(){},grid(rows,cols,slot,sample){
+      for(let row=0;row<=rows;row++){
+        const strip=Array.from({length:cols+1},(_,col)=>sample(row,col)[0])
+        const mid=strip[cols/2],station=id*TILE-mid[2]
+        if((row===0||row===rows)&&Math.abs(station-76*TILE)<8){
+          const key=strip.map(([x,y,z])=>[x,y,id*TILE-z].map(x=>x.toFixed(5)).join('/')).join(',')
+          ends.set(key,(ends.get(key)||0)+1)
+        }
+        if(station<id*TILE+16||station>(id+1)*TILE-16)continue
+        for(const [x,y,z] of [strip[0],strip.at(-1)]){
+          const s=id*TILE-z
+          assert.ok(surface(s,x-route(s).x).y-y>.036)
+          checked++
+        }
+      }
+    }},grading.line,tile)
+  }
+  assert.ok(checked>2800)
+  assert.ok(ends.size>=4)
+  assert.ok([...ends.values()].every(n=>n===2),'A streamed snowbank left a visible crack')
 })

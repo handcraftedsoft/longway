@@ -132,6 +132,22 @@ function saddle(main,off,q,profile){
   return mix(q.y,cut,weight)
 }
 
+// Behind the north hairpin the old side wall rises faster than the
+// LiDAR apron. Continue the talus slope through that join. The shallow
+// channels fan down from the foot of the eastern buttress, taking some
+// snow and fresh chips with them. Fade out before the survey seam.
+function apronHeight(r,off,q){
+  const d=r.d,x=r.x+off
+  const fall=band(14441,14487,14540,14579,d)*band(3299,3353,3421,3472,x)
+  if(!fall)return 0
+  const axis=x-.463*(d-14521)
+  const rib=(noise(axis*.063,d*.016)-.5)*7.7+(noise(axis*.123,d*.084)-.539)*2.5
+  const track=(d-14445)*.254+(x-3380)*.109
+  const y=216.81+track+rib+1.461*(noise(x*.314,d*.192)-.5)
+  q.y-=fall*max(0,q.y-y)
+  return fall
+}
+
 export function earthworks(id,compact=false){
   const turn=turnForTile(id)
   if(!turn)return
@@ -142,7 +158,7 @@ export function earthworks(id,compact=false){
   function grade(r,off,q,dx){
     if(off<3.45||off>reach)return dx
     const influence=band(line.from-94,line.from-5,line.to+5,line.to+94,r.s)*smooth(3.43,3.634,off)
-    if(!influence)return dx
+    if(!influence)return pass?dx*(1-apronHeight(r,off,q)):dx
     if(r.s!==last){
       if(pass)profile=contour(r)
       else bank=section(r.s)
@@ -187,7 +203,7 @@ export function earthworks(id,compact=false){
     const strength=influence*smooth(reach,reach-54,off)
     q.y=mix(q.y,y,strength)
     // Retire overhang displacements together with their old height.
-    return dx*(1-strength)
+    return dx*(1-strength)*(pass?1-apronHeight(r,off,q):1)
   }
   function clear(x,s,margin=0,apron=32){
     const p=closest(x,s)

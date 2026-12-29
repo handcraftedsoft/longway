@@ -157,6 +157,6 @@ export function chalet(m,line,tile){
   }
   m.origin(centre)
   sunDeck(m,rnd)
-  forecourt(m,tile,rnd)
+  forecourt(m,tile,rnd,line)
   m.layer='structure'
 }

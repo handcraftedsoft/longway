@@ -179,8 +179,10 @@ The two more distant ridges are part of the main surface. The relief
 build downloads the regional blocks for Tofana di Rozes and Civetta
 into `.cache/v3/alps/mosaics`. Changes to placement in `backdrop.py`
 require a full relief export. Keep the masks, gradients, visibility table
-and geometry together. Changes to the light angles in `src/daylight.json`
-require fresh occlusion in all three terrain builds.
+and geometry together. The main light angles in `src/daylight.json` feed
+`relief.py` and `dolomites.py`. Changes to `passAzimuth` or `passElevation`
+require fresh ray casts from both `torri.py` and `dolomites.py`. The
+refuge, snowbanks and outcrops receive the same sun at runtime.
 
 To review the desktop cameras against a running production build, set
 `URL_BASE` to its local address and run `node tools/desktop-views.mjs`.

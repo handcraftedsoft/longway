@@ -135,7 +135,7 @@ const relight=`
   let along=vec3f(right.x-left.x,right.y-left.y,-2.*step);
   let n=normalize(cross(across,along));
   let p=vec3f(cell.x,cell.y,-station(i))+n*.21;
-  let weather=shadowInAir(p,field.sun.xyz,vec2f(field.car.w,field.strength.w),deck,repeatDeck);
+  let weather=shadowInAir(p,field.sun.xyz,vec2f(field.car.w,field.strength.w),field.car.y,deck,repeatDeck);
   let lit=weather*max(0.,dot(n,field.sun.xyz))*check(mid,field.near,p,.00026)*check(far,field.far,p,.000372);
   let albedo=unpack4x8unorm(cell.surface);
   let indirect=sky[115].rgb*(.48+.36*n.y);
@@ -286,6 +286,8 @@ export function probes(renderer,light,sun){
     light.axle.value.toArray(data,32)
     light.dir.value.toArray(data,36)
     data[39]=light.gold.value
+    // Only the axle's X and Z are used to position this horizontal grid.
+    data[33]=light.highland.value
     data[35]=light.wind.value.x
     data[43]=light.wind.value.y
     light.sunColor.value.toArray(data,40)

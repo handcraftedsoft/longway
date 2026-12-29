@@ -114,7 +114,7 @@ export function scene(grade,compact,tile){
   guard(m,grade.line,grade.pass)
   if(grade.pass){
     if(!compact){
-      windrows(m,grade.line)
+      windrows(m,grade.line,tile)
       cutbank(m,tile)
       outcrops(m,tile,grade)
     }

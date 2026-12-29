@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu'
-import {positionLocal,normalLocal,positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalWorld,normalFlat,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
+import {positionLocal,normalLocal,positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalWorld,normalWorldGeometry,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
 import {air} from '../light.js'
 import {berths,pavement} from './berths.js'
 import {windows} from './rooms.js'
+import {cutStone} from './cut-stone.js'
 import {pattern as P} from './patterns.js'
 import {setBounds} from '../relief.js'
 
@@ -136,27 +137,29 @@ export function district(maps,l,cube){
     const crust=texture(maps.powder,uv()).rgb
     const bank=texture(maps.drift,uv().mul(1.91)).rg
     const rock=texture(maps.shale,uv()).rgb
-    const vein=texture(maps.rock,uv()).rg
+    const shelf=cutStone(maps,l,slot,tint)
     // Salt and exposed gravel collect in narrow horizontal bands
     // where the plough slices the face of the drift.
     const cut=texture(maps.shale,uv().mul(vec2(1.625,2.614)).add(bank.mul(.16))).rgb
     const veins=cut.r.sub(.421).mul(1.447).add(rock.r.sub(.51).mul(.856))
-    const colour=crust.g.mul(.784).add(.469).add(veins.mul(.74)).clamp(.31,1.25).mul(vec3(.963,1.086,1.217))
-    const flake=rock.r.sub(.51).mul(3.9).add(cut.r.sub(.51).mul(3.72))
-      .add(vein.r.sub(.5).mul(1.24)).add(.961).clamp(.122,1.89)
-    material.colorNode=snow.select(tint.mul(colour),slate.select(tint.mul(flake),
+    const colour=crust.g.mul(.784).add(.469).add(veins.mul(1.57)).clamp(.31,1.25).mul(vec3(1.042,1.093,1.099))
+    material.colorNode=snow.select(tint.mul(colour),slate.select(shelf.colour,
       zinc.select(tint.mul(crust.r.add(.273)),material.colorNode)))
-    const n=slate.select(vein,bank)
+    const n=bank
     const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-    const slateN=normalMap(vec3(n,z),vec2(2.32))
-    const facet=mix(slateN,normalFlat,.514).normalize()
-    material.normalNode=slate.select(facet,snow.select(slateN,material.normalNode))
+    const snowN=normalMap(vec3(n,z),vec2(2.32))
+    material.normalNode=slate.select(shelf.normal,snow.select(snowN,material.normalNode))
     material.roughnessNode=zinc.select(crust.r.mul(.205).add(.214),snow.select(.693,material.roughnessNode))
     material.metalnessNode=zinc.select(.552,0)
+    // Snow at the back of a drift receives the same open blue sky as
+    // the underlying slope. On a vertical cut the asphalt and the other
+    // side of the drift provide a much larger part of the indirect light.
+    const sky=normalWorldGeometry.y.abs().smoothstep(.48,.927).mul(tint.r.smoothstep(.391,.784))
+    material.aoNode=snow.select(mix(.817,.09,sky),material.aoNode??1)
+    const bounce=tint.mul(colour).mul(mix(vec3(.062,.069,.164),vec3(.019,.094,.389),sky))
     // Weathered zinc has a broad skylight highlight between the folds.
-    const bounce=tint.mul(colour).mul(vec3(.017,.075,.221))
     material.emissiveNode=zinc.select(tint.mul(vec3(.074,.099,.133)).mul(crust.r.add(.27)),
-      snow.select(bounce,vec3(0)))
+      snow.select(bounce,slate.select(shelf.colour.mul(vec3(.052,.107,.184)),vec3(0))))
     const posters=maps.albergo
     posters.colorSpace=T.SRGBColorSpace
     posters.flipY=false
