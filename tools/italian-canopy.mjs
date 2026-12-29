@@ -1,7 +1,6 @@
-// Project overlapping sprays into a little library of eight cutouts.
-// Retain the branching structure and the differences between individual
-// leaf scans. Nothing here is a picture of a whole tree. Metres of
-// crown use many orientations of these same handful of twigs.
+// Project overlapping sprays into eight foreground cutouts. Combine
+// those with the deeper, sliced crowns behind the campanile below.
+import {grove} from './italian-grove.mjs'
 import sharp from 'sharp'
 import {mkdir,access} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
@@ -156,5 +155,6 @@ for(let id=0;id<8;id++){
   }else flowers(id)
   images.push({input:dest,raw:{width:s,height:s,channels:4},left:id%4*s,top:(id>>2)*s})
 }
-await sharp({create:{width:s*4,height:s*2,channels:4,background:'#00000000'}}).composite(images)
+images.push({input:await grove(),left:0,top:s*2})
+await sharp({create:{width:s*4,height:s*4,channels:4,background:'#00000000'}}).composite(images)
   .webp({quality:92,alphaQuality:100,effort:5}).toFile('public/textures/fronde.webp')

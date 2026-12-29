@@ -71,8 +71,10 @@ function rosette(m,r,cut,a,size,leaf,wood,habit,summer){
       if(j%3===0)m.pipe([[...stem.slice(0,3),.017],outer],.01,0x887258,3,P.bark)
       const slope=max(3.29+clearance*.873-stem[1],.088+1.84*t-.846*summer*(1-level))
       const x=j%3===0?outer:stem
-      spray(m,(j+i)%2,...x.slice(0,3),len*(.751+.342*r()),len,
-        PI*.5-theta,slope+.439*(r()-.5),r()*1.327-.654,dim(leaf,shade),.686)
+      const spread=len*(.751+.342*r()),tilt=slope+.439*(r()-.5)
+      const lift=tilt>=0?max(.247,tilt):min(-.26,tilt)
+      spray(m,(j+i)%2,...x.slice(0,3),spread,len,
+        PI*.5-theta,lift,r()*1.327-.654,dim(leaf,shade),.586,len*(j%2?.351:-.41))
     }
     // Feather the underside over the open water, well above head level.
     if(summer&&i<3&&tip[1]>3.43+clearance){

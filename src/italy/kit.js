@@ -39,7 +39,10 @@ export function masonry(works,compact=false){
   function save(name){
     const b=batches[name]
     if(!b?.idx.length)return
-    const data={p:new Float32Array(b.p),uv:new Float32Array(b.uv),
+    // The leaf atlas occupies [0,1]. UNORM16 gives 32 steps per texel
+    // on a 2K sheet. Other surfaces need negative and repeating UVs.
+    const uv=name==='canopy'?Uint16Array.from(b.uv,x=>Math.round(x*65535)):new Float32Array(b.uv)
+    const data={p:new Float32Array(b.p),uv,
       ink:new Uint8Array(b.ink),idx:new Uint16Array(b.idx)}
     data.n=packedNormals(data)
     data.bounds=extent(data.p)

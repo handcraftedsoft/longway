@@ -1,6 +1,6 @@
 import {route,rng,noise,TILE} from '../route.js'
 import {meadowPerTile} from '../plant-pages.js'
-import {limb,puff,spray} from './boughs.js'
+import {limb,puff,spray,groveTree} from './boughs.js'
 import {platanus,promenadeTrees,setback} from './platanus.js'
 import {besideLane,dim} from './kit.js'
 import {pattern as P} from './patterns.js'
@@ -226,15 +226,22 @@ function hangingGardens(m,line,ground){
     const p=line.at(u)
     return m.owns(p.s+p.ns*d)?ground(p,d):null
   }
-  for(let i=0;i<284;i++){
-    const u=365+r()*411,d=-61-23*r(),w=2.45+r()*3.84
+  // A deep belt of mixed age woodland runs behind the village. Its
+  // density follows moist ground. Keep the old highway and the roofs
+  // clear even as the two roads bend toward one another on a later lap.
+  const forest=rng(247136)
+  for(let i=0;i<1151;i++){
+    const u=343+forest()*457,d=-61.6-forest()**1.52*43.6
     const a=root(u,d)
-    if(!a||route(a.s).x+13>a.x||noise(.03*u,.04*d)<.31)continue
-    const s=rng(4497*i),h=w*(.87+s()*.685)
-    const tint=laurel[2+(s()*5|0)]
-    m.origin(a)
-    foliage(m,s,dim(tint,.82),0,-1.473,0,h+.471,w*.86,false,true)
-    puff(m,s,i%4===2?3:2,0,h*.26,0,w*1.16,h*.928,0xaebca6,10)
+    if(!a||route(a.s).x+14.4>a.x)continue
+    const k=noise(.034*u,.052*d)
+    if(k<.154&&i%3)continue
+    const s=rng(1547+9247*i)
+    const pick=s(),id=pick<.29?0:pick<.73?1:pick<.876?2:3
+    const h=(9.181+11.47*s())*(.913+k*.379)*(id===3?.869:1)
+    const w=h*(.854+s()*.633)*(id===2?.811:1.)
+    const tint=[0x77967c,0x7d9981,0x93aa87,0x74989d,0x657e6e,0xbcc697]
+    groveTree(m,a,id,h,w,s()*6.28,tint[s()*6|0])
   }
   // The retaining walls are partly covered by old gardens. Keep
   // growth mostly at the foot, leaving the upper windows clear.

@@ -131,8 +131,15 @@ Street and refuge materials, from Poly Haven CC0 photographs
 
 Quay planting, from Poly Haven CC0 foliage scans
   shrub_01 and shrub_04 by Rico Cilliers
-  island_tree_02 and jacaranda_tree by Rob Tuytel and Rico Cilliers
+  island_tree_01, island_tree_02, island_tree_03 and jacaranda_tree
+  by Rob Tuytel and Rico Cilliers. tree_small_02 by Rico Cilliers.
   Assembled into new sprays, flowering vines and pollarded plane trees.
+  The hillside canopy uses eight spatial slices baked from each of four
+  trees. The source scans and glTF files are available at
+  https://polyhaven.com/a/island_tree_01
+  https://polyhaven.com/a/island_tree_02
+  https://polyhaven.com/a/island_tree_03
+  https://polyhaven.com/a/tree_small_02
 
 Window interiors, from Poly Haven CC0 radiance surveys
   comfy_cafe and decor_shop by Sergej Majboroda

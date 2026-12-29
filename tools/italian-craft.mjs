@@ -90,10 +90,13 @@ await panel(box(0,0,800,300,'#eee8dd')+box(11,11,778,278,'none','#334864',6)+
 // aligned even at the first and last cells.
 assert.equal(panels.length,P.hull-P.linen)
 assert.equal(P.timetable-P.linen,15)
+await panel(box(0,0,1190,266,'#203d31')+box(8,8,1174,250,'none','#e8cd87',5)+
+  type(595,144,'Spremute',163,cream,'Georgia',700,2,'italic')+
+  type(595,221,'LIMONI   •   ARANCE',43,'#ebcd78','Arial',600,13),1190,266)
 const tiles=await Promise.all(panels.map(async(raw,i)=>{
-  const slot=P.linen+i,second=slot===P.piazza
-  const cell=second?P.registration-P.linen:i
-  const h=second||slot===P.registration?w/2:w
+  const slot=P.linen+i,juice=slot===P.hull,second=juice||slot===P.piazza
+  const cell=juice?P.number-P.linen:second?P.registration-P.linen:i
+  const h=second||slot===P.registration||slot===P.number?w/2:w
   const left=(cell%4)*w,top=(cell>>2)*w+(second?w/2:0)
   assert.ok(top+h<=4*w&&left+w<=4*w,'craft plate is outside the atlas')
   const input=await sharp(raw,{raw:{width,height:width,channels:3}})

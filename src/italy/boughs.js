@@ -5,7 +5,7 @@ import {dim} from './kit.js'
 import {pattern as P} from './patterns.js'
 
 const {PI,cos,sin,hypot}=Math
-export function spray(m,id,x,y,z,w,h,yaw,lift,roll,col,shade=.68){
+export function spray(m,id,x,y,z,w,h,yaw,lift,roll,col,shade=.68,twist=0){
   const layer=m.layer
   m.layer='canopy'
   const a=cos(yaw),b=sin(yaw),c=cos(lift),d=sin(lift)
@@ -13,9 +13,13 @@ export function spray(m,id,x,y,z,w,h,yaw,lift,roll,col,shade=.68){
   const point=(u,v)=>{
     const side=w*u*l-h*v*k
     const up=h*v*l+w*u*k
-    return [x+side*a+up*b*c,y+up*d,z-side*b+up*a*c]
+    // Twist the two triangles about their diagonal. A twig seen
+    // from below has depth even at the crown's horizontal fringe.
+    const bend=twist*u*v
+    const reach=up*c+bend*d
+    return [x+side*a+reach*b,y+up*d-bend*c,z-side*b+reach*a]
   }
-  m.face(point(-.5,0),point(.5,0),point(.5,1),point(-.5,1),col,id,.25,-.5,shade,((id>>2)+1)/2,(id%4)/4)
+  m.face(point(-.5,0),point(.5,0),point(.5,1),point(-.5,1),col,id,.25,-.25,shade,((id>>2)+1)/4,(id%4)/4)
   m.layer=layer
 }
 
@@ -97,4 +101,27 @@ export function boxFlowers(m,x,y,z,w,seed){
     spray(m,5,X,y-.012,z,.861,.325,j*.731-1,.22,0,0xe3eccf,.734)
     spray(m,7,X,y-.024,z+.067,.616,d,.36*cos(j),1.132,.152*sin(seed+j),0xfff6f5)
   }
+}
+
+// Far trees have a separate leaf silhouette on each spatial slice.
+// Parallax between slices keeps the crowns round from the boat, road
+// and overhead, without a rotating billboard or an extra shadow path.
+export function groveTree(m,root,id,h,w,theta,colour){
+  const layer=m.layer
+  m.layer='canopy'
+  m.origin({...root,yaw:theta})
+  const low=-.13*h,top=low+h,d=w*(id===2?1.365:1.059)
+  function panel(i,a,b,c,f,shade){
+    m.face(a,b,c,f,colour,8+8*id+i,.125,-.125,shade,.625+id*.125,i*.125)
+  }
+  for(let i=0;i<3;i++){
+    const z=(i-1)*d/3,x=(i-1)*w/3
+    panel(i,[-w/2,low,z],[w/2,low,z],[w/2,top,z],[-w/2,top,z],.56)
+    panel(i+3,[x,low,-d/2],[x,low,d/2],[x,top,d/2],[x,top,-d/2],.56)
+  }
+  for(let i=0;i<2;i++){
+    const y=low+h*(i?.796:.51)
+    panel(i+6,[-w/2,y,-d/2],[w/2,y,-d/2],[w/2,y,d/2],[-w/2,y,d/2],.92)
+  }
+  m.layer=layer
 }

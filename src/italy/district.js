@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalFlat,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
+import {positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalWorld,normalFlat,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
 import {air} from '../light.js'
 import {windows} from './rooms.js'
 import {pattern as P} from './patterns.js'
@@ -59,15 +59,17 @@ export function district(maps,l,cube){
     signs.colorSpace=T.SRGBColorSpace
     signs.flipY=false
     signs.anisotropy=8
-    const graphic=slot.greaterThanEqual(P.linen).and(slot.lessThan(P.hull))
-    // The two long, narrow enamel plates share one square, each
-    // with eight pixels of bleed on all sides before mip filtering.
+    const juice=slot.equal(P.spremute)
+    const graphic=slot.greaterThanEqual(P.linen).and(slot.lessThan(P.hull)).or(juice)
+    // The two pairs of enamel plates share squares, each with eight
+    // pixels of bleed on all sides before mip filtering.
     const square=slot.equal(P.piazza)
-    const narrow=square.or(slot.equal(P.registration))
-    const id=square.select(P.registration-P.linen,slot.sub(P.linen).clamp(0,15))
+    const lower=square.or(juice)
+    const narrow=lower.or(slot.equal(P.registration)).or(slot.equal(P.number))
+    const id=juice.select(P.number-P.linen,square.select(P.registration-P.linen,slot.sub(P.linen).clamp(0,15)))
     const XY=vec2(id.mod(4),id.div(4).floor())
     const size=vec2(31/32,narrow.select(15/32,31/32))
-    const offset=vec2(1/64,square.select(33/64,1/64))
+    const offset=vec2(1/64,lower.select(33/64,1/64))
     const st=XY.add(range.fract().mul(size).add(offset)).mul(.25)
     const d=range.mul(size).mul(.25)
     const transfer=texture(signs,st).grad(dFdx(d),dFdy(d))
@@ -114,7 +116,7 @@ export function district(maps,l,cube){
     const print=texture(posters,st).grad(dFdx(scale),dFdy(scale))
     const letters=slot.equal(P.title)
     material.maskNode=letters.select(print.r.greaterThan(.248),material.maskNode)
-    material.colorNode=slot.greaterThanEqual(P.title).select(letters.select(tint,print.rgb.mul(tint)),material.colorNode)
+    material.colorNode=slot.greaterThanEqual(P.title).and(slot.lessThanEqual(P.spruce)).select(letters.select(tint,print.rgb.mul(tint)),material.colorNode)
   }
   // Thin leaves transmit sky light even on the lee of an evergreen.
   // Keep the glancing specular term on the stonework and painted boats.
@@ -129,10 +131,18 @@ export function district(maps,l,cube){
     map.anisotropy=4
     canopy=new T.MeshStandardNodeMaterial({map,alphaTest:.377,side:T.DoubleSide,roughness:.912})
     canopy.name='Lario / backlit foliage'
-    const pigment=texture(map,uv())
-    canopy.colorNode=vec4(pigment.rgb.mul(tint),pigment.a)
+    const volume=slot.greaterThanEqual(8)
+    const pigment=texture(map,uv()).bias(volume.select(-.787,-.291))
+    const face=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs()
+    // A grazing slice tends to integrate all of its leaves into one
+    // thin line. Let the perpendicular samples carry the crown here.
+    const alpha=face.smoothstep(.047,.319).mul(.863).add(.137)
+    canopy.colorNode=vec4(pigment.rgb.mul(tint),pigment.a.mul(volume.select(alpha,1)))
     const backlight=pigment.rgb.mul(tint).mul(vec3(.312,.379,.186))
-    const bounced=output.rgb.min(pigment.rgb.mul(2.18)).add(backlight)
+    const twig=output.rgb.min(pigment.rgb.mul(2.18)).add(backlight)
+    const grove=output.rgb.min(pigment.rgb.mul(tint).mul(2.956))
+      .mul(vec3(.578,.735,.637)).add(backlight.mul(.821))
+    const bounced=volume.select(grove,twig)
     canopy.outputNode=vec4(air(bounced,positionWorld,cameraPosition,l.dir,l.gold),1)
   }
   return function place({layer,data}){
@@ -140,7 +150,7 @@ export function district(maps,l,cube){
     geo.setAttribute('position',new T.BufferAttribute(data.p,3))
     geo.setAttribute('normal',new T.BufferAttribute(data.n,4,true))
     geo.setAttribute('ink',new T.BufferAttribute(data.ink,4,true))
-    geo.setAttribute('uv',new T.BufferAttribute(data.uv,2))
+    geo.setAttribute('uv',new T.BufferAttribute(data.uv,2,data.uv instanceof Uint16Array))
     geo.setIndex(new T.BufferAttribute(data.idx,1))
     setBounds(geo,data.bounds)
     const glass=layer==='glazing'

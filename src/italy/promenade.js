@@ -1,5 +1,6 @@
 import {riva,supported} from './riva.js'
 import {lampione,panchina} from './lungolago.js'
+import {mercato,sagrato} from './mercato.js'
 import {terrace} from './terrace.js'
 import {band} from '../route.js'
 import {pattern as P} from './patterns.js'
@@ -104,6 +105,7 @@ function piazza(m,line){
     m.box(side*8.741,-.323,11.374,6.77,.767,3.719,0xc2b39a,P.wall,2.61,.6,'u')
     m.box(side*8.741,.133,11.374,6.924,.137,3.847,ivory,P.plaster,3)
   }
+  if(!m.compact)sagrato(m)
 }
 function alleys(m,line){
   // Stepped granite paths climb between the houses.
@@ -207,10 +209,13 @@ function trattoria(m,brand,canvas,code){
 }
 function caffe(m,line){
   const red=0xb6302b,green=0x21594b,canvas=0xfff0d2
-  for(const [u,brand,count] of [[448,green,2],[474,green,3],[527,red,3],[553,red,2],
-    [634,0xdaa044,2],[693,green,2],[715,red,2]]){
+  const tables=[[448,green,2],[474,green,3],[527,red,3],[553,red,2],
+    [634,0xdaa044,2],[693,green,2],[715,red,2]]
+  if(!m.compact)tables.push([596,green,2])
+  for(const [u,brand,count] of tables){
     for(let i=0;i<count;i++){
-      const p=line.at(u+i*4.117)
+      const spacing=m.compact?4.117:4.463+.72*Math.sin(u*.199)
+      const p=line.at(u+i*spacing)
       if(!m.owns(p.s))continue
       const depth=m.compact?7.58:7.074+.697*Math.sin(u*4+i*1.52)
       m.origin(besideLane(p,depth+.21*Math.sin(u+i),.137,i*.34+Math.sin(u*.76)*.54))
@@ -251,4 +256,5 @@ export function promenade(m,line){
   }
   m.layer='structure'
   caffe(m,line)
+  if(!m.compact)mercato(m,line)
 }

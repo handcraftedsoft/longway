@@ -1,3 +1,5 @@
+import {tetto} from './tetti.js'
+import {terraces} from './terrazze.js'
 import {signwriting,canvas,plumbing} from './botteghe.js'
 import {pergola,boxFlowers,puff,spray} from './boughs.js'
 import {sash,shopfront} from './joinery.js'
@@ -6,6 +8,11 @@ import {besideLane,dim} from './kit.js'
 import {rng,route} from '../route.js'
 
 const plaster=[0xd88b64,0xf7d899,0xf6bd67,0xffe1aa,0xe79a86,0xffebb9,0xdc7754,0xe3bda2,0xc69f86,0xc87554,0xddd8b7,0xeac897]
+// Lime, madder red, pale sage and the stronger ochres on the quay.
+// Pigments are sRGB tints on the same scanned plaster in every light.
+const borgo=[0xf3bf56,0xdc8461,0xe6b59d,0xffe2ac,0xffcc8c,0xeaa397,
+  0xb74932,0xffedcc,0xa8b6a3,0xe08942,0xfbd797,0xefae51,
+  0xe09d7d,0x992e2b,0xf2c48a,0xf4dabe,0xbfc4be,0xcb6042]
 const roofs=[0xe8ba98,0xcdb6ae,0xf7be92,0xbf967d,0xfae1c3,0xac8875]
 const shutters=[P.olive,P.olive,P.ocean,P.oxblood,P.olive,P.hotel]
 const white=0xffffff,ivory=0xf8e6c9,iron=0x303530,pietra=0xc9b7a0
@@ -134,7 +141,7 @@ function belvedere(m,w,d,seed,trim){
 }
 function villa(m,origin,opts){
   const {w,d,levels,color,tint,cell,bays,cellar,seed,near,cafe}=opts
-  const H=levels*3.04+.361,r=rng(seed)
+  const H=levels*3.04+(m.compact?.361:.103+(seed%83)*.0097),r=rng(seed)
   const carpentry=rng(seed+371)
   const variation=rng(seed+8117)
   const details=rng(seed+142081)
@@ -142,19 +149,17 @@ function villa(m,origin,opts){
   const trim=dim(ivory,.91+r()*.09)
   const rise=1.29+r()*.749
   m.origin(origin)
-  if(!near&&!m.compact)belvedere(m,w,d,seed,trim)
+  if(!near&&!m.compact)belvedere(m,opts.party?w-1.44:w,d,seed,trim)
   m.box(0,-cellar*.5,0,w+.14,cellar+.425,d+.17,pietra,P.wall,2.68,.67,'ut')
   m.box(0,H*.5,0,w,H,d,color,P.plaster,3.149,.781,'ut')
   m.box(0,H-.249,0,w+.263,.21,d+.245,trim,P.plaster,4)
-  roof(m,w,d,H,rise,tint,r()>.269?.692:0)
-  if(!m.compact){
-    m.box(0,H-.064,d*.5+.484,w+.998,.105,.12,0x554335,P.boards,1.41,.664,'bu')
-    if(near)for(let i=-w*.5;i<=w*.5;i+=.598)
-      m.box(i,H-.213,d*.5+.184,.079,.148,.442,0x5e402a,P.boards,1.245,.64,'but')
-  }
+  const hip=r()>.269?.692:0
+  if(m.compact)roof(m,w,d,H,rise,tint,hip)
+  else tetto(m,opts,H,trim,seed)
   for(let i=0;i<(near?2:1);i++){
     const x=(w*.321)*(i===0?-1:1)
     const z=(r()-.42)*d*.607
+    if(!m.compact)continue
     m.box(x,H+.832,z,.586,3.818,.523,i?trim:color,P.plaster,2,1,'ut')
     m.box(x,H+2.54,z,.583,.312,.531,0x322520,0,0,1,'ut')
     m.box(x,H+2.857,z,.77,.195,.724,0xa15f44)
@@ -163,6 +168,7 @@ function villa(m,origin,opts){
   // the return elevation a complete end wall for street-level views.
   const fronts=near?4:m.compact?2:3
   for(let j=0;j<fronts;j++){
+    if(j===1&&opts.left||j===2&&opts.right)continue
     m.origin({...origin,yaw:origin.yaw+[0,-half,half,Math.PI][j]})
     const a=j<3&&j>0?d:w,z=(j<3&&j>0?w:d)*.5
     const n=j===0?bays:Math.max(2,Math.round(a/3.42))
@@ -356,7 +362,20 @@ export function palazzi(m,line,ground){
   const tower=line.at(square+10)
   if(m.owns(church.s))chiesa(m,besideLane(church,-21.42,.979,half))
   if(m.owns(tower.s))campanile(m,besideLane(tower,-18.432,1.15,half))
-  const levels=[[411,742,6.18],[398,751,20.3],[411,724,35.65],[451,699,51.43]]
+  const levels=[[411,742,6.18]]
+  if(m.compact)levels.push([398,751,20.3],[411,724,35.65],[451,699,51.43])
+  else terraces(line,(x,plot)=>{
+    if(!m.owns(x.s))return
+    const r=rng(plot.seed+121731)
+    const extent=plot.d*.5
+    const xs=x.x+extent*Math.sin(x.yaw),s=x.s-extent*Math.cos(x.yaw)
+    const seat=ground(s,xs-route(s).x)
+    // Set the door at the surveyed front of the lot. The stepped rear
+    // descends into a stone cantina behind the next garden.
+    x.h=Math.max(x.h,seat.y)+.51
+    const color=pick(borgo,r),tint=pick(roofs,r),cell=pick(shutters,r)
+    villa(m,x,{...plot,color,tint,cell,cellar:8.6,near:false,cafe:false})
+  })
   for(const [tier,[from,to,depth]] of levels.entries()){
     const r=rng(12774+19776*tier),near=tier===0
     let last=-1
@@ -380,10 +399,9 @@ export function palazzi(m,line,ground){
         const seat=besideLane(p,-setback)
         x.h=Math.max(p.h,ground(seat.s,seat.x-route(seat.s).x).y)+.62
       }
-      const style=!m.compact&&tier>0
-      const hue=style&&seed%8===2?0xc3c8be:style&&seed%9===1?0xeab34f:color
-      const levels=tier===3&&style?Math.min(3,floors):floors
-      villa(m,x,{levels,w,d,color:hue,tint,cell,bays,cellar:near?1.786:6.98,seed,near,cafe})
+      const hue=m.compact?color:borgo[seed%borgo.length]
+      const form=bays<=3&&seed%3===1?'gable':seed%3?'hip':'ridge'
+      villa(m,x,{levels:floors,w,d,color:hue,tint,cell,bays,cellar:near?1.786:6.98,seed,near,cafe,form})
     }
   }
 }

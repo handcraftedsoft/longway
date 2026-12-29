@@ -99,7 +99,8 @@ export function makeTile(id,local=false,delta,compact=false,grade){
           if(r.wood>0)cover[2]=r.wood*canopy(r.x+off,s)
           for(let i=0;i<4;i++)buf.veil[4*t+i]=Math.round(255*cover[i])
           const bank=q.gravel
-          buf.state.set([q.rock,r.wood,r.snow*(1.-bank)*(1.-r.tunnel*smooth(9,5,a)),(off<0&&r.falls>0)?-r.falls*(.161+.839*q.chute):Math.max(q.wet,bank*2)],4*t)
+          // Negative woodland density denotes the broadleaf litter on the harbour ridge.
+          buf.state.set([q.rock,q.grove?-q.grove:r.wood,r.snow*(1.-bank)*(1.-r.tunnel*smooth(9,5,a)),(off<0&&r.falls>0)?-r.falls*(.161+.839*q.chute):Math.max(q.wet,bank*2)],4*t)
         }
         else buf.state.set([wetRoad(r,off),r.snow,r.tunnel,grade&&off>0&&grade.mouth(s)?-1:r.bridge],4*t)
       }

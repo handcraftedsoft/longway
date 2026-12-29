@@ -110,7 +110,10 @@ function shore(main,off,bank,q){
   // ground fall away again before the through road at the back.
   const grove=(9.14+5.82*noise(main.s*.031,off*.027)+3.03*Math.sin(main.s*.076))*
     band(28,68,78,111,-side)*waterfront*smooth(6,29,off)
-  const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-83,-62,side))+grove
+  const comb=17.816+4.66*Math.sin(bank.u*.042+1.42)+9.636*noise(main.s*.016,off*.036)
+  const spur=comb*band(56,91,94,129,-side)*band(352,434,693,791,bank.u)*smooth(15,48,off)
+  q.grove=band(46,58,106,129,-side)*band(343,395,749,821,bank.u)*smooth(10,25,off)
+  const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-83,-62,side))+grove+spur
   const outer=5+waterfront*3.15
   const bed=mix(bank.h-.37,-5,smooth(outer,outer+max(8,(bank.h-4.1)*1.68),side))
   const h=mix(fill,bed,smooth(-5,4,side))

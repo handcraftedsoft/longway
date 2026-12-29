@@ -356,6 +356,17 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
     let bounced=coverColor*(openSky+.699*lit*light);
     hill=mix(color,bounced,.773*ramp);
   }
+  if(biome.g<0.){
+    // Litter and low, broken cover on the terraces. Let a few shelves
+    // of grey limestone show through under the denser evergreen crowns.
+    let laurel=clamp(1.872*(thicket.g-.43)+.96*(tuft.r-.461)+1.237*(fine.r-.435)+.423,.0,1.);
+    let scrub=mix(vec3f(.011,.021,.009),vec3f(.061,.087,.027),laurel);
+    let bloom=mix(vec3f(.213,.302,.326),vec3f(.317,.374,.279),side);
+    let direct=max(.0,dot(normalize(n+.723*face+.423*crag),sun))*visibility;
+    let carpet=scrub*(light*direct*.86+bloom)*(.511+.622*cavity)*(.627+.72*scale.r);
+    let shaleOutcrop=smoothstep(.428,.77,.729*noise0.g+.36*block.r-.29*scale.b);
+    hill=mix(hill,carpet,smoothstep(.0,.792,-biome.g)*(.987-.27*shaleOutcrop));
+  }
   let delta=outwashPlain(hill,station,p.x,p.y,n,light*visibility,sun,fine,fan,noise0,braid);
   return aerial(delta,p,eye,sun,gold);
 }`,[air,fissures,rockFace,alluvium])

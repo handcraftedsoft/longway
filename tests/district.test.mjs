@@ -92,15 +92,18 @@ for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and p
       const painted=layer==='glazing'?rooms:layer==='canopy'?canopy:cells
       for(let i=3;i<data.ink.length;i+=4)painted.add(data.ink[i])
       if(layer==='canopy'){
-        assert.ok(data.uv.every(x=>x>=0&&x<=1))
+        assert.ok(data.uv instanceof Uint16Array)
+        const address=x=>Math.round(x*65535)
         // Every twig must address the same cell in the raw depth
         // pass and in Three's double-sided colour pass.
         for(let i=0;i<data.uv.length;i+=8){
           const slot=data.ink[i*2+3]
-          assert.equal(data.uv[i],(slot%4)*.25)
-          assert.equal(data.uv[i+1],((slot>>2)+1)*.5)
-          assert.equal(data.uv[i+4],(slot%4+1)*.25)
-          assert.equal(data.uv[i+5],(slot>>2)*.5)
+          const twig=slot<8,cols=twig?4:8
+          const row=twig?slot>>2:4+((slot-8)>>3)
+          assert.equal(data.uv[i],address(slot%cols/cols))
+          assert.equal(data.uv[i+1],address((row+1)/cols))
+          assert.equal(data.uv[i+4],address((slot%cols+1)/cols))
+          assert.equal(data.uv[i+5],address(row/cols))
         }
       }
       assert.ok(bytes(data)<3.23*1048576)
@@ -110,10 +113,10 @@ for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and p
   for(const key of ['structure','watercraft','trim'])assert.ok(seen.has(key))
   for(const key of ['arrival','summit','cafe','porto','torri','clock','left','right','rose','leaves'])
     assert.ok(cells.has(pattern[key]),key)
-  assert.ok(Math.max(...cells)<=(compact?31:pattern.spruce))
-  for(const k of compact?['glicine','shutter']:['tidal','bark','setts','louvre','portone','hull','lavagna','registration','timetable','piazza','zinc','menu','title','firn','spruce'])
+  assert.ok(Math.max(...cells)<=(compact?31:pattern.spremute))
+  for(const k of compact?['glicine','shutter']:['tidal','bark','setts','louvre','portone','hull','lavagna','registration','timetable','piazza','spremute','zinc','menu','title','firn','spruce'])
     assert.ok(cells.has(pattern[k]),k)
-  assert.deepEqual([...canopy].sort(),compact?[]:[0,1,2,3,4,5,6,7])
+  assert.deepEqual([...canopy].sort((a,b)=>a-b),compact?[]:Array.from({length:40},(_,i)=>i))
   assert.deepEqual([...rooms].sort(),compact?[]:[0,1,2,3])
   const pinnacles=compact?torri(true):null
   if(pinnacles)validate(pinnacles)
