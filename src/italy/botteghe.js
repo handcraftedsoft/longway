@@ -101,7 +101,7 @@ export function signwriting(m,w,z,seed,n,pitch,store,cafe,flower,r){
       m.box(x,2.588,z+.874,.086,.591,1.215,wood)
       for(const side of [-1,1]){
         const a=x+side*.046,b=z+.874-side*.568,c=b+side*1.136
-        m.face([a,2.338,b],[a,2.338,c],[a,2.816,c],[a,2.816,b],cream,shop)
+        m.face([a,2.338,c],[a,2.338,b],[a,2.816,b],[a,2.816,c],cream,shop)
       }
     }
   }

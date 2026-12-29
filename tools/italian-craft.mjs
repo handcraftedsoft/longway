@@ -4,6 +4,8 @@ import sharp from 'sharp'
 import {mkdir,access} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
 import {rng} from '../src/route.js'
+import assert from 'node:assert/strict'
+import {pattern as P} from '../src/italy/patterns.js'
 
 const dir='.cache/v3/plates'
 await mkdir(dir,{recursive:true})
@@ -83,10 +85,21 @@ await panel(box(0,0,680,598,'#ecdfc6')+type(340,133,'TRAGHETTO',73,'#245277','Ar
   Array.from({length:7},(_,j)=>type(340,273+j*43,`${(8+j*2+'').padStart(2,'0')}.15       ·       ${(8+j*2+'').padStart(2,'0')}.45`,36,'#273e5e','Arial',400,4)).join(''),680,598)
 await panel(box(0,0,800,300,'#eee8dd')+box(11,11,778,278,'none','#334864',6)+
   type(400,113,'PIAZZA',63,'#343637','Georgia',400,12)+type(400,223,'San Marco',111,'#30343e','Georgia',400,1,'italic'),800,300)
+// The registration and square plaques are wide enough to share a
+// single cell. Keep the bleed and sampling rectangles in district.js
+// aligned even at the first and last cells.
+assert.equal(panels.length,P.hull-P.linen)
+assert.equal(P.timetable-P.linen,15)
 const tiles=await Promise.all(panels.map(async(raw,i)=>{
+  const slot=P.linen+i,second=slot===P.piazza
+  const cell=second?P.registration-P.linen:i
+  const h=second||slot===P.registration?w/2:w
+  const left=(cell%4)*w,top=(cell>>2)*w+(second?w/2:0)
+  assert.ok(top+h<=4*w&&left+w<=4*w,'craft plate is outside the atlas')
   const input=await sharp(raw,{raw:{width,height:width,channels:3}})
+    .resize(width,h-b*2,{fit:'fill'})
     .extend({top:b,bottom:b,left:b,right:b,extendWith:'repeat'}).png().toBuffer()
-  return {input,left:i%4*w,top:(i>>2)*w}
+  return {input,left,top}
 }))
 await sharp({create:{width:w*4,height:w*4,channels:3,background:'#fff'}})
   .composite(tiles).webp({quality:93,effort:5}).toFile('public/textures/botteghe.webp')

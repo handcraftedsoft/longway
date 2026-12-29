@@ -60,10 +60,16 @@ export function district(maps,l,cube){
     signs.flipY=false
     signs.anisotropy=8
     const graphic=slot.greaterThanEqual(P.linen).and(slot.lessThan(P.hull))
-    const id=slot.sub(P.linen).clamp(0,15)
+    // The two long, narrow enamel plates share one square, each
+    // with eight pixels of bleed on all sides before mip filtering.
+    const square=slot.equal(P.piazza)
+    const narrow=square.or(slot.equal(P.registration))
+    const id=square.select(P.registration-P.linen,slot.sub(P.linen).clamp(0,15))
     const XY=vec2(id.mod(4),id.div(4).floor())
-    const st=XY.add(range.fract().mul(31/32).add(1/64)).mul(.25)
-    const d=range.mul(31/128)
+    const size=vec2(31/32,narrow.select(15/32,31/32))
+    const offset=vec2(1/64,square.select(33/64,1/64))
+    const st=XY.add(range.fract().mul(size).add(offset)).mul(.25)
+    const d=range.mul(size).mul(.25)
     const transfer=texture(signs,st).grad(dFdx(d),dFdy(d))
     const painted=slot.equal(P.hull)
     material.colorNode=painted.select(tint,graphic.select(tint.mul(transfer.rgb),material.colorNode))

@@ -10,7 +10,8 @@ import {station} from '../src/intro/bend.js'
 import {earthworks,scene,slip} from '../src/italy/scene.js'
 import {torri} from '../src/italy/torri.js'
 import {pattern} from '../src/italy/patterns.js'
-import {besideLane} from '../src/italy/kit.js'
+import {besideLane,masonry} from '../src/italy/kit.js'
+import {signwriting} from '../src/italy/botteghe.js'
 
 test('The film and a fresh drive do not request the port, the refuge or the extra rock survey',()=>{
   for(const s of [0,112,station,station+192.78]){
@@ -134,4 +135,24 @@ test('Manual steering clears the right lane to park at the summit and the taper 
     if(park)assert.ok(stopped&&v.offset>5.9)
     else assert.ok(v.u>=1460&&v.offset<=2.4)
   }
+})
+
+test('Both approaches read the projecting shop board from left to right',()=>{
+  const build=masonry({start:0})
+  signwriting(build,8,2,2,3,2.6,true,false,false,()=>.9)
+  const sides=[]
+  for(const {data:{p,ink}} of build.finish()){
+    for(let i=0;i<ink.length;i+=4){
+      if(ink[i+3]!==pattern.shop+2)continue
+      const j=3*i/4
+      if(p[j]===p[j+3]){
+        const approach=Math.sign(p[j]-(4-.431))
+        assert.equal(Math.sign(p[j+5]-p[j+2]),-approach)
+        assert.ok(p[j+7]>p[j+1])
+        sides.push(approach)
+      }
+      i+=12
+    }
+  }
+  assert.deepEqual(sides.sort(),[-1,1])
 })
