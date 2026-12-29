@@ -148,7 +148,7 @@ export function passengers(body,light,coachwork,signal){
     signal?.throwIfAborted()
     const materials=fabrics(light)
     const shapes=new Map()
-    const skins={sofia:dress(parts.sofia,light,2),labradoodle:dress(parts.labradoodle,light,13)}
+    const skins={sofia:dress(parts.sofia,light,9),labradoodle:dress(parts.labradoodle,light,13)}
     function fit(parent,name,finish,x,y,z){
       const skin=skins[name]
       if(!shapes.has(name))shapes.set(name,skin?.geometry??surface(parts[name]))

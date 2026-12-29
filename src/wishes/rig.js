@@ -2,6 +2,7 @@ import {CatmullRomCurve3,Matrix4,Object3D,Vector3} from 'three/webgpu'
 import {band,mix,smooth} from '../math.js'
 import {group} from '../encounters/shape.js'
 import {play} from './play.js'
+import {expression} from './expression.js'
 
 const {PI,sin,cos,sqrt,abs}=Math
 const centre=.324
@@ -57,16 +58,37 @@ function child(parent,fit,skin){
   const arms=[-1,1].map(side=>arm(girl,fit,side))
   const head=new Object3D()
   skin.pose[0].makeTranslation(centre,1.013,.154)
-  function pose({time,t,lean,glance},{nod=0,roll=0}){
-    const look=smooth(1.92,3.42,t)*smooth(17.85,15.7,t)
-    // After a woof she turns to share the moment with the driver.
-    const angle=mix(mix(1.19,.39,look)-1.13*lean,1.24,glance)+.069*sin(time*2.16)
-    head.position.set(centre+.013*lean,1.013+.0025*sin(time*3.3),.154+.004*lean)
-    head.rotation.set(.049-.159*look+.151*lean-.41*nod,angle,.052*cos(time*1.62)-.076*lean+.16*glance-roll*.62,'YXZ')
+  const neck=new Vector3(0,.066,-.006)
+  const rest=new Vector3(centre,1.013,.154).sub(neck)
+  const mouth=new Matrix4().makeTranslation(0,.014,.009)
+  const muscle=(index,x,y,z)=>skin.pose[index].makeTranslation(.001*x,.001*y,.001*z).premultiply(head.matrix)
+  function pose(action,v){
+    const a=expression(v,action)
+    const {lean}=action
+    head.userData.expression=a
+    head.rotation.set(a.pitch,a.yaw,a.tilt,'YXZ')
+    // Rotate around the base of the neck. The upright posture, corner
+    // lean and the small reaction to pitching all act before the face.
+    head.position.copy(neck).applyQuaternion(head.quaternion).add(rest)
+    head.position.x+=.013*lean+.009*(v.wheel||0)
+    head.position.y+=a.heave-.33*(v.bob||0)
+    head.position.z+=.004*lean+.0014*(v.accel||0)
     head.updateMatrix()
     skin.pose[1].copy(head.matrix)
-    const blink=time%9.31
-    skin.blink.value=band(2.07,2.15,2.186,2.29,blink)+band(6.84,6.91,6.94,7.048,blink)
+    skin.blink.value=a.lid
+    skin.jaw.value=a.jaw
+    // The jaw rotates about the ears. The lips move separately, so the
+    // upper incisors stay attached to the skull through the widest laugh.
+    skin.pose[2].makeRotationX(-a.jaw/76).setPosition(0,-.014,-.009)
+      .multiply(mouth).premultiply(head.matrix)
+    muscle(3,0,-1.73*(1-a.smile)+.92*a.laugh-.46*a.rest,-1.68*a.surprise)
+    for(let side=0;side<=1;side++){
+      const s=side*2-1
+      muscle(4+side,s*(3.4*(a.smile-.77)-4.47*a.surprise),
+        5.8*(a.smile-.77)+s*a.cheek+1.81*a.laugh-1.75*a.surprise,-1.63*(1-a.smile)-1.95*a.surprise)
+      muscle(6+side,0,a.brow+s*a.cheek,0)
+    }
+    muscle(8,a.eyeX,a.eyeY,0)
     for(const arm of arms)arm(lean)
   }
   return {girl,head,pose}

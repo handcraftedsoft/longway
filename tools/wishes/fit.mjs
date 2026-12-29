@@ -25,7 +25,25 @@ function passenger(x,y,z){
   const head=smooth(-.405,-.131,y)
   const hair=smooth(-.526,-.279,y)*lock
   const w=Math.max(head,hair)
-  return [[px,py,pz],[1-w,w]]
+  // Rig the two detail levels with the same four influences. The jaw
+  // hinge lies behind the enamel. Leave the upper incisors on the skull
+  // even where they are very close to the lower lip in the scan.
+  const p=[px,py,pz],side=px>0
+  if(w<.01||pz>-.042||Math.abs(px)>.056||py>.052)return [p,[1-w,w]]
+  const u=Math.abs(px)*1000,v=py*1000,d=-pz*1000
+  const face=smooth(46,72,d)*smooth(57,42,u)
+  const corner=face*smooth(9,26,u)*smooth(49,29,u)*smooth(24,5,Math.abs(v+50))
+  const brow=face*smooth(4,17,u)*smooth(52,38,u)*smooth(2,11,v)*smooth(42,21,v)
+  const cheek=face*smooth(5,23,u)*smooth(20,7,Math.abs(v+23))
+  const lift=Math.max(corner,.38*cheek)
+  const lip=face*smooth(25,14,u)*smooth(-31,-44,v)*smooth(-50,-48,v)
+  const edge=-54.39+2.26*smooth(7,24,u)
+  const feather=.71+9.8*smooth(13,31,u)
+  const jaw=smooth(44,27,u)*smooth(41,69,d)*smooth(edge+feather,edge-feather,v)*(1-lift)
+  // A shallow, shared eye movement, feathered to zero at the lids.
+  const eye=face*smooth(1.09,.29,Math.hypot((u-26.8)/12.4,(v+2.9)/5.64))
+  const top=lip*(1-lift),balance=Math.max(0,1-jaw-lift-brow-top-eye)
+  return [p,[1-w,w*balance,w*jaw,w*top,side?0:w*lift,side?w*lift:0,side?0:w*brow,side?w*brow:0,w*eye]]
 }
 
 // Index order matches the matrices produced by the puppy rig. Separate
@@ -133,5 +151,5 @@ async function prepare(file,name,fit){
   console.log(target,prim.getAttribute('POSITION').getCount(),'vertices',
     fine.length/3,low.length/3,'triangles',Math.round((await stat(target)).size/1024)+' KiB')
 }
-await prepare('child','sofia',passenger)
-await prepare('pup','labradoodle',puppy)
+if(process.argv[3]!=='dog')await prepare('child','sofia',passenger)
+if(process.argv[3]!=='sofia')await prepare('pup','labradoodle',puppy)

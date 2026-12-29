@@ -95,7 +95,7 @@ test('Phone passengers keep every triangle, joint, UV and LOD with smaller embed
 
 test('The compressed passengers have intact LOD ranges and four normalized influences per vertex',async()=>{
   const {sofia,labradoodle}=await models()
-  for(const [o,joints] of [[sofia,2],[labradoodle,13]]){
+  for(const [o,joints] of [[sofia,9],[labradoodle,13]]){
     const g=o.geometry,{_bone,_weight,position,uv,normal}=g.attributes
     const used=new Set()
     assert.ok(o.userData.coarse>0&&o.userData.coarse%3===0&&o.userData.coarse<g.index.count/2)
@@ -546,4 +546,63 @@ test('A missing optional sound retries on the next outing without a flood of req
   assert.equal(attempts,2)
   assert.equal(starts.length,1)
   assert.equal(starts[0].args[1],.35)
+})
+
+test('The passenger follows the dog, answers a bark and reacts to the car and the scenery',async()=>{
+  const {expression}=await import('../src/wishes/expression.js')
+  const pose=(wishTime,extra={})=>{
+    const v={s:305,speed:18,straightTime:wishTime,wishTime,...extra}
+    return expression(v,play(v))
+  }
+  assert.ok(pose(6.24).yaw<-.6)
+  assert.ok(pose(8.35).laugh>.6&&pose(8.35).yaw>1)
+  assert.ok(pose(8.35).jaw>2&&pose(8.35).smile>.91)
+  assert.equal(pose(8.35,{speed:0}).laugh,0)
+  assert.equal(pose(30.35).laugh,0)
+  const sleepy=pose(18.27)
+  assert.ok(sleepy.lid>.94&&sleepy.pitch<-.15&&sleepy.jaw<-2.9)
+  assert.ok(pose(18.27,{straightTime:2}).rest===0)
+  assert.equal(pose(40.27).rest,0)
+  assert.equal(pose(18.27,{wheel:.4}).rest,0)
+  assert.equal(pose(18.27,{accel:-4}).rest,0)
+  const tunnel=pose(18.27,{s:12087})
+  assert.ok(tunnel.brow>2.7&&tunnel.surprise>.94&&tunnel.rest===0)
+  const climb=pose(3.1,{branch:'pass',u:1215})
+  const water=pose(3.1,{branch:'harbour',u:424})
+  assert.ok(climb.pitch>.2&&climb.yaw>.37&&water.yaw<-.5)
+  assert.ok(pose(3.1,{wheel:.83}).yaw>pose(3.1,{wheel:-.8}).yaw+.39)
+  assert.ok(pose(3.1,{accel:3}).pitch>pose(3.1,{accel:-3,bob:.009}).pitch+.02)
+  // Check continuity at the end of each outing and the first tick of
+  // a dog's return. Multiple exposures cannot advance a performance.
+  let last=pose(0)
+  for(let i=1;i<24*203;i++){
+    const p=pose(i/24)
+    for(const value of Object.values(p))assert.ok(Number.isFinite(value))
+    assert.ok(Math.abs(p.yaw-last.yaw)<.14&&Math.abs(p.pitch-last.pitch)<.045)
+    assert.ok(Math.abs(p.jaw-last.jaw)<1.91)
+    assert.deepEqual(p,pose(i/24))
+    last=p
+  }
+})
+
+test('The jaw, brows and eye motion are relative to the neck in both skinning passes',async()=>{
+  const crew=passengers(new Group(),{indirect:()=>vec3(1)},new WeakSet())
+  await crew.prepare(null,models)
+  const {head,girl}=crew.girl
+  const {joints}=girl.getObjectByName('Sofia').geometry.userData
+  const move=(wishTime,s=305)=>{
+    crew.update({wishes:true,wishTime,straightTime:36,s,speed:19})
+    const face=head.matrix.clone().invert()
+    return joints.map(m=>m.clone().premultiply(face))
+  }
+  const laughing=move(8.31),sleepy=move(18.34),surprised=move(18.34,12088)
+  assert.ok(joints.length===9)
+  const chin=(m)=>new Vector3(0,-.073,-.082).applyMatrix4(m).y
+  assert.ok(chin(sleepy[2])-chin(laughing[2])>.007)
+  assert.ok(surprised[6].elements[13]-sleepy[6].elements[13]>.0035)
+  assert.notEqual(laughing[8].elements[12],sleepy[8].elements[12])
+  const previous=joints.map(m=>m.toArray())
+  crew.savePose()
+  move(18.34,12088)
+  assert.deepEqual(joints.map(m=>m.toArray()),previous)
 })

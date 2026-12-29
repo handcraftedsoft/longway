@@ -17,7 +17,7 @@ export function initial(s=0,chassis) {
   return {s,travel:s,time:s/CRUISE,speed,chassis,branch:null,u:0,choice:null,...drivetrain(speed,4,chassis),
     offset:LANE,steer:0,steering:0,wheel:0,brake:0,throttle:0,
     roll:0,bob:0,nod:0,accel:0,cruise:true,assistance:true,handsFree:IDLE_RETURN,
-    open:!!chassis,color:0,wishes:false,wishTime:0,cockpit:false}
+    open:!!chassis,color:0,wishes:false,wishTime:0,straightTime:0,cockpit:false}
 }
 
 function damp(spring,target,freq,decay,dt) {
@@ -126,7 +126,11 @@ export class Drive {
     }
     this.inputsHeld=held
     v.time+=dt
-    if(v.wishes&&!v.boarding)v.wishTime+=dt
+    if(v.wishes&&!v.boarding){
+      v.wishTime+=dt
+      const quiet=v.speed>6&&abs(v.wheel)<.087&&abs(v.accel)<1.48&&!v.branch
+      v.straightTime=quiet?v.straightTime+dt:max(0,min(29,v.straightTime)-dt*14)
+    }else v.straightTime=0
     // Read the actual pedals first. Yielding must not disengage cruise
     // or hide a throttle blip from a bird sitting on the rack.
     const limit=v.visits?.advance(v,road,throttle,dt)??Infinity

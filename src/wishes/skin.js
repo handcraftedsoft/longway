@@ -6,7 +6,7 @@ import {Fn,attribute,cameraPosition,diffuseColor,normalGeometry,normalLocal,norm
 // cheeks. Sweep a lid over each eye in bind space (millimetres) and
 // catch the light of the window only on the exposed part of the iris.
 const portrait=wgslFn(`
-fn portrait(p:vec3f,dye:vec3f,blink:f32)->vec4f{
+fn portrait(p:vec3f,dye:vec3f,blink:f32,gap:f32,mandible:f32)->vec4f{
   let curl=max(smoothstep(57.,72.,abs(p.x)),max(smoothstep(51.,78.,p.y),smoothstep(-16.,1.,p.z)));
   let blonde=curl*smoothstep(-126.,-96.,p.y)*smoothstep(.0,.028,dye.g-dye.b);
   var color=dye*(1.+vec3f(.81,.84,.49)*blonde);
@@ -17,8 +17,19 @@ fn portrait(p:vec3f,dye:vec3f,blink:f32)->vec4f{
   let socket=(1.-smoothstep(-73.,-66.,p.z))*(1.-smoothstep(11.4,15.1,abs(q.x)))*
     (1.-smoothstep(6.7,11.6,q.y))*smoothstep(-8.2,-4.9,q.y);
   let crease=1.-smoothstep(.37,1.43,abs(q.y-edge));
-  let skin=vec3f(.61,.337,.256)*(.64+.34*arch-.85*crease);
+  let skin=vec3f(.575,.302,.223)*(.68+.28*arch)*(1.-.78*crease);
   color=mix(color,skin,socket*min(1.,lid+crease)*smoothstep(0.,.46,blink));
+  let lash=(1.-smoothstep(.19,.83,abs(q.y-edge-.16)))*smoothstep(.45,.99,blink);
+  color=mix(color,vec3f(.046,.018,.009),lash*socket);
+  // Occlude the line between upper and lower teeth as the jaw opens.
+  // The weight is interpolated across the existing mouth interior. It
+  // follows the bite even on the distant, coarser triangle range.
+  let width=abs(p.x);
+  let pocket=(1.-smoothstep(16.,23.,width))*smoothstep(-60.,-56.,p.y)*
+    (1.-smoothstep(-50.,-47.,p.y))*(1.-smoothstep(-69.,-60.,p.z));
+  let part=smoothstep(.016,.132,mandible)*(1.-smoothstep(.722,.978,mandible));
+  let inside=mix(vec3f(.031,.004,.005),vec3f(.091,.015,.014),mandible);
+  color=mix(color,inside,part*pocket*smoothstep(.34,2.56,gap));
   let d=distance(q,vec2f(1.36,1.71));
   return vec4f(color,socket*(1.-lid)*(1.-smoothstep(.29,1.42,d)));
 }`)
@@ -53,9 +64,10 @@ export function dress(model,light,count){
     map:source.map,normalMap:source.normalMap??null,roughness:.74,metalness:0
   })
   cloth.normalScale.setScalar(.46)
-  const blink=uniform(0)
+  const blink=uniform(0),jaw=uniform(0)
   const p=varying(positionGeometry).mul(1000),dye=texture(source.map).rgb
-  const finish=(model.name==='sofia'?portrait(p,dye,blink):fleece(p,dye)).toVar()
+  const mandible=varying(index.equal(vec4(2)).select(weight,vec4(0)).dot(vec4(1)))
+  const finish=(model.name==='sofia'?portrait(p,dye,blink,jaw,mandible):fleece(p,dye)).toVar()
   cloth.colorNode=finish.rgb.mul(vec3(.8,.756,.704))
   const sky=light.indirect(normalWorld).dot(vec3(.25,.65,.1))
   const rim=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().oneMinus().pow(3)
@@ -69,7 +81,7 @@ export function dress(model,light,count){
   g.userData.joints=pose
   g.setDrawRange(g.userData.fullCount,g.index.count-g.userData.fullCount)
   g.boundingSphere=new Sphere(new Vector3(.45,.86,.043),.57)
-  return {geometry:g,material:cloth,pose,blink,updateNormals(){
+  return {geometry:g,material:cloth,pose,blink,jaw,updateNormals(){
     if(scaled)for(let i=0;i<count;i++)normals[i].copy(pose[i]).invert().transpose()
   },save(){
     for(let i=0;i<count;i++)last[i].copy(pose[i])
