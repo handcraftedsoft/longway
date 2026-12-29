@@ -353,10 +353,7 @@ export async function game(canvas,params,loading){
       case 'KeyN':case 'tuneBack':sound.next(key==='tuneBack'||ev?.shiftKey?-1:1);break
       case 'KeyJ':sound.musicToggle();break
       case 'KeyT':
-        if(!busy&&!v.branch&&drive.choose()){
-          ui.notice(v.choice?'Taking the turn to '+turnById(v.choice).name:'Staying on the main road','pin')
-          ui.update()
-        }
+        if(!busy&&!v.branch&&drive.choose())ui.update()
         return true
       case 'KeyB':
         if(!busy&&!app.paused&&v.visits.honk(v))sounds.update(v)

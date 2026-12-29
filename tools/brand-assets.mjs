@@ -10,6 +10,10 @@ export const BRAND_ASSETS=false
 // as the bumpers. A texture/name search alone cannot catch an older export.
 // Require a visual review when either body or a baked route card changes.
 const reviewed={
+  'harbour.webp':'fec7281bfa90fa0db0b646fef2f64f7250960fb49bc3d11c2b9818e9cbeb3b31',
+  'harbour-small.webp':'df0e176e3ba808137eec404b80a07d24b09bf0c1086fab47cf6ef00aabe98e42',
+  'pass.webp':'bf3159c4a06bb9c3412d16e75b5544f83df597e431366e909cea8ce5f81be19e',
+  'pass-small.webp':'e11480e83e3f969330029d9ee2613e13183059baab2c7ba48beb142337f1c0d6',
   'cover.webp':'033dfdaf9b5341b224c9cd1c8db4c4ef6e9ef7413002bf7db07b4027c731c1e6',
   'dusk-small.webp':'854a00d01a5639fdadff3933b4a37fd9faf25ee7454c316ae3ac9dce8e9ba463',
   'dusk.webp':'dcdccd817355b6a9fff4769aa0e313ffe534d8561f0bba0e2a80a711afb3d44b',

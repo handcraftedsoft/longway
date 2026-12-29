@@ -1,22 +1,23 @@
-import {chapters,chapterAt,LENGTH,clamp,mod} from './route.js'
+import {ribbon,routeTemplate} from './ribbon.js'
+import {junction} from './turnoffs.js'
 import {lenses} from './director.js'
 import {garage} from './garage.js'
 import {swatches,available} from './paint.js'
 import {icon} from './icons.js'
 import {mobile} from './picture.js'
 import './style.css'
+import './ribbon.css'
 
 const shortcutList=[
   ['Steer','A D', '← →'],['Accelerate / brake','W S','↑ ↓'],['Scenic Cruise','R'],
   ['Shift down / up','Q','E'],['Select gear / neutral','1–5','0'],['Hold clutch','X'],
   ['Change camera','C'],['Targa top','G'],['Pause drive','Space'],
-  ['Previous / next chapter','[ ]'],['Sound','M'],['Radio / next song','J','N'],
+  ['Take or cancel a turn','T'],['Previous / next chapter','[ ]'],['Sound','M'],['Radio / next song','J','N'],
   ['Previous song','Shift N'],['Flash headlights','L'],['Horn','B'],
   ['Replay intro','I'],['Full screen','F'],['Show or hide controls','H'],['Performance','`']
 ]
 const shortcutText=shortcutList.map(([title,...keys])=>`<div><span>${title}</span>${keys.map(k=>`<kbd>${k}</kbd>`).join('')}</div>`).join('')
 const button=(id,label,symbol,body='',extra='')=>`<button type="button" id="${id}" aria-label="${label}" title="${label}" ${extra}>${icon(symbol)}${body}</button>`
-const railStops=chapters.map((chapter,i)=>`<button type="button" aria-label="Travel to ${chapter.name}" data-chapter="${i}" style="left:${chapter.start*100/LENGTH}%"><span>${chapter.name}</span></button>`).join('')
 const views=lenses.map((lens,i)=>`<button type="button" data-view="${i}">${lens}<small hidden></small>${icon('check')}</button>`).join('')
 const colours=palette=>palette.map(({name,code,rgb,chip=rgb,wishes},i)=>`<button type="button" data-colour="${i}" aria-label="${name}, paint code ${code}"${wishes?' class="special" hidden':''}>
   <i style="--swatch:#${chip.toString(16)}">${icon('check')}</i><span>${name}<small>${code}</small></span></button>`).join('')
@@ -44,7 +45,7 @@ const touchHelp=`
       <li>${icon('sound')}<span>Turn all sound on or off.</span></li>
       <li>${icon('radio')}<span>Tap the waves to pause the radio. In Driver view, turn your phone sideways and tap either end of the radio scale to tune.</span></li>
       <li>${icon('settings')}<span>Skip a song, adjust volume, change picture quality or open the roof.</span></li>
-      <li>${icon('pin')}<span>Tap a dot or drag along the route to travel to another spot.</span></li>
+      <li>${icon('pin')}<span>Drag along the route or tap a dot to travel. Tap the anchor or flag to preview a side road. At a junction, tap the sign to take the turn.</span></li>
     </ul>
   </section>`
 const template=`
@@ -87,11 +88,7 @@ const template=`
       <b>65</b><small>km/h</small>
     </section>
   </div>
-  <div id="track" role="group" aria-label="Route">
-    <div id="rail"><div id="played"></div><i></i><em id="marker" hidden></em></div>
-    ${railStops}
-    <div id="hint" hidden></div>
-  </div>
+  ${routeTemplate}
   <section id="views" class="glass" aria-label="Camera" hidden>${views}
     <div>${mobile?'Drag in the upper half':'Drag to look around'}<br><span id="centre"></span></div>
   </section>
@@ -142,7 +139,6 @@ const template=`
     </div>
   </section>
 `
-const padded=n=>String(n).padStart(2,'0')
 function glyph(b,id,label){
   const svg=b.querySelector('svg')
   if(svg.dataset.icon===id)return
@@ -193,10 +189,11 @@ export function hud(app){
     e.full.append(document.createElement('span'))
     e.setup.append(e.full)
   }
-  const title=get('#place h2'),chapter=get('#part b'),speed=get('#speed b')
+  const map=ribbon(app,bar,e,{wake,open,close})
+  const speed=get('#speed b')
   const mode=get('#pilot span'),lens=get('#lens span')
-  let visible=false,locked=false,hideTimer,noteTimer,hovered=false,dragging=false,tabFocus=false
-  let lastPart=-1,active=null,displayed='',muted=false
+  let visible=false,locked=false,hideTimer,noteTimer,hovered=false,tabFocus=false
+  let active=null,displayed='',muted=false
   let missed=false
   function encounters(v){
     const events=v.visits
@@ -234,7 +231,7 @@ export function hud(app){
     autoHide()
   }
   function teach(){
-    if(!mobile||taught||locked||app.paused)return
+    if(!mobile||taught||locked||app.paused||!drive.state.branch&&junction(drive.state.s))return
     taught=true
     hint.hidden=false
     requestAnimationFrame(()=>{if(!hint.hasAttribute('aria-hidden'))hint.classList.add('show')})
@@ -272,6 +269,7 @@ export function hud(app){
     noteTimer=setTimeout(()=>note.classList.remove('show'),2200)
   }
   function setVisible(on){
+    if(on!==visible)map.update(on,!locked&&!bar.inert&&!active)
     visible=on
     bar.classList.toggle('visible',on)
     document.body.classList.toggle('free',!on)
@@ -280,7 +278,7 @@ export function hud(app){
     clearTimeout(hideTimer)
     // Keep the shift buttons reachable while the other thumb steers.
     if(mobile&&!drive.state.assistance)return
-    if(!active&&!app.paused&&!hovered&&!dragging&&!steering&&!tabFocus&&
+    if(!active&&!app.paused&&!hovered&&!map.dragging&&!steering&&!tabFocus&&
       (hint.hidden||hint.hasAttribute('aria-hidden')))hideTimer=setTimeout(()=>setVisible(false),delay)
   }
   function wake(delay=3200){
@@ -301,9 +299,11 @@ export function hud(app){
       setVisible(false)
     }else wake()
     encounters(drive.state)
+    map.update(visible,!locked&&!bar.inert&&!active)
   }
   function close(){
     if(active){
+      if(active===e.turnNote)map.release()
       active.hidden=true
       active=null
     }
@@ -314,6 +314,7 @@ export function hud(app){
   }
   function open(box,help=false){
     dismissHint()
+    note.classList.remove('show')
     const hide=box===active&&!help&&(box!==panel||e.help.hidden)
     close()
     if(hide)return
@@ -325,7 +326,8 @@ export function hud(app){
       const trigger=help&&mobile?e.guide:e.settings
       trigger.setAttribute('aria-expanded','true')
       panel.scrollTop=0
-    }else e.lens.setAttribute('aria-expanded','true')
+    }else if(box===views)e.lens.setAttribute('aria-expanded','true')
+    map.update(visible,false)
     wake()
   }
   function select(nodes,property,key) {
@@ -340,19 +342,9 @@ export function hud(app){
     const wrongGear=stopped&&(!v.gear||v.gear>2)
     if(wrongGear&&!needsFirst)notice(v.gear?'Shift down to first':'Select first gear')
     needsFirst=wrongGear
-    const d=mod(v.s,LENGTH)
-    const part=chapterAt(d)
     encounters(v)
-    if(lastPart!==part){
-      lastPart=part
-      chapter.textContent=padded(part+1)
-      title.textContent=chapters[part].name
-      for(const node of bar.querySelectorAll('[data-chapter]'))node.classList.toggle('past',+node.dataset.chapter<=part)
-    }
-    if(visible){
-      speed.textContent=String(Math.round(v.speed*3.6))
-      e.played.style.width=d/LENGTH*100+'%'
-    }
+    map.update(visible,!locked&&!bar.inert&&!active)
+    if(visible)speed.textContent=String(Math.round(v.speed*3.6))
     const openRoof=app.requestedRoof??v.open
     const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,
       sound.enabled,sound.radio,sound.title,!!document.fullscreenElement].join('/')
@@ -391,34 +383,6 @@ export function hud(app){
     glyph(e.full,document.fullscreenElement?'exit':'full',document.fullscreenElement?'Exit full screen (F)':'Full screen (F)')
     if(mobile)e.full.lastChild.textContent=document.fullscreenElement?'Exit full screen':'Full screen'
   }
-  function readRail(event){
-    const rect=e.track.getBoundingClientRect()
-    const u=clamp((event.clientX-rect.left)/rect.width,0,.999999)
-    const d=u*LENGTH
-    const part=chapterAt(d)
-    e.hint.hidden=!!event.target.closest('[data-chapter]')&&!dragging
-    e.hint.textContent=chapters[part].name+'  ·  '+(d/1000).toFixed(1)+' km'
-    e.hint.style.left=clamp(u*rect.width,75,rect.width-75)+'px'
-    e.marker.hidden=e.hint.hidden;e.marker.style.left=u*100+'%'
-    return d
-  }
-  function clearRail(){e.hint.hidden=true;e.marker.hidden=true}
-  function onLap(distance){
-    app.seek(Math.floor(drive.state.s/LENGTH)*LENGTH+distance)
-  }
-  e.track.onpointerdown=ev=>{
-    if(ev.button!==0||ev.target.closest('button'))return
-    dragging=true
-    e.track.setPointerCapture(ev.pointerId)
-    readRail(ev);wake()
-  }
-  e.track.onpointermove=readRail
-  e.track.onpointerleave=()=>{if(!dragging)clearRail()}
-  e.track.onpointerup=ev=>{
-    if(!dragging)return
-    dragging=false;onLap(readRail(ev));clearRail();wake()
-  }
-  e.track.onpointercancel=()=>{dragging=false;clearRail();wake()}
   const click={
     lower:()=>app.action('KeyQ'),higher:()=>app.action('KeyE'),
     full:()=>app.action('KeyF'),pilot:()=>app.action('KeyR'),playing:()=>app.action('Space'),
@@ -439,7 +403,6 @@ export function hud(app){
     }
   }
   for(const b of bar.querySelectorAll('[data-view]'))b.onclick=()=>{app.camera(+b.dataset.view);close()}
-  for(const b of bar.querySelectorAll('[data-chapter]'))b.onclick=()=>onLap(chapters[+b.dataset.chapter].start)
   for(const b of bar.querySelectorAll('[data-colour]'))b.onclick=()=>app.action('paint',+b.dataset.colour)
   e.about.ontoggle=()=>{if(e.about.open)e.about.scrollIntoView({block:'nearest'})}
   for(const b of bar.querySelectorAll('[data-quality]'))b.onclick=()=>app.preset(b.dataset.quality)
@@ -466,7 +429,7 @@ export function hud(app){
   window.addEventListener('pointerdown',ev=>{
     tabFocus=false
     if(ev.target.closest('button'))dismissHint()
-    if(active&&!active.contains(ev.target)&&!ev.target.closest('#lens,#settings,#guide'))close()
+    if(active&&!active.contains(ev.target)&&!ev.target.closest('#lens,#settings,#guide,[data-spur]'))close()
     if(ev.target!==signal)wake()
   })
   bar.addEventListener('focusin',ev=>{
@@ -499,6 +462,7 @@ export function hud(app){
       note.classList.remove('show')
       setVisible(false)
       bar.inert=true
+      map.update(false,false)
       encounters(drive.state)
       hovered=tabFocus=false
     },

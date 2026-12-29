@@ -87,7 +87,7 @@ export function loader(params){
   }else{
     const cover=get('#cover')
     cover.src=cover.dataset.src
-    routeNotes(root,start,signal)
+    routeNotes(root,start,signal,point,car.id)
     releaseRadio=loadingRadio(root,sound,!prefs.muted&&!params.has('paused'),signal)
   }
   document.querySelector('#leader').remove()

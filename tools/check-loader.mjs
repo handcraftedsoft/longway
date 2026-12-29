@@ -93,7 +93,11 @@ for(const mobile of WEBKIT?[true]:[false,true]){
           await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:250}]:[]})
         }
       }else await page.keyboard.press('ArrowRight')
+      assert.equal(await page.locator('#journal h2').textContent(),'Porto Lario')
+      await tap('#next-note')
       assert.equal(await page.locator('#journal h2').textContent(),'Glacier Pass')
+      await tap('#next-note')
+      assert.equal(await page.locator('#journal h2').textContent(),'Passo delle Torri')
       await tap('#stills button:first-child')
       await page.waitForTimeout(800)
       assert.ok(await page.locator('#loader').evaluate(e=>e.scrollHeight===e.clientHeight&&e.scrollWidth===e.clientWidth))

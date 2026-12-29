@@ -105,6 +105,10 @@ for the drive.
 Endless Road's original radio, engine, gearbox and tyre sounds,
 along with the starter, key and lens clicks, were generated with Sound.
 Web Audio mixes them with arcade engine, wind and water synthesis.
+The original regional cues, Caffè sul lago and Le Torri, were
+created with Sound and edited into gapless radio loops. The pass mix
+follows the surveyed climb and descent.
+
 The open GT pairs new Sound engine takes with a model of two
 cross-plane exhaust banks, gear engagement and a ring-gear starter.
 The mix follows engine speed, throttle, clutch and camera position.

@@ -2,9 +2,9 @@ import {LENGTH,TILE,frame,route,clamp,mix,band,smooth,mod} from './route.js'
 
 export const turns=[
   {id:'harbour',name:'Porto Lario',kind:'Harbour',from:5460,to:6440,
-    copy:'Follow the cypresses down to the water. The quay at Porto Lario is best taken at walking pace.'},
+    copy:'Follow the cypresses to the lake. Wooden boats bob at the foot of the steps below the bell tower.'},
   {id:'pass',name:'Passo delle Torri',kind:'Summit',from:13390,to:14430,
-    copy:'Four hairpins cross the high snowfields. At the saddle, pull in by the stone refuge for a view of the towers.'}
+    copy:'Four hairpins cross the snowfields. Pull in by the refuge for a view of the limestone towers.'}
 ]
 export const turnById=id=>turns.find(t=>t.id===id)
 export const advanceSign=280

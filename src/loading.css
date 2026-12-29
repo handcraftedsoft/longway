@@ -83,6 +83,7 @@ body{margin:0;background:#141815;color:#faf8f1;overflow:hidden}
 }
 #folio{gap:13px;color:var(--gold)}
 #folio span{margin-left:6px;word-spacing:.22em;letter-spacing:.12em;color:#fff9ecc9}
+#folio em{font-style:normal}
 #folio b{color:var(--ivory)}
 #journal h2{
   font:400 clamp(49px,4.2vw,76px)/1.08 var(--book);letter-spacing:-.037em;

@@ -50,7 +50,7 @@ nav button svg{width:24px;height:24px}
 #music{border-radius:22px;padding:0 9px 0 14px;font-size:13px;font-weight:600}
 #music svg{width:19px}
 #skip svg{width:19px}
-#controls{bottom:calc(var(--base) + 32px);height:64px}
+#controls{bottom:calc(var(--base) + 52px);height:64px}
 #place{display:flex;flex-direction:column;gap:7px}
 #part{font:500 11px/1 var(--type);display:flex;align-items:center;letter-spacing:.1em;font-variant-numeric:tabular-nums;color:#fff9ebc9}
 #part b{font-weight:650;color:var(--cream)}
@@ -83,27 +83,6 @@ nav button svg{width:24px;height:24px}
 #playing svg{width:18px;height:18px;stroke-linecap:square}
 #pilot[aria-pressed=true] svg{color:var(--light)}
 #lens svg:last-child{width:16px;margin-left:-4px;opacity:.85}
-#track{
-  position:absolute;left:var(--edge);right:var(--edge);bottom:calc(var(--base) - 18px);
-  height:36px;cursor:pointer;touch-action:none
-}
-#rail{height:2px;position:absolute;left:0;right:0;top:calc(50% - 1px);background:#fff9ee55;pointer-events:none;transition:transform .2s}
-#played{height:100%;background:var(--light);position:relative}
-#played:after{width:8px;height:8px;border-radius:100%;position:absolute;right:-4px;top:-3px;background:var(--light);content:'';box-shadow:0 1px 4px #352b2270;z-index:1}
-#track button{height:100%;min-width:32px;padding:0;position:absolute;transform:translateX(-50%);border-radius:0}
-#track button:after,#rail>i{
-  width:6px;height:6px;display:block;content:'';border-radius:50%;background:var(--cream);
-  transition:transform .22s
-}
-#track button:first-of-type:after{opacity:0}
-#track button.past:after{background:var(--light)}
-#rail>i{position:absolute;right:-1px;top:-2px;width:2px;height:6px;border-radius:0}
-#marker{position:absolute;top:-5px;height:12px;width:1px;background:var(--cream)}
-#hint,#track button span{position:absolute;white-space:nowrap;bottom:calc(100% - 6px);background:#181c19de;border-radius:5px;padding:7px 11px;font-size:12px;z-index:2;pointer-events:none}
-#hint{transform:translateX(-50%)}
-#track button span{opacity:0;transition:opacity .16s}
-#track button:first-of-type span{left:16px}
-#track button:focus-visible span{opacity:1}
 .glass{
   z-index:3;position:absolute;background:#161a18ed;color:var(--cream);font-weight:500;font-size:14px;
   border:1px solid #f8e3be2c;border-radius:20px;box-shadow:0 23px 94px #090f1148;
@@ -239,8 +218,6 @@ kbd{padding:2px 8px;border-radius:5px;border:1px solid #fff4;font:12px/16px var(
 @media(hover:hover){
   #middle button:hover,nav button:hover,.glass button:not(#top,[aria-pressed=true]):hover{background:#fff2}
   #middle #playing:hover{background:var(--light)}
-  #track button:hover span{opacity:1}
-  #track button:hover:after{transform:scale(1.52)}
 }
 @media(max-width:1500px),(max-aspect-ratio:3/2){
   #gears:has(button:not([hidden])){position:absolute;bottom:calc(100% + 6px);right:0;margin:0}
@@ -253,7 +230,7 @@ kbd{padding:2px 8px;border-radius:5px;border:1px solid #fff4;font:12px/16px var(
 }
 @media(max-width:760px){
   :root{--top:16px;--edge:20px;--base:22px}
-  #controls{height:auto;bottom:calc(var(--base) + 21px)}
+  #controls{height:auto;bottom:calc(var(--base) + 50px)}
   #place h2{font-size:23px}
   #speed b{font-size:32px}
   #speed small{font-size:9px}
@@ -276,7 +253,7 @@ kbd{padding:2px 8px;border-radius:5px;border:1px solid #fff4;font:12px/16px var(
   header h1.signature{font-size:clamp(25px,7.3vw,32px)}
   #music span,#skip{display:none}
   #now:after{margin-right:5px}
-  #controls{bottom:calc(var(--base) + 93px)}
+  #controls{bottom:calc(var(--base) + 127px)}
   #middle{top:calc(100% + 17px);padding:6px;width:max-content;max-width:calc(100vw - 23px)}
   #middle #playing{width:38px;height:38px}
   #middle span{display:inline}
@@ -310,7 +287,7 @@ kbd{padding:2px 8px;border-radius:5px;border:1px solid #fff4;font:12px/16px var(
   #touch-hint .gestures{margin:10px 0}
   #touch-hint .gestures span{font-size:12px}
   #touch-hint .gestures svg{height:20px;width:20px}
-  #controls{bottom:calc(var(--base) + 16px);height:49px}
+  #controls{bottom:calc(var(--base) + 41px);height:49px}
   #middle{top:auto;padding:5px}
   #middle button,#middle #playing{height:34px}
   #middle span{display:none}

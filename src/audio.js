@@ -2,6 +2,7 @@ import {clamp,mod,rng,smooth} from './route.js'
 import {engine,readEngine} from './engine.js'
 import {band,envelope,fader,loop,output} from './mixer.js'
 import {media} from './media.js'
+import {path} from './turnoffs.js'
 
 // All masters are local, original recordings generated for Endless Road.
 export const playlist=[
@@ -10,7 +11,34 @@ export const playlist=[
 ]
 // The mechanical dial has one more detent than the automatic changer.
 const overrun=playlist.length
-const record=i=>i===overrun?['1984','First Light · 1984']:playlist[i]
+// Local broadcasts never occupy a detent. The manual dial can override
+// either road without moving the secret station.
+const local={harbour:['lario','Caffè sul lago'],pass:['torri','Le Torri']}
+const record=i=>local[i]??(i===overrun?['1984','First Light · 1984']:playlist[i])
+
+// Open up the brass and bottom octave as the refuge comes into view.
+// Scale by the road's surveyed rise, not time or car speed.
+export function alpineMix(v,h){
+  if(v.branch!=='pass')return 0
+  const line=path(v.branch,v.s),low=line.points[0].h
+  return smooth(low,line.highest,h)
+}
+function mountain(c,source,out){
+  const bass=band(c,out,'lowshelf',221)
+  const presence=band(c,bass,'peaking',1420,.8)
+  const air=band(c,presence,'lowpass',3800)
+  source.connect(air)
+  bass.gain.value=-7.4
+  presence.gain.value=-1.8
+  let previous=-1
+  return (strength,t)=>{
+    if(Math.abs(strength-previous)<.005)return
+    previous=strength
+    envelope(bass.gain,-7.4+9.3*strength,t,.52)
+    envelope(presence.gain,-1.8+3.1*strength,t,.55)
+    envelope(air.frequency,3800+11800*strength*strength,t,.65)
+  }
+}
 const fadeTime=5.8
 const preloadTime=20
 const volumes={gain:.72,level:.55,nature:.82}
@@ -77,18 +105,23 @@ export class Sound {
     this.stopped=false
     this.tracks=new Map()
   }
-  get title(){return record(this.index)[1]}
+  get title(){return record(this.cue??this.index)[1]}
   get retro(){return this.index===overrun}
   get groove(){
     const elapsed=this.ctx.currentTime-this.live.since
-    return this.retro?mod(elapsed,this.live.duration):clamp(elapsed,0,this.live.duration-.01)
+    return this.cue||this.retro?mod(elapsed,this.live.duration):clamp(elapsed,0,this.live.duration-.01)
   }
   async decode(name,signal) {
     return media('sound/'+name+'.mp3',async blob=>this.ctx.decodeAudioData(await blob.arrayBuffer()),undefined,signal)
   }
   track(i){
     if(!this.tracks.has(i)){
-      const result=this.decode(record(i)[0]).catch(e=>{this.tracks.delete(i);throw e})
+      const abort=local[i]?new AbortController():null
+      const result=this.decode(record(i)[0],abort?.signal).catch(e=>{
+        if(this.tracks.get(i)===result)this.tracks.delete(i)
+        throw e
+      })
+      if(abort)result.abort=()=>abort.abort()
       this.tracks.set(i,result)
     }
     return this.tracks.get(i)
@@ -155,7 +188,7 @@ export class Sound {
       // A muted replay may have opened the shared context for the
       // first time. The next unmute must find a complete driving mix.
       this.open()
-      if(this.enabled&&this.radio&&!this.live&&!this.loading)this.play(this.index,this.offset,1.7)
+      if(this.enabled&&this.radio&&!this.live&&!this.loading)this.play(this.cue??this.index,this.offset,1.7)
     }
     this.adjust()
   }
@@ -165,7 +198,7 @@ export class Sound {
     if(on){
       if(!this.ctx||this.env&&!this.ready)this.open()
       if(!this.stopped&&this.ctx.state!=='running')this.ctx.resume().catch(e=>this.error(e))
-      if(!this.screening&&!this.live&&this.radio&&!this.loading)this.play(this.index,this.offset,.9)
+      if(!this.screening&&!this.live&&this.radio&&!this.loading)this.play(this.cue??this.index,this.offset,.9)
     }
     this.adjust()
     this.suspend()
@@ -203,30 +236,75 @@ export class Sound {
       this.stopOld(cross)
       const source=c.createBufferSource()
       source.buffer=buffer
-      source.loop=index===overrun
+      source.loop=index===overrun||!!local[index]
       const channel=fader(c,this.music,0)
-      source.connect(channel)
+      const climb=index==='pass'&&mountain(c,source,channel)
+      if(!climb)source.connect(channel)
       channel.gain.linearRampToValueAtTime(1,now+cross)
       source.start(now,offset)
-      this.live={source,gain:channel.gain,since:now-offset,duration:buffer.duration}
-      this.offset=0;this.index=index
+      this.live={source,gain:channel.gain,since:now-offset,duration:buffer.duration,climb}
+      this.offset=0
+      this.cue=local[index]?index:undefined
+      if(!this.cue)this.index=index
       this.onSong(this.title)
       // Crossfading sources keep their own references. Hold only the
       // playing master for most of the drive, especially at startup.
-      for(const key of this.tracks.keys())if(key!==index)this.tracks.delete(key)
+      for(const key of this.tracks.keys())if(key!==index&&key!==this.armed)this.drop(key)
     }catch(e){
       if(version!==this.version)return
       // A failed skip shouldn't silence or relabel the playing song,
       // or trigger another download on every frame of a crossfade.
       if(this.live)this.live.retryAt=c.currentTime+10
+      if(local[index])this.failedAt=c.currentTime+18
       this.error(e)
     }finally{if(version===this.version)this.pending=undefined}
   }
   get loading(){return this.pending!==undefined}
+  drop(key){
+    this.tracks.get(key)?.abort?.()
+    this.tracks.delete(key)
+  }
+  // On the first sign of a deliberate turn, stage one local track.
+  // Keep the old station alive until decode succeeds. A late response
+  // after a cancellation or a seek cannot start a second radio.
+  localRadio(v,r,at){
+    const here=v.branch||v.choice||null
+    if(here!==this.region){
+      this.region=here
+      this.override=false
+      this.failedAt=0
+    }
+    const want=this.radio&&this.gain&&this.level&&!this.retro&&!this.override?here:null
+    if(this.armed!==want){
+      if(this.armed){
+        if(this.pending===this.armed){
+          this.version++
+          this.pending=undefined
+        }
+        if(this.armed!==this.cue)this.drop(this.armed)
+      }
+      this.armed=want
+    }
+    if(!this.radio||this.retro)return
+    if(this.live?.climb)this.live.climb(alpineMix(v,r.h),at)
+    if(want&&at>=this.failedAt){
+      if(!this.tracks.has(want)){
+        for(const k of this.tracks.keys())if(k!==(this.cue??this.index)&&k!==this.pending)this.drop(k)
+        this.track(want).catch(()=>{if(this.armed===want)this.failedAt=at+18})
+      }
+      if(v.branch===want&&this.cue!==want&&!this.loading){
+        if(!this.cue)this.resumeAt=this.live?this.groove:0
+        this.play(want,0,4.1)
+      }
+    }else if(!here&&this.cue&&!this.loading&&!(at<this.live?.retryAt)){
+      this.play(this.index,this.resumeAt||0,3.6)
+    }
+  }
   next(step=1){
     if(!this.enabled)this.toggle(true)
     this.radio=true
-    const from=this.pending??this.index
+    this.override=!!this.region
+    const from=typeof this.pending==='number'?this.pending:this.index
     const to=step===1&&from===overrun-1?overrun:
       from===overrun&&step>0?0:mod(from+step,playlist.length)
     return this.play(to,0,.72)
@@ -236,7 +314,7 @@ export class Sound {
     this.radio=!this.radio
     if(this.radio){
       if(!this.enabled)this.toggle(true)
-      if(!this.loading)this.play(this.index,this.offset,.35)
+      if(!this.loading)this.play(this.cue??this.index,this.offset,.35)
     }else{
       this.version++
       this.pending=undefined
@@ -253,16 +331,17 @@ export class Sound {
     this.rejoin=false
     envelope(this.speaker.frequency,v.cockpit?97:47,at)
     envelope(this.bus.frequency,v.cockpit?9130:17500,at)
+    this.localRadio(v,r,at)
     this.advanceRadio(at)
   }
   advanceRadio(at=this.ctx?.currentTime){
-    if(!this.enabled||this.stopped||this.retro)return
+    if(!this.enabled||this.stopped||this.retro||this.cue)return
     const live=this.live
     if(live&&this.radio&&!this.loading&&!(at<live.retryAt)){
       const remaining=live.duration-(at-live.since)
       const next=(this.index+1)%playlist.length
       if(remaining<fadeTime)this.play(next,0,fadeTime)
-      else if(remaining<preloadTime&&!live.preloaded){
+      else if(remaining<preloadTime&&!live.preloaded&&!this.armed){
         live.preloaded=true
         this.track(next).catch(()=>{}) // Retry at the actual transition.
       }

@@ -1,0 +1,126 @@
+/* A schematic of the loop at the main scale, a measured profile on a
+   side road. The route and controls share the same safe-area insets. */
+#track{
+  position:absolute;left:var(--edge);right:var(--edge);height:70px;
+  bottom:calc(var(--base) - 19px);cursor:pointer;touch-action:none
+}
+#rail,#highway,#section,#elevation{position:absolute;inset:0;width:100%}
+#rail{height:2px;top:calc(50% - 1px);background:#fff9ee72;pointer-events:none;box-shadow:0 1px 2px #10121166}
+#played{height:100%;background:var(--light)}
+#highway>[data-chapter]{height:34px;top:calc(50% - 17px);min-width:32px;position:absolute;transform:translateX(-50%);border-radius:20px}
+#highway>[data-chapter]:after,#rail>i{
+  width:7px;height:7px;display:block;content:'';border-radius:50%;background:var(--cream);
+  box-shadow:0 1px 3px #211b0f66;transition:transform .22s
+}
+#highway>[data-chapter].past:after{background:var(--light)}
+#rail>i{position:absolute;right:-1px;top:-3px;width:2px;height:8px;border-radius:0}
+.spur{
+  position:absolute;top:calc(50% - 21px);left:var(--entry);width:max(58px,var(--span));height:22px;
+  color:#fff1d3;pointer-events:none
+}
+.spur>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 2px #0b151a86)}
+.spur>svg path{stroke:#fff5deb8;fill:none;stroke-width:1.7;vector-effect:non-scaling-stroke}
+.spur.harbour{top:calc(50% - 1px)}
+.spur.harbour>svg{transform:scaleY(-1)}
+#track .spur button,#returnRoad{
+  top:1px;border-radius:50%;position:absolute;width:38px;height:38px;min-width:0;left:50%;
+  transform:translate(-50%,-50%);padding:0
+}
+#track .harbour button{top:calc(100% - 1px)}
+#ui.visible .spur button{pointer-events:auto}
+#track .spur button svg,#returnRoad svg{
+  background:#1d2929;border:1px solid #fff3cf9e;color:var(--light);
+  width:25px;height:25px;padding:4px;border-radius:50%;box-shadow:0 2px 5px #0c18193d;transition:color .16s,background .16s
+}
+#track .spur [aria-expanded=true] svg,#returnRoad:focus-visible svg,
+#track .spur button:focus-visible svg{background:var(--light);color:#243130}
+#elevation{pointer-events:none;height:100%;overflow:visible}
+#ridge,#highlight{fill:none;stroke:#fffaf0b0;stroke-width:2;vector-effect:non-scaling-stroke}
+#highlight{stroke:var(--light)}
+#returnRoad{left:100%;top:50%}
+#returnRoad span{right:0}
+#pinCar{
+  color:var(--light);filter:drop-shadow(0 1px 1px #140e04) drop-shadow(0 2px 4px #140e04aa);
+  pointer-events:none;position:absolute;transform:translate(-50%,-98%)
+}
+#pinCar svg{width:32px;height:auto;display:block}
+#marker{position:absolute;top:23%;height:54%;width:1px;background:var(--cream);pointer-events:none}
+#hint,#track button span{position:absolute;white-space:nowrap;bottom:calc(100% + 2px);background:#181c19ef;border-radius:6px;padding:7px 11px;font-size:12px;z-index:2;pointer-events:none}
+#hint{transform:translateX(-50%)}
+#track button span{opacity:0;transition:opacity .16s}
+#track [data-chapter="0"] span{left:14px}
+#track .harbour span{bottom:calc(100% + 20px)}
+#track button:focus-visible span{opacity:1}
+#track .spur [aria-expanded=true] span{opacity:0}
+#track:has(#section:not([hidden])) #returnRoad{top:var(--end,50%)}
+#part span{text-transform:lowercase;letter-spacing:.06em}
+#part b{text-transform:uppercase}
+#junction{
+  display:flex;position:fixed;right:var(--edge);top:calc(var(--top) + 68px);z-index:2;
+  background:#101918ce;color:var(--cream);border:1px solid #fff4da54;border-radius:26px;
+  font-size:13px;gap:11px;height:46px;padding:0 16px;touch-action:manipulation;
+  backdrop-filter:blur(14px);box-shadow:0 2px 12px #0002;animation:signal-in .32s ease-out
+}
+#junction b{font-weight:500;font-size:12px;font-variant-numeric:tabular-nums;color:#fff6dcbd;min-width:38px;text-align:right}
+#junction svg{width:21px;color:var(--light)}
+#junction kbd{padding:2px 5px;min-width:21px}
+#junction[aria-pressed=true]{color:var(--light);border-color:#ffd8999e}
+#junction[aria-pressed=true] svg{color:#b2f4b8}
+#turnNote{
+  display:block;left:var(--card-x,var(--edge));bottom:calc(var(--base) + 123px);
+  width:min(336px,100vw - 32px);max-height:calc(100% - var(--base) - 145px);
+  border-radius:18px;overflow:auto
+}
+#turnPhoto{width:100%;height:auto;aspect-ratio:16/8.8;object-fit:cover;display:block}
+#turnNote>div{padding:18px 21px 20px}
+#turnNote h2{font:400 31px/1.08 var(--book);letter-spacing:-.035em}
+#turnCaption{font-size:10px;letter-spacing:.15em;text-transform:uppercase;display:flex;align-items:center;gap:8px;color:var(--light);margin-bottom:9px}
+#turnCaption svg{width:17px;height:17px}
+#turnCopy{font-size:13px;line-height:1.51;color:#fff9e8cd;margin:9px 0 17px}
+#turnDrive{background:var(--cream);color:#1c2523;width:100%;font-weight:600;font-size:13px;border-radius:23px;justify-content:space-between;padding:0 15px 0 18px}
+#turnDrive svg{width:18px}
+#turnClose{position:absolute;right:10px;top:10px;background:#111c1ae6;border-radius:50%;width:32px;min-width:32px;height:32px;color:#fff}
+#turnClose:after{content:'';position:absolute;inset:-6px}
+#turnClose svg{width:18px}
+@media(hover:hover){
+  #track button:hover span{opacity:1}
+  #track [data-chapter]:hover:after{transform:scale(1.55)}
+  #track .spur button:hover svg,#returnRoad:hover svg{background:var(--light);color:#243130}
+  #junction:hover,#turnClose:hover{background:#27312ff2}
+  #turnDrive:hover{background:var(--light)}
+}
+@media(pointer:coarse){#junction kbd{display:none}}
+@media(max-width:760px){
+  #pinCar svg{width:26px}
+  #turnNote{left:var(--edge)}
+  #track .spur{width:max(44px,var(--span))}
+  #track .pass{width:max(32px,var(--span))}
+  #track .spur button svg,#returnRoad svg{width:24px;height:24px}
+  #track .harbour span{left:-45px}
+  #junction{height:43px;gap:7px;padding:0 12px}
+}
+@media(max-width:540px){
+  #turnNote{bottom:calc(var(--base) + 178px);max-height:calc(100% - var(--base) - 224px);left:50%;transform:translateX(-50%)}
+  #turnPhoto{height:clamp(102px,25vh,180px);object-fit:cover}
+  #junction{top:calc(var(--top) + 96px);font-size:12px}
+  #track{bottom:calc(var(--base) - 18px)}
+  #track .pass{left:calc(var(--entry) - 8px)}
+  #part span{font-size:10px;letter-spacing:.02em}
+  #part i{width:21px}
+}
+@media(max-height:540px){
+  #turnNote{
+    display:grid;grid-template-columns:42% 1fr;width:min(524px,100vw - 48px);
+    max-height:calc(100% - var(--base) - 80px);bottom:calc(var(--base) + 64px);left:50%;transform:translateX(-50%)
+  }
+  #turnPhoto{height:100%}
+  #turnNote>div{padding:14px 17px}
+  #turnNote h2{font-size:25px}
+  #turnCopy{margin:6px 0 11px;line-height:1.32}
+  #turnCaption{margin-bottom:6px}
+  #turnClose{left:8px;top:8px}
+  #turnDrive{height:37px}
+  #junction{top:calc(var(--top) + 48px);height:38px;font-size:12px}
+  #track{height:58px;bottom:calc(var(--base) - 14px)}
+}
+@media(prefers-reduced-motion:reduce){#junction{animation:none}}

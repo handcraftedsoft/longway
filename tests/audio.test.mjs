@@ -145,3 +145,91 @@ test('An unavailable track leaves the playing song and title intact without per-
   assert.equal(sound.loading,false)
   assert.equal(sound.tracks.size,1)
 })
+
+test('A deliberate turn stages exactly one local score, returns to the old groove and responds to the dial',async()=>{
+  const {sound,decoded,tick}=radio()
+  await sound.play(0)
+  const drive=(t,branch,choice)=>{
+    sound.ctx.currentTime=t
+    sound.update({branch,choice,s:5900},{h:7})
+  }
+  drive(13,null,'harbour')
+  drive(14,null,'harbour')
+  await sound.tracks.get('harbour')
+  assert.deepEqual(decoded,['daybreak','lario'])
+  assert.equal(sound.title,'First Light')
+  drive(15,'harbour')
+  await sound.tracks.get('harbour')
+  assert.equal(sound.title,'Caffè sul lago')
+  assert.ok(sound.live.source.loop)
+  assert.equal(sound.tracks.size,1)
+  drive(258,'harbour')
+  assert.equal(sound.title,'Caffè sul lago')
+  drive(259,null)
+  await sound.tracks.get(0)
+  assert.equal(sound.title,'First Light')
+  assert.equal(sound.live.since,244)
+  assert.equal(sound.tracks.size,1)
+  drive(260,'harbour')
+  await sound.tracks.get('harbour')
+  await sound.next()
+  drive(276,'harbour')
+  assert.equal(sound.title,'Slow Water')
+  assert.equal(sound.tracks.size,1)
+  tick(285)
+})
+test('Rapid course changes never start abandoned music or fetch it for a muted or secret station',async()=>{
+  const {sound}=radio()
+  await sound.play(3)
+  const requests=[]
+  let release
+  sound.decode=(name,signal)=>{
+    requests.push([name,signal])
+    return name==='lario'?new Promise(done=>release=done):Promise.resolve({duration:90})
+  }
+  const enter=()=>sound.update({branch:'harbour'},{h:8})
+  sound.enabled=false;enter()
+  sound.enabled=true;sound.level=0;enter()
+  sound.level=.5;sound.radio=false;enter()
+  assert.deepEqual(requests,[])
+  sound.radio=true;enter()
+  assert.equal(requests.length,1)
+  const cancelled=sound.tracks.get('harbour')
+  sound.update({},{})
+  assert.ok(requests[0][1].aborted)
+  release({duration:90})
+  await cancelled
+  assert.equal(sound.index,3)
+  assert.equal(sound.title,'Through the Pines')
+  await sound.play(5)
+  enter()
+  assert.equal(sound.title,'First Light · 1984')
+  assert.equal(requests.length,2)
+})
+test('The summit cue gains body and opens its treble toward the refuge, then recedes on the descent',async()=>{
+  const {sound}=radio()
+  const filters=[]
+  function record(){
+    return {setTargetAtTime(value){this.value=value}}
+  }
+  sound.ctx.createBiquadFilter=()=>{
+    const filter={frequency:record(),gain:record(),Q:{},connect(){}}
+    filters.push(filter)
+    return filter
+  }
+  const climb=h=>sound.update({s:13960,branch:'pass'},{h})
+  await sound.play(2)
+  climb(135)
+  await sound.tracks.get('pass')
+  assert.equal(sound.title,'Le Torri')
+  const response=()=>[filters[0].gain.value,filters[1].gain.value,filters[2].frequency.value]
+  climb(136)
+  const start=response()
+  climb(177)
+  const middle=response()
+  climb(243)
+  assert.ok(response().every((v,i)=>v>middle[i]&&middle[i]>start[i]))
+  climb(136)
+  assert.deepEqual(response(),start)
+  assert.equal(sound.tracks.size,1)
+})
