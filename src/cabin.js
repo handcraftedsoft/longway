@@ -2,7 +2,6 @@ import {rear,wing as side,sightlines} from './rearview.js'
 import * as T from 'three/webgpu'
 import {texture,uv,vec3,cubeTexture,reflectVector,float,positionGeometry,vec2} from 'three/tsl'
 import {piece,block,sweep,consolidate} from './automobile.js'
-import {target} from './develop.js'
 import {instrumentPod,instruments} from './instruments.js'
 import {cockpitHub,columnTilt} from './grip.js'
 import {wheelAssembly} from './rim.js'
@@ -16,7 +15,7 @@ import {upholstery,rearGlass} from './upholstery.js'
 import {cabinLight} from './cabin-light.js'
 import {shifter} from './shifter.js'
 
-export function cabin(a,body,original,cube,finishes,bags,sampleBias){
+export function cabin(a,body,original,cube,finishes,bags,sampleBias,views){
   const {mat}=finishes
   const oldWheel=original.getObjectByName('steering')
   const mirrorGlass=original.getObjectByName('mirrorGlass')
@@ -24,7 +23,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias){
   body.add(group)
   const dashboard=new T.Group()
   const light=cabinLight(body,cube)
-  const handset=phone(light)
+  const handset=phone(light,views)
   group.add(handset.group)
   const pad=vinyl(a,light,0x1b1c1d,.582)
   const thread=new T.MeshStandardMaterial({color:0x928775,roughness:.942})
@@ -69,14 +68,14 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias){
 
   const lever=shifter(body,original,bakelite,light)
   const shell=sightlines(original,bags)
-  const image=target(rear.w,rear.h,true)
+  const image=views.target(rear.w,rear.h)
   image.isPlanar=true
   const face=new T.MeshBasicNodeMaterial({fog:false})
   face.receiverNode=float(-1)
   face.colorNode=texture(image.texture,uv().mul(-1).add(1)).rgb.mul(.86)
   const mirror=rearGlass(group,face,{black:bakelite,chrome:metal,rubber:pad})
   const view=new T.PerspectiveCamera(rear.fov,rear.w/rear.h,rear.near,41000)
-  const roundImage=target(side.w,side.h,true)
+  const roundImage=views.target(side.w,side.h)
   roundImage.isPlanar=true
   const glass=new T.MeshBasicNodeMaterial({fog:false})
   glass.receiverNode=float(-2)
@@ -117,11 +116,14 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias){
     if(!group.visible)return
     group.visible=false
     body.updateWorldMatrix(true,false)
-    const saved=renderer.getRenderTarget()
-    if(drawRear)renderer.render(scene,aimMirror(renderer,0))
-    if(drawWing)renderer.render(scene,aimMirror(renderer,1))
-    shell.restore()
-    renderer.setRenderTarget(saved)
-    group.visible=true
+    try{
+      views.draw(()=>{
+        if(drawRear)renderer.render(scene,aimMirror(renderer,0))
+        if(drawWing)renderer.render(scene,aimMirror(renderer,1))
+      })
+    }finally{
+      shell.restore()
+      group.visible=true
+    }
   },handset,captureLock:starter.capture}
 }

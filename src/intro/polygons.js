@@ -2,7 +2,7 @@ import {centre,right,up,axis,focus,dice,roll} from './bend.js'
 import {eras} from './timeline.js'
 import {assembly,stride,normalize,cross} from './mesh.js'
 import {bitmap} from './sprite.js'
-import {landscape,passing,waterHeight} from './valley.js'
+import {landscape,movingVerge,waterHeight} from './valley.js'
 import {targa} from './targa.js'
 import * as shader from './arcade-shaders.js'
 
@@ -75,15 +75,15 @@ export async function polygons(canvas,compact=false,report){
   // A slow optional survey must never delay the wireframe flash.
   let data,terrain,packed=false,disposed=false
   const uploads=[]
-  function sheet(url){
+  function sheet(url,small){
     const item={loaded:false}
     uploads.push(item)
     item.ready=load(url).then(bytes=>bytes&&
-      createImageBitmap(new Blob([bytes],{type:'image/jpeg'}),{colorSpaceConversion:'none'}))
+      createImageBitmap(new Blob([bytes],{type:'image/jpeg'}),{colorSpaceConversion:'none',...compact&&small}))
       .then(image=>{if(disposed)image?.close();else item.image=image}).catch(()=>{})
     return item
   }
-  const chart=sheet(new URL('./firn.jpg',import.meta.url))
+  const chart=sheet(new URL('./firn.jpg',import.meta.url),{resizeWidth:960,resizeHeight:704})
   const shoots=sheet(new URL('./shoots.jpg',import.meta.url))
   const slate=sheet(new URL('./slate.jpg',import.meta.url))
   const packing=Promise.all([
@@ -142,19 +142,36 @@ export async function polygons(canvas,compact=false,report){
       gl.vertexAttribPointer(k++,n,FLOAT,false,4*stride,4*offset)
       offset+=n
     }
+    const indices=usage===DYNAMIC_DRAW?own('Buffer'):null
+    if(indices){
+      gl.bindBuffer(ARRAY_BUFFER,indices)
+      gl.enableVertexAttribArray(5)
+      gl.vertexAttribPointer(5,1,gl.UNSIGNED_SHORT,false,0,0)
+    }
     gl.bindVertexArray(null)
-    const upload=b=>{
+    const upload=(b,ids)=>{
       vertices=b.triangles*3
       gl.bindBuffer(ARRAY_BUFFER,vbo)
       gl.bufferData(ARRAY_BUFFER,b.bytes(),usage)
+      if(indices){
+        gl.bindBuffer(ARRAY_BUFFER,indices)
+        gl.bufferData(ARRAY_BUFFER,ids,usage)
+      }
     }
     if(group)upload(group)
-    return {upload,draw(){
+    return {upload,dispose(){
+      gl.deleteVertexArray(vao)
+      gl.deleteBuffer(vbo)
+    },draw(){
       gl.bindVertexArray(vao)
       gl.drawArrays(TRIANGLES,0,vertices)
     }}
   }
   const passingBy=batch(null,DYNAMIC_DRAW)
+  const verge=movingVerge(),shifts=texture()
+  gl.texParameteri(T,MIN,NEAREST)
+  gl.texParameteri(T,MAG,NEAREST)
+  gl.texStorage2D(T,1,gl.RGBA32F,verge.shifts.length/4,1)
   const locationsByEra=new Map()
   function texture(target=T,edge=CLAMP){
     const map=own('Texture')
@@ -247,7 +264,13 @@ export async function polygons(canvas,compact=false,report){
     gl.activeTexture(gl.TEXTURE0)
     storage(photo,w,h)
     storage(zPlane,w,h,true)
+    if(record&&record.index!==index){
+      record.valley.dispose()
+      record.car.dispose()
+      locationsByEra.delete(record.index)
+    }
     record=meshes(index).finish()
+    record.index=index
     if(index===6){
       storage(lake,lakeWidth,lakeHeight)
       storage(bed,lakeWidth,lakeHeight,true)
@@ -282,7 +305,10 @@ export async function polygons(canvas,compact=false,report){
     sun=normalize([.77+.036*sinTime(t),.84,-.63])
     const horizontal=normalize(cross([0,1,0],sun))
     lightFrame=xyz(horizontal,cross(sun,horizontal),sun)
-    passingBy.upload(passing(index,motion,shoots.loaded))
+    verge.update(index,motion,shoots.loaded,passingBy.upload)
+    gl.activeTexture(gl.TEXTURE0+8)
+    gl.bindTexture(T,shifts)
+    gl.texSubImage2D(T,0,0,0,verge.shifts.length/4,1,RGBA,FLOAT,verge.shifts)
     function bind(p,rotation=eye,optics=[2*focus(w/h)*h/w,2*focus(w/h)],pos=centre,inside=false,planar=false){
       use(p)
       gl.uniform1i(uniform('era'),index)
@@ -305,7 +331,10 @@ export async function polygons(canvas,compact=false,report){
         gl.uniform1i(uniform('planar'),planar?1:0)
         gl.uniform1i(uniform('mapped'),chart.loaded?1:0)
       }
-      if(p===main||p===depth)image(6,'shoots',shoots.map)
+      if(p===main||p===depth){
+        image(6,'shoots',shoots.map)
+        gl.uniform1i(uniform('shifts'),8)
+      }
     }
     function expose(i=-1){
       const inside=i>=0

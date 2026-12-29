@@ -24,6 +24,13 @@ const dirt=symmetric([...groundSteps.slice(0,8),...Array.from({length:52},(_,i)=
   const n=x>416?1:Math.ceil((x-y)/(x>213?25:x>92?7.6:3.6))
   return Array.from({length:n},(_,k)=>mix(y,x,(k+1)/n))
 })])
+// The phone keeps the complete shoulder and ridge silhouette. Use one
+// common cross-section throughout the drive, including the banks. The
+// shared samples meet exactly at each seam and the road stays unchanged.
+const mobileGround=dirt.filter((off,i)=>{
+  const d=abs(off)
+  return d<6||d>305||(i-(dirt.length>>1))%(d<22?3:2)===0
+})
 // The banks need more transverse samples than the high alpine meadows.
 // Keep all original vertices. At the boundary with a coarser neighbour,
 // interpolate the extra points exactly along its straight edges.
@@ -55,11 +62,9 @@ export function makeTile(id,local=false,delta,compact=false){
   const mid=route(start+TILE*.5)
   const base=local?start:0
   const channel=!!mid.crossing
-  const shape=channel?bank:dirt
-  // Keep river channels dense and the full transverse profile on both
-  // sides. Compact banks use the same two-metre spacing as the road.
+  const shape=compact?mobileGround:channel?bank:dirt
   const dense=!compact&&mid.alpine+mid.coast+mid.lake+mid.wood>.2
-  const sections=channel?Math.min(244,Math.floor(65535/shape.length)-1):dense?270:90
+  const sections=channel?(compact?135:Math.min(244,Math.floor(65535/shape.length)-1)):dense?270:90
   const ground=strip(shape,sections)
   let openCountry=true,snowy=false
   ground.depth=new Float32Array(ground.p.length/3)
@@ -99,7 +104,7 @@ export function makeTile(id,local=false,delta,compact=false){
     }
   }
 
-  if(channel)for(const k of [0,sections]){
+  if(channel&&!compact)for(const k of [0,sections]){
     if(route(start+(k?1.5:-.5)*TILE).crossing)continue
     const offset=shape.length*k
     for(let i=0;i<shape.length;i++){

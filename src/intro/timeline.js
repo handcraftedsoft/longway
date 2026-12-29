@@ -119,8 +119,17 @@ export function advanceTitle(t,dt,progress,warm,prepared,rate=1){
   return Math.max(t,Math.min(ceiling,playhead(t+limit(dt*rate,0,maxStep),progress,warm)))
 }
 export function wantsIntro(params,reduced=false){
-  if(params.has('gpuRetry'))return false
+  return !params.has('gpuRetry')&&wantsOpening(params,reduced)
+}
+function wantsOpening(params,reduced){
   if(params.has('rehearse'))return true
   if(params.has('intro'))return params.get('intro')!=='0'
   return !reduced&&!['s','view','paused','clean','debug'].some(k=>params.has(k))
+}
+// A resume of an existing drive includes its route station. Never send
+// it back to the car park or play another starter over a running engine.
+export function resumeOpening(params,reduced,phase){
+  if(params.has('s')||params.has('rolling')||!wantsOpening(params,reduced))return 'drive'
+  if(phase==='running'||phase==='skip')return phase
+  return 'key'
 }

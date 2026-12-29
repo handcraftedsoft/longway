@@ -4,7 +4,7 @@
 import * as T from 'three/webgpu'
 import {texture,uniform} from 'three/tsl'
 import {makeBuffer} from './gpu.js'
-import {picture} from './picture.js'
+import {compactGraphics,picture} from './picture.js'
 import {weatherX,weatherZ,windX,windZ} from './clouds.js'
 
 const cells=`
@@ -124,7 +124,7 @@ fn march(@builtin(global_invocation_id) id:vec3u){
 // while the next one advances in strips. No strip boundaries are displayed.
 export function cumulus(renderer,density,quality){
   const {device}=renderer.backend
-  const N=128, film=quality==='film'
+  const film=quality==='film',N=compactGraphics&&!film?64:128
   const resolution=q=>picture(q).sky
   let width=resolution(quality),height=width*5/32
   // Hold the angular width computed per exposure at 128 columns

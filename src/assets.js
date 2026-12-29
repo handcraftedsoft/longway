@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {pressSurfaces,surfaceMaps} from './press.js'
-import {media,mediaSize,compactPath} from './media.js'
+import {media,mediaSize,compactPath,previewPath} from './media.js'
 import {regional,regionsAt,surveyMaps} from './route-assets.js'
 import {uploadSurvey} from './survey-upload.js'
 import {unpackPosts} from './elevation.js'
@@ -65,13 +65,16 @@ export async function assets({progress,film,compact,renderer,compression,manager
     if(name==='massif'||name==='needles')return ['terrain/packed/'+name+'.bin',async blob=>
       unpackPosts(new Uint8Array(await inflate(blob)),name==='massif'?1:3)]
     if(name==='sight')return ['terrain/sight.bin',inflate]
-    if(models.includes(name))return ['models/'+name+'.glb',async blob=>(await gltf.parseAsync(await blob.arrayBuffer(),'')).scene]
+    if(models.includes(name)){
+      const file='models/'+name+'.glb'
+      return [compact?compactPath(file):file,async blob=>(await gltf.parseAsync(await blob.arrayBuffer(),'')).scene]
+    }
     const relief=terrain.includes(name)
     const path=(relief?'terrain/':'textures/')+name+(relief&&name!=='horizon'&&name!=='soundings'?'.jpg':'.webp')
-    const small=compact||streaming&&!upgrade&&surveyMaps.has(name)
-    return [small?compactPath(path):path,async blob=>{
+    const file=compact?compactPath(path):streaming&&!upgrade?previewPath(path):path
+    return [file,async blob=>{
       const t=background&&relief&&strips?await terrainTexture(blob,name,signal):
-        await texture(blob,!relief&&surfaceMaps.includes(name))
+        await texture(blob,compact&&relief||!relief&&surfaceMaps.includes(name))
       t.wrapS=t.wrapT=T.RepeatWrapping
       const paving=name.startsWith('asphalt')||name.startsWith('chip')||name==='seal'
       const crowns=['flora','scrub','sprays'].includes(name)

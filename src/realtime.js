@@ -1,6 +1,6 @@
 import {ViewBudget} from './budget.js'
 import {waterMeter} from './reflection-meter.js'
-import {finishWork,stopwatch,compileView,compileVisitor} from './gpu.js'
+import {finishWork,stopwatch,compileView,compileVisitor,drainView} from './gpu.js'
 import {motion,temporal} from './temporal.js'
 import {prepare} from './world.js'
 import {frameCar} from './lens.js'
@@ -52,6 +52,7 @@ function createView(world,width,height){
   // Three keys render contexts on MRT identity. Keep this node (and
   // thus every mesh binding) across display and dynamic size changes.
   const history=motion(world.auto.coachwork)
+  if(world.views.compact)world.views.channels=history.channels
   let temporalPass=temporal(renderer,width,height,world.auto,history,world),previousTile=-Infinity,frame=0
   const profile={cpu:0,ms:0,draws:0,width,height,w:width,h:height,paving:0,frame:0,scale:1}
   let streaming=null,fault=null
@@ -80,15 +81,20 @@ function createView(world,width,height){
   async function preflight(v,shot,report=()=>{}){
     await stream(v.s,true,(n,total)=>report('chunks',n,total))
     await report('probe')
-    return compileView(renderer,()=>render(v,shot,1/24,true,true,1,0,report))
+    const start=performance.now()
+    const count=await compileView(renderer,()=>render(v,shot,1/24,true,true,1,0,report))
+    // Even an async pipeline can block WebKit's GPU process for several
+    // frames on a cold Metal cache. Measure compilation, not the download.
+    profile.cold=compactGraphics&&count>0&&performance.now()-start>count*150
+    return count
   }
-  // The driving lens writes velocity. Reflections use a single colour
-  // attachment. Compile the two variants in turn on the approach.
+  // Compact views share the driving lens's velocity layout. Desktop
+  // reflections still have their own single-output variant.
   async function prepareVisitor(group,mode=3){
     const {mirror}=world.reflection
     const target=temporalPass.image
     if(mode&1)await history.targets.compile(target,()=>compileVisitor(renderer,group,scene,camera,target,history.channels))
-    if(mode&2)await compileVisitor(renderer,group,scene,mirror.view,mirror.image)
+    if(!world.views.compact&&mode&2)await compileVisitor(renderer,group,scene,mirror.view,mirror.image)
   }
   let travelling=false
   let lastExposure=0,pendingFrames=0,presented=0
@@ -100,14 +106,14 @@ function createView(world,width,height){
     return promoted||presented>=48||idle()
   }
   const preparation=warmup(prepareVisitor,world.signal,e=>{fault=e},()=>
-    idle()||Math.max(profile.cpu,profile.gpu??profile.ms)<34,compactGraphics?canStart:null)
+    idle()||Math.max(profile.cpu,profile.gpu??profile.ms)<34,compactGraphics?canStart:null,world.views.compact)
   function resume(s){
     if(travelling)return
     travelling=true
     presented=0
     // The first cinematic cut, the mirrors and the next roadside
     // batches can compile between driving frames.
-    world.prepareAhead(s,preparation,true)
+    world.prepareAhead(s,preparation,profile)
     preparation.resume()
   }
   function suspend(){
@@ -157,6 +163,13 @@ function createView(world,width,height){
     }
     profile.work=world.light.work=plan.work
     world.light.detail=plan.detail
+    // A new corridor fills all twelve pavement pages. On a phone,
+    // retire those mip passes before the first sky, shadows and camera
+    // programs, while the loading surface is still inexpensive.
+    if(compactGraphics&&preflight){
+      world.pavementCache.update(v.s)
+      await drainView(renderer)
+    }
     world.update(v,v.time,still&&sunSample(still.index),preflight?'preflight':refresh?'start':null)
     // A short exposure catches the passing driver's hand or the
     // orange lining of the first upstroke. Ease back to the 180°
@@ -169,20 +182,33 @@ function createView(world,width,height){
     const primary=frame
     // A quality switch allocates a new probe. Even a cabin cut that
     // would skip cube faces must populate it before painting the dash.
+    const staging=compactGraphics&&(preflight||refresh)
+    if(staging)await drainView(renderer)
     if(plan.full||world.needsProbe){
       world.reflect()
-      if(!preflight)world.reflect()
+      if(staging)await drainView(renderer)
+      if(!preflight&&!compactGraphics)world.reflect()
     }else if(plan.face!==null)world.reflect(faces[plan.face])
-    if(preflight&&v.cockpit){
+    if((preflight||staging)&&v.cockpit){
       // Let the loader report the actual work for each hidden mirror
       // view. Running frames still share a single visibility change.
-      await preflight('rear')
+      if(preflight)await preflight('rear')
       world.auto.dash.reflect(renderer,scene,false,true)
-      await preflight('wing')
+      if(staging)await drainView(renderer)
+      if(preflight)await preflight('wing')
       world.auto.dash.reflect(renderer,scene,true,false)
+      if(staging)await drainView(renderer)
     }else if(plan.mirror||plan.wing)world.auto.dash.reflect(renderer,scene,plan.wing,plan.mirror)
     const reuse=!still&&meter.view.reuse(frame,plan.full||cut,v.speed,dt)
-    const water=still&&!refresh?undefined:world.reflection.draw(camera,!plan.water||reuse)
+    // Only terrain and sky are reflected at eye level on the road.
+    // Avoid compiling the whole cockpit for the distant water plane.
+    const car=world.auto.car,visible=car.visible
+    let water
+    try{
+      if(compactGraphics)car.visible=false
+      water=still&&!refresh?undefined:world.reflection.draw(camera,!plan.water||reuse)
+    }finally{car.visible=visible}
+    if(water&&staging)await drainView(renderer)
     if(water&&!still)meter.view.drawn=frame
     profile.water=water
     profile.surface=meter.view.area

@@ -14,9 +14,25 @@ test('The phone lake corridor keeps the road and both tile seams at the original
   const full=makeTile(id,true),compact=makeTile(id,true,undefined,true)
   assert.deepEqual(compact.road.p,full.road.p)
   assert.ok(compact.ground.p.length<full.ground.p.length/2)
-  const row=compact.ground.p.length/91
-  assert.deepEqual(compact.ground.p.slice(0,row),full.ground.p.slice(0,row))
-  assert.deepEqual(compact.ground.p.slice(-row),full.ground.p.slice(-row))
+  const width=compact.ground.p.length/91
+  // The mobile profile samples a subset of the original offsets, with
+  // the same two edge rows and no horizontal gaps between neighbours.
+  const fullWidth=full.ground.p.length/271
+  for(let x=0;x<width/3;x++){
+    const offset=compact.ground.uv[2*x]
+    const match=full.ground.uv.findIndex((d,i)=>i%2===0&&d===offset)/2
+    assert.ok(match>=0&&match<fullWidth/3)
+    for(const end of [false,true]){
+      const left=(end?compact.ground.p.length-width:0)+x*3
+      const right=(end?full.ground.p.length-fullWidth:0)+match*3
+      assert.deepEqual(compact.ground.p.slice(left,left+3),full.ground.p.slice(right,right+3))
+    }
+  }
+  const bank=makeTile(44,true,undefined,true)
+  const approach=makeTile(43,true,undefined,true)
+  const seam=approach.ground.p.slice(-width)
+  for(let i=2;i<width;i+=3)seam[i]+=TILE
+  assert.deepEqual(seam,bank.ground.p.slice(0,width))
 })
 
 test('Flax stands have only occasional flowering stems and keep them in the distant mesh',()=>{

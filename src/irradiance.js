@@ -58,6 +58,20 @@ fn bounce(sh:texture_2d<f32>,n:vec3f)->vec3f{
   let diag=textureLoad(sh,vec2i(7,0),0).rgb*(n.x*n.x-n.z*n.z)+textureLoad(sh,vec2i(8,0),0).rgb*(3.*n.y*n.y-1.);
   return max(dc*.401,dc+linear*.917+off*.72+diag*.73);
 }`)
+// The car spans only a few pixels on a phone. Keep the first four SH
+// coefficients and the warm return from the cabin instead of repeating
+// the full window, courtesy-light and nine-coefficient evaluation in
+// every dashboard, tyre, dial and fastener fragment program.
+const lowOrder=wgslFn(`
+fn incident(sh:texture_2d<f32>,n:vec3f,inside:f32,tunnel:f32)->vec3f{
+  let dc=textureLoad(sh,vec2i(0,0),0).rgb;
+  let dx=textureLoad(sh,vec2i(1,0),0).rgb*n.x;
+  let dy=textureLoad(sh,vec2i(2,0),0).rgb*n.y;
+  let dz=textureLoad(sh,vec2i(3,0),0).rgb*n.z;
+  let sky=max(dc*.401,dc+(dx+dy+dz)*.917);
+  let warm=dot(sky,vec3f(.226,.705,.069))*vec3f(1.19,1.12,1.01);
+  return mix(sky,warm,inside*.74)*.72+tunnel*vec3f(.093,.078,.063);
+}`)
 const source=`
 struct Records {radiance:array<vec4f,128>, visibility:array<u32,8>};
 @group(0) @binding(0) var rgb:texture_cube<f32>;
@@ -121,6 +135,7 @@ export function radiance(renderer,scene,light,cube){
   light.cabinFill=uniform(0)
   sky.colorNode=cabin(light.indirect(normalWorld),positionWorld,normalWorld,
     light.axle,light.axes,light.grade,light.cabinFill).mul(.72).add(direct)
+  light.coachFill=lowOrder(table,normalWorld,light.cabinFill,light.shade)
   scene.add(sky)
   const module=device.createShaderModule({label:'Irradiance / 128 directions',code:source})
   const pipeline=device.createComputePipeline({layout:'auto',compute:{module,entryPoint:'main'}})

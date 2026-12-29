@@ -24,14 +24,21 @@ vec3 projectSun(vec3 world){
 }
 `
 const materialIDs=Object.entries(surface).map(([k,id])=>'const int '+k.toUpperCase()+'='+id+';').join('\n')
-export const cast=preamble+atlas+`
-layout(location=0) in vec3 p;
+const roadside=`
+layout(location=0) in vec3 point;
+layout(location=5) in float anchor;
+uniform highp sampler2D shifts;
+vec3 position(){
+  return anchor>0.?point+texelFetch(shifts,ivec2(int(anchor),0),0).xyz:point;
+}
+`
+export const cast=preamble+atlas+roadside+`
 layout(location=3) in float kind;
 layout(location=4) in vec2 uv;
 flat out int id;
 out vec2 st;
 void main(){
-  gl_Position=vec4(projectSun(p),1.);
+  gl_Position=vec4(projectSun(position()),1.);
   id=int(kind+.5);
   st=uv;
 }`
@@ -48,8 +55,7 @@ uniform mat3 eye;
 uniform vec3 origin;
 uniform vec2 optics;
 `
-export const shape=preamble+camera+materialIDs+`
-layout(location=0) in vec3 p;
+export const shape=preamble+camera+materialIDs+roadside+`
 layout(location=1) in vec3 n;
 layout(location=2) in vec3 color;
 layout(location=3) in float kind;
@@ -63,6 +69,7 @@ flat out int id;
 flat out vec3 ink;
 void main(){
   id=int(kind+.5);
+  vec3 p=position();
   vec3 local=eye*(p-origin);
   float d=local.z;
   gl_Position=vec4(local.xy*optics,1.000038*d-1.000019,d);

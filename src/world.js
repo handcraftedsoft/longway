@@ -1,7 +1,9 @@
 import {gridView} from './grid-view.js'
 import {compactGraphics,picture} from './picture.js'
+import {secondaryViews} from './develop.js'
+import {coachLight} from './coach-light.js'
 import {GraphicsError,graphicsDetail,watchGraphics,requestGraphicsDevice,fullTextureSlots} from './graphics.js'
-import {compactUniformWrites,reserveDetail} from './gpu.js'
+import {compactUniformWrites,reserveDetail,transientPrograms} from './gpu.js'
 import {retireMesh} from './warmup.js'
 import {deltaBlocks} from './floodplain.js'
 import {BLOCK} from './mountain-grid.js'
@@ -37,8 +39,10 @@ export async function prepare(canvas,width,height,loading,quality='film'){
   const device=await requestGraphicsDevice(gpu,loading?.recovering,loading?.onAdapter)
   const manager=new T.LoadingManager()
   const {signal}=manager.abortController
-  let renderer,worker,configured=false
+  let renderer,worker,configured=false,disposed=false
   function dispose(){
+    if(disposed)return
+    disposed=true
     manager.abort()
     worker?.terminate()
     // Three leaves externally supplied devices alive. Abort first so our
@@ -107,7 +111,11 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   else renderer.backend.device.lost.then(stop)
   // Generate just the opening corridor while its media are in flight.
   const compact=compactGraphics&&quality!=='film'
-  if(compact)worker.postMessage({compact:true})
+  const views=secondaryViews(renderer,compact)
+  if(compact){
+    transientPrograms(renderer.backend,signal)
+    worker.postMessage({compact:true})
+  }
   if(loading)for(const job of neighborhood(loading.start,true))request.prefetch(job)
   const compression=!new URLSearchParams(location.search).has('rawRoad')
   function onSurvey(data){
@@ -131,6 +139,15 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const cubeSize=q=>picture(q).cube
   const edge=cubeSize(quality)
   const cube=new T.CubeRenderTarget(edge,{depthTexture:new T.CubeDepthTexture(edge,T.FloatType),type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  if(compact){
+    const path=cube.texture.clone()
+    path.name='path'
+    path.generateMipmaps=false
+    path.minFilter=T.LinearFilter
+    path.renderTarget=cube
+    cube.texture.name='output'
+    cube.textures.push(path)
+  }
   const changedFaces=new Set()
   const probe=new T.CubeCamera(.45,41000,cube)
   const bounce=radiance(renderer,scene,light,cube)
@@ -218,9 +235,10 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   await loading?.yieldForInput()
   Object.assign(shapes,roadside(a,light))
   const cuttings=portals(scene,a,light,mats)
-  const reflection=water(scene,a,light,cube.texture,renderer,quality==='film')
+  const reflection=water(scene,a,light,cube.texture,renderer,quality==='film',views)
   await loading?.stage('car')
-  const auto=automobile(scene,a,cube.texture,light)
+  const auto=automobile(scene,a,cube.texture,light,views)
+  if(compact)coachLight(auto.car,light,renderer.library)
   await loading?.stage('plants')
   const meadow=grass(renderer,scene,light,a)
   const props=populations(renderer,scene,sun,shapes,meadow.cards)
@@ -269,6 +287,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   }
   function stream(s,arrival=true,progress) {
     const id=Math.floor(s/TILE)
+    if(compact)reflection.trim(s)
     const pending=prerequisites(s)
     for(const job of neighborhood(s,arrival)){
       if(missing(job))pending.push(request(job))
@@ -304,8 +323,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       visit(w,middle+lap*LENGTH-half-waterReach-s)
     }
   }
-  function approach(s,enqueue){
-    landmarks(s,(mesh,distance)=>{if(imminent(distance))enqueue(mesh)})
+  function approach(s,enqueue,cold){
+    landmarks(s,(mesh,distance)=>{if(imminent(distance,cold))enqueue(mesh)})
     for(const [id,{ground,road,items}] of corridor){
       if(!imminent((id+.5)*TILE-s-terrainReach))continue
       enqueue(ground)
@@ -315,16 +334,24 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
   }
   const representatives=new Map()
-  function prepareAhead(s,{enqueue,leading,vehicle},departing=false){
+  const rearReach=630
+  function prepareAhead(s,{enqueue,leading,vehicle},departure){
     prefetch(s,1550)
     landmarks(s,(mesh,distance)=>distance>=0?leading(mesh):enqueue(mesh))
-    if(departing)vehicle(auto)
+    // The first rear-view mirror can see the inlet behind the car.
+    // Include these passes in the camera-change barrier before queuing
+    // the rest of the corridor, which need not delay a camera cut.
+    if(departure)vehicle(auto,departure.cold)
     // Three uploads every vertex attribute of a compile target, even
     // with a cached pipeline. Keep one resident tile per material and
     // leave the other leading tiles to stageTerrain's paced uploads.
     for(const [material,mesh] of representatives)if(!mesh.parent?.parent)representatives.delete(material)
     for(const [id,{ground,road,items}] of corridor){
-      if((id+.5)*TILE-s>=terrainReach)props.prepare(items,leading,true)
+      // The trailing tile at station zero belongs to the previous
+      // coastline. Its shaders can never enter the travelling view.
+      const distance=(id+.5)*TILE-s
+      if(distance<=-rearReach)continue
+      if(distance>=terrainReach)props.prepare(items,leading,true)
       props.prepare(items,enqueue)
       if(!representatives.has(ground.material))representatives.set(ground.material,ground)
       if(!representatives.has(mats.road))representatives.set(mats.road,road)
@@ -341,7 +368,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     state.origin=origin
     light.origin.value=origin
     if(!preflight)pavementCache.update(s)
-    light.update(r,s,time,jitter,preflight)
+    // Start the full cloud atlas before the native compiler fills up.
+    // The first visible view can then advance a single strip at a time.
+    light.update(r,s,time,jitter,preflight&&!compact)
     light.cabinFill.value=state.cockpit?(state.open?.28:1):0
     auto.update(state,r)
     auto.visitors?.update(state)
@@ -363,7 +392,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       ground.visible=true
       const dist=(id+.5)*TILE-s
       group.position.z=origin-id*TILE
-      group.visible=dist> -630&&dist<terrainReach
+      group.visible=dist> -rearReach&&dist<terrainReach
     }
     props.update(corridor,origin,s)
     if(live&&offset>=82){
@@ -413,22 +442,22 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     if(refreshCube){face=-1;refreshCube=false}
     positionProbe()
     probing(true)
-    if(face<0){
-      probe.update(renderer,scene)
-    }else{
-      const previous=renderer.getRenderTarget()
-      // In r188 the default mip builder refreshes every array layer.
-      // Restrict it to the one face that has changed this exposure.
-      changedFaces.clear()
-      changedFaces.add(face)
-      renderer.backend.get(cube.texture).mipmapLayers=changedFaces
-      renderer.setRenderTarget(cube,face)
-      renderer.render(scene,probe.children[face])
-      renderer.setRenderTarget(previous)
+    try{
+      views.draw(()=>{
+        if(face<0)return probe.update(renderer,scene)
+        // In r188 the default mip builder refreshes every array layer.
+        // Restrict it to the one face that has changed this exposure.
+        changedFaces.clear()
+        changedFaces.add(face)
+        renderer.backend.get(cube.texture).mipmapLayers=changedFaces
+        renderer.setRenderTarget(cube,face)
+        renderer.render(scene,probe.children[face])
+      })
+    }finally{
+      probing(false)
     }
     bounce.project(face<0)
-    probing(false)
   }
-  return {preset,scene,props,camera,renderer,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,stream,update,peaks,corridor,assets:a,prepareAhead,signal,
+  return {preset,scene,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,stream,update,peaks,corridor,assets:a,prepareAhead,signal,
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
 }

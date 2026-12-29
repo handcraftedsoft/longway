@@ -2,9 +2,11 @@
 // handles the document, Vite modules, worker scripts and cover as usual.
 const files=typeof __LONGWAY_MEDIA__==='undefined'?{}:__LONGWAY_MEDIA__
 const base=import.meta.env?.BASE_URL||'/'
-const url=path=>base+path+(import.meta.env?.PROD?'?v='+files[path].version:'')
+export const mediaPath=(path,version)=>'media/'+version+'/'+path
+const url=path=>base+(import.meta.env?.PROD?mediaPath(path,files[path].version):path)
 export const mediaSize=path=>files[path].bytes
 export const compactPath=path=>files[path].compact??path
+export const previewPath=path=>files[path].preview??path
 
 async function openCache(){
   if(!import.meta.env?.PROD)return

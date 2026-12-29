@@ -14,7 +14,7 @@ export const compactGraphics=mobile||new URLSearchParams(globalThis.location?.se
 // Limit both the display history and the primary colour, motion and depth
 // buffers. Still photographs use every display pixel even at reduced scale.
 const compact={
-  low:   {shown:480000, drawn:245000, sampling:.72,cube:128,sun:1024,sky:1024},
+  low:   {shown:360000, drawn:184000, sampling:.72,cube:128,sun:768,sky:768},
   medium:{shown:900000, drawn:620000, sampling:.91,cube:192,sun:1536,sky:1536},
   high:  {shown:1440000,drawn:1060000,cube:256,sun:2048,sky:2304}
 }

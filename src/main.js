@@ -21,6 +21,10 @@ async function main(){
     window.lab=await realtime(canvas,width,height,undefined,params.get('quality')||'high')
   }else{
     const loading=loader(params)
+    if(loading.presented?.interrupted){
+      loading.fail('Graphics interrupted','The browser closed the drive while resuming. Close other graphics-heavy tabs, then retry in Low quality.')
+      return
+    }
     try{
       const {game}=await import('./game.js')
       // Keep the existing diagnostics handle for saved capture scripts.

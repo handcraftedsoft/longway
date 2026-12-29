@@ -144,7 +144,7 @@ try{
       return {textures:limits.maxSampledTexturesPerShaderStage,timing:features.has('timestamp-query'),
         slopes:assets.slopes.image.height,detail:!!refine,cube:cube.width,
         compact:renderer.domElement.width*renderer.domElement.height<550000}
-    }),{textures:16,timing:false,slopes:1536,detail:false,cube:128,compact:true})
+    }),{textures:16,timing:false,slopes:768,detail:false,cube:128,compact:true})
     assert.equal(await page.locator('#help kbd').count()>0,!PHONE)
     await page.waitForFunction(()=>endlessRoad.drive.state.s>720)
   }
@@ -163,7 +163,7 @@ try{
     assert.equal(pages.length,mode==='missing'?1:2,mode+' navigation count')
     assert.ok(!page.url().includes('D3D'))
     if(mode==='chained'){
-      assert.ok(await page.locator('#cover').evaluate(img=>!!img.src))
+      assert.ok(await page.locator('#cover').evaluate(img=>!img.src))
       assert.equal(await page.evaluate(()=>document.activeElement.id),'retry')
     }
     assert.deepEqual(media,[])

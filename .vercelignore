@@ -19,7 +19,8 @@ temp/
 tmp/
 .tmp/
 tests/
-tools/
+tools/*
+!tools/compact-model.mjs
 test-results/
 playwright-report/
 *.log

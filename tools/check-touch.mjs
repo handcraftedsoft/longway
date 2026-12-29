@@ -52,7 +52,7 @@ try{
       return {quality,width,height,frame,cube:cube.width,sun:sun.levels[0].node.value.image.width}
     })
     assert.equal(metrics.quality,quality)
-    assert.equal(metrics.sun,{low:768,medium:1152,high:1536}[quality])
+    assert.equal(metrics.sun,{low:576,medium:1152,high:1536}[quality])
     assert.ok(metrics.width*metrics.height<=1450000)
     await page.waitForFunction(frame=>endlessRoad.rt.profile.frame>=frame+4,metrics.frame)
     console.log(name,JSON.stringify(metrics))

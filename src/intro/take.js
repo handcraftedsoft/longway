@@ -1,6 +1,6 @@
 import {Adaptive,ExposureQueue} from '../cadence.js'
 import {Drive,initial} from '../drive.js'
-import {compileView} from '../gpu.js'
+import {compileView,drainView,finishWork} from '../gpu.js'
 import {compactGraphics} from '../picture.js'
 import {crank,cabinSeconds,poseTime,fps,layer,modern,pullback,length} from './timeline.js'
 import {shot,station} from './bend.js'
@@ -25,9 +25,9 @@ export function atRest(drive,time){
   }
   return Object.assign(v,{time,speed:0,rpm:starter(poseTime(time-pullback)).rpm})
 }
-export function take(rt,{size,restore,start,arrive}){
+export function take(rt,{size,restore,start,arrive,origin=0}){
   const {world,profile}=rt
-  let moved=false,previous=0,inside=false,strip,cachedAspect
+  let moved=false,previous=0,inside=false,strip,cachedAspect,local=false,ignition
   const {handset}=world.auto.dash
   const quality=new Adaptive(size().scale)
   const queue=new ExposureQueue()
@@ -88,11 +88,11 @@ export function take(rt,{size,restore,start,arrive}){
       strip.expose(frame)
       // Pace the insets so the visible scene can share the same GPU.
       // Retire each frame before queuing the next, even on a late load.
-      await queue.onSubmittedWorkDone()
+      await finishWork(queue,'the phone exposure')
       const rest=due-performance.now()
       if(rest>1)await new Promise(resolve=>setTimeout(resolve,rest))
     }
-    await queue.onSubmittedWorkDone()
+    await finishWork(queue,'the phone exposure')
     if(strip)profile.phoneFrames=strip.frames.length
   }
   async function paint(t,delta,cut,pending=0,fixed=false){
@@ -109,9 +109,10 @@ export function take(rt,{size,restore,start,arrive}){
     const transition=inside!==pov
     inside=pov
     optics(count)
-    const s=station+Math.min(pullback-modern,Math.max(0,t-modern))*pace
+    const s=local?origin:station+Math.min(pullback-modern,Math.max(0,t-modern))*pace
     const state=pov?cabin(s,t):chase(s,t)
     const view=pov?reveal(state,poseTime(t-pullback),aspect()):shot(aspect())
+    if(local)state.intro.device=null
     if(pov)view.parked=true
     const reset=cut||changed||transition||previous!==count
     previous=count
@@ -128,6 +129,7 @@ export function take(rt,{size,restore,start,arrive}){
     const retire=queue.submit(performance.now())
     try{
       const frame=await rt.render(state,view,delta,reset,changed||cut,pov?.86:1,pending)
+      ignition=state.intro?.ignition
       // Old completions still retire their ticket, but never vote on
       // the next sample size after a resize or a change in density.
       if(!fixed&&!reset&&scale===profile.scale){
@@ -137,6 +139,27 @@ export function take(rt,{size,restore,start,arrive}){
       }
       return {...frame,scale}
     }finally{retire()}
+  }
+  function captureLock(s){
+    // The key already has a moving reflection from the car probe. A
+    // second, key-sized cube would draw the entire cabin six more times,
+    // including a single-output pipeline for every piece of interior trim.
+    if(compactGraphics)return
+    const lock=cabin(s,pullback+cabinSeconds(5.1))
+    lock.cockpit=true
+    reveal(lock,5.1,aspect())
+    if(local)lock.intro.device=null
+    world.update(lock,lock.time)
+    world.auto.dash.captureLock(world.renderer,world.scene)
+  }
+  async function ignite(t){
+    // Use the already resident starting corridor. No lake, phone
+    // framebuffer, secondary view or change of station on this cut.
+    local=moved=true
+    await rt.suspend()
+    await rt.streaming
+    captureLock(origin)
+    await paint(t,1/fps,false)
   }
   async function prepare(keepGoing,cancelled=()=>false,interval=()=>0,leaving,progress=()=>{}){
     // A slow lake download must not hold Skip hostage. No camera,
@@ -172,9 +195,19 @@ export function take(rt,{size,restore,start,arrive}){
       await rt.render(pose,{cockpit:true},1/24,true,true,1,0,report)
       if(cancelled())return
       progress(.65)
+      if(compactGraphics){
+        // Compile the chase view in slices before asking the handset to
+        // render it. The two shots reuse the very same motion pipelines.
+        await drainView(world.renderer)
+        await rt.render(chase(station,modern),shot(aspect()),1/24,true,false,1,0,
+          (phase,n,total)=>{if(phase==='shaders'&&total)progress(.65+.16*n/total)})
+        await drainView(world.renderer)
+        if(cancelled())return
+      }
       handset.draw(rt,chase(station,pullback),shot(aspect()),aspect(),1/24)
       for(const pose of [2.3,3.41,5.9,8.5]){
         if(cancelled())return
+        if(compactGraphics)await drainView(world.renderer)
         const v=cabin(station,pullback+cabinSeconds(pose))
         await rt.render(v,reveal(v,pose,aspect()),1/fps,true,false)
       }
@@ -183,11 +216,11 @@ export function take(rt,{size,restore,start,arrive}){
     })
     if(cancelled())return
     progress(.9)
-    const lock=cabin(station,pullback+cabinSeconds(5.1))
-    lock.cockpit=true
-    reveal(lock,5.1,aspect())
-    world.update(lock,lock.time)
-    world.auto.dash.captureLock(world.renderer,world.scene)
+    captureLock(station)
+    // The normal cockpit handoff retains its exposure and therefore
+    // bypasses coveredArrival. The pool and mist become visible only
+    // metres after pull-away. Compile those passes behind the title.
+    if(compactGraphics&&!restore)await rt.preparation.arrival(world,parked)
     if(keepGoing?.())await preload(keepGoing,interval)
     if(!cancelled())await paint(modern,1/fps,true)
   }
@@ -210,7 +243,7 @@ export function take(rt,{size,restore,start,arrive}){
       optics(5)
     }
     if(played&&start){
-      await start(parked,length)
+      await start(local?origin:parked,length)
       return
     }
     const changed=resize()
@@ -219,5 +252,6 @@ export function take(rt,{size,restore,start,arrive}){
       await arrive()
     }
   }
-  return {prefetch:report=>world.prefetch(station,0,report),prepare,roll,paint,finish,profile,release}
+  return {prefetch:report=>world.prefetch(station,0,report),prepare,roll,ignite,paint,finish,profile,release,
+    get ignition(){return ignition}}
 }

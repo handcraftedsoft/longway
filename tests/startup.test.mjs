@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {compileView,compileVisitor,stopwatch,targetLifetime} from '../src/gpu.js'
+import {compileView,compileVisitor,drainView,stopwatch,targetLifetime,transientPrograms} from '../src/gpu.js'
+import {secondaryViews} from '../src/develop.js'
 import {GraphicsError} from '../src/graphics.js'
 import {pressSurfaces,surfaceMaps,surfaceSequence} from '../src/press.js'
 
@@ -101,6 +102,111 @@ test('Hidden views await both reflected and primary pipelines and restore normal
   const next=item()
   backend.createRenderPipeline(next)
   assert.ok(next.pipeline.pipeline)
+})
+
+test('Compact cameras release the current batch before compiling the next view',async()=>{
+  const {backend,item}=fixture()
+  const renderer={backend},first=item(),second=item(),events=[]
+  backend.device={queue:{onSubmittedWorkDone(){events.push('fence')}}}
+  const submitted=Promise.withResolvers()
+  const ready=compileView(renderer,async()=>{
+    backend.createRenderPipeline(first)
+    await drainView(renderer)
+    events.push('next')
+    backend.createRenderPipeline(second)
+    submitted.resolve()
+  })
+  await Promise.resolve()
+  assert.deepEqual(events,[])
+  first.job.resolve()
+  await submitted.promise
+  assert.ok(first.pipeline.pipeline)
+  assert.ok(!second.pipeline.pipeline)
+  second.job.resolve()
+  assert.equal(await ready,2)
+  assert.deepEqual(events,['fence','next'])
+})
+
+test('An auxiliary camera restores the original target and layout on a failed draw',()=>{
+  let image='main',layout='current'
+  const renderer={
+    getRenderTarget:()=>image,setRenderTarget:t=>{image=t},
+    getMRT:()=>layout,setMRT:t=>{layout=t}
+  }
+  for(const shared of [true,false]){
+    const views=secondaryViews(renderer,shared)
+    if(shared)views.channels='motion'
+    const reflected=views.target(128,72)
+    assert.equal(reflected.textures.length,shared?2:1)
+    if(shared)assert.deepEqual(reflected.textures.map(t=>t.name),['output','path'])
+    assert.throws(()=>views.draw(()=>{
+      assert.equal(layout,shared?'motion':null)
+      renderer.setRenderTarget(reflected)
+      throw Error('lost camera')
+    }),/lost camera/)
+    assert.equal(image,'main')
+    assert.equal(layout,'current')
+    reflected.dispose()
+  }
+})
+
+test('A reclaimed GPU module is rebuilt only for a new pipeline, with the same shader source',t=>{
+  const modules=[]
+  const device={createShaderModule(d){modules.push(d);return {id:modules.length}}}
+  const backend={device,get:p=>p,createProgram(p){
+    p.module={module:device.createShaderModule(p),entryPoint:'main'}
+  }}
+  transientPrograms(backend)
+  const program={stage:'fragment',code:'@fragment fn main() {}'}
+  backend.createProgram(program)
+  assert.equal(modules.length,0,'An unsubmitted material allocated a native module')
+  const first={...program.module}
+  assert.equal(first.module,program.module.module)
+  assert.equal(first.entryPoint,'main')
+  // Simulate collection without relying on the host's GC or its timing.
+  t.mock.method(WeakRef.prototype,'deref',()=>undefined,{times:1})
+  const next={...program.module}
+  assert.notEqual(first.module,next.module)
+  assert.equal(next.module,program.module.module)
+  assert.deepEqual(modules[1],{label:program.stage,code:program.code})
+  assert.equal(modules.length,2)
+})
+
+test('Compact preflight bounds native compiles across cameras and captures the correct view',async()=>{
+  const seen=[],gate=Promise.withResolvers(),cancel=new AbortController()
+  let active=0,max=0
+  const backend={
+    createRenderPipeline(item,list){
+      const {material,pipeline,context}=item
+      seen.push([pipeline,material.side,context.mrt,item.getBindings(),item.getAttributes()])
+      if(!list)return
+      max=Math.max(max,++active)
+      list.push(gate.promise.finally(()=>active--))
+    }
+  }
+  transientPrograms(backend,cancel.signal)
+  const draw={pipeline:'wing',material:{side:0},context:{mrt:'mirror'},
+    getBindings(){return this.context.mrt},getAttributes(){return this.pipeline}}
+  const a=[],b=[]
+  backend.createRenderPipeline(draw,a)
+  draw.pipeline='cabin'
+  draw.material.side=1
+  draw.context.mrt='motion'
+  backend.createRenderPipeline(draw,b)
+  await Promise.resolve()
+  assert.deepEqual(seen,[['wing',0,'mirror','mirror','wing']])
+  draw.pipeline='live'
+  backend.createRenderPipeline(draw,null)
+  assert.equal(seen[1][0],'live')
+  gate.resolve()
+  await Promise.all([...a,...b])
+  assert.equal(max,1)
+  assert.deepEqual(seen[2],['cabin',1,'motion','motion','cabin'])
+  const discarded=[]
+  backend.createRenderPipeline(draw,discarded)
+  cancel.abort()
+  await Promise.all(discarded)
+  assert.equal(seen.length,3)
 })
 
 test('Failed preflight keeps the image covered and restores the renderer on every path',async()=>{

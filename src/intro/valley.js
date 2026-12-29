@@ -1,4 +1,4 @@
-import {Batch,surface as M,cross,normalize,sub} from './mesh.js'
+import {Batch,stride,surface as M,cross,normalize,sub} from './mesh.js'
 import {alpine,foothill,spur,roll,dice,unproject,road,roadside} from './bend.js'
 
 export const waterHeight=-18.416
@@ -264,14 +264,17 @@ function scree(b,p,r,seed,mat){
 
 // Moving objects use road station rather than elapsed world Z so the
 // road remains registered across the transition from line-scroll to 3D.
-export function passing(epoch,motion,foliage=true){
-  const b=new Batch()
+export function passing(epoch,motion,foliage=true,b=new Batch(),anchor){
+  b.reset()
   const reach=epoch>=5?218:146
   for(let i=0;i<24;i++){
     const z=roll(i*12-motion,288)-8
+    // The two ends follow the bend independently (quad = ABC ACD).
+    anchor?.(z,0,false,true)
     b.quad(0xfff9e9,M.line,road(z,-.073,.013),road(z,.073,.013),road(z+3.55,.073,.013),road(z+3.55,-.073,.013))
   }
   for(const {s,x,kind,h,id} of roadside(motion,reach)){
+    anchor?.(s,x,kind==='pine'&&epoch>=5)
     const p=road(s,x)
     if(kind==='pine'){
       p[1]+=epoch>=5?slope(s,x)-.095:x>0?-.21:-.03
@@ -291,6 +294,7 @@ export function passing(epoch,motion,foliage=true){
       const s=id*step-motion
       const sign=dice(id*31)<.69?-1:1
       const x=sign*(4.55+dice(id*17)*3.56)
+      anchor?.(s,x,epoch>=5)
       const p=road(s,x)
       const r=.09+Math.pow(dice(id+14),3)*(sign<0?1.46:.64)
       p[1]+=epoch>=5?slope(s,x)-r*.126:sign<0?(Math.abs(x)-4.18)*.23:-(x-4.18)*.12
@@ -304,6 +308,7 @@ export function passing(epoch,motion,foliage=true){
       const id=j+Math.floor((motion-11)/step)
       const s=id*step-motion,sign=dice(id+53)<.72?-1:1
       const x=sign*(4.39+Math.pow(dice(id-613),1.46)*(sign<0?10:4.47))
+      anchor?.(s,x,true)
       const p=verge(s,x)
       const r=.108+Math.pow(dice(id+91),1.44)*.54
       p[1]-=r*.081
@@ -312,4 +317,44 @@ export function passing(epoch,motion,foliage=true){
     }
   }
   return b
+}
+
+// Keep the roadside in GPU memory for a stretch of road. Even with a
+// reused JS array, sending all the HD triangles across WebKit's process
+// boundary cost ~50 MiB/s. Between renewals only the anchors move.
+export function movingVerge(){
+  const mesh=new Batch(),shifts=new Float32Array(1024*4)
+  const anchors=[]
+  let start,era,leaves,ids
+  function anchor(s,x,onSlope,dash){
+    const first=mesh.triangles*3
+    const project=onSlope?verge:road
+    anchors.push({s,x,project,p:project(s,x),first})
+    if(dash)anchors.push({s:s+3.55,x,project,p:project(s+3.55,x),first:first+2,dash:true})
+  }
+  return {shifts,update(epoch,motion,foliage,upload){
+    if(era!==epoch||leaves!==foliage||motion<start||motion-start>=16){
+      era=epoch
+      leaves=foliage
+      start=motion
+      anchors.length=0
+      passing(epoch,start,foliage,mesh,anchor)
+      if(anchors.length>=shifts.length/4)throw Error('Too many roadside anchors')
+      const count=mesh.triangles*3
+      if(!ids||ids.length<count)ids=new Uint16Array(mesh.data.length/stride)
+      // Index zero is reserved for the static terrain and car.
+      anchors.forEach(({first,dash},i)=>{
+        ids.fill(i+1,first,anchors[i+1]?.first??count)
+        if(dash)ids[first+1]=i
+      })
+      upload(mesh,ids.subarray(0,count))
+    }
+    const delta=motion-start
+    for(let i=0;i<anchors.length;i++){
+      const {s,x,project,p}=anchors[i]
+      const next=project(s-delta,x)
+      const offset=4*(i+1)
+      for(let j=0;j<3;j++)shifts[offset+j]=next[j]-p[j]
+    }
+  }}
 }

@@ -53,11 +53,14 @@ export function levels({p,idx,uv}){
 }
 
 export function terrainLayer(mesh,buf){
-  const {lod,index}=levels(buf)
+  const layout=levels(buf)
+  const {lod,index}=layout
   const geo=mesh.geometry
-  geo.userData.shadowIndices=buf.idx
+  // A tile owns its culled GPU output, but all tiles of this shape
+  // start from exactly the same read-only CPU topology.
+  geo.userData.shadowIndices=index.subarray(0,lod[0].count)
   geo.userData.cells=buf.cells
-  geo.setIndex(new T.StorageBufferAttribute(new Uint32Array(index),1))
+  geo.setIndex(new T.StorageBufferAttribute(layout.initial??=new Uint32Array(index),1))
   mesh.name='Valley floor'
   geo.userData.lod=lod
   if(!geo.boundingBox)geo.computeBoundingBox()

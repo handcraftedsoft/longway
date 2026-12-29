@@ -61,6 +61,13 @@ fn horizonLight(world:vec3f,projection:mat4x4f,depth:texture_depth_2d)->f32{
   return 1.-shade*(1.-smoothstep(.69,.979,edge));
 }`)
 
+// A single filtered tap on the shared atlas covers the car. A texel
+// at this scale is larger than the wheelbase on a phone.
+const tap=wgslFn(`
+fn ridgeAtCar(centre:vec3f,m:mat4x4f,d:texture_depth_2d,s:sampler_comparison)->f32{
+  let p=(m*vec4f(centre,1.)).xyz;
+  return textureSampleCompareLevel(d,s,p.xy*vec2f(.5,-.5)+.5,p.z+.00078);
+}`)
 export function ridgeShadow(renderer,light,view){
   const device=renderer.backend.device
   const module=device.createShaderModule({code:shader})
@@ -117,5 +124,5 @@ export function ridgeShadow(renderer,light,view){
     pass.end()
     return count
   }
-  return {factor,draw}
+  return {factor,draw,atCar:s=>tap(light.axle,view.projected,view.node,s)}
 }

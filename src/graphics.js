@@ -14,6 +14,7 @@ export function graphicsFailure(error){
 }
 
 export function graphicsDetail(error){
+  if(error?.reason==='destroyed'&&!error.message)return 'The browser released the graphics device.'
   return error?.message||error?.reason||error?.type||error?.name||
     (typeof error==='string'&&error)||'The graphics device disconnected.'
 }
@@ -90,12 +91,17 @@ export async function requestGraphicsDevice(gpu,recovery=false,selected){
 // A navigation releases the lost device, canvas and workers together.
 // Bound automatic recovery even when already on Low or storage is blocked.
 // Deliberate restarts during a drive always carry the current station.
-export function lowRetryURL(href,station,preference){
+const committed=phase=>phase==='skip'||phase==='running'
+export function lowRetryURL(href,station,preference,phase){
   const url=new URL(href)
   if(station===undefined&&url.searchParams.has('gpuRetry'))return null
   if(station!==undefined)url.searchParams.set('s',Math.round(station))
   url.searchParams.set('quality','low')
   url.searchParams.set('gpuRetry',preference==='low-power'||preference==='default'?preference:'1')
+  // replace() creates a new history entry and pagehide clears tab state.
+  // Carry only the cut, never the diagnostic, across this deliberate hop.
+  if(station===undefined&&committed(phase))url.searchParams.set('gpuCut',phase)
+  else url.searchParams.delete('gpuCut')
   return url
 }
 
@@ -119,25 +125,64 @@ export function previousGraphicsFailure(){
 // handoff. Mark this history entry, with a backup for a process restart
 // that loses history.state. 100% only means that the drive is available.
 // Keep the guard until two seconds of actual driving frames have retired.
-export function guardOpening(tab=mobile?window:null){
+export function guardOpening(tab=mobile?window:null,recovering=false,previousCut){
   if(!tab)return
-  const key='endlessRoadOpening'
-  function clearTab(){try{tab.sessionStorage.removeItem(key)}catch{}}
-  try{tab.history.replaceState({...tab.history.state,[key]:true},'')}catch{}
-  try{tab.sessionStorage.setItem(key,'1')}catch{}
-  tab.addEventListener('pagehide',clearTab,{once:true})
+  const key='endlessRoadOpening',cut='endlessRoadCut',retry='endlessRoadResuming'
+  const read=id=>{
+    try{return tab.sessionStorage.getItem(id)}catch{}
+  }
+  const phase=committed(previousCut)?previousCut:tab.history.state?.[cut]||read(cut)
+  const interrupted=recovering&&(tab.history.state?.[retry]===true||read(retry)==='1')
+  function clearTab(){
+    try{for(const k of [key,cut,retry])tab.sessionStorage.removeItem(k)}catch{}
+  }
+  function mark(id,value){
+    try{tab.history.replaceState({...tab.history.state,[id]:value},'')}catch{}
+    try{tab.sessionStorage.setItem(id,value===true?'1':value)}catch{}
+  }
+  mark(key,true)
+  // Restore both copies when WebKit lost one of them. A manual retry
+  // after a second interruption must remember an intentional Skip too.
+  if(committed(phase))mark(cut,phase)
+  // Only an abrupt process death leaves this flag behind. A manual
+  // retry or a deliberate navigation gets another attempt on Low.
+  if(recovering)mark(retry,true)
+  function allowRetry(){
+    // Some browsers have already detached the document by pagehide.
+    // Run this on the Retry button too, while replaceState still works.
+    try{tab.sessionStorage.removeItem(retry)}catch{}
+    if(!tab.history.state?.[retry])return
+    try{
+      const state={...tab.history.state}
+      delete state[retry]
+      tab.history.replaceState(state,'')
+    }catch{}
+  }
+  function leaving(event){
+    clearTab()
+    if(!event.persisted)allowRetry()
+  }
+  tab.addEventListener('pagehide',leaving,{once:true})
   let frames=0
-  return function presented(){
+  function presented(){
     if(++frames!==48)return
-    tab.removeEventListener('pagehide',clearTab)
+    tab.removeEventListener('pagehide',leaving)
     clearTab()
     try{
       const state={...tab.history.state}
       delete state[key]
+      delete state[cut]
+      delete state[retry]
       tab.history.replaceState(state,'')
     }catch{}
     return true
   }
+  function commit(value){
+    if(!committed(value)||frames>=48)return
+    presented.phase=value
+    mark(cut,value)
+  }
+  return Object.assign(presented,{phase,interrupted,commit,allowRetry})
 }
 
 // Safari can terminate the entire tab before device.lost fires. Mark only

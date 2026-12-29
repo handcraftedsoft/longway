@@ -5,14 +5,14 @@ import {warmup,warmCar,retireMesh} from '../src/warmup.js'
 import {imminent,terrainReach} from '../src/route-assets.js'
 import {TILE} from '../src/route.js'
 
-function queue(t,compile,room,canStart){
+function queue(t,compile,room,canStart,shared){
   const abort=new AbortController()
   const page={hidden:false}
   t.mock.timers.enable({apis:['setTimeout']})
   Object.defineProperty(globalThis,'document',{value:page,configurable:true})
   t.after(()=>{abort.abort();delete globalThis.document})
   const errors=[]
-  const q=warmup(compile,abort.signal,e=>errors.push(e),room,canStart)
+  const q=warmup(compile,abort.signal,e=>errors.push(e),room,canStart,shared)
   const drain=async()=>{
     for(let i=0;i<30&&q.pending;i++){
       t.mock.timers.tick(2000)
@@ -121,6 +121,18 @@ test('Background work yields to GPU pressure and a device loss cancels both outs
   assert.deepEqual(errors,[])
 })
 
+test('Shared camera outputs compile a reflection-only mesh once, even if it later enters the driving view',async t=>{
+  const seen=[]
+  const {q,drain}=queue(t,(root,mode)=>seen.push([mode,root.children.length]),undefined,undefined,true)
+  const pine=new Mesh()
+  q.enqueue(pine,false,true)
+  q.resume()
+  await drain()
+  q.enqueue(pine,true,true)
+  await drain()
+  assert.deepEqual(seen,[[1,1]])
+})
+
 test('Dashboard shaders are primary only and the handset and passengers have their own passes',()=>{
   const car=new Group(),dash={group:new Group(),handset:{group:new Group()}}
   const body=new Mesh(),wheel=new Mesh(),phone=new Mesh()
@@ -132,6 +144,28 @@ test('Dashboard shaders are primary only and the handset and passengers have the
   const modes=[]
   warmCar({car,dash,companions},(mesh,primary,reflection)=>modes.push([mesh.id,primary,reflection]))
   assert.deepEqual(modes,[[body.id,true,true],[wheel.id,true,false]])
+})
+
+test('A slow compiler leaves unused car views dormant while the upcoming road remains eligible',async t=>{
+  const seen=[]
+  const {q,drain}=queue(t,root=>seen.push(...root.children),()=>true,()=>true,true)
+  const car=new Group(),dash={group:new Group(),handset:{group:new Group()}}
+  const gauge=new Mesh(),bridge=new Mesh(),trees=new Mesh()
+  car.add(dash.group)
+  dash.group.add(gauge)
+  q.vehicle({car,dash},true)
+  q.leading(bridge)
+  q.resume()
+  await drain()
+  assert.deepEqual(seen,[bridge])
+  q.enqueue(trees)
+  assert.ok(q.expedite())
+  t.mock.timers.tick(1)
+  await q.active
+  assert.equal(q.expedite(),false)
+  assert.deepEqual(seen,[bridge,gauge])
+  await drain()
+  assert.deepEqual(seen,[bridge,gauge,trees])
 })
 
 test('A manual view change promotes only the car and its immediate surroundings through both passes',async t=>{
@@ -212,6 +246,24 @@ test('Arrival warms just the landmarks with no time left for the background sche
   assert.equal(q.pending,1)
   for(const s of [820,885])assert.ok(imminent(15.5*TILE-s-terrainReach))
   assert.ok(!imminent(11.5*TILE-terrainReach))
+})
+
+test('Cold Metal warms the first riverbank under the cover, without preparing the distant lake',async t=>{
+  const river=new Mesh(),lake=new Mesh(),seen=[]
+  const world={approach(s,visit,cold){
+    for(const [mesh,center] of [[river,3420],[lake,7200]]){
+      if(imminent(center-3190-s,cold))visit(mesh)
+    }
+  }}
+  const {q}=queue(t,root=>seen.push(...root.children),undefined,undefined,true)
+  await q.arrival(world,0)
+  assert.deepEqual(seen,[])
+  await q.arrival(world,0,true)
+  assert.deepEqual(seen,[river])
+  q.leading(river)
+  assert.equal(q.pending,0)
+  assert.ok(!imminent(-1,true))
+  assert.ok(!imminent(91+TILE,true))
 })
 
 test('A quality change puts invalidated cockpit materials ahead of distant scenery',async t=>{

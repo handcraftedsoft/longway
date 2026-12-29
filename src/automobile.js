@@ -274,7 +274,7 @@ function luggage(body,a,{rail:trim,brass,oak},cube){
   consolidate(bags)
   return {rack,bags}
 }
-export function automobile(scene,a,cube,light) {
+export function automobile(scene,a,cube,light,views) {
   const car=new T.Group(),body=new T.Group()
   scene.add(car)
   car.add(body)
@@ -319,7 +319,7 @@ export function automobile(scene,a,cube,light) {
   const deck=deckCarrier(mat,a.hide)
   deck.visible=false
   body.add(deck)
-  const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias)
+  const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias,views)
   const occupant=driver(a,body,original,cube)
   // One membership list for both motion vectors and the car's shadow.
   // The optional passengers can join after the driving view is compiled.

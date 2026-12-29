@@ -14,16 +14,16 @@ export const lakes=[
   ...basins,
   ...crossings.filter(c=>!basins.some(b=>c.water===b[4])).map(c=>[c.from-7,c.to+7,0,c.span,c.water,c.flow])
 ]
-function channel(span){
-  return Array.from({length:263},(_,i)=>{
-    const t=i/131-1
+function channel(span,side=131){
+  return Array.from({length:2*side+1},(_,i)=>{
+    const t=i/side-1
     return t*(.24+.76*Math.abs(t))*span
   })
 }
 
 // The water mesh measures the actual cross-section of the valley. The bed
 // samples are concentrated by the bank, where a few cm change the colour.
-export function basinData(id,lap) {
+export function basinData(id,lap,compact=false) {
   const [from,to,sign,size,h,mode]=lakes[id]
   const base=lap*LENGTH
   const groups=sign<0?reefs(lap):[],distances=[]
@@ -66,7 +66,8 @@ export function basinData(id,lap) {
       reaches.push({offset,flow})
     }
   }
-  if(!sign)ribbon(from,to,channel(size),.79,false)
+  const samples=compact?68:131
+  if(!sign)ribbon(from,to,channel(size,samples),compact?1.24:.79,false)
   else{
     const widths=[0,4,5,6,7,8,9,10,11,12,13,14,15,17,19,22,25,30,35,40,46,52,58,64,70,78,86,95,105,117,132,151,173,201,240,308,500,900,1500,size]
     const usual=widths.map(v=>sign*v)
@@ -74,12 +75,12 @@ export function basinData(id,lap) {
     for(const c of crossings){
       if(c.water!==h)continue
       const join=c.from-151,exit=c.to+164
-      const delta=[...new Set([...channel(c.span),...widths])].sort((a,b)=>a-b).map(v=>sign*v)
-      ribbon(start,join,usual,6,false)
-      ribbon(join,exit,delta,1.24,true)
+      const delta=[...new Set([...channel(c.span,samples),...widths])].sort((a,b)=>a-b).map(v=>sign*v)
+      ribbon(start,join,usual,compact?10:6,false)
+      ribbon(join,exit,delta,compact?2.2:1.24,true)
       start=exit
     }
-    ribbon(start,to,usual,6,false)
+    ribbon(start,to,usual,compact?10:6,false)
   }
   const current=new Float32Array(4*depth.length)
   for(const {offset,flow} of reaches)current.set(flow,offset*4)

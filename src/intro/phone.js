@@ -1,8 +1,6 @@
 import * as T from 'three/webgpu'
 import {texture,uv,uniform,vec3,normalWorld,positionWorld,cameraPosition} from 'three/tsl'
-import {target} from '../develop.js'
 import {block,consolidate,piece} from '../automobile.js'
-import {compactGraphics} from '../picture.js'
 import {frameCar} from '../lens.js'
 import {handset} from './grasp.js'
 import {shadowTravel,sealFilter} from '../optics.js'
@@ -32,7 +30,7 @@ function outline(width,height,r){
 
 // Landscape handset held above the rim. The panel is a window into the
 // HDR chase pass. It goes through the cabin lens and the film stock once.
-export function phone(light){
+export function phone(light,views){
   const {width,height}=handset
   const ratio=width/height
   const group=new T.Group()
@@ -69,10 +67,12 @@ export function phone(light){
   }
   consolidate(group)
   // Avoid allocating a GPU attachment on a visit that skips the film.
-  const unit=compactGraphics?11:26
-  const image=target(72*unit,34*unit,true)
-  image.depthTexture=new T.DepthTexture(image.width,image.height,T.FloatType)
-  image.texture.name='Endless Road / handset'
+  const unit=views.compact?11:26
+  const image=views.target(72*unit,34*unit)
+  if(!views.compact){
+    image.depthTexture=new T.DepthTexture(image.width,image.height,T.FloatType)
+    image.texture.name='Endless Road / handset'
+  }
   image.texture.isStorageTexture=true
   const camera=new T.PerspectiveCamera(36,ratio,.059,41000)
   const panel=new T.MeshBasicNodeMaterial({fog:false})
@@ -115,17 +115,21 @@ export function phone(light){
     const fov=360/Math.PI*Math.atan(Math.tan(shot.fov*Math.PI/360)*crop)
     world.update(state,state.time)
     frameCar(camera,state,{...shot,fov})
-    world.reflection.draw(camera,false)
+    const car=world.auto.car,visible=car.visible
+    try{
+      if(views.compact)car.visible=false
+      world.reflection.draw(camera,false)
+    }finally{car.visible=visible}
     const {light}=world
-    const prev=renderer.getRenderTarget()
     shadowTravel(world.sun.travel,world.auto.car.quaternion,state.speed)
     light.sealBlur.value=sealFilter(state.speed)
     light.sampleBias.value=-.153
-    renderer.setRenderTarget(image)
     try{
-      renderer.render(scene,camera)
+      views.draw(()=>{
+        renderer.setRenderTarget(image)
+        renderer.render(scene,camera)
+      })
     }finally{
-      renderer.setRenderTarget(prev)
       light.sampleBias.value=light.sealBlur.value=0
     }
     // Both lenses need the contact pass at optical fill. Once the phone
@@ -134,7 +138,7 @@ export function phone(light){
   }
   function reserve(renderer,shots,height){
     const sizes=shots.map(v=>activeArea(v,height))
-    return phoneStrip(renderer,image,sizes,(compactGraphics?10:96)*1024**2)
+    return phoneStrip(renderer,image,sizes,(views.compact?5:96)*1024**2)
   }
   function project(strip,t){
     const n=strip.play(t)

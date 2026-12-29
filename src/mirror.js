@@ -2,16 +2,15 @@
 // the bed between the virtual eye and the air/water boundary.
 import * as T from 'three/webgpu'
 import {uniform} from 'three/tsl'
-import {target} from './develop.js'
 
-export function horizontalMirror(renderer,rich){
-  const F=rich?1120:624
-  const image=target(F,Math.round(F*9/16),true)
+export function horizontalMirror(renderer,rich,views){
+  const F=rich?1120:views.compact?448:624
+  const image=views.target(F,Math.round(F*9/16))
   // Small waves subtend less than a pixel at the opposite shore.
   // Integrate their slope distribution over a footprint in the mirror.
   image.texture.generateMipmaps=true
   image.texture.minFilter=T.LinearMipmapLinearFilter
-  image.texture.name='Still water'
+  if(!views.compact)image.texture.name='Still water'
   image.isPlanar=true
   const view=new T.PerspectiveCamera()
   view.coordinateSystem=T.WebGPUCoordinateSystem
@@ -37,10 +36,10 @@ export function horizontalMirror(renderer,rich){
     p[2]=-clip.x;p[6]=-clip.y;p[10]=-1-clip.z;p[14]=-clip.w
     view.projectionMatrixInverse.copy(view.projectionMatrix).invert()
     projection.value.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
-    const prev=renderer.getRenderTarget()
-    renderer.setRenderTarget(image)
-    renderer.render(scene,view)
-    renderer.setRenderTarget(prev)
+    views.draw(()=>{
+      renderer.setRenderTarget(image)
+      renderer.render(scene,view)
+    })
   }
   return {draw,projection,image,view}
 }

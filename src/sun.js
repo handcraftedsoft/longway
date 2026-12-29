@@ -167,6 +167,20 @@ fn foliageSun(p:vec3f,n:vec3f,l:vec3f,d0:texture_depth_2d,d1:texture_depth_2d,d2
   return lit;
 }`,[leafFilter])
 
+// All points on the Targa lie inside the nearest map. Use hardware
+// comparison filtering for the car and for its immediate surroundings.
+const coachShadow=wgslFn(`
+fn coachShadow(p:vec3f,n:vec3f,l:vec3f,sm:sampler_comparison,
+               d0:texture_depth_2d,d1:texture_depth_2d,a:mat4x4f,b:mat4x4f)->f32{
+  let pitch=6.525/f32(textureDimensions(d0).x);
+  let q=(a*vec4f(p+n*pitch*(1.21-.92*saturate(dot(n,l))),1.)).xyz;
+  let u=(b*vec4f(p,1.)).xyz;
+  let clip=vec2f(.5,-.5);
+  let car=textureSampleCompareLevel(d0,sm,q.xy*clip+.5,q.z+pitch*.006);
+  let bank=textureSampleCompareLevel(d1,sm,u.xy*clip+.5,u.z+.00010);
+  return min(car,bank);
+}`)
+
 function upload(device,data,usage){
   const buffer=device.createBuffer({size:(data.byteLength+3)&~3,usage,mappedAtCreation:true})
   new data.constructor(buffer.getMappedRange(),0,data.length).set(data)
@@ -356,6 +370,10 @@ export function sunMaps(renderer,light,quality='film'){
   filter.compareFunction=T.GreaterCompare
   filter.minFilter=filter.magFilter=T.LinearFilter
   const coach=chase(positionWorld,normalWorld,light.dir,travel,samplerComparison(filter),...nodes,...maps)
+  if(compactGraphics&&quality!=='film'){
+    const nearby=coachShadow(positionWorld,normalWorld,light.dir,samplerComparison(filter),nodes[0],nodes[1],maps[0],maps[1])
+    light.coachSun=filtered(nearby.mul(light.direct(light.axle)).mul(horizon.atCar(samplerComparison(filter))))
+  }
   const key=Fn(builder=>passengers?.has(builder.object)?coach:primary.x)()
   light.sun.shadow.shadowNode=filtered(key.mul(sunlight))
   const sphere=new T.Sphere(),local=new T.Matrix4(),clip=new T.Matrix4()

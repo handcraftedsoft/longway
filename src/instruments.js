@@ -5,6 +5,7 @@ import {uv,texture,cubeTexture,reflectVector,positionViewDirection,sampler,unifo
 import {clamp,TAU} from './route.js'
 import {turned} from './trim.js'
 import {contacts,ease} from './intro/timeline.js'
+import {compactGraphics} from './picture.js'
 
 const ink='#efe8cc'
 const degrees=Math.PI/180
@@ -202,8 +203,10 @@ fn brushedCap(st:vec2f,view:vec3f,sky:vec3f)->vec3f{
 
 export function dialFaces(){
   const canvas=document.createElement('canvas')
-  canvas.width=3072;canvas.height=512
+  const scale=compactGraphics?.5:1
+  canvas.width=3072*scale;canvas.height=512*scale
   const c=canvas.getContext('2d')
+  c.scale(scale,scale)
   for(let i=0;i<5;i++)print(c,i)
   drums(c)
   const map=new T.CanvasTexture(canvas)

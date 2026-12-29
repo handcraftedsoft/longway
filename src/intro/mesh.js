@@ -32,12 +32,25 @@ export function assembly(steps){
 export class Batch{
   constructor(map=p=>p){
     this.map=map
-    this.values=[]
+    this.data=new Float32Array(4096)
+    this.cursor=0
   }
-  get triangles(){return this.values.length/(3*stride)}
+  reset(){this.cursor=0}
+  get triangles(){return this.cursor/(3*stride)}
+  get values(){return this.data.subarray(0,this.cursor)}
   vertex(p,n,col,material,uv){
-    this.values.push(p[0],p[1],p[2],n[0],n[1],n[2],
-      ((col>>16)&255)/255,((col>>8)&255)/255,(col&255)/255,material,uv[0],uv[1])
+    let i=this.cursor
+    this.cursor+=stride
+    if(this.cursor>this.data.length){
+      const larger=new Float32Array(this.data.length*2)
+      larger.set(this.data)
+      this.data=larger
+    }
+    const a=this.data
+    a[i++]=p[0];a[i++]=p[1];a[i++]=p[2]
+    a[i++]=n[0];a[i++]=n[1];a[i++]=n[2]
+    a[i++]=((col>>16)&255)/255;a[i++]=((col>>8)&255)/255;a[i++]=(col&255)/255
+    a[i++]=material;a[i++]=uv[0];a[i]=uv[1]
   }
   tri(col,material,a,b,c,ta=uv0,tb=uv1,tc=uv2){
     const A=this.map(a),B=this.map(b),C=this.map(c)
@@ -62,5 +75,5 @@ export class Batch{
       this.quad(col,material,[b,c,f],[a,c,f],[a,e,f],[b,e,f])
     }
   }
-  bytes(){return new Float32Array(this.values)}
+  bytes(){return this.values}
 }

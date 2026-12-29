@@ -19,7 +19,8 @@ import {layout} from '../src/intro/phone-strip.js'
 import {reveal,starter} from '../src/intro/reveal.js'
 import {handset,lock} from '../src/intro/grasp.js'
 import {targa} from '../src/intro/targa.js'
-import {landscape} from '../src/intro/valley.js'
+import {landscape,movingVerge,passing} from '../src/intro/valley.js'
+import {resumeOpening} from '../src/intro/timeline.js'
 import {assembly,stride,surface} from '../src/intro/mesh.js'
 import {carPoint,focus,project,pixels,road,shot,station} from '../src/intro/bend.js'
 import {advanceTitle,boot,cabinSeconds,chapter,crank,diskCue,poseTime,prepareAt,projectTitle,projectionLimit,caption,captions,contacts,eras,fps,glass,layer,length,liveFrame,modern,nextExposure,nextTitleDeadline,playhead,pullback,snap,wantsIntro} from '../src/intro/timeline.js'
@@ -290,6 +291,46 @@ test('First visits, saved views, motion preferences and explicit replay have sep
 test('A graphics retry never starts the opening film again, even on an explicit intro link',()=>{
   for(const query of ['gpuRetry=1','gpuRetry=low-power&intro=1','gpuRetry=default&rehearse'])
     assert.equal(wantsIntro(new URLSearchParams(query)),false)
+})
+
+test('Only unfinished normal starts resume at the key',()=>{
+  const route=(query='',phase,reduced=false)=>resumeOpening(new URLSearchParams(query),reduced,phase)
+  assert.equal(route(),'key')
+  assert.equal(route('intro=1&gpuRetry=1',undefined,true),'key')
+  assert.equal(route('',undefined,true),'drive')
+  for(const phase of ['running','skip'])assert.equal(route('',phase),phase)
+  for(const query of ['s=0','s=6050','intro=0','view=1','rolling','paused','clean','debug'])
+    assert.equal(route(query),'drive')
+})
+
+test('Roadside motion stays on the surveyed curve without resending HD geometry every frame',()=>{
+  const verge=movingVerge()
+  let writes=0,mesh,ids
+  function upload(batch,indices){writes++;mesh=batch.values;ids=indices}
+  assert.ok(verge.shifts.byteLength<=16384)
+  for(const era of [3,4,5,6]){
+    const origin=37.687
+    verge.update(era,origin,true,upload)
+    const expected=writes
+    verge.update(era,origin+.002,true,upload)
+    const fresh=passing(era,origin+.002).values
+    assert.equal(fresh.length,mesh.length)
+    assert.equal(ids.length,mesh.length/stride)
+    let drift=0
+    for(let i=0;i<ids.length;i++){
+      for(let j=0;j<3;j++){
+        const at=i*stride+j
+        drift=Math.max(drift,Math.abs(mesh[at]+verge.shifts[4*ids[i]+j]-fresh[at]))
+      }
+    }
+    assert.ok(drift<.00005,'Vertex drift '+drift+' m')
+    for(let i=1;i<24;i++)verge.update(era,origin+i*.6,true,upload)
+    assert.equal(writes,expected)
+    verge.update(era,origin+16,true,upload)
+    assert.equal(writes,expected+1)
+    verge.update(era,origin+17,false,upload)
+    assert.equal(writes,expected+2)
+  }
 })
 
 function bytes(name){

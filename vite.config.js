@@ -4,7 +4,9 @@ import {readdirSync,readFileSync,statSync} from 'node:fs'
 import sharp from 'sharp'
 import {gzipSync} from 'node:zlib'
 import {packPosts} from './src/elevation.js'
-import {compactPassenger} from './tools/wishes/compact.mjs'
+import {compactModel} from './tools/compact-model.mjs'
+import {surveyMaps} from './src/route-assets.js'
+import {mediaPath} from './src/media.js'
 
 // Isolate the local, entirely self-hosted game for the dedicated high-
 // resolution simulation clock. Static hosts can also use timer mode.
@@ -12,21 +14,17 @@ const headers={
   'Cross-Origin-Opener-Policy':'same-origin',
   'Cross-Origin-Embedder-Policy':'require-corp'
 }
-// Vite fingerprints its bundles, but copies public/ unchanged. Version
-// each master separately so changing a song never expires the terrain.
+// Use physical filenames for immutable media, including mobile variants.
+// An old URL can never return new bytes, even if a cache drops the query.
 function fingerprint(data){
   return {bytes:data.length,version:createHash('sha256').update(data).digest('hex').slice(0,16)}
 }
 // Reduce before download and decode. A full-size survey plus its resized
 // copy would otherwise coexist in Safari's image cache. Halving both axes
 // preserves the atlas layout and keeps compression blocks aligned.
-async function compactImage(path,bytes){
+async function compactImage(path,bytes,limit=path.startsWith('terrain/')?768:512){
   const image=sharp(bytes)
   const {width,height,channels}=await image.metadata()
-  // iPhone WebGPU often has no BC texture support. Cap repeatable detail
-  // before decode. Keep the survey, leaf cutouts and road markings sharp.
-  const detail=/^textures\/(?:grass|meadow|pasture|rock|shale|scree|powder|beds|splits|ground|talus|foam|clouds|cirrus|hide)(?:-n)?\./.test(path)
-  const limit=path.startsWith('terrain/')?1536:detail?512:1024
   let divisor=1
   while(Math.max(width,height)/divisor>limit)divisor*=2
   if(divisor===1)return
@@ -67,9 +65,21 @@ export default defineConfig(async({command,isPreview})=>{
         media[variant]=fingerprint(packed)
         continue
       }
-      const passenger=path==='models/sofia.glb'||path==='models/labradoodle.glb'
-      if(!passenger&&!/\.(jpg|webp)$/.test(path))continue
-      const small=passenger?[path,await compactPassenger(data)]:await compactImage(path,data)
+      const model=folder==='models'&&name!=='targa.glb'&&name.endsWith('.glb')
+      if(!model&&!/\.(jpg|webp)$/.test(path))continue
+      // Desktop streams the full survey over a medium-detail first
+      // exposure. Keep the smaller, permanent phone atlas independent.
+      if(folder==='terrain'&&surveyMaps.has(name.split('.')[0])){
+        const initial=await compactImage(path,data,1536)
+        if(initial){
+          const [first,source]=initial
+          const preview=first.replace('/','/preview/')
+          variants.set(preview,source)
+          media[preview]=fingerprint(source)
+          media[path].preview=preview
+        }
+      }
+      const small=model?[path,await compactModel(data)]:await compactImage(path,data)
       if(!small)continue
       const [file,bytes]=small
       const variant=file.replace('/','/mobile/')
@@ -78,7 +88,8 @@ export default defineConfig(async({command,isPreview})=>{
       media[path].compact=variant
     }
   }
-  const cover=fingerprint(readFileSync('public/cover.webp'))
+  const cover=readFileSync('public/cover.webp')
+  const artworkPath=mediaPath('cover.webp',fingerprint(cover).version)
   const artwork=readdirSync('src/intro').filter(file=>/\.(jpg|bin)$/.test(file))
     .reduce((n,file)=>n+statSync('src/intro/'+file).size,0)
   return {
@@ -88,24 +99,31 @@ export default defineConfig(async({command,isPreview})=>{
     plugins:[{
       name:'versioned-media',
       buildStart(){
-        if(command==='build')for(const [fileName,source] of variants){
-          this.emitFile({type:'asset',fileName,source})
+        if(command!=='build')return
+        for(const [path,{version}] of Object.entries(media)){
+          const source=variants.get(path)??readFileSync('public/'+path)
+          this.emitFile({type:'asset',fileName:mediaPath(path,version),source})
+        }
+        this.emitFile({type:'asset',fileName:artworkPath,source:cover})
+        for(const fileName of ['mark.svg','CREDITS.txt','THIRD-PARTY.txt']){
+          this.emitFile({type:'asset',fileName,source:readFileSync('public/'+fileName)})
         }
       },
       configureServer(server){
         server.middlewares.use((req,res,next)=>{
           const path=req.url.slice(1).split('?')[0]
           if(!variants.has(path))return next()
-          res.setHeader('Content-Type',path.endsWith('.bin')?'application/octet-stream':path.endsWith('.jpg')?'image/jpeg':'image/webp')
+          res.setHeader('Content-Type',path.endsWith('.bin')?'application/octet-stream':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.jpg')?'image/jpeg':'image/webp')
           res.setHeader('Cache-Control','no-cache')
           res.end(variants.get(path))
         })
       },
       transformIndexHtml(html){
-        return command==='build'?html.replaceAll('/cover.webp','/cover.webp?v='+cover.version):html
+        return command==='build'?html.replaceAll('/cover.webp','/'+artworkPath):html
       }
     }],
     build:{
+      copyPublicDir:false,
       chunkSizeWarningLimit:1150,
       // Optional chunks share the media cache with the running entry
       // module. WebKit can fetch that entry again for a late preload.

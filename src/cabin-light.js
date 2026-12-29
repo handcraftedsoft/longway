@@ -29,10 +29,12 @@ export function cabinLight(body,cube){
   const angle=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().clamp()
   const grazing=angle.oneMinus().pow(4)
   function polish(mip,base,edge){
-    const image=cubeTexture(cube,reflectVector,mip).rgb
+    // Keep each finish as material data. Embedding these three values as
+    // shader literals compiled a separate copy for every knob and bezel.
+    const image=cubeTexture(cube,reflectVector,uniform(mip)).rgb
     const neutral=image.dot(vec3(.263,.661,.076))
     const glare=image.mul(.62).add(neutral.mul(.38))
-    const strength=window.mul(.923).add(.077).mul(grazing.mul(edge).add(base))
+    const strength=window.mul(.923).add(.077).mul(grazing.mul(uniform(edge)).add(uniform(base)))
     return glare.mul(strength)
   }
   // A broad reflection of sky and asphalt lifts the grain in the

@@ -24,8 +24,10 @@ export function cirqueVisible(s,lead=0){
 export const waterfallReach=1120
 export const waterReach=1840
 export const terrainReach=1900
-// Allow three seconds at full speed to prepare a hidden leading strip.
-export function imminent(distance){return distance>=0&&distance<=90}
+// Allow three seconds at full speed. When Metal compiled slowly, include
+// one more tile of landmarks. Otherwise the first riverbank can block
+// the GPU just after Skip. Terrain uploads keep the shorter window.
+export function imminent(distance,cold=false){return distance>=0&&distance<=90+(cold?TILE:0)}
 export function nearFalls(s,lead=0){
   const station=mod(s,LENGTH)
   return cataracts.some(c=>Math.abs(c.s-station)<waterfallReach+TILE+lead)

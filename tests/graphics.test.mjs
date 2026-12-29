@@ -4,6 +4,66 @@ import * as graphics from '../src/graphics.js'
 
 const device={name:'working device',lost:new Promise(()=>{})}
 
+test('A killed tab can recover once, preserving the cut if Safari loses history',()=>{
+  for(const cut of ['skip','running']){
+    const tab=new EventTarget(),stored=new Map()
+    tab.history={state:null,replaceState(value){this.state=value}}
+    tab.sessionStorage={getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)}
+    const opening=graphics.guardOpening(tab)
+    opening.commit(cut)
+    assert.equal(opening.phase,cut)
+    // Abrupt death doesn't send pagehide. Only the session marker survives.
+    tab.history.state=null
+    const attempt=graphics.guardOpening(tab,true)
+    assert.equal(attempt.phase,cut)
+    assert.equal(attempt.interrupted,false)
+    assert.equal(graphics.guardOpening(tab,true).interrupted,true)
+    // A user-requested retry gets one attempt and retains the cut.
+    tab.dispatchEvent(new Event('pagehide'))
+    const manual=graphics.guardOpening(tab,true)
+    assert.equal(manual.interrupted,false)
+    assert.equal(manual.phase,cut)
+    for(let i=0;i<48;i++)manual()
+    assert.deepEqual(tab.history.state,{})
+    assert.equal(stored.size,0)
+    manual.commit(cut)
+    assert.equal(stored.size,0)
+  }
+})
+
+test('The retry bound and ignition cut survive process loss with session storage blocked',()=>{
+  const tab=new EventTarget()
+  tab.history={state:{saved:3},replaceState(value){this.state=value}}
+  Object.defineProperty(tab,'sessionStorage',{get(){throw Error('blocked')}})
+  graphics.guardOpening(tab).commit('running')
+  assert.equal(graphics.guardOpening(tab,true).interrupted,false)
+  const blocked=graphics.guardOpening(tab,true)
+  assert.equal(blocked.interrupted,true)
+  assert.equal(blocked.phase,'running')
+  blocked.allowRetry()
+  const manual=graphics.guardOpening(tab,true)
+  assert.equal(manual.interrupted,false)
+  assert.equal(manual.phase,'running')
+  for(let i=0;i<48;i++)manual()
+  assert.deepEqual(tab.history.state,{saved:3})
+})
+
+test('Deliberate GPU replacement carries a completed key or Skip across pagehide, even without storage',()=>{
+  const tab=new EventTarget()
+  tab.history={state:null,replaceState(value){this.state=value}}
+  for(const cut of ['skip','running']){
+    const opening=graphics.guardOpening(tab)
+    opening.commit(cut)
+    const retry=graphics.lowRetryURL('https://example.org/',undefined,'default',opening.phase)
+    tab.dispatchEvent(new Event('pagehide'))
+    tab.history.state=null
+    assert.equal(graphics.guardOpening(tab,true,retry.searchParams.get('gpuCut')).phase,cut)
+    assert.equal(graphics.lowRetryURL(retry),null)
+    assert.equal(graphics.lowRetryURL(retry,345).searchParams.has('gpuCut'),false)
+  }
+  assert.equal(graphics.lowRetryURL('https://example.org/?gpuCut=invalid').searchParams.has('gpuCut'),false)
+})
+
 test('An interrupted phone film stays marked through the handoff and the first driving frames',()=>{
   const tab=new EventTarget()
   const state={album:12}

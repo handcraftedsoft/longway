@@ -5,12 +5,13 @@ import {wakeClock} from './clock.js'
 import {audioClock} from '../audio-clock.js'
 import {soundtrack} from './sound.js'
 import {IntroPace} from './pace.js'
-import {boot,caption,chapter,modern,pullback,length,prepareAt,advanceTitle,projectionLimit,limit,snap,liveFrame,nextExposure,fps,maxStep} from './timeline.js'
+import {boot,caption,chapter,modern,pullback,cabinSeconds,length,prepareAt,advanceTitle,projectionLimit,limit,snap,liveFrame,nextExposure,fps,maxStep} from './timeline.js'
 
-const template=`
+const template=resume=>`
+  ${resume?'<div class="leader" aria-hidden="true"></div>':`
   <canvas class="solid" aria-hidden="true"></canvas>
   <div class="leader" aria-hidden="true"></div>
-  <canvas class="plot" aria-hidden="true"></canvas>
+  <canvas class="plot" aria-hidden="true"></canvas>`}
   <div class="supers" aria-live="polite" aria-atomic="true">
     <div><span></span><i></i><b></b></div>
     <p></p>
@@ -30,11 +31,12 @@ const template=`
     </div>
   </div>`
 
-export function screening({prefs,sound,params,quality,select,traffic}){
+export function screening({prefs,sound,params,quality,select,traffic,resume,commit}){
   const root=document.createElement('section')
   root.id='screening'
   root.setAttribute('aria-label','Endless Road opening film')
-  root.innerHTML=template
+  if(resume)root.dataset.resume=resume
+  root.innerHTML=template(resume)
   document.documentElement.classList.add('projecting')
   document.body.append(root)
   const get=q=>root.querySelector(q)
@@ -42,7 +44,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
   const skip=get('#intro-skip'),audio=get('#intro-audio'),meter=get('progress')
   const eta=get('.eta')
   // Settings replay and the capture tools use the complete master.
-  const pace=select&&!params.has('rehearse')?new IntroPace(compactGraphics?1.8:0):null
+  const pace=!resume&&select&&!params.has('rehearse')?new IntroPace(compactGraphics?1.8:0):null
   eta.hidden=!pace
   const abort=new AbortController(),{signal}=abort
   const done=Promise.withResolvers()
@@ -52,9 +54,9 @@ export function screening({prefs,sound,params,quality,select,traffic}){
   let survey,prepareAfter=0
   const exit=Promise.withResolvers()
   const inFlight=new Set()
-  let painted=-Infinity,shown=false,paused=params.has('rehearse'),resized=true
+  let painted=-Infinity,shown=false,paused=!resume&&params.has('rehearse'),resized=true
   let wakeAt=0,completed=-Infinity,timer,deadline=Infinity
-  const reel=titleReel(root,sound,({loaded,transferred})=>{
+  const reel=resume?null:titleReel(root,sound,({loaded,transferred})=>{
     pace?.artwork(loaded)
     traffic?.(transferred)
   })
@@ -84,7 +86,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
   }
   const mix=soundtrack(sound,signal,label)
   label()
-  if(!prefs.muted)mix.permitted()
+  if(!prefs.muted&&(!resume||resume==='key'))mix.permitted()
   if(select){
     const qualityMenu=select.cloneNode(true)
     format.append(qualityMenu)
@@ -111,7 +113,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
     root.classList.remove('quiet')
   }
   function style(t){
-    const c=caption(t)
+    const c=resume?{index:-1,opacity:0}:caption(t)
     if(serial!==c.index){
       serial=c.index
       get('.supers span').textContent=c.year
@@ -144,7 +146,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
   }
   function sync(force=false,wait=false){
     const now=performance.now()
-    if(shown||(!force&&now-synced<276&&!resized&&clock<modern))return
+    if(!reel||shown||(!force&&now-synced<276&&!resized&&clock<modern))return
     synced=now
     const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt((compactGraphics?540000:2304000)/Math.max(1,innerWidth*innerHeight)))
     const hidden=document.hidden||clock>=modern
@@ -164,7 +166,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
     clearTimeout(timer)
     abort.abort()
     scene?.release()
-    reel.finish()
+    reel?.finish()
     root.remove()
     document.documentElement.classList.remove('projecting')
     const road=document.getElementById('road')
@@ -179,7 +181,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
     leaving=true
     done.reject(e)
   }
-  async function depart(played){
+  async function depart(played,skipped=false){
     if(!ready||leaving||closed)return
     leaving=true
     exit.resolve()
@@ -188,8 +190,9 @@ export function screening({prefs,sound,params,quality,select,traffic}){
     clearTimeout(timer)
     skip.disabled=true
     if(!played){
+      if(skipped)commit?.('skip')
       root.classList.add('leaving')
-      reel.finish()
+      reel?.finish()
     }
     try{
       await Promise.all(inFlight)
@@ -198,6 +201,21 @@ export function screening({prefs,sound,params,quality,select,traffic}){
       await scene.finish(played)
       done.resolve(played)
     }catch(e){error(e)}
+  }
+  // A fresh WebContent process has no scene to seek through. Stay on
+  // the current disk prompt while the *one* starting camera warms, then
+  // join the unmodified real-time cut just before the hand reaches out.
+  async function resumeKey(){
+    const join=pullback+cabinSeconds(4.6)
+    await scene.ignite(join)
+    if(closed||leaving)return
+    prepared=true
+    prior=undefined
+    clock=motion=painted=completed=join
+    shown=true
+    reel?.finish()
+    style(clock)
+    pulse()
   }
   async function prime(roll=false){
     if(!preparing||roll){
@@ -214,8 +232,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
           fraction=>pace?.camera(fraction))
       preparing=work.then(result=>{
         if(result===false){
-          preparing=null
-          depart(false)
+          if(!cancelled())return resumeKey()
           return
         }
         prepared=true
@@ -233,6 +250,10 @@ export function screening({prefs,sound,params,quality,select,traffic}){
     try{
       const sample=await frame
       completed=fixed?t:Math.max(completed,t)
+      if(commit&&scene.ignition?.run===1){
+        commit('running')
+        commit=null
+      }
       if(measure)api.onFrame?.(t,sample)
     }finally{inFlight.delete(frame)}
     // A late exposure may be waiting for a queue slot. A completion is
@@ -254,6 +275,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
   }
   function pulse(retired=false){
     if(document.hidden||paused||closed||leaving)return
+    if(resume&&!prepared)return
     const time=performance.now()
     if(!retired&&time-prior<3&&time<deadline-.6)return
     const dt=prior===undefined?0:Math.max(0,(time-prior)*.001)
@@ -287,7 +309,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
       // The first live frame was presented behind the title in prime.
       if(!shown&&!params.has('rehearse')){
         shown=true
-        reel.finish()
+        reel?.finish()
       }
       // A silent, blocked or suspended device still has the worker.
       if(time-lastBeat>88)cadence(true)
@@ -308,7 +330,7 @@ export function screening({prefs,sound,params,quality,select,traffic}){
   }
   const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal})
   listen(audio,'click',()=>{mix.toggle();wake()})
-  listen(skip,'click',()=>depart(false))
+  listen(skip,'click',()=>depart(false,true))
   listen(window,'pointermove',wake)
   listen(window,'pointerdown',wake)
   listen(window,'resize',()=>{resized=true;sync(true)})
@@ -326,12 +348,18 @@ export function screening({prefs,sound,params,quality,select,traffic}){
     wake()
     if(e.target.matches('select,button')&&['Space','Enter'].includes(e.code))return
     if(e.code==='KeyM')mix.toggle()
-    else if(ready&&['Space','Enter','Escape'].includes(e.code))depart(false)
+    else if(ready&&['Space','Enter','Escape'].includes(e.code))depart(false,true)
     else return
     e.preventDefault()
   })
   const api={close,progress:update,
-    estimate:(seconds,bandwidth,bytes)=>pace?.estimate(seconds,bandwidth,bytes),
+    estimate:(seconds,bandwidth,bytes)=>{
+      if(resume&&!ready){
+        eta.hidden=seconds==null
+        eta.textContent='~'+Math.max(1,Math.round(seconds))+'s left'
+      }
+      pace?.estimate(seconds,bandwidth,bytes)
+    },
     run(live){
       scene=live
       // A cold phone may already be in the HD era when Skip appears.
@@ -340,6 +368,15 @@ export function screening({prefs,sound,params,quality,select,traffic}){
       if(compactGraphics&&!params.has('rehearse'))prepareAfter=performance.now()+1800
       pace?.ready()
       ready=true
+      if(resume){
+        eta.hidden=true
+        if(resume!=='key'){
+          depart(false)
+          return done.promise
+        }
+        preparing=resumeKey()
+        preparing.catch(error)
+      }
       get('.transfer').hidden=true
       skip.hidden=false
       format.hidden=true
@@ -349,13 +386,14 @@ export function screening({prefs,sound,params,quality,select,traffic}){
       return done.promise
     },
     get time(){return clock},get frame(){return completed},get ready(){return ready},
+    get ignition(){return scene?.ignition},
     get survey(){return survey},
     get remaining(){return pace?pace.remaining:length-clock},
-    get duration(){return length},skip:()=>depart(false)}
+    get duration(){return length},skip:()=>depart(false,true)}
   // Explicit frame inspection for the capture tools. A normal visit has
   // no scrub clock and cannot force an early handoff.
   if(measure)api.metrics=()=>scene?.profile
-  if(params.has('rehearse')){
+  if(!resume&&params.has('rehearse')){
     api.seek=async (time,step=false)=>{
       paused=true
       cadence(false)
@@ -377,7 +415,12 @@ export function screening({prefs,sound,params,quality,select,traffic}){
     api.play=()=>{prior=undefined;paused=false;sync(true)}
   }
   window.roadIntro=api
-  style(0)
+  if(resume){
+    root.classList.add('visible','boot')
+    card.hidden=true
+    format.hidden=true
+    get('.transfer span').textContent='Resuming the drive'
+  }else style(0)
   sync(true)
   raf=requestAnimationFrame(advance)
   return api

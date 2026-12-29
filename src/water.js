@@ -389,10 +389,10 @@ function basin(data,mat){
   return w
 }
 
-export function water(scene,a,l,cube,renderer,rich){
+export function water(scene,a,l,cube,renderer,rich,views){
   const group=new T.Group()
   scene.add(group)
-  const mirror=horizontalMirror(renderer,rich),elevation=uniform(-400),silt=uniform(1)
+  const mirror=horizontalMirror(renderer,rich,views),elevation=uniform(-400),silt=uniform(1)
   const mat=new T.MeshBasicNodeMaterial({fog:false,side:T.DoubleSide})
   const p=l.mapPoint(positionWorld), st=uv(), time=l.t
   const elevationData=attribute('bed','float')
@@ -461,15 +461,23 @@ export function water(scene,a,l,cube,renderer,rich){
   mat.colorNode=glacial(positionWorld,cameraPosition,st,n,l.dir,l.gold,reflected,coarse,fine,varying(elevationData),sounding,bed,l.visibility(positionWorld,n),wind,gust,silt,flow,vec4(surf,varying(shore).y),raft,station,bar,l.ocean,airMap,sampler(airMap))
   mat.colorNode=l.aerial.mix(vec3(.103,.262,.294),mat.colorNode)
   const patches=new Map()
+  function discard(old){
+    patches.delete(old.userData.id)
+    old.removeFromParent()
+    retireMesh(old,()=>{
+      old.dispose()
+      old.geometry.dispose()
+    })
+  }
+  function trim(s){
+    for(const mesh of patches.values()){
+      const {middle,half,lap}=mesh.userData
+      if(Math.abs(s-middle-lap*LENGTH)-half>4100)discard(mesh)
+    }
+  }
   function install(data){
     const old=patches.get(data.id)
-    if(old){
-      old.removeFromParent()
-      retireMesh(old,()=>{
-        old.dispose()
-        old.geometry.dispose()
-      })
-    }
+    if(old)discard(old)
     const mesh=basin(data,mat)
     mesh.visible=false
     patches.set(data.id,mesh)
@@ -477,7 +485,7 @@ export function water(scene,a,l,cube,renderer,rich){
   }
   const has=(id,lap)=>patches.get(id)?.userData.lap===lap
   let level,datum,refresh=false
-  return {group,mirror,install,has,update(s,origin){
+  return {group,mirror,install,has,trim,update(s,origin){
     refresh=origin!==datum
     datum=origin
     silt.value=1-smooth(9200,14400,mod(s,LENGTH))

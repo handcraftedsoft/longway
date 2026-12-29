@@ -9,6 +9,36 @@ export function screen(outputNode){
   return new T.QuadMesh(mat)
 }
 export const target=(w,h,depthBuffer=false)=>new T.RenderTarget(w,h,{type:T.HalfFloatType,depthBuffer,generateMipmaps:false})
+// On a phone the two small mirrors and the handset can share the driving
+// camera's compiled shaders. A throwaway path attachment is much cheaper
+// than compiling every visible car material a second time for one output.
+export function cameraTarget(w,h){
+  const film=new T.RenderTarget(w,h,{count:2,type:T.HalfFloatType,generateMipmaps:false,
+    depthTexture:new T.DepthTexture(w,h,T.FloatType)})
+  film.textures[0].name='output'
+  film.textures[1].name='path'
+  return film
+}
+
+// All secondary cameras in one world agree on the attachment layout.
+// Restore the main view even if a pipeline or draw fails.
+export function secondaryViews(renderer,compact){
+  const views={
+    compact,channels:null,
+    target:(w,h)=>compact?cameraTarget(w,h):target(w,h,true),
+    draw(expose){
+      const image=renderer.getRenderTarget(),channels=renderer.getMRT()
+      try{
+        renderer.setMRT(views.channels)
+        return expose()
+      }finally{
+        renderer.setMRT(channels)
+        renderer.setRenderTarget(image)
+      }
+    }
+  }
+  return views
+}
 const expose=wgslFn(`
 fn optics(image:texture_2d<f32>, samp:sampler,p:vec2f,stepUV:vec2f,glow:vec3f) -> vec3f {
   let c=textureSample(image,samp,p).rgb;

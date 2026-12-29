@@ -152,7 +152,7 @@ for(const mobile of WEBKIT?[true]:[false,true]){
         // satisfy the repeat visit, including an explicit radio request.
         await page.waitForFunction(async n=>(await(await caches.open('longway-media-v1')).keys()).length===n,cold,{timeout:10000})
         const entries=await page.evaluate(async()=>(await(await caches.open('longway-media-v1')).keys()).map(r=>r.url))
-        assert.ok(entries.every(url=>media.test(url)&&/\?v=[a-f0-9]+$/.test(url)))
+        assert.ok(entries.every(url=>media.test(url)&&/\/media\/[a-f0-9]{16}\//.test(url)))
         assert.deepEqual(entries.sort(),requests.sort())
         await page.evaluate(async()=>{
           const cache=await caches.open('longway-media-v1')

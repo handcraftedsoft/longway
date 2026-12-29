@@ -22,7 +22,7 @@ async function setup(){
     if(m.type()==='error')errors.push(m.text())
     if(m.type()==='warning')warnings.push(m.text())
   })
-  page.on('request',r=>paths.push(new URL(r.url()).pathname))
+  page.on('request',r=>paths.push(new URL(r.url()).pathname.replace(/^\/media\/[\da-f]{16}\//,'/')))
   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
   page.setDefaultTimeout(120000)
   await page.addInitScript(()=>{
@@ -49,16 +49,40 @@ async function setup(){
   return {page,paths,errors,warnings,until}
 }
 
+// Cross the streaming boundary for tile 15. The first barrier, studs
+// and concrete supports have different finishes from the timber fence.
+// A cold phone should already have their weathering program.
+async function bridge(){
+  const {page,until}=await setup()
+  try{
+    await page.goto(startURL('rehearse&s=713&rolling&quality=low'),{waitUntil:'domcontentloaded'})
+    await until(()=>window.roadIntro?.ready)
+    const count=()=>page.evaluate(()=>trace.pipelines.filter(
+      p=>p.label?.startsWith('renderPipeline_Weathered roadside_')).length)
+    assert.equal(await count(),1,'Expected the initial fence program')
+    assert.equal(await page.evaluate(()=>trace.jobs.includes(15)),false)
+    await page.evaluate(()=>{
+      roadIntro.metrics().cold=true
+      roadIntro.skip()
+    })
+    await until(()=>window.endlessRoad?.drive.state.s>825&&trace.jobs.includes(15))
+    await page.evaluate(async()=>{await endlessRoad.rt.streaming})
+    await until(()=>!endlessRoad.rt.preparation.pending)
+    assert.equal(await count(),1,'Compiled another weathering program during the drive')
+    console.log('Bridge zinc and concrete reused the timber shader')
+  }finally{await page.close()}
+}
+
 async function delayed(){
   const {page,paths,until,errors,warnings}=await setup()
   const lake=Promise.withResolvers(),detail=Promise.withResolvers()
   let ridge=0,large=0
-  await page.route(/\/terrain\/packed\/needles\.bin\?/,async r=>{
+  await page.route(/\/terrain\/packed\/needles\.bin\b/,async r=>{
     ridge++
     await lake.promise
     await r.continue()
   })
-  await page.route(/\/terrain\/slopes\.jpg\?/,async r=>{
+  await page.route(/\/terrain\/slopes\.jpg\b/,async r=>{
     large++
     await detail.promise
     await r.continue()
@@ -92,7 +116,7 @@ async function delayed(){
     // WebKit can already cover 46 m before the delayed desktop upgrade
     // begins. Verify motion *during* the transfer on every machine.
     if(!PHONE&&!paths.includes('/terrain/slopes.jpg'))
-      await page.waitForRequest(/\/terrain\/slopes\.jpg\?/,{timeout:20000})
+      await page.waitForRequest(/\/terrain\/slopes\.jpg\b/,{timeout:20000})
     const start=await page.evaluate(()=>endlessRoad.drive.state.travel)
     await until(s=>endlessRoad.drive.state.travel>Math.max(46,s+8),start)
     console.log('Driving with detail pending')
@@ -120,7 +144,7 @@ async function delayed(){
       const a=endlessRoad.rt.world.assets
       return Object.fromEntries(['slopes','horizon','ice','channels','firn','deposition'].map(k=>[k,[a[k].image.width,a[k].image.height]]))
     })
-    assert.equal(dimensions.slopes[1],PHONE?1536:6144)
+    assert.equal(dimensions.slopes[1],PHONE?768:6144)
     assert.deepEqual(dimensions.slopes,dimensions.horizon)
     if(!PHONE)assert.deepEqual(dimensions,{slopes:[3072,6144],horizon:[3072,6144],ice:[3072,6144],
       channels:[2048,5120],firn:[4096,4096],deposition:[1536,3072]})
@@ -148,7 +172,7 @@ async function direct(){
     await page.route(/\/textures\/(mobile\/)?sprays\.webp/,async r=>{await gate.promise;await r.continue()})
     // A corrupt optional full-resolution layer should leave the
     // compact layer intact and let later upgrades and the drive finish.
-    if(!PHONE)await page.route(/\/terrain\/ice\.jpg\?/,r=>r.fulfill({status:200,body:'truncated'}))
+    if(!PHONE)await page.route(/\/terrain\/ice\.jpg\b/,r=>r.fulfill({status:200,body:'truncated'}))
     await page.goto(startURL('s=12110&view=2&paused&clean'),{waitUntil:'domcontentloaded'})
     await held
     await page.waitForTimeout(500)
@@ -160,7 +184,7 @@ async function direct(){
       return {s:endlessRoad.drive.state.s,mode:director.mode,ice:rt.world.assets.ice.image.height,
         firn:rt.world.assets.firn.image.height,bores:trace.jobs.filter(k=>String(k).startsWith('bore'))}
     })
-    assert.deepEqual(state,{s:12110,mode:2,ice:1536,firn:PHONE?1024:4096,bores:['bore0']})
+    assert.deepEqual(state,{s:12110,mode:2,ice:PHONE?768:1536,firn:PHONE?512:4096,bores:['bore0']})
     assert.equal(warnings.filter(w=>w.includes('Keeping reduced terrain detail for ice')).length,+!PHONE)
     assert.equal(paths.filter(p=>p.includes('sprays.webp')).length,1)
     assert.deepEqual(errors,[])
@@ -220,7 +244,7 @@ async function interrupted(){
   const {page,paths,until,errors,warnings}=await setup()
   const start=Promise.withResolvers(),later=Promise.withResolvers()
   let attempts=0
-  await page.route(/\/terrain\/packed\/needles\.bin\?/,async route=>{
+  await page.route(/\/terrain\/packed\/needles\.bin\b/,async route=>{
     const n=++attempts
     if(n===1)await start.promise
     if(n<=2)return route.fulfill({status:200,body:'incomplete'})
@@ -323,7 +347,7 @@ async function constrained(){
 }
 
 try{
-  const tests=[delayed,direct,camera,interrupted,...(PHONE?[]:[constrained])]
+  const tests=[delayed,direct,camera,interrupted,...(PHONE?[bridge]:[constrained])]
   assert.ok(!ONLY||tests.some(run=>run.name===ONLY),'Unknown streaming test '+ONLY)
   for(const run of tests){
     if(!ONLY||ONLY===run.name)await run()

@@ -1,5 +1,5 @@
 import {screening} from './intro/screening.js'
-import {wantsIntro} from './intro/timeline.js'
+import {wantsIntro,resumeOpening} from './intro/timeline.js'
 import {Sound} from './audio.js'
 import {chapters,chapterAt,clamp,LENGTH} from './route.js'
 import {routeNotes} from './route-notes.js'
@@ -70,10 +70,12 @@ export function loader(params){
   const sound=new Sound()
   for(const k of ['gain','nature','level'])if(typeof prefs[k]==='number')sound[k]=clamp(prefs[k])
   let intro,releaseRadio,artwork=0
-  const opening=!recovering&&wantsIntro(params,matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const presented=opening||recovering?guardOpening():undefined
-  if(opening){
-    intro=screening({prefs,sound,params,quality,select,traffic:bytes=>{artwork=bytes}})
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const opening=!recovering&&wantsIntro(params,reduced)
+  const presented=opening||recovering?guardOpening(window,!!recovering,recovering&&params.get('gpuCut')):undefined
+  const resume=recovering&&resumeOpening(params,reduced,presented?.phase)
+  if(opening||resume){
+    intro=screening({prefs,sound,params,quality,select,resume,commit:presented?.commit,traffic:bytes=>{artwork=bytes}})
   }else{
     const cover=get('#cover')
     cover.src=cover.dataset.src
@@ -168,6 +170,9 @@ export function loader(params){
     releaseRadio?.()
     intro?.close()
   }
+  window.addEventListener('pagehide',event=>{
+    if(!event.persisted)stop()
+  },{signal})
   function dismiss(){
     // Exclude any time the player spends watching the rest of the film.
     const duration=(preparedAt??now())-estimate.warmAt
@@ -176,6 +181,7 @@ export function loader(params){
     if(recovering){
       const url=new URL(location.href)
       url.searchParams.delete('gpuRetry')
+      url.searchParams.delete('gpuCut')
       history.replaceState(history.state,'',url)
     }
     stop()
@@ -189,22 +195,30 @@ export function loader(params){
     sound.toggle(false)
     text(status,'Unable to start the drive')
     root.classList.add('failed')
-    if(intro)get('#cover').src=get('#cover').dataset.src
     const heading=get('#journal h2'),retry=get('#retry')
     text(heading,title)
     text(document.querySelector('#problem'),detail)
     retry.hidden=false
-    retry.onclick=()=>location.reload()
+    retry.onclick=()=>{
+      presented?.allowRetry()
+      location.reload()
+    }
     get('#journal').replaceChildren(heading,document.querySelector('#problem'),retry)
     retry.setAttribute('aria-describedby','problem')
     retry.focus({preventScroll:true})
   }
   function retryGraphics(error,preference){
-    const retry=lowRetryURL(location.href,undefined,preference)
+    const retry=!recovering&&lowRetryURL(location.href,undefined,preference,presented?.phase)
     const detail=graphicsDetail(error)
     quality='low'
     if(retry){
       trial.clear()
+      // Leave the resume prompt over the document between tearing
+      // down the film and replacing the page, including on slow links.
+      document.documentElement.classList.add('recovering')
+      const leader=document.createElement('div')
+      leader.id='leader'
+      document.body.append(leader)
       stop()
       text(status,'Retrying graphics in Low quality')
       return restartGraphics(retry,detail)
@@ -213,5 +227,5 @@ export function loader(params){
     if(error instanceof GraphicsError)fail('Graphics unavailable',reason)
     else fail('Graphics interrupted','Graphics setup stopped in Low quality. '+reason)
   }
-  return {start,sound,prefs,trial,signal,intro,recovering,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
+  return {start,sound,prefs,trial,signal,intro,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
 }

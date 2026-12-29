@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {compactPath,media} from '../media.js'
 import {compactGraphics} from '../picture.js'
+import {coachLight} from '../coach-light.js'
 import {releaseBitmap} from '../assets.js'
 import {group,mesh} from '../encounters/shape.js'
 import {fabrics} from './materials.js'
@@ -156,6 +157,7 @@ export function passengers(body,light,coachwork,signal){
       return o
     }
     const actors=rig(root,fit,skins)
+    if(compactGraphics)coachLight(root,light)
     if(compile){
       root.visible=true
       await compile(root,signal)

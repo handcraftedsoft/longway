@@ -24,6 +24,11 @@
   }
   .still #leader{background:#000}
   .still #leader::after{width:10px;aspect-ratio:1;border-radius:50%;background:#fff;filter:none}
+  .recovering #leader::after,#screening[data-resume] .leader::after{
+    content:"A:\\> RESUME ROAD_";aspect-ratio:auto;width:auto;background:none;
+    font:600 clamp(14px,3.8vmin,32px)/1.3 ui-monospace,monospace;color:#90ffb7
+  }
+  .recovering #loader:not(.failed){display:none}
   .lab #leader,.lab #loader{display:none}
 </style>
 <script>
@@ -32,11 +37,11 @@
     const p=new URLSearchParams(location.search)
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches||['s','view','paused','clean','debug'].some(key=>p.has(key))
     // A WebKit content process can disappear without firing device.lost.
-    // Decide before painting the DOS prompt, even on a cold reload.
+    // Continue at the key before painting anything, even on a cold reload.
     let recovering=p.has('gpuRetry')||history.state?.endlessRoadOpening
     try{recovering||=sessionStorage.getItem('endlessRoadOpening')==='1'}catch{}
     if(p.has('film')||p.has('lab'))document.documentElement.className='lab'
-    else if(recovering)document.documentElement.className='still recovering'
+    else if(recovering)document.documentElement.className='recovering'
     else if(!p.has('rehearse')&&(p.has('intro')?p.get('intro')==='0':still))document.documentElement.className='still'
   }
 </script>

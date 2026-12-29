@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,positionWorld,output,texture,mix,vec2,vec3,vec4,materialColor} from 'three/tsl'
+import {cameraPosition,positionWorld,output,texture,mix,vec2,vec4,uniform,materialColor} from 'three/tsl'
 import {air} from './light.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -37,15 +37,19 @@ export function roadside(a,l){
   const steel=pressedSteel()
   function weathered(base,edge,roughness,metalness,sx,sy){
     const material=new T.MeshStandardNodeMaterial({roughness,metalness,side:T.DoubleSide})
+    // Use the fence program for the zinc and concrete at the first
+    // bridge, too. Literal colours, scale or gloss fork the WGSL and
+    // can stop a cold Metal device for two compiles during the drive.
+    material.name='Weathered roadside'
     const p=l.mapPoint(positionWorld)
-    const v=vec2(p.z.add(p.x.mul(.69)),p.y.add(p.x.mul(.244))).mul(vec2(sx,sy))
+    const v=vec2(p.z.add(p.x.mul(.69)),p.y.add(p.x.mul(.244))).mul(uniform(new T.Vector2(sx,sy)))
     const stain=texture(a.ground,v).r
     // The two grain scales share the same integer repeat in Z.
     const stainScale=Math.round(sx*9000*.22)/(sx*9000)
-    const patina=texture(a.clouds,v.mul(stainScale)).g
+    const patina=texture(a.clouds,v.mul(uniform(stainScale))).g
     const wear=patina.mul(.46).add(stain.mul(.74)).smoothstep(.31,.802)
-    material.colorNode=mix(vec3(new T.Color(base)),vec3(new T.Color(edge)),wear)
-    material.roughnessNode=wear.mul(-.28).add(roughness+.13)
+    material.colorNode=mix(uniform(new T.Color(base)),uniform(new T.Color(edge)),wear)
+    material.roughnessNode=wear.mul(-.28).add(uniform(roughness+.13))
     return material
   }
   const wood=weathered(0x574235,0x9b846a,.82,.015,.87,.13)

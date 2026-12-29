@@ -32,15 +32,14 @@ function batch(list,compile){
   }
 }
 
-// Multiple camera passes share one shader cache, but the velocity target
-// and the reflections require different fragment outputs. Submit only a
+// Reflections can share the motion target’s fragment outputs. Submit only a
 // handful of parts per opportunity. The visible view keeps its normal
 // synchronous fallback, never the loader's global async override.
-export function warmup(prepare,signal,onError,room=()=>true,canStart){
+export function warmup(prepare,signal,onError,room=()=>true,canStart,shared=false){
   const known=new WeakMap(),vehicleParts=new WeakSet(),jobs=[],visitors=new Set()
   let ready=Promise.withResolvers()
   let active=null,timer,enabled=false,skips=0
-  let throughCar=0,expedited=false
+  let throughCar=0,expedited=false,standby
   function schedule(delay=expedited?4:56){
     if(!enabled||timer||active||!jobs.length||signal.aborted)return
     timer=setTimeout(pump,delay)
@@ -49,7 +48,7 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart){
     if(!mesh.isMesh||retired.has(mesh))return
     let done=known.get(mesh)
     if(!done)known.set(mesh,done=new Map())
-    const bits=(primary?1:0)|(reflected?2:0)
+    const bits=(primary?1:0)|(reflected?(shared?1:2):0)
     if((done.get(material)&bits)===bits)return
     const prior=done.get(material)||0
     done.set(material,prior|bits)
@@ -74,7 +73,11 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart){
   // The head of the queue covers the immediate scenery, the driver and
   // both mirror passes. A player requesting a different view right after
   // Skip can promote that prefix without promoting the rest of the route.
-  function vehicle(auto){
+  function vehicle(auto,onDemand=false){
+    if(onDemand){
+      standby=auto
+      return
+    }
     const before=jobs.length
     warmCar(auto,(mesh,primary,reflected)=>{
       vehicleParts.add(mesh)
@@ -83,6 +86,14 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart){
     if(jobs.length>before)throughCar=jobs.length
   }
   function expedite(){
+    if(standby){
+      // A slow phone waits for a camera or roof request. Give the car
+      // priority without enrolling all the queued scenery in that cut.
+      const later=jobs.splice(0)
+      vehicle(standby)
+      standby=null
+      jobs.push(...later)
+    }
     if(!throughCar)return false
     if(!expedited){
       expedited=true
@@ -95,12 +106,12 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart){
   // A direct link or a seek can land a metre before a new material
   // appears. Cover only that narrow window during the arrival, with
   // the rest of the queue still suspended. Never move the real camera.
-  async function arrival(world,s){
+  async function arrival(world,s,cold=false){
     const list=[]
     world.approach(s,(...args)=>{
       const item=claim(...args)
       if(item)list.push(item)
-    })
+    },cold)
     while(list.length){
       signal.throwIfAborted()
       await run(slice(list,12))
@@ -187,6 +198,7 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart){
     timer=null
     for(const {mesh} of jobs)known.delete(mesh)
     jobs.length=0
+    standby=null
     throughCar=0
     expedited=false
     return visitors.size?Promise.allSettled([active,...visitors]):active

@@ -54,7 +54,8 @@ try{
       result.unmap()
       if(name==='horizon')horizon=decoded
       const source=new Image()
-      source.src='/terrain/'+name+(name==='horizon'?'.webp':'.jpg')
+      const path='/terrain/'+name+(name==='horizon'?'.webp':'.jpg')
+      source.src=performance.getEntriesByType('resource').find(r=>new URL(r.name).pathname.endsWith(path))?.name||path
       await source.decode()
       const {width:w,height:h}=source
       if(w%256||h%256)throw new Error('Unexpected survey size '+name)

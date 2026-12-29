@@ -9,6 +9,7 @@ import {input} from './input.js'
 import {mod,clamp,chapters,chapterAt,LENGTH} from './route.js'
 import {realtime,dimensions} from './realtime.js'
 import {atRest,take} from './intro/take.js'
+import {length as filmLength} from './intro/timeline.js'
 import {screening} from './intro/screening.js'
 import {compileView} from './gpu.js'
 import {graphicsDetail,graphicsFailure,offerRestart} from './graphics.js'
@@ -22,12 +23,14 @@ export async function game(canvas,params,loading){
   const start=performance.now()
   const {prefs,quality,sound,trial}=loading
   let presented=loading.presented
-  const view=clamp(Math.floor(+params.get('view')||0),0,lenses.length-1)
+  const resumeCabin=loading.resume==='key'||loading.resume==='running'
+  const view=resumeCabin?2:clamp(Math.floor(+params.get('view')||0),0,lenses.length-1)
   const drive=new Drive(loading.start)
   const v=drive.state
   // Single entry point for a stationary start. Cuts into the route and
   // chapter seeks are already moving and must never replay the starter.
-  if(!loading.start&&!params.has('rolling'))drive.ignite()
+  if(loading.resume==='running')atRest(drive,filmLength)
+  else if(!loading.start&&!params.has('rolling')&&!(loading.resume&&params.has('s')))drive.ignite()
   v.shake=typeof prefs.shake==='number'?clamp(prefs.shake):+!matchMedia('(prefers-reduced-motion: reduce)').matches
   const director=new Director(view)
   const cadence=new Cadence()
@@ -74,6 +77,14 @@ export async function game(canvas,params,loading){
   const rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
   const {world,profile}=rt
   const {auto}=world
+  // A tab can leave Safari's shared GPU process alive for the next page.
+  // Release our device on departure, preserving back/forward snapshots.
+  window.addEventListener('pagehide',event=>{
+    if(event.persisted)return
+    app.disconnected=true
+    if(!stopped)halt()
+    world.dispose()
+  },{signal:world.signal})
   const sounds=foley(sound)
   let dirty=true,busy=false,wanted,priorCruise=true,refining=false
   let jump,redirect
@@ -236,7 +247,7 @@ export async function game(canvas,params,loading){
       rt.temporal.discard()
       await arrive(shot)
     }
-    await rt.preparation.arrival(world,v.s)
+    await rt.preparation.arrival(world,v.s,profile.cold)
   }
   Object.defineProperty(app,'settled',{get(){
     return app.paused&&!busy&&!dirty&&!refining&&!pendingPicture&&app.requestedRoof===undefined&&
@@ -499,7 +510,7 @@ export async function game(canvas,params,loading){
       stillView=null
       dirty=false
     }
-    return take(rt,{size,restore:!first,arrive:restore,start:first?start:null})
+    return take(rt,{size,restore:!first,arrive:restore,start:first?start:null,origin:v.s})
   }
   async function replay(){
     if(!app.started||busy||repeat||stopped)return

@@ -8,6 +8,10 @@ import {watchGPU} from './browser-checks.mjs'
 
 const {URL_BASE}=process.env
 assert.ok(URL_BASE,'Set URL_BASE to the deployed game URL')
+function shell(policy){
+  for(const token of ['no-store','max-age=0','must-revalidate'])
+    assert.ok(policy?.split(/,\s*/).includes(token),'Missing '+token+' on the entry page')
+}
 await mkdir('.cache',{recursive:true})
 const profile=await mkdtemp(resolve('.cache/longway-http-'))
 async function visit(){
@@ -19,13 +23,29 @@ async function visit(){
     const page=context.pages()[0]
     const errors=[]
     await watchGPU(page)
+    page.on('response',response=>{
+      const {pathname}=new URL(response.url())
+      if(!/^\/(assets|media)\//.test(pathname))return
+      const policy=response.headers()['cache-control']||''
+      if(!policy.includes('immutable')||!policy.includes('max-age=31536000'))
+        errors.push('Missing immutable cache headers on '+pathname)
+    })
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
     page.on('pageerror',e=>errors.push(e.message))
     await page.addInitScript(()=>{
       Object.defineProperty(window,'caches',{get(){throw new DOMException('Blocked','SecurityError')}})
     })
     const home=await page.goto(URL_BASE,{waitUntil:'domcontentloaded'})
-    assert.match(home.headers()['cache-control'],/max-age=0, must-revalidate/)
+    shell(home.headers()['cache-control'])
+    assert.equal(home.fromServiceWorker(),false)
+    assert.equal(await page.evaluate(()=>!!navigator.serviceWorker?.controller),false)
+    const source=await home.text()
+    for(const path of ['index.html','?gpuRetry=1&quality=low']){
+      const response=await context.request.get(new URL(path,URL_BASE).href)
+      assert.equal(response.status(),200)
+      shell(response.headers()['cache-control'])
+      assert.equal(await response.text(),source,'Mismatched shell at '+path)
+    }
     await page.waitForFunction(()=>window.longway?.started||
       document.querySelector('#problem').textContent,null,{timeout:240000})
     assert.equal(await page.locator('#problem').textContent(),'')
@@ -63,7 +83,7 @@ async function visit(){
 try{
   const cold=await visit()
   assert.ok(cold.urls.length>=51&&cold.media>0&&cold.bundles>0)
-  assert.ok(cold.urls.every(url=>/\?v=[a-f0-9]+$/.test(url)))
+  assert.ok(cold.urls.every(url=>/\/media\/[a-f0-9]{16}\//.test(url)))
   assert.equal(cold.radio,'First Light')
   const repeat=await visit()
   assert.deepEqual(repeat.urls,cold.urls)

@@ -1,6 +1,7 @@
 import dimensions from './coachwork.json' with {type:'json'}
 import {normal as lampAxis,across as lampRight,up as lampUp,scale as lampScale} from './headlamp.js'
 import {enamel} from './enamel.js'
+import {compactGraphics} from './picture.js'
 import {swatches,available} from './paint.js'
 import {cameraProjectionMatrix,cameraViewMatrix,normalView,viewportSize,output} from 'three/tsl'
 import * as T from 'three/webgpu'
@@ -283,14 +284,16 @@ fn demister(st:vec2f,z:f32) -> f32 {
 // A drop carries its dark lower rim and a pair of caustics in separate channels.
 function droplets(){
   const c=document.createElement('canvas')
-  c.width=1536;c.height=640
+  const scale=compactGraphics?.5:1
+  c.width=1536*scale;c.height=640*scale
   const g=c.getContext('2d')
-  g.fillStyle='#000';g.fillRect(0,0,c.width,c.height)
+  g.scale(scale,scale)
+  g.fillStyle='#000';g.fillRect(0,0,1536,640)
   let seed=781133
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
   for(let i=0;i<3780;i++){
-    const x=rand()*c.width,y=rand()*c.height
-    if(Math.abs(y-c.height*.51)<124&&Math.abs(x-c.width*.39)<270&&rand()<.73)continue
+    const x=rand()*1536,y=rand()*640
+    if(Math.abs(y-640*.51)<124&&Math.abs(x-1536*.39)<270&&rand()<.73)continue
     const r=.41+4.13*rand()**5
     const shade=g.createRadialGradient(x-.37*r,y-.47*r,0,x,y,r)
     shade.addColorStop(0,'#fffaff')
@@ -328,7 +331,7 @@ export function finishes(a,cube,light,bodyMatrix){
   const occlusion=visibility.mul(.927).add(.073)
   const reflection=(rough=0,dir=reflectVector)=>{
     const ray=typeof rough==='number'&&rough>2.83?dir:pavementRay(dir,positionWorld,light.axle,light.axes,light.grade,float(probeHeight))
-    return cubeTexture(cube,ray,rough).rgb.mul(light.specular)
+    return cubeTexture(cube,ray,typeof rough==='number'?uniform(rough):rough).rgb.mul(light.specular)
   }
   const sky=reflection(.38)
   const faceWidth=uniform(512).onRenderUpdate(()=>cube.renderTarget.width)
@@ -363,10 +366,10 @@ export function finishes(a,cube,light,bodyMatrix){
       // width to choose a footprint on the mipmapped reflection probe.
       const mip=Math.log2(1+148*r*r)
       const ref=reflection(name==='chrome'?polish.max(mip):mip)
-      f.emissiveNode=ref.mul(env).mul(occlusion)
+      f.emissiveNode=ref.mul(uniform(env)).mul(occlusion)
     }
     if(detail){
-      f.roughnessNode=grain.r.mul(.2).add(r-.085)
+      f.roughnessNode=grain.r.mul(.2).add(uniform(r-.085))
       f.colorNode=f.colorNode.mul(fleck.g.mul(.24).add(.87))
     }
     mat[name]=f

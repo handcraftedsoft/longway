@@ -12,7 +12,7 @@ import {available,paintwork,swatches} from '../src/paint.js'
 import {passengers} from '../src/wishes/passengers.js'
 import {puppyVoice} from '../src/wishes/bark.js'
 import {models,at,scene} from '../tools/wishes/read.mjs'
-import {compactPassenger} from '../tools/wishes/compact.mjs'
+import {compactModel} from '../tools/compact-model.mjs'
 import {play} from '../src/wishes/play.js'
 import {Sound} from '../src/audio.js'
 
@@ -76,7 +76,7 @@ test('An explicit colour selection wins over auto-pink, even without browser sto
 test('Phone passengers keep every triangle, joint, UV and LOD with smaller embedded textures',async()=>{
   for(const name of ['sofia','labradoodle']){
     const bytes=await readFile('public/models/'+name+'.glb')
-    const small=await compactPassenger(bytes)
+    const small=await compactModel(bytes)
     assert.ok(small.byteLength<bytes.byteLength)
     const [full,mobile]=await Promise.all([scene(bytes),scene(small)])
     const actor=root=>root.listNodes().find(o=>o.getName()===name)

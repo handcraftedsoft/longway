@@ -11,13 +11,15 @@ import {exposure,pupilSample} from './optics.js'
 // after thirty kilometres of driving.
 import * as T from 'three/webgpu'
 import {Fn,clipSpace,output,positionLocal,uniform,vec4,vec2,varying,mrt} from 'three/tsl'
-import {halton,develop} from './develop.js'
+import {halton,develop,cameraTarget} from './develop.js'
 import {arcadeDisplay} from './encounters/raster-drive.js'
 
 export function motion(coachwork){
   const poses=new WeakMap(),view=new T.Matrix4(),now=new T.Matrix4()
-  let serial=0,origin=0
-  const transform=uniform(new T.Matrix4()).onObjectUpdate(({object})=>{
+  let serial=0,origin=0,primary
+  const transform=uniform(new T.Matrix4()).onObjectUpdate(({object,camera})=>{
+    // Auxiliary cameras may share this pipeline, never its exposure history.
+    if(camera!==primary)return object.matrixWorld
     let data=poses.get(object)
     if(!data){
       data={last:new T.Matrix4(),transform:new T.Matrix4(),n:-1}
@@ -57,6 +59,7 @@ export function motion(coachwork){
   channels.setClearColor('path',0,0)
   channels.setBlendMode('path',channels.getBlendMode('output'))
   return {channels,targets:targetLifetime(),start(camera,cut,offset){
+    primary=camera
     origin=offset
     now.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     if(cut)view.copy(now)
@@ -449,13 +452,6 @@ function frameBuffer(renderer,w,h){
   renderer.initTexture(t)
   return t
 }
-function primary(w,h) {
-  const film=new T.RenderTarget(w,h,{count:2,type:T.HalfFloatType,generateMipmaps:false,
-    depthTexture:new T.DepthTexture(w,h,T.FloatType)})
-  film.textures[0].name='output'
-  film.textures[1].name='path'
-  return film
-}
 export function temporal(renderer,width,height,auto,motionData,world){
   const {device}=renderer.backend
   const {targets}=motionData
@@ -499,7 +495,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
   }
   function size(w,h){
     const key=w+'x'+h
-    if(!pool.has(key))pool.set(key,primary(w,h))
+    if(!pool.has(key))pool.set(key,cameraTarget(w,h))
     current=pool.get(key)
     pool.delete(key);pool.set(key,current)
     // Retaining old full-resolution MRTs and contact buffers across

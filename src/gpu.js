@@ -4,6 +4,54 @@ import * as T from 'three/webgpu'
 import {AttributeType} from 'three/src/renderers/common/Constants.js'
 import {GraphicsError,graphicsDetail} from './graphics.js'
 
+// On compact devices keep the WGSL until a pipeline actually needs a
+// module. Metal can free the compiler's copy as soon as the pipeline is
+// ready. Reuse it for other layouts while the weak reference is live.
+export function transientPrograms(backend,signal){
+  if(typeof WeakRef!=='function')return
+  backend.createProgram=function(program){
+    const device=this.device
+    const label=program.stage+(program.name?'_'+program.name:'')
+    let ref
+    this.get(program).module={
+      entryPoint:'main',
+      get module(){
+        let handle=ref?.deref()
+        if(!handle){
+          handle=device.createShaderModule({label,code:program.code})
+          ref=new WeakRef(handle)
+        }
+        return handle
+      }
+    }
+  }
+
+  // Three collects up to 16 async pipelines at once, plus all the
+  // reflection cameras. Queue the small JS records, not native modules.
+  // r188 reuses its render context and can switch sides between draws.
+  // Snapshot the layout and winding while the intended view is bound.
+  const create=backend.createRenderPipeline
+  let tail=Promise.resolve()
+  backend.createRenderPipeline=function(item,jobs){
+    // Only the preflight and asynchronous warmup calls may wait. A
+    // synchronous draw must always receive its pipeline immediately.
+    if(!jobs)return create.call(this,item,jobs)
+    const {object,geometry,material,pipeline,context}=item
+    const bindings=item.getBindings(),attributes=item.getAttributes()
+    const captured={object,geometry,pipeline,context:{...context},
+      material:Object.assign(Object.create(material),{side:material.side}),
+      getBindings:()=>bindings,getAttributes:()=>attributes}
+    const job=tail.then(()=>{
+      if(signal?.aborted)return
+      const work=[]
+      create.call(this,captured,work)
+      return Promise.all(work)
+    })
+    jobs.push(job)
+    tail=job.catch(()=>{})
+  }
+}
+
 // Extra terrain detail is optional. Scope only synchronous allocations,
 // never a frame, a worker message or a download. Other device errors keep
 // their normal recovery path. Inspect the result *before* writing pixels.
@@ -23,10 +71,19 @@ export async function reserveDetail(device,allocate){
 // depth state and clipping planes. r188 skips draws with unfinished
 // pipelines, so this is only safe under the loading cover. Return the
 // number created so the caller knows whether it must redraw the view.
+const compilingViews=new WeakMap()
+// On iOS an asynchronous pipeline request can outlive every command
+// using its target. A queue fence alone does not bound this overlap.
+export async function drainView(renderer){
+  const jobs=compilingViews.get(renderer)
+  if(jobs?.length)await Promise.all(jobs.splice(0))
+  await finishWork(renderer.backend.device.queue,'the camera pass')
+}
 export async function compileView(renderer,draw){
   const {backend}=renderer
   const create=backend.createRenderPipeline
   const pending=[],entries=[]
+  compilingViews.set(renderer,pending)
   backend.createRenderPipeline=function(object,list){
     create.call(this,object,list??pending)
     entries.push({state:this.get(object.pipeline),material:object.material.type})
@@ -40,6 +97,7 @@ export async function compileView(renderer,draw){
     if(failed)throw new GraphicsError('Could not compile '+failed.material)
     return entries.length
   }finally{
+    compilingViews.delete(renderer)
     backend.createRenderPipeline=create
   }
 }

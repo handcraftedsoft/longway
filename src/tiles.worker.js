@@ -25,7 +25,7 @@ self.onmessage=({data})=>{
     return
   }
   if(typeof data!=='number'){
-    const result=basinData(data.water,data.lap)
+    const result=basinData(data.water,data.lap,compact)
     result.bounds=extent(result.p)
     self.postMessage({...result,key:data.key},[result.cells.buffer,result.p.buffer,result.uv.buffer,result.depth.buffer,result.index.buffer,result.current.buffer,result.shore.buffer,result.bounds.buffer])
     return
