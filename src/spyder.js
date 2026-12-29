@@ -5,6 +5,7 @@ import * as T from 'three/webgpu'
 import {tunnel} from './spyder/tunnel.js'
 import {gaiter} from './spyder/gaiter.js'
 import {instruments} from './spyder/instruments.js'
+import {hornCap} from './spyder/plating.js'
 import {walnut} from './spyder/upholstery.js'
 import {dashboard,furniture} from './spyder/dashboard.js'
 export {wireScreen,lacquer,cover,tailGlass,chromium} from './spyder/brightwork.js'
@@ -64,7 +65,7 @@ function timberWheel(a,trim,light){
   const wheel=new T.Group()
   const {metal,bakelite,alloy:satin}=trim
   const wood=walnut(a,light)
-  const rim=new T.TorusGeometry(.184,.0135,18,192)
+  const rim=new T.TorusGeometry(.184,.01365,22,208)
   // Scallops on the reverse of the wood follow the fingertips.
   const rings=rim.attributes.position
   for(let i=0;i<rings.count;i++){
@@ -84,12 +85,12 @@ function timberWheel(a,trim,light){
     shape.quadraticCurveTo(.159,-.0162,.139,-.0167)
     shape.lineTo(.023,-.0248)
     shape.closePath()
-    for(const [x,r] of [[.066,.0113],[.097,.0092],[.124,.0075],[.146,.00545]]){
+    for(const [x,r] of [[.066,.01135],[.098,.00947],[.125,.00753],[.148,.00584]]){
       const hole=new T.Path()
       hole.absarc(x,0,r,0,2*PI,true)
       shape.holes.push(hole)
     }
-    const plate=die(shape,.003,.00052)
+    const plate=die(shape,.003,.000727)
     const pos=plate.attributes.position
     for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)+.015*(.178-pos.getX(i))/.155)
     plate.computeVertexNormals()
@@ -99,14 +100,20 @@ function timberWheel(a,trim,light){
       turned(wheel,metal,.184*cos(a),.184*sin(a),0,[[0,12],[2.1,13],[2.2,13.54],[0,14.1]],12)
     }
   }
-  turned(wheel,bakelite,0,0,0,[[34,-21],[39,-18],[44,7],[45,15],[44,19],[0,19]])
-  turned(wheel,satin,0,0,0,[[29,15],[46,16],[46,21],[44,22],[32,22],[29,17]])
-  turned(wheel,bakelite,0,0,0,[[30,19],[37,21],[37,26],[35.7,28],[32,29],[0,29]])
-  turned(wheel,metal,0,0,0,[[28,20],[34,23],[34,27],[33,31],[30,33],[26,33],[24,29],[0,28]])
-  turned(wheel,bakelite,0,0,0,[[24,31],[28,32.1],[27,33.6],[25,34.4],[0,34.4]])
-  const enamel=new T.MeshStandardNodeMaterial({color:0x035088,roughness:.172})
-  enamel.emissiveNode=light.polish(1.281,.009,.119)
-  turned(wheel,enamel,0,0,0,[[23,30],[25,33],[23,35.5],[18,36],[11,37],[0,37.4]],56)
+  // The aluminium flange sits proud of the stamped spokes. The button
+  // is held in its own sprung sleeve, with a recessed black annulus.
+  turned(wheel,bakelite,0,0,0,[[29,-42],[34,-36],[38,-17],[41,8],[46,11],[46,15.2],[0,15.2]])
+  turned(wheel,metal,0,0,0,[[45,14],[46.9,15],[47,17.1],[45,18.3],[43,18.3]])
+  turned(wheel,satin,0,0,0,[[32,14],[45,16],[45,21.4],[44,22],[32,22],[29,17]],72)
+  turned(wheel,bakelite,0,0,0,[[26,19],[36.6,21],[36.6,24.1],[35,24.7],[0,24.7]])
+  turned(wheel,satin,0,0,0,[[30,22],[36.6,25],[36.2,26],[35.8,38],[34,40.2],[27,40.6]],72)
+  turned(wheel,metal,0,0,0,[[35,36],[36,38.9],[35.9,40.4],[34.6,41.5],
+    [33,41.9],[30,41.9],[29,40.8],[28,39],[0,37]],72)
+  turned(wheel,bakelite,0,0,0,[[27,39],[30,40],[30,42],[29,46.3],[27,47.2],[23,47.3],[0,45]],64)
+  turned(wheel,metal,0,0,0,[[22,45],[25.2,46.1],[25.9,47.7],[25.3,48.5],
+    [24.7,48.75],[24.4,48.1],[23.4,47.6]],72)
+  turned(wheel,hornCap(light),0,0,0,[[24.42,46],[24.6,48.3],[24,49.36],
+    [22,50.29],[19,51.32],[15,52.31],[10.3,53.14],[5,53.51],[0,53.69]],72)
   for(let j=0;j<6;j++){
     const x=.04*cos(j*PI/3),y=.04*sin(j*PI/3)
     turned(wheel,metal,x,y,0,[[3,21],[3.2,22],[2.7,23.5],[1.7,23.5]],12)

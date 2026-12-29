@@ -113,3 +113,21 @@ test('All four brake and signal chambers clear the raised centre reflectors',()=
     }
   }
 })
+
+test('The piping sits proud of the turned hide and still touches all four cushions',()=>{
+  const seam=vertices('shell_welt').map(v=>v.p)
+  const leather=vertices('shell_tan').map(v=>v.p)
+  for(const s of [-1,1])for(const back of [false,true]){
+    const c=Math.cos(.234),b=Math.sin(.234)
+    const cut=pts=>pts.filter(p=>Math.abs(p.x-.37*s)<.0005).map(p=>{
+      if(!back)return [p.z,p.y]
+      const y=p.y-.581,z=p.z-.526
+      return [.210-y*c-z*b,.387+(y*b-z*c)/.846]
+    }).filter(([u,h])=>u>.056&&u<.07&&h>.419&&h<.432)
+    const [a,d]=cut(leather).sort(([u],[v])=>u-v)
+    const width=Math.hypot(d[0]-a[0],d[1]-a[1])
+    const profile=cut(seam).map(([u,h])=>((h-a[1])*(d[0]-a[0])-(u-a[0])*(d[1]-a[1]))/width)
+    assert.ok(Math.max(...profile)>.003,'bead lost inside turned edge')
+    assert.ok(Math.min(...profile)<0,'floating cord')
+  }
+})

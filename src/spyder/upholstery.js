@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
-import {wgslFn,vec2,vec3,texture,positionGeometry,uniform,uv,mix} from 'three/tsl'
+import {wgslFn,vec2,vec3,texture,positionGeometry,uniform,uv,mix,normalWorld,cameraPosition,positionWorld,reflectVector,vec4} from 'three/tsl'
 import {emboss} from '../trim.js'
+import {tailoring} from './saddle.js'
 
 // Opening above the roadster beltline. Trace through the raked
 // windscreen or over the side of the open car. Local coordinates are
@@ -64,19 +65,19 @@ export function walnut(a,light){
   const grain=fibres.r.sub(.5)
   const lamination=seam.smoothstep(.13,.23).mul(.209).add(.813)
   const varnish=grain.mul(2.582).add(.555).clamp(.018,.994)
-  const woodTone=mix(vec3(.099,.024,.001),vec3(.597,.180,.011),varnish)
+  const woodTone=mix(vec3(.136,.032,.006),vec3(.661,.232,.022),varnish)
   const worn=section.mul(41.).add(.5).clamp().mul(.109).add(.936)
   wood.colorNode=woodTone.mul(lamination).mul(worn)
   wood.normalNode=emboss(grain.mul(.000059).add(fibres.g.sub(.5).mul(.000027)))
   wood.roughnessNode=grain.mul(-.157).add(.257)
-  wood.emissiveNode=light.polish(.943,.0126,.172).add(woodTone.mul(.053).mul(light.bounce))
+  wood.emissiveNode=light.polish(.718,.0214,.196).add(woodTone.mul(.053).mul(light.bounce))
   return wood
 }
 
 // Seats, door cards and console are part of the externally visible shell.
 // Preserve the scanned grain size, colour and roughness across the seam
 // where the fixed tunnel meets the stitched boot.
-export function dress(skin,a,p){
+export function dress(skin,a,p,light,body){
   const plane=vec2(p.x.add(p.z.mul(.714)),p.y.sub(p.z.mul(.671)))
   const sample=texture(a['valdora-saddle'],plane.mul(3.33333))
   const seed=sample.r.sub(.5),pores=sample.gb.sub(.5)
@@ -85,10 +86,30 @@ export function dress(skin,a,p){
   const edge=ring.smoothstep(.062,.085).mul(.69).add(.31)
   const top=p.y.smoothstep(.411,.451)
   const shadow=mix(1,edge,top)
-  skin.colorNode=skin.colorNode.mul(speck.add(1)).mul(shadow)
-  skin.normalNode=emboss(seed.add(pores.y.mul(.19)).mul(.000644))
-  skin.roughnessNode=seed.mul(-.25).add(.531).clamp(.36,.75)
-  skin.emissiveNode=skin.emissiveNode.mul(shadow)
+  const work=tailoring(p)
+  const thread=work.w
+  const dye=work.y.mul(shadow)
+  const wear=work.z
+  const tint=mix(vec3(1),vec3(1.398,1.721,2.1),thread)
+  skin.colorNode=skin.colorNode.mul(speck.add(1)).mul(dye).mul(tint)
+  const lacquer=wear.mul(.294).oneMinus()
+  skin.normalNode=emboss(seed.add(pores.y.mul(.19)).mul(.000534)
+    .mul(lacquer).add(work.x.mul(.001)))
+  skin.roughnessNode=seed.mul(-.274).add(.565).sub(wear.mul(.197)).add(thread.mul(.226)).clamp(.298,.78)
+  const cosine=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().clamp()
+  const polished=wear.mul(.897).add(.864)
+  const grazing=cosine.oneMinus().pow(3).mul(7.8)
+  // The waxed surface picks up the broad, warm return from the sky
+  // above the doors and from the hides. Convolve the opening about the
+  // rough reflection direction so creases narrow this second highlight.
+  const ray=vec4(reflectVector,0).mul(body).xyz
+  const side=ray.x.abs().mul(.41).add(ray.y.mul(.81)).sub(ray.z.mul(.31))
+  const sky=side.smoothstep(.22,.99).pow(3.7)
+  const diffuse=light.indirect(normalWorld)
+  const amber=diffuse.mul(vec3(1.,.849,.368)).mul(.53).mul(skin.colorNode)
+  const broad=diffuse.mul(sky.mul(.126).add(.006)).mul(wear).mul(dye).mul(vec3(1.,.893,.61))
+  const polish=skin.emissiveNode.mul(grazing.add(polished)).mul(dye)
+  skin.emissiveNode=polish.add(amber).add(broad)
 }
 
 // Three oval demisters reflected in the inside of the GT screen. Cast

@@ -10,7 +10,7 @@ import {counters} from '../instruments.js'
 const radians=Math.PI/180
 const {cos,sin,PI}=Math
 const width=1280,height=1024
-const green='#adc7a7',cream='#e7e3cf'
+const green='#87bb9c',cream='#e7e3cf'
 export const bank=[
   // Centre in the seated driver's frame, clear radius, sweep, labels
   [-.424,.807,-.285,53.5,133,'× 100','giri/min',[0,10,20,30,40,50,60,70,80]],
@@ -40,7 +40,7 @@ function imprint(c,i){
   const [, , , ,range,title,unit,scale]=bank[i]
   const clock=i===6,large=i<2
   const gradient=c.createRadialGradient(-15,80,0,0,0,254)
-  for(const [x,v] of [[0,'#302f28'],[.68,'#231f1c'],[.831,'#1a1916'],[1,'#030402']])gradient.addColorStop(x,v)
+  for(const [x,v] of [[0,'#1a1a16'],[.68,'#121312'],[.831,'#0f100f'],[1,'#030402']])gradient.addColorStop(x,v)
   c.fillStyle=gradient
   c.fillRect(-256,-256,512,512)
   c.textAlign='center'
@@ -170,7 +170,7 @@ fn tripMeter(art:texture_2d<f32>,sampleArt:sampler,st:vec2f,km:vec2f,signal:f32)
   let print=textureSampleGrad(art,sampleArt,address,dpdx(st),dpdy(st)).rgb;
   let lamp=length(p-vec2f(-512.+54.*signal,91.));
   let glow=(1.-smoothstep(6.,12.,lamp))+.324*(1.-smoothstep(4.,28.,lamp));
-  return print*.611+abs(signal)*glow*vec3f(.121,1.736,.312);
+  return print*.482+abs(signal)*glow*vec3f(.121,1.736,.312);
 }`)
 
 export function readings(v,target){
@@ -196,11 +196,11 @@ export function instruments(dash,interior,{metal,bakelite,pad},light){
   const signal=uniform(0),km=uniform(new T.Vector2())
   const map=texture(letterpress())
   ink.colorNode=countersAndBulbs(map,sampler(map),uv(),km,signal)
-    .add(light.polish(2.21,.008,.046))
+    .add(light.polish(2.21,.0023,.041))
   const rim=new T.MeshStandardNodeMaterial({color:0x181819,roughness:.239,metalness:.52})
   rim.emissiveNode=light.polish(1.71,.033,.221)
-  const glass=new T.MeshBasicNodeMaterial({transparent:true,opacity:.071,depthWrite:false})
-  glass.colorNode=light.polish(.932,.393,.91)
+  const glass=new T.MeshBasicNodeMaterial({transparent:true,opacity:.053,depthWrite:false})
+  glass.colorNode=light.polish(.865,.197,.777)
   const enamel=new T.MeshBasicMaterial({color:0xdccfba})
   const scarlet=new T.MeshBasicMaterial({color:0xd73b21})
   const pivots=[]

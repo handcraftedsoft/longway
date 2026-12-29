@@ -24,18 +24,20 @@ def cushion(transform,normal,spine):
     # The profile returns under the cushion. Its total projected area
     # is negative, so orient at the upper crown before turning the lip.
     patch('tan',np.stack([row(r,h) for r,h in profile]),spine)
-    tube('welt',row(154,419),2.5,6)
-    tube('welt',row(62,422),1.42,6)
+    # The bead sits proud of both joined skins. A recessed cord along
+    # the inside of the U had disappeared beneath the turned-up flutes.
+    tube('welt',row(154,420),2.88,8)
+    tube('welt',row(60,425),2.05,9)
     # Pressed pleats. Space the ribs on the curve rather than projecting
     # stripes through the leather. They tuck below the front of the roll.
-    a=np.arange(36)/7
+    a=np.arange(51)/10
     x,z=np.meshgrid(58*(a-2.5),np.r_[43,63,77,98,139,197,263,327,384,423,450])
     line=np.abs((x/58)%1-.5)*2
-    rise=(1.-line**3)*10.3
+    rise=(1.-.62*line**2-.38*line**6)*11.45
     dish=sm(108,291,z)*sm(445,345,z)
-    y=419.4+rise-(8 if spine else 13)*dish
+    y=418.6+rise-(8 if spine else 13)*dish
     y+=4.2*(x/147)**2-19*sm(78,43,z)-4*sm(400,448,z)
-    y+=1.17*cos(x*.0173+z*.0634)+.73*cos(z*.0512)
+    y+=1.02*cos(x*.0173+z*.0634)+.61*cos(z*.0512)
     patch('tan',transform(x,y,z),normal)
 
 def chairs(side):
