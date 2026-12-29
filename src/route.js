@@ -144,6 +144,17 @@ export function bend(distance,seed) {
 // Gravel shoulders broaden at informal pull-offs on old terraces.
 // Fade to the kerb at abutments. One survey determines the grading,
 // aggregate margin, post positions and the limit of new plant growth.
+export function rightTurnout(d){
+  if(d<941||d>31344)return 0
+  if(d<16100)return Math.max(band(941,992,1067,1104,d),band(3610,3660,3736,3811,d),
+    band(5476,5542,5685,5764,d),band(7876,7922,7978,8041,d))
+  return Math.max(band(17124,17195,17321,17394,d),band(24360,24412,24540,24617,d),
+    band(31084,31140,31268,31344,d))
+}
+// The right-hand bays on the open road have enough graded gravel to
+// take two tyres. The lake tongues share space with a junction and the
+// flared ends of the barrier. Leave their steering limits untouched.
+export const gravelBay=d=>d>5200&&d<8100?0:.962*rightTurnout(d)
 export function verge(r,side){
   const d=r.d
   if(r.bridge||r.lamps>.89)return 3.86
@@ -155,7 +166,7 @@ export function verge(r,side){
     band(16772,16839,16901,16958,d),
     band(23100,23183,23218,23296,d),band(27168,27216,27326,27403,d),
     band(28878,28945,29001,29065,d)):
-    Math.max(band(941,992,1067,1104,d),band(3610,3660,3736,3811,d),band(5476,5542,5685,5764,d),band(7876,7922,7978,8041,d))
+    rightTurnout(d)
   const turnoff=area*(3.09+lane*.84)
   return 4.14+wide*(.136+limit*(turnoff+lane*.879+.207*noise(r.s*.152,side*3.4)))
 }

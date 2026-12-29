@@ -96,7 +96,7 @@ function createView(world,width,height){
     if(mode&1)await history.targets.compile(target,()=>compileVisitor(renderer,group,scene,camera,target,history.channels))
     if(!world.views.compact&&mode&2)await compileVisitor(renderer,group,scene,mirror.view,mirror.image)
   }
-  let travelling=false
+  let travelling=false,stagingTraces=false
   let lastExposure=0,pendingFrames=0,presented=0
   const idle=()=>performance.now()-lastExposure>145
   function canStart(promoted){
@@ -143,6 +143,13 @@ function createView(world,width,height){
     renderer.updateFrame(dt)
     renderer.info.reset()
     v.cockpit=!!shot.cockpit
+    if(!stagingTraces&&!preflight&&!v.intro&&travelling&&
+      (presented>=86||v.brake>.18||v.screen?.snow||v.offset>2.43)){
+      stagingTraces=true
+      world.prepareTraces(preparation.visitor).catch(e=>{
+        if(!world.signal.aborted)console.warn('Skipping optional weather',e)
+      })
+    }
     if(!v.intro){
       const view=vehicleView(shot)
       preparedViews.add(view)

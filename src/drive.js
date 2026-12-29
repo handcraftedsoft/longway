@@ -1,7 +1,7 @@
 // The road is parametrised by station towards -Z, not arc length. The four
 // tyres travel further across a traverse. Keep the odometer and gauges in
 // metres along the actual driven path, independently of the chapter clock.
-import {CRUISE,LANE,clamp,mix,relax,frame,noise} from './route.js'
+import {CRUISE,LANE,clamp,mix,relax,frame,noise,gravelBay} from './route.js'
 import {junction,path,roadFrame,layby} from './turnoffs.js'
 import {curvature,gripLimit,steeringRatio,wheelbase} from './steering.js'
 import {Screen} from './weather.js'
@@ -162,8 +162,10 @@ export class Drive {
     const lane=LANE+.059*sin(v.s*.0137)+.046*cos(v.s*.0263)
     const laneRate=clamp((lane-v.offset)*1.14,-1.53,1.53)
     const bay=v.branch==='pass'?layby(v.u):0
-    const right=2.4+bay
-    const shrink=bay?max(0,bay-layby(v.u+v.speed*.83)):0
+    const terrace=v.branch?0:gravelBay(road.d)
+    const right=2.4+bay+terrace
+    const shrink=bay?max(0,bay-layby(v.u+v.speed*.83)):
+      terrace?max(0,terrace-gravelBay(road.d+v.speed*.83)):0
     const rate=min(v.cruise?laneRate*mix(.55,1,trust):v.steering*steeringLock,
       shrink?max(-v.speed*.156,(right-shrink-v.offset-.195)*1.46):Infinity)
     // At crawling speed it can take several metres of forward travel

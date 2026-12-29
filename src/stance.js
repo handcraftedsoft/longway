@@ -1,4 +1,5 @@
 import dimensions from './coachwork.json' with {type:'json'}
+import {smooth} from './math.js'
 import {sealHeight,crossfall} from './road-profile.js'
 
 // LWB chassis on the optional 6J x 15 forged wheels. The rolling
@@ -27,15 +28,17 @@ export function stance(r,offset=0,steer=0,spec=dimensions){
   const pitch=Math.atan(longitudinal)
   const bank=Math.atan2(transverse,Math.hypot(1,longitudinal))
   const lift=sealHeight(offset)
-  return {yaw,pitch,bank,dx,dh,offset,lift,roadYaw:branch?r.yaw:0,base:r.h+lift-.003}
+  return {yaw,pitch,bank,dx,dh,offset,lift,branch,roadYaw:branch?r.yaw:0,base:r.h+lift-.003}
 }
 
 // p is the bottom of the tyre in road-aligned world axes relative to the
 // chassis. Keep 8 mm of compression as it travels across the crowned seal.
-export function uprightHeight({dx,dh,offset,lift,roadYaw=0},p,spec=dimensions){
+export function uprightHeight({dx,dh,offset,lift,branch,roadYaw=0},p,spec=dimensions){
   const {hub,tread}=spec
   const c=Math.cos(roadYaw),s=Math.sin(roadYaw)
   const distance=offset+c*p.x-s*p.z+dx*p.z
-  const rise=-dh*(s*p.x+c*p.z)+sealHeight(distance)-lift
+  // At the turnouts the bevel dives below the graded shoulder.
+  const pad=!branch&&offset>2.4&&distance>3.48?Math.max(sealHeight(distance),-.052*smooth(3.58,5.28,distance)):sealHeight(distance)
+  const rise=-dh*(s*p.x+c*p.z)+pad-lift
   return hub+rise+(hub-tread)-p.y
 }

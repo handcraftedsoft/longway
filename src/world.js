@@ -386,6 +386,19 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       queue(mesh,true,true,material)
     }
   }
+  // Dry startup and the intro never allocate the contact batch. Prepare
+  // its one material in isolation before attaching it to a live scene.
+  let effects
+  function prepareTraces(warm){
+    return effects??=import('./traces.js').then(async ({traces})=>{
+      const fx=traces({assets:a,auto,light},quality)
+      await warm?.(fx.group)
+      if(signal?.aborted)return
+      fx.group.visible=false
+      auto.traces=fx
+      scene.add(fx.group)
+    })
+  }
   function update(state,time,jitter,arrival){
     const preflight=arrival==='preflight'
     const s=state.s,r=roadFrame(state),origin=originAt(s)
@@ -398,6 +411,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     light.update(r,s,time,jitter,preflight&&!compact)
     light.cabinFill.value=state.cockpit?(state.open?.28:1):0
     auto.update(state,r)
+    auto.traces?.update(state,r,time,quality)
+    if(auto.traces)auto.traces.group.visible=!!auto.traces.count
     auto.visitors?.update(state)
     // A late worker or a seek can land anywhere in a tile. Keep
     // staging plants until ready, even in the second half. On arrival
@@ -468,6 +483,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
   }
   function probing(active){
+    if(auto.traces)auto.traces.group.visible=!active&&!!auto.traces.count
     if(auto.visitors)auto.visitors.roadside.visible=!active&&auto.visitors.roadside.children.some(o=>o.visible)
     auto.car.visible=reflection.group.visible=!active
     // The road can reflect this probe, so it must use its uncoated
@@ -494,6 +510,6 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
     bounce.project(face<0)
   }
-  return {preset,scene,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,stream,update,peaks,corridor,assets:a,prepareAhead,signal,
+  return {preset,scene,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
 }

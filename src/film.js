@@ -22,7 +22,7 @@ export async function cinema(canvas,width,height){
     const start=performance.now()
     const detour=path(branch,s)
     if(detour)s=detour.at(u).s
-    await world.stream(s)
+    await Promise.all([world.stream(s),world.prepareTraces()])
     const state={s,offset,speed,color,open,wheel,rpm,brake,lamps,branch,u,...pose,cockpit:!!shot.cockpit}
     world.update(state,s/18)
     frameCar(camera,state,shot)
