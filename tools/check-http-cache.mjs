@@ -26,11 +26,24 @@ async function visit(){
     })
     const home=await page.goto(URL_BASE,{waitUntil:'domcontentloaded'})
     assert.match(home.headers()['cache-control'],/max-age=0, must-revalidate/)
-    await page.waitForFunction(()=>window.longway?.started&&longway.drive.state.travel>32||
+    await page.waitForFunction(()=>window.longway?.started||
       document.querySelector('#problem').textContent,null,{timeout:240000})
+    assert.equal(await page.locator('#problem').textContent(),'')
+    // The film hands off at the lake with several kilometres already on
+    // the odometer. Wait for actual driving, including the first record
+    // and roadside effects, before comparing the two resource lists.
+    const start=await page.evaluate(()=>longway.drive.state.travel)
+    await page.waitForFunction(start=>{
+      if(document.querySelector('#problem').textContent)return true
+      if(longway.drive.state.travel<start+32||!longway.sound.live)return false
+      const resources=performance.getEntriesByType('resource')
+      return ['daybreak','wayside'].every(name=>resources.some(r=>
+        new URL(r.name).pathname.endsWith('/sound/'+name+'.mp3')&&r.responseEnd>0))
+    },start,{timeout:60000})
+    await page.evaluate(()=>longway.detail)
     assert.deepEqual(errors,[])
     assert.equal(await page.locator('#problem').textContent(),'')
-    return await page.evaluate(()=>{
+    const result=await page.evaluate(()=>{
       const resources=performance.getEntriesByType('resource')
       const files=resources.filter(r=>/\/(sound|terrain|models|textures)\//.test(r.name))
       const bundles=resources.filter(r=>/\/assets\/|\/cover.webp/.test(r.name))
@@ -38,9 +51,13 @@ async function visit(){
       return {
         html:performance.getEntriesByType('navigation')[0].transferSize,
         media:transferred(files),bundles:transferred(bundles),
+        downloads:[...files,...bundles].filter(r=>r.transferSize).map(r=>new URL(r.name).pathname),
         urls:files.map(r=>r.name).sort(),radio:longway.sound.title
       }
     })
+    console.log('Visit',result.urls.length,'media files, transferred bytes',
+      {html:result.html,media:result.media,bundles:result.bundles})
+    return result
   }finally{await context.close()}
 }
 try{
@@ -52,6 +69,7 @@ try{
   assert.deepEqual(repeat.urls,cold.urls)
   assert.equal(repeat.radio,cold.radio)
   assert.ok(repeat.html>0)
+  assert.deepEqual(repeat.downloads,[])
   assert.equal(repeat.media,0)
   assert.equal(repeat.bundles,0)
   console.log('After Chrome restart with Cache Storage blocked, HTML revalidated,',
