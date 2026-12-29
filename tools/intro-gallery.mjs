@@ -3,13 +3,17 @@
 import sharp from 'sharp'
 import path from 'node:path'
 import {mkdir} from 'node:fs/promises'
-import {eras,glass,fps,pullback} from '../src/intro/timeline.js'
+import {boot,cabinSeconds,eras,glass,fps,pullback} from '../src/intro/timeline.js'
 
 const {OUT='.cache/intro/film',VIEWS='.cache/coach/views',GALLERY=OUT}=process.env
 const ink='#fffaf0',paper='#121818',brass='#ffe0aa'
 const two=n=>String(n).padStart(2,'0')
-const stamp=t=>two(Math.floor(t/60))+':'+two(Math.floor(t)%60)
-const frame=t=>path.join(OUT,'frames',String(Math.round(fps*t)).padStart(4,'0')+'.jpg')
+const exposure=t=>Math.round(fps*t)
+function stamp(t){
+  const seconds=exposure(t)/fps
+  return two(Math.floor(seconds/60))+':'+(seconds%60).toFixed(2).padStart(5,'0')
+}
+const frame=t=>path.join(OUT,'frames',String(exposure(t)).padStart(4,'0')+'.jpg')
 const angle=name=>path.join(VIEWS,name+'.jpg')
 await mkdir(GALLERY,{recursive:true})
 
@@ -40,18 +44,18 @@ async function sheet(name,title,width,height,groups){
 }
 
 function times(list,caption=''){
-  return [list.map(stamp).join('    /    ')+(caption?'       '+caption:''),list.map(frame)]
+  return [list.map(stamp).join(' / ')+(caption?'  ·  '+caption:''),list.map(frame)]
 }
-const epoch=eras.map(e=>e.at+3.5)
-const lens=glass.map(g=>g.at+1.3)
+const epoch=eras.map(e=>e.at+1.75)
+const lens=glass.map(g=>g.at+.83)
 await sheet('evolution','One bend through eight eras',736,414,[
-  times([.33,6.3,12.8],'From a single point to phosphor lines'),
-  times([epoch[1],epoch[2],eras[3].at+.25],'Sprites, raster hills and the first wireframe'),
+  times([1.7,boot+.25,boot+6],'From the disk prompt to white phosphor'),
+  times([epoch[1],epoch[2],eras[3].at+.125],'Sprites, raster hills and the first wireframe'),
   times(epoch.slice(3,6),'Facets, texture mapping and filtering'),
   times([epoch[6],lens[0],lens[1]],'Lighting, materials and reflections'),
   times(lens.slice(2),'Shadows, atmosphere and film colour')
 ])
-const pair=(a,b,caption)=>times([pullback+a,pullback+b],caption)
+const pair=(a,b,caption)=>times([pullback+cabinSeconds(a),pullback+cabinSeconds(b)],caption)
 await sheet('reveal','From the phone to the road',880,495,[
   pair(-.2,.47,'The chase fills the screen'),
   pair(1.92,3.48,'The phone drops to the lap'),
@@ -60,7 +64,7 @@ await sheet('reveal','From the phone to the road',880,495,[
   pair(8.25,9.38,'Warning lamps and the first sweep of the tachometer'),
   pair(11.78,14.875,'The head rises into the driving position')
 ])
-await sheet('studio','The 1969 Targa shell',944,506,[
+if(!process.argv.includes('--opening'))await sheet('studio','The 1969 Targa shell',944,506,[
   ['Side and plan, orthographic',[angle('side'),angle('top')]],
   ['Front and rear, orthographic',[angle('front'),angle('rear')]],
   ['Front and rear three-quarter, 14.6° vertical field of view',[angle('nose'),angle('tail')]]

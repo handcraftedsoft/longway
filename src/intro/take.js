@@ -1,14 +1,15 @@
 import {Adaptive,ExposureQueue} from '../cadence.js'
 import {Drive,initial} from '../drive.js'
 import {compileView} from '../gpu.js'
-import {contacts,fps,layer,modern,pullback,length} from './timeline.js'
+import {crank,cabinSeconds,poseTime,fps,layer,modern,pullback,length} from './timeline.js'
 import {shot,station} from './bend.js'
 import {reveal,starter} from './reveal.js'
 
 // Only one road, terrain worker, probe and renderer exist. The historic
 // scenes play independently while we prepare the actual camera here.
-const pace=9.18
-export const parked=station+pace*(pullback-modern)
+// Reach the same lay-by at 6,532.78 m even when the cut changes.
+export const parked=station+192.78
+const pace=(parked-station)/(pullback-modern)
 // Give the drive the elapsed key time on the cut. Its ignition hook
 // owns the selector, clutch and idle state. Never replay a cold start
 // or request a shift on the first frame out of the film.
@@ -16,12 +17,12 @@ export function atRest(drive,time){
   const v=drive.state
   if(drive.ignite){
     drive.ignite()
-    v.ignition=Math.max(0,time-pullback-contacts.crank)
+    v.ignition=Math.max(0,time-pullback-crank)
   }else{
     // The original automatic has a zero-based first ratio.
     drive.gear=0
   }
-  return Object.assign(v,{time,speed:0,rpm:starter(time-pullback).rpm})
+  return Object.assign(v,{time,speed:0,rpm:starter(poseTime(time-pullback)).rpm})
 }
 export function take(rt,{size,restore,start,arrive}){
   const {world,profile}=rt
@@ -63,7 +64,7 @@ export function take(rt,{size,restore,start,arrive}){
     const views=[]
     for(let i=0;;i++){
       const state=cabin(parked,pullback+i/fps)
-      const view=reveal(state,i/fps,ratio)
+      const view=reveal(state,poseTime(i/fps),ratio)
       if(!state.intro.device?.power)break
       views.push(view)
     }
@@ -109,7 +110,7 @@ export function take(rt,{size,restore,start,arrive}){
     optics(count)
     const s=station+Math.min(pullback-modern,Math.max(0,t-modern))*pace
     const state=pov?cabin(s,t):chase(s,t)
-    const view=pov?reveal(state,t-pullback,aspect()):shot(aspect())
+    const view=pov?reveal(state,poseTime(t-pullback),aspect()):shot(aspect())
     if(pov)view.parked=true
     const reset=cut||changed||transition||previous!==count
     previous=count
@@ -162,16 +163,16 @@ export function take(rt,{size,restore,start,arrive}){
       await rt.render(pose,{cockpit:true},1/24,true,true)
       if(cancelled())return
       handset.draw(rt,chase(station,pullback),shot(aspect()),aspect(),1/24)
-      for(const sec of [2.3,3.41,5.9,8.5]){
+      for(const pose of [2.3,3.41,5.9,8.5]){
         if(cancelled())return
-        const v=cabin(station,pullback+sec)
-        await rt.render(v,reveal(v,sec,aspect()),1/24,true,false)
+        const v=cabin(station,pullback+cabinSeconds(pose))
+        await rt.render(v,reveal(v,pose,aspect()),1/fps,true,false)
       }
       if(cancelled())return
       await rt.render(chase(station,modern),shot(aspect()),1/24,true,true)
     })
     if(cancelled())return
-    const lock=cabin(station,pullback+5.1)
+    const lock=cabin(station,pullback+cabinSeconds(5.1))
     lock.cockpit=true
     reveal(lock,5.1,aspect())
     world.update(lock,lock.time)

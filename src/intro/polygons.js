@@ -251,7 +251,7 @@ export async function polygons(canvas){
   }
   function draw(index,t,motion){
     if(gl.isContextLost())throw Error('Loading graphics disconnected')
-    const time=t-eras[index].at
+    const time=2*(t-eras[index].at)
     sun=normalize([.77+.036*sinTime(t),.84,-.63])
     const horizontal=normalize(cross([0,1,0],sun))
     lightFrame=xyz(horizontal,cross(sun,horizontal),sun)

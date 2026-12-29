@@ -2,18 +2,23 @@ import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {chromium,webkit} from 'playwright'
 import {muteSpeakers,watchGPU} from './browser-checks.mjs'
-import {length,modern,caption,captions} from '../src/intro/timeline.js'
+import {boot,length,modern,pullback,cabinSeconds,crank,contacts,glass,caption,captions,fps} from '../src/intro/timeline.js'
+import {warm} from '../src/gearbox.js'
 import {parked} from '../src/intro/take.js'
 
 const {URL_BASE='http://localhost:4178/',W=1440,H=Math.round(W*9/16),OUT='.cache/intro/chrome',
-  QUALITY='high',TIMES='0 4 13 17 34 48.3 52 66 85 104 115 119 123 127 131 136 149',TOUCH,WEBKIT}=process.env
+  QUALITY='high',TIMES,TOUCH,WEBKIT}=process.env
 const trace=process.argv.includes('--trace')
 const natural=trace||process.argv.includes('--watch'),rapid=process.argv.includes('--skip')
 const pace=process.argv.includes('--pace'),preroll=pace||process.argv.includes('--preroll')
 const stress=process.argv.includes('--stress')
 const silent=process.argv.includes('--silent')
 if(stress&&!preroll)throw Error('--stress needs --preroll')
-const times=TIMES.split(' ').map(Number)
+const cabin=pose=>pullback+cabinSeconds(pose)
+const times=TIMES?TIMES.trim().split(/\s+/).map(Number):[
+  0,.5,1.6,2.25,boot,5,9,11,19,25.12,27,34,42,50,
+  ...glass.map(({at})=>at+.75),67,67.5,68.125,69.5,70.125,71.5,73,74.75]
+assert.ok(times.every(t=>t>=0&&t<=length),'An inspection time is outside the film')
 mkdirSync(OUT,{recursive:true})
 const browser=WEBKIT?await webkit.launch():await chromium.launch({channel:'chrome',args:['--mute-audio']})
 const page=await browser.newPage({viewport:{width:+W,height:+H},hasTouch:!!TOUCH,isMobile:!!TOUCH})
@@ -33,8 +38,35 @@ await page.routeWebSocket(/./,()=>{})
 if(stress||silent)await page.addInitScript(()=>{
   localStorage.setItem('longway.prefs',JSON.stringify({muted:true}))
 })
-if(natural||pace)await page.addInitScript(trace=>{
-  const data=window.projection={frames:[],first:0,ready:0,end:0,gaps:[],titles:[],tasks:[]}
+if(natural||pace)await page.addInitScript(({trace,modern})=>{
+  const data=window.projection={frames:[],first:0,ready:0,end:0,gaps:[],titles:[],tasks:[],audio:[]}
+  if(trace){
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(when,offset,duration){
+      const reel=window.roadIntro
+      if(reel&&duration>0){
+        const time=reel.time+Math.max(0,when-this.context.currentTime)
+        const {buffer}=this,rate=this.playbackRate.value
+        const entry={time,offset,duration,rate,seconds:buffer.duration}
+        // Measure the loudest sample across both decoded channels.
+        // Key motion has a small scrape before the much louder latch.
+        if(Math.abs(buffer.duration-4)<.05){
+          let peak=0
+          for(let k=0;k<buffer.numberOfChannels;k++){
+            const samples=buffer.getChannelData(k)
+            const end=Math.floor((offset+duration)*buffer.sampleRate)
+            for(let i=Math.ceil(offset*buffer.sampleRate);i<end;i++){
+              if(Math.abs(samples[i])<=peak)continue
+              peak=Math.abs(samples[i])
+              entry.impact=time+(i/buffer.sampleRate-offset)/rate
+            }
+          }
+        }
+        data.audio.push(entry)
+      }
+      return start.apply(this,arguments)
+    }
+  }
   if(trace&&PerformanceObserver.supportedEntryTypes.includes('longtask')){
     const tasks=new PerformanceObserver(list=>{
       for(const e of list.getEntries())if(e.duration>100)data.tasks.push([e.startTime,e.duration])
@@ -63,7 +95,7 @@ if(natural||pace)await page.addInitScript(trace=>{
       }
       // The worker can deliver more than one exposure per display wake.
       // --trace records the real completion callbacks as well as rAF gaps.
-      if(!reel.metrics&&reel.time>=114&&last!==reel.frame){
+      if(!reel.metrics&&reel.time>=modern&&last!==reel.frame){
         data.frames.push([t,reel.time,reel.frame])
         last=reel.frame
       }
@@ -71,13 +103,13 @@ if(natural||pace)await page.addInitScript(trace=>{
       data.end=t
       data.clear=!document.querySelector('#ui.visible,#notice.show,#touch-hint.show')
       const v=window.longway?.drive.state
-      if(v)data.drive={speed:v.speed,time:v.time,s:v.s,cruise:v.cruise,cockpit:v.cockpit}
+      if(v)data.drive={speed:v.speed,time:v.time,s:v.s,cruise:v.cruise,cockpit:v.cockpit,ignition:v.ignition}
       return
     }
     requestAnimationFrame(sample)
   }
   requestAnimationFrame(sample)
-},trace)
+},{trace,modern})
 const paint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
 const shot=async key=>{
   await paint()
@@ -92,6 +124,7 @@ try{
   const begin=performance.now()
   await page.goto(URL_BASE+'?quality='+QUALITY+(trace?'&introStats':natural||rapid?'':preroll?'&rehearse&preroll':'&rehearse'),{waitUntil:'domcontentloaded'})
   await check(()=>window.roadIntro)
+  assert.equal(await page.evaluate(()=>roadIntro.duration),length)
   const readyTime=await page.evaluate(()=>performance.now())
   await paint()
   console.log('boot',Math.round(readyTime),'paint',await page.evaluate(()=>performance.getEntriesByType('paint').map(e=>[e.name,e.startTime])))
@@ -112,10 +145,10 @@ try{
     console.log('frame',t,Math.round(performance.now()-begin),await page.evaluate(()=>[window.roadIntro?.time,document.querySelector('#loadstatus')?.textContent]))
   }
   if(natural||rapid||pace){
-    await shot('dot')
     const sound=page.locator('#intro-audio')
     if(await sound.getAttribute('aria-pressed')!==String(!silent))await page.keyboard.press('m')
     await page.waitForFunction(on=>document.querySelector('#intro-audio')?.ariaPressed===on,String(!silent))
+    await shot('boot')
     if(natural&&!trace)for(const t of times)await at(t)
   }else{
     for(const t of times.filter(x=>x<modern))await at(t)
@@ -143,19 +176,38 @@ try{
     writeFileSync(OUT+'/timing.json',JSON.stringify(report))
     const {frames,first,ready,end,drive}=report
     if(trace){
-      const {titles,gaps}=report
+      const {titles,gaps,audio}=report
+      const duration=(end-first)/1000
+      console.log('Foreground playback',duration.toFixed(3),'s')
+      assert.ok(duration>=length-.3&&duration<=length+3,'Unexpected wall time '+duration)
+      if(!silent){
+        const read=audio.filter(a=>a.seconds===boot)
+        assert.equal(read.length,1,'Expected one boot sound')
+        assert.ok(Math.abs(read[0].time-read[0].offset)<.05)
+        const ticks=audio.filter(a=>a.impact!=null)
+        const marks=[...glass.map(g=>g.at),...['touch','unlock','ignition','crank','release'].map(k=>cabin(contacts[k]))]
+        assert.equal(ticks.length,marks.length)
+        const errors=ticks.map(({impact},i)=>Math.round((impact-marks[i])*1000))
+        console.log('Lens and key cue errors in ms',errors)
+        assert.ok(errors.every(ms=>Math.abs(ms)<=Math.ceil(1000/fps)))
+        const starters=audio.filter(a=>a.duration>7)
+        assert.equal(starters.length,1)
+        assert.equal(starters[0].rate,1)
+        assert.ok(Math.abs(starters[0].time-starters[0].offset-pullback-crank)<.05)
+      }
       console.log('Visible captions (s)',titles.map(c=>[c.title,+(c.end-c.start).toFixed(2)]))
       console.log('Longest tasks (ms)',report.tasks.sort((a,b)=>b[1]-a[1]).slice(0,5))
       console.log('Largest rAF gaps (s, ms)',gaps.sort((a,b)=>b[1]-a[1]).slice(0,10))
       assert.deepEqual(titles.map(q=>q.title),captions.map(q=>q.title))
       for(const [i,{title,start,end}] of titles.entries()){
-        const minimum=captions[i].number?1.75:5.5
+        const minimum=captions[i].number?1.15:2.8
         assert.ok(end-start>=minimum,`${title} was readable for only ${(end-start).toFixed(2)} s`)
       }
     }
     console.log('first drive sample',drive)
     assert.ok(report.clear,'Leave the first view of the road unobstructed')
     assert.ok(drive?.cruise&&drive.cockpit)
+    assert.ok(drive.ignition>=warm,'The drive must not play a second starter')
     assert.ok(drive.time>=length&&drive.time<length+1)
     assert.ok(drive.s>=parked&&drive.s<parked+2)
     await page.waitForFunction(s=>longway.drive.state.s>s+.35,parked,{timeout:5000})
@@ -179,7 +231,9 @@ try{
         gpu:summary(live.map(f=>f[4])),cpu:summary(live.map(f=>f[5]))
       })
     }
-    for(const [a,b] of [[114,135],[135,139],[139,145],[145,150]]){
+    const scenes=[modern,pullback,cabin(4),cabin(10),length]
+    for(const [i,a] of scenes.slice(0,-1).entries()){
+      const b=scenes[i+1]
       const part=frames.filter(([,,t])=>t>=a&&t<b)
       const gaps=part.slice(1).map(([t],i)=>t-part[i][0]).sort((a,b)=>a-b)
       console.log('scene',a,part.length,'exposures, gaps (ms) p50 p95 max',
@@ -202,14 +256,14 @@ try{
     await check(()=>longway.sound.enabled)
     await page.keyboard.press('m')
     await check(()=>!longway.sound.enabled)
-    await page.evaluate(()=>roadIntro.seek(136.72))
+    await page.evaluate(t=>roadIntro.seek(t),cabin(1.72))
     await shot('second-phone')
     assert.ok(await page.evaluate(()=>roadIntro.metrics().phoneBytes>0))
     await page.setViewportSize({width:+H,height:+W})
-    await page.evaluate(()=>roadIntro.seek(136.84))
+    await page.evaluate(t=>roadIntro.seek(t),cabin(1.84))
     await shot('rotated-phone')
     assert.equal(await page.evaluate(()=>roadIntro.metrics().phoneBytes),0)
-    await page.evaluate(()=>roadIntro.seek(139.5))
+    await page.evaluate(t=>roadIntro.seek(t),cabin(4.5))
     await shot('rotated-release')
     await page.setViewportSize({width:+W,height:+H})
   }
@@ -231,7 +285,7 @@ try{
     })
     await page.keyboard.press('i')
     await check(()=>window.roadIntro?.ready)
-    await page.evaluate(()=>roadIntro.seek(136.72))
+    await page.evaluate(t=>roadIntro.seek(t),cabin(1.72))
     assert.equal(await page.evaluate(()=>window.rejectedCamera),true)
     assert.equal(await page.evaluate(()=>roadIntro.metrics().phoneBytes),0)
     await shot('live-fallback')

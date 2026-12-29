@@ -39,13 +39,13 @@ try{
   await session.send('Page.startScreencast',{format:'jpeg',quality:66,maxWidth:480,maxHeight:270})
   for(const [i,era] of eras.entries()){
     if(quick&&![1,3,6].includes(i))continue
-    const at=era.at+(i?3:6)
+    const at=era.at+(i?1:2.5)
     const start=await page.evaluate(async t=>{
       await roadIntro.seek(t)
       roadIntro.play()
       return performance.timeOrigin+performance.now()
     },at)
-    const end=Math.min(at+8,modern-.5)
+    const end=(eras[i+1]?.at??modern)-.5
     await page.waitForFunction(t=>roadIntro.time>=t,end)
     // Leave out surface changes and the tail of the DevTools buffer.
     const a=start+750,b=start+(end-at)*1000-350

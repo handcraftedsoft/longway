@@ -16,11 +16,25 @@
 <link rel="icon" href="/mark.svg" type="image/svg+xml">
 <style>
   body{margin:0;background:#000;overflow:hidden}
-  #leader{position:fixed;inset:0;z-index:20;background:#000;display:grid;place-items:center}
-  #leader::after{content:"";width:10px;height:10px;background:white;border-radius:50%}
+  #leader{position:fixed;inset:0;z-index:20}
+  #leader,#screening .leader{display:grid;place-items:center;background:radial-gradient(circle 64.44vmin,#092216,#010604)}
+  #leader::after,#screening .leader::after{
+    content:"";width:80vmin;aspect-ratio:144/52;filter:drop-shadow(0 0 .65vmin #3eff87aa);
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 144 52' shape-rendering='crispEdges'%3E%3Cpath fill='%2390ffb7' d='M1 0h3v1H1zM0 1h1v6H0zM4 1h1v6H4zM1 3h3v1H1zM7 1h2v2H7zM7 4h2v2H7zM12 0h1v2h-1zM13 2h1v1h-1zM14 3h1v1h-1zM15 4h1v1h-1zM16 5h1v2h-1zM18 0h1v1h-1zM19 1h1v1h-1zM20 2h1v1h-1zM21 3h1v1h-1zM20 4h1v1h-1zM19 5h1v1h-1zM18 6h1v1h-1zM24 0h5v8h-5z'/%3E%3C/svg%3E") center/contain no-repeat
+  }
+  .still #leader{background:#000}
+  .still #leader::after{width:10px;aspect-ratio:1;border-radius:50%;background:#fff;filter:none}
   .lab #leader,.lab #loader{display:none}
 </style>
-<script>if(/[?&](film|lab)\b/.test(location.search))document.documentElement.className='lab'</script>
+<script>
+  // Match wantsIntro before the loader arrives, even on a deep link.
+  {
+    const p=new URLSearchParams(location.search)
+    const still=matchMedia('(prefers-reduced-motion: reduce)').matches||['s','view','paused','clean','debug'].some(key=>p.has(key))
+    if(p.has('film')||p.has('lab'))document.documentElement.className='lab'
+    else if(!p.has('rehearse')&&(p.has('intro')?p.get('intro')==='0':still))document.documentElement.className='still'
+  }
+</script>
 </head>
 <body>
 <canvas id="road" aria-label="Endless Road, a drive in the Southern Alps. Drag to look around. Use the arrow keys or Shift and drag to drive. On touchscreens, drag in the upper half to look and in the lower half to drive."></canvas>

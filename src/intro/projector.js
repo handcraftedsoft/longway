@@ -1,9 +1,11 @@
 import {phosphor} from './phosphor.js'
+import {terminal} from './terminal.js'
 import {raster} from './raster.js'
 import {rasterHeight} from './inks.js'
-import {chapter,eras} from './timeline.js'
+import {boot,chapter,eras,prepareAt} from './timeline.js'
 
-const speed=16.2
+const speed=18.36
+const travel=seconds=>Math.max(0,seconds-boot)*speed
 const loadScene=solid=>import('./polygons.js').then(({polygons})=>polygons(solid))
 // The worker hands its canvas to the document at the end of a rendering
 // step. One more callback confirms the new surface has been submitted.
@@ -16,14 +18,14 @@ export function projector(plot,solid,createScene=loadScene){
     width=w;height=h;current=geometry=preview=null
   }
   function prepare(t){
-    if(t>=26&&!glass&&solid){
+    if(t>=prepareAt.polygons&&!glass&&solid){
       glass=createScene(solid).then(scene=>{
         // Allocate and present the first wireframe behind the raster.
         // A newly mounted WebGL surface can otherwise flash a blank
         // backing store before the first draw reaches the compositor.
         if(t<eras[3].at){
           scene.resize(width,height,3)
-          scene.draw(3,eras[3].at,eras[3].at*speed)
+          scene.draw(3,eras[3].at,travel(eras[3].at))
           geometry=3
           preview=transfer()
         }
@@ -34,7 +36,7 @@ export function projector(plot,solid,createScene=loadScene){
   }
   async function render(t,seconds,rehearse=false){
     const index=chapter(t),change=current!==index
-    const motion=seconds*speed
+    const motion=travel(seconds)
     if(index>=3&&solid){
       const scene=await prepare(t)
       if(rehearse&&index>=5)await scene.packing
@@ -50,9 +52,9 @@ export function projector(plot,solid,createScene=loadScene){
         const h=index<1?height:Math.round((index===1?1:2)*rasterHeight(aspect))
         plot.width=Math.round(h*aspect)
         plot.height=h
-        draw=index<1?phosphor:raster(plot.width,h,index===1)
+        draw=index<0?terminal:index===0?phosphor:raster(plot.width,h,index===1)
       }
-      draw(ctx,t,motion)
+      draw(ctx,index===0?(t-boot)*2:t,motion)
     }
     current=index
     return index>=3&&solid?solid:plot

@@ -3,7 +3,7 @@
 import {chromium,webkit} from 'playwright'
 import assert from 'node:assert/strict'
 import {watchGPU,muteSpeakers} from './browser-checks.mjs'
-import {modern} from '../src/intro/timeline.js'
+import {boot,modern,prepareAt} from '../src/intro/timeline.js'
 
 const {URL_BASE='http://127.0.0.1:4180/',WEBKIT,PHONE=WEBKIT,RAW,ONLY}=process.env
 const launch=WEBKIT?()=>webkit.launch():()=>chromium.launch({channel:'chrome',args:['--mute-audio']})
@@ -79,8 +79,8 @@ async function delayed(){
     assert.deepEqual(paths.filter(p=>/^\/terrain\/(?:slopes|horizon|ice|channels|firn|deposition)\./.test(p)),[])
     // The intro begins preparing the phone cut, but a player should
     // still be able to take the ready opening drive while it waits.
-    // Leave the initial dot, where all controls are intentionally hidden.
-    await page.evaluate(()=>roadIntro.seek(6))
+    // Even at the white point, Skip must work as soon as the car is ready.
+    await page.evaluate(t=>roadIntro.seek(t),boot)
     const lakeRequest=page.waitForRequest(/\/terrain\/packed\/needles\.bin/,{timeout:20000})
     await page.evaluate(t=>{window.rehearsal=roadIntro.seek(t)},modern)
     await lakeRequest
@@ -231,10 +231,10 @@ async function interrupted(){
     await page.goto(startURL('rehearse&s=0&rolling'),{waitUntil:'domcontentloaded'})
     await until(()=>window.roadIntro?.ready)
     const requested=page.waitForRequest(/\/terrain\/packed\/needles\.bin/)
-    await page.evaluate(async()=>{await roadIntro.seek(19);roadIntro.play()})
+    await page.evaluate(async t=>{await roadIntro.seek(t);roadIntro.play()},prepareAt.lake)
     await requested
-    await page.evaluate(async()=>{await roadIntro.seek(55);roadIntro.play()})
-    await until(()=>roadIntro.time>55.3)
+    await page.evaluate(async t=>{await roadIntro.seek(t);roadIntro.play()},prepareAt.live)
+    await until(t=>roadIntro.time>t,prepareAt.live+.3)
     start.resolve()
     await until(()=>window.endlessRoad?.started&&!window.roadIntro||document.querySelector('#problem')?.textContent)
     assert.equal(attempts,1)

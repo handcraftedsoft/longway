@@ -14,7 +14,9 @@ Endless Road is a fan-made, non-commercial tribute to nature and classic Porsche
 
 Use a browser with WebGPU and hardware acceleration. Desktop Chrome is recommended. Phones and tablets start on Low unless you have saved a preference or set one in the URL.
 
-The opening film follows the same lakeside bend from a single white point to the full Southern Alps. It runs for two and a half minutes while the drive loads. Tap **Sound on/off** or press **M** for sound if the browser needs a gesture. As soon as the car and road are ready, choose **Skip intro** or press Space, Enter or Escape. Watching through the end starts you in the driver's seat beside Lake Pūkaki. Skipping takes you to the start of the trip in Tasman Valley.
+The 75-second opening film begins at a green disk prompt. After 2.5 seconds, a single white point becomes a road. Watch the same lakeside bend evolve through eight eras of racing graphics while the Alps load. Tap **Sound on/off** or press **M** if the browser needs a gesture to play sound.
+
+As soon as the car and road are ready, choose **Skip intro** or press Space, Enter or Escape. Watching through the end starts you in the driver's seat beside Lake Pūkaki. Skipping takes you to the start of the trip in Tasman Valley.
 
 Use **Replay intro** in Settings or press **I** during a drive. The car waits at the same position, with the same camera and pause state, until you skip or finish the film. A direct link to a camera or location and the system's reduced-motion setting open the illustrated route notes instead. You can also set `?intro=0` or `?intro=1` explicitly.
 

@@ -3,7 +3,7 @@ import {GraphicsError,WebGPUUnavailable} from './graphics.js'
 import loadingCSS from './loading.css?inline'
 import filmCSS from './intro/screening.css?inline'
 
-// The white leader is complete in the first kilobytes of HTML. Keep
+// The disk prompt is complete in the first kilobytes of HTML. Keep
 // later styles with the loader so a cold CSS request cannot block it.
 const styles=document.createElement('style')
 styles.textContent=loadingCSS+'\n'+filmCSS

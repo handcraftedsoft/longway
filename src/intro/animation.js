@@ -17,7 +17,7 @@ export function animator({plot,solid},notify){
       width=msg.width;height=msg.height
       display.resize(width,height)
     }
-    if(t>=26)display.prepare(t)?.catch(()=>{})
+    display.prepare(t)?.catch(()=>{})
     let canvas
     try{
       canvas=await display.render(t,motion,hold)

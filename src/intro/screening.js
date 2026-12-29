@@ -4,7 +4,7 @@ import {titleReel} from './title-reel.js'
 import {wakeClock} from './clock.js'
 import {audioClock} from '../audio-clock.js'
 import {soundtrack} from './sound.js'
-import {caption,chapter,modern,pullback,length,advanceTitle,projectionLimit,limit,snap,liveFrame,nextExposure,fps,maxStep} from './timeline.js'
+import {boot,caption,chapter,modern,pullback,length,prepareAt,advanceTitle,projectionLimit,limit,snap,liveFrame,nextExposure,fps,maxStep} from './timeline.js'
 
 const template=`
   <canvas class="solid" aria-hidden="true"></canvas>
@@ -108,7 +108,8 @@ export function screening({prefs,sound,params,quality,select}){
       get('.supers p').textContent=c.title
     }
     card.style.opacity=c.opacity
-    root.classList.toggle('visible',t>1.94)
+    root.classList.toggle('boot',t<boot)
+    root.classList.toggle('visible',t>boot+.95)
     root.classList.toggle('quiet',ready&&performance.now()>wakeAt)
     root.classList.toggle('digital',chapter(t)===4)
     root.classList.toggle('cabin',t>=pullback)
@@ -238,20 +239,20 @@ export function screening({prefs,sound,params,quality,select}){
       motion+=dt
       const last=clock
       clock=advanceTitle(clock,dt,progress,ready,prepared)
-      if(ready&&clock>=18&&!prefetched){
+      if(ready&&clock>=prepareAt.lake&&!prefetched){
         prefetched=true
         scene.prefetch()
       }
-      if(ready&&clock>=55&&!preparing)prime().catch(error)
-      // A fast load can leave the main canvas idle behind the historic
-      // drive for nearly a minute. Bring it up to speed under cover.
-      if(prepared&&last<modern-1.7&&clock>=modern-1.7)prime(true).catch(error)
+      if(ready&&clock>=prepareAt.live&&!preparing)prime().catch(error)
+      // Bring the main camera up to speed while the HD era is visible.
+      if(prepared&&last<prepareAt.roll&&clock>=prepareAt.roll)prime(true).catch(error)
       sync(chapter(last)!==chapter(clock))
       // Some compositors coalesce callbacks when only the transferred
       // canvas changes. Keep the titles and sound running on those hosts.
       if(clock<modern&&!timer){
-        deadline=time+80
-        timer=setTimeout(wakeFrame,80)
+        const delay=clock>modern-.32?1000/(2*fps):80
+        deadline=time+delay
+        timer=setTimeout(wakeFrame,delay)
       }
     }else{
       clock=Math.min(length,clock+Math.min(dt,maxStep))
@@ -307,6 +308,7 @@ export function screening({prefs,sound,params,quality,select}){
       skip.hidden=false
       format.hidden=true
       wake()
+      style(clock)
       sync(true)
       return done.promise
     },

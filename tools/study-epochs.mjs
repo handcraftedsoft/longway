@@ -24,7 +24,7 @@ try{
       return [painted.width,painted.height]
     }
   })
-  for(const t of times.length?times:[0,3,7,13,24,40,48.45,56,70,89,108]){
+  for(const t of times.length?times:[0,1.6,2.5,5,9,12,20,25.12,28,34,42,51]){
     const dimensions=await page.evaluate(t=>advance(t),t)
     const path=OUT+'/'+t+'.png'
     const bytes=await page.screenshot()

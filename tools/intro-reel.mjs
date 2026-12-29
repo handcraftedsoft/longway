@@ -7,7 +7,7 @@
 import {chromium} from 'playwright'
 import {mkdir,open,rename,stat,writeFile} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
-import {captions,contacts,fps,length,modern,pullback} from '../src/intro/timeline.js'
+import {captions,crank,cabinSeconds,fps,length,modern,pullback} from '../src/intro/timeline.js'
 
 const {URL_BASE='http://localhost:4178/',W=1920,H=Math.round(+W*9/32)*2,OUT='.cache/intro/film',
   FIRST=0,END=length,QUALITY='high',TOUCH,DPR=1}=process.env
@@ -131,9 +131,10 @@ async function render(){
 // when exporting an excerpt, even one that starts halfway into a shot.
 function chapters(){
   const marks=[
+    [0,'Disk boot'],
     ...captions.map(({at,year,title})=>[at,year==='TODAY'?title:year+'  ·  '+title]),
-    [pullback,'The phone'],[pullback+4.5,'The key'],
-    [pullback+contacts.crank,'Ignition'],[pullback+11,'Through the windscreen']
+    [pullback,'The phone'],[pullback+cabinSeconds(4.5),'The key'],
+    [pullback+crank,'Ignition'],[pullback+cabinSeconds(11),'Through the windscreen']
   ].map(([at,title])=>[Math.round(at*fps),title])
   const lines=[';FFMETADATA1','title=Endless Road  ·  Southern Alps']
   for(const [i,[at,title]] of marks.entries()){

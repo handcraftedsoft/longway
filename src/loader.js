@@ -158,7 +158,7 @@ export function loader(params){
     intro?.close()
   }
   function dismiss(){
-    // A player may elect to watch all 150 s after the GPU is ready.
+    // Exclude any time the player spends watching the rest of the film.
     const duration=(preparedAt??now())-estimate.warmAt
     if(duration>0&&duration<300)try{localStorage.setItem(historyKey(),String(duration))}catch{}
     if(intro)root.hidden=true

@@ -8,7 +8,7 @@ import {gripPose,armSlots} from '../src/grip.js'
 import {reveal} from '../src/intro/reveal.js'
 import {lock,propGrip} from '../src/intro/grasp.js'
 import {door} from '../src/upholstery.js'
-import {contacts,fps} from '../src/intro/timeline.js'
+import {contacts,fps,length,pullback,poseTime} from '../src/intro/timeline.js'
 
 await MeshoptDecoder.ready
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder})
@@ -23,12 +23,18 @@ const pose=Array.from({length:armSlots},()=>new Matrix4())
 const [shoulder,elbow,wrist]=userData.arms[0].map(p=>new Vector3(...p).applyMatrix4(local))
 const mapped=(p,m)=>p.clone().applyMatrix4(pose[m]).applyMatrix4(matrix)
 
-test('The arm stays connected on every frame and the right hand stays on the wheel',()=>{
+// Check consecutive frames in each edit separately. The spring return
+// falls between the original sample times after the speed change.
+const authored=Array.from({length:15*fps+1},(_,i)=>i/fps)
+const displayed=Array.from({length:(length-pullback)*fps+1},(_,i)=>poseTime(i/fps))
+
+for(const [edit,times] of Object.entries({authored,displayed}))
+test('The arm stays connected and the right hand stays on the wheel in every '+edit+' frame',()=>{
   turn(pose,rotation,0,true)
   const atRest=pose.map(m=>m.clone())
   let previous
-  for(let frame=0;frame<=fps*12;frame++){
-    const t=frame/fps,state={}
+  for(const t of times){
+    const state={}
     reveal(state,t,16/9)
     const grasp=state.intro.leftHand
     turn(pose,rotation,0,true,state)
@@ -46,11 +52,13 @@ test('The arm stays connected on every frame and the right hand stays on the whe
     pose[4].decompose(new Vector3(),q,new Vector3())
     const current={hand:mapped(wrist,4),sleeve:mapped(elbow,1),q}
     if(previous){
-      assert.ok(current.hand.distanceTo(previous.hand)<.014)
-      assert.ok(current.sleeve.distanceTo(previous.sleeve)<.014)
-      assert.ok(current.q.angleTo(previous.q)<.32)
+      // Measure in the original wrist solver's units per pose second.
+      const step=(t-previous.time)*fps
+      assert.ok(current.hand.distanceTo(previous.hand)<=.014*step)
+      assert.ok(current.sleeve.distanceTo(previous.sleeve)<=.014*step)
+      assert.ok(current.q.angleTo(previous.q)<=.32*step+1e-6)
     }
-    previous=current
+    previous={...current,time:t}
   }
   assert.ok(pose[4].equals(atRest[4]))
 })
@@ -131,12 +139,13 @@ test('The glove and cuff clear the closed driver door, latch and manual winder',
     if(box.max.y>.54)parts.push(box.expandByScalar(.002))
   })
   assert.ok(parts.length>0)
-  for(let frame=3*fps;frame<10.95*fps;frame++){
-    const points=relative(frame/fps,'door')
+  for(const t of new Set([...authored,...displayed])){
+    if(t<3||t>=10.95)continue
+    const points=relative(t,'door')
     for(const p of points){
       if(p.x>-.53)continue
       for(const part of parts){
-        if(part.containsPoint(p))assert.fail('hand at '+p.toArray()+' on frame '+frame)
+        if(part.containsPoint(p))assert.fail('hand at '+p.toArray()+' at pose '+t)
       }
     }
   }
