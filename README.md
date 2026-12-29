@@ -135,6 +135,7 @@ URL_BASE=http://127.0.0.1:4192/ node tools/check-streaming.mjs
 URL_BASE=http://127.0.0.1:4192/ WEBKIT=1 PHONE=1 node tools/check-streaming.mjs
 node tools/check-loader.mjs
 node tools/check-intro-pacing.mjs   # cold Chrome at 300, 64 and 4 Mbps
+PHONE=1 node tools/check-intro-pacing.mjs # compact phone assets at 300, 64, 4 and 1.6 Mbps
 PROFILES=recover,drop node tools/check-intro-pacing.mjs # change bandwidth during the transfer
 URL_BASE=http://127.0.0.1:4192/ node tools/check-intro.mjs --watch
 ONLY=mobile THROTTLE=3 node tools/check-loader.mjs  # 3 MB/s with 70 ms delay

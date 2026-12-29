@@ -3,13 +3,13 @@
 import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {boot,captions,length,modern,pullback} from '../src/intro/timeline.js'
+import {boot,captions,eras,length,modern,pullback} from '../src/intro/timeline.js'
 import {muteSpeakers,watchGPU} from './browser-checks.mjs'
 
 const {URL_BASE='http://127.0.0.1:4192/',OUT='.cache/intro/pace',PHONE,SHOTS,
-  PROFILES='fast,64,slow',N=1}=process.env
+  PROFILES=PHONE?'fast,64,slow,crawl':'fast,64,slow',N=1}=process.env
 const profiles={
-  fast:[300,12],'64':[64,45],slow:[4,100],
+  fast:[300,12],'64':[64,45],slow:[4,100],crawl:[1.6,100],
   recover:[4,100,20,64],drop:[16,45,7,2],dip:[64,45,3.5,4],blocked:[64,45]
 }
 const round=n=>Math.round(n*100)/100
@@ -146,9 +146,21 @@ async function run(name,index){
       assert.ok(end<=60,'Normal connection exceeded one minute')
       if(!change)assert.ok(summary.p95<2)
     }
-    if(name==='slow'){
+    if(name==='slow'||name==='crawl'){
       assert.ok(end>length)
-      assert.ok(cards[4].start-cards[1].start>21)
+      // Compact phone assets can finish in ~45 s at 4 Mbps. Scale the
+      // expected spacing by the actual wait, excluding disk and ignition.
+      // Check every era so a single long hold cannot pass for pacing.
+      const scale=(prepared-begin-eras[0].ink)/(modern-eras[0].ink)
+      for(let i=1;i<eras.length;i++){
+        const expected=(captions[i+1].at-captions[i].at)*scale
+        const span=cards[i+1].start-cards[i].start
+        assert.ok(span>expected*.7&&span<expected*1.4,
+          `${captions[i].title} lasted ${round(span)} s, expected about ${round(expected)} s`)
+      }
+      // Keep a long-transfer check on both devices. The phone's 1.6 Mbps
+      // profile downloads about as long as the full survey at 4 Mbps.
+      if(!PHONE||name==='crawl')assert.ok(cards[4].start-cards[1].start>21)
       assert.ok(live-prepared<3,'Live shot waited after a slow transfer')
       assert.ok(summary.p95<10,'Drifting forecast')
     }

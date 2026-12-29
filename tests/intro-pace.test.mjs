@@ -7,11 +7,11 @@ import {advanceTitle,boot,caption,captions,chapter,eras,length,modern,
 
 // Feed the two real clocks a shared link, independent shader completions,
 // and a separately gated last camera. No seek or playback speed override.
-function watch(mbps,{compiled=2,hold=0,wait=0,grace=0,hz=60,change=0,to=mbps,
+function watch(mbps,{total=43000000,compiled=2,hold=0,wait=0,grace=0,hz=60,change=0,to=mbps,
   pauseAt=Infinity,pauseSeconds=0}={}){
   const pace=new IntroPace(grace),load=new Estimate()
   const dt=1/hz,bytes=mbps*125000,later=to*125000
-  const total=43000000,lake=2300000
+  const lake=2300000
   const transfer=change+(total-change*bytes)/later+hold
   const skip=transfer+compiled
   const scene=Math.max(skip+grace,9)
@@ -100,6 +100,25 @@ test('Slow downloads spread the drive across seven distinct eras and land on a p
     assert.ok(Math.max(...spans)<Math.min(...spans)*2)
     assert.ok(live>=ready-.05&&live<ready+3)
     for(const sample of samples.slice(6))assert.ok(Math.abs(sample.now+sample.left-now)<5)
+  }
+})
+
+test('With compact phone assets, the same slow link leaves less time to stretch each era',()=>{
+  const options={total:17000000,grace:1.8}
+  const phone=watch(4,options),slower=watch(1.6,options),desktop=watch(4)
+  for(const run of [phone,slower,desktop]){
+    assert.equal(run.changes.length,eras.length)
+    assert.ok(run.live>=run.ready-.05&&run.live<run.ready+3)
+    assert.ok(run.samples.slice(-8).every(({now,left})=>Math.abs(now+left-run.now)<1))
+  }
+  // Compare the 1984 through 2010 cuts individually. Stretching only
+  // the last era would have the same end time but leave a visible wait.
+  const span=(run,i)=>(run.changes[i+1]??run.live)-run.changes[i]
+  for(let i=1;i<eras.length;i++){
+    const short=span(phone,i)
+    assert.ok(short>5&&short<8,eras[i].title)
+    assert.ok(span(slower,i)>short*1.6)
+    assert.ok(span(desktop,i)>short*1.6)
   }
 })
 
