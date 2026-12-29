@@ -4,6 +4,7 @@ functions. All metal, upholstery and glass use the game's relit AO bake.
 """
 from coach import *
 from greenhouse import wiper
+from saddle import chairs,door
 
 spec=json.loads((ROOT/'src/valdora.json').read_text())
 axle=spec['wheelbase']*500
@@ -443,47 +444,8 @@ def cabin():
     box('leather',[0,525,982],[1490,579,160],46)
     box('hide',[0,797,862],[1490,71,177],34,n=4)
     for s in (-1,1):
-        c=vec(s*370,581,526)
-        a=.234
-        B=np.array([[1,0,0],[0,cos(a),sin(a)],[0,-sin(a),cos(a)]])
-        def seat(mat,centre,size,r,n=3):
-            box(mat,c+centre@B,size,r,basis=B,n=n)
-        seat('hide',[0,-10,39],[519,516,119],56,n=4)
-        seat('tan',[0,8,-3],[431,476,77],35)
-        for k in range(-3,4):
-            seat('tan',[k*48,17,-25],[50,408,46],18,2)
-        for j in (-1,1):
-            seat('tan',[j*205,-7,-11],[119,496,148],56)
-            p=curve([0,-250,45],[j*143,-248,47],[j*217,-219,37],[j*241,-174,32],
-                    [j*241,186,32],[j*194,227,36],[j*117,244,42],[0,248,41],n=43)
-            tube('welt',c+p@B,3.2,6)
-            tube('rim',c+vec(j*81,span(240,330,2),47)@B,7.2)
-            seat('hide',[j*250,-184,-17],[34,146,123],16)
-        seat('tan',[0,316,42],[267,131,118],54,5)
-        line=curve([-131,300,48],[-101,370,41],[0,382,46],[103,372,43],[132,295,43],n=36)
-        tube('welt',c+line@B,2.3,7)
-        box('tan',[s*370,356,226],[498,149,487],68,n=4)
-        for j in (-1,1):
-            box('tan',[s*370+j*190,375,201],[147,173,452],64,n=4)
-        # Door leather folds, chrome latch, pull loop, speaker grille,
-        # window winder and padded top rail.
-        box('leather',[s*780,522,286],[100,549,1152],43,n=3)
-        box('tan',[s*739,571,286],[49,431,1065],22)
-        for k in range(8):
-            box('tan',[s*713,557,35+k*69],[23,207,66],11)
-        box('tan',[s*723,743,275],[68,98,1066],29)
-        tube('welt',vec(s*696,758,[-214,737]),2.1,6)
-        tube('chrome',vec(s*710,691,[-204,766]),4.4,7)
-        box('tan',[s*690,524,294],[75,57,414],26)
-        tube('tan',curve([s*697,523,121],[s*674,559,88],[s*691,640,85]),16,10)
-        box('chrome',[s*686,654,80],[25,16,85],7)
-        roll('black',[s*729,432,-108],[-s,0,0],[(70,4),(71,15),(0,16)],31)
-        roll('rim',[s*729,432,-108],[-s,0,0],[(69,12),(70,16),(66,21),(64,19)],36)
-        for k in range(-7,8):
-            half=np.sqrt(58**2-(k*8)**2)
-            tube('disc',vec(s*710,432+k*8,np.r_[-half,half]-108),1.7,5)
-        # Top cap, rolled black edge to the front dash.
-        tube('leather',vec(s*733,796,span(-167,839,32)),13,9)
+        chairs(s)
+        door(s,rounded)
     # Rear shelf and tonneau. Bright snap fasteners across its aft edge.
     for x in span(-693,693,13):
         roll('chrome',skin(x,1011),[0,1,0],[(5,0),(5.4,10),(0,11)],11)

@@ -26,7 +26,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const group=new T.Group()
   body.add(group)
   const dashboard=new T.Group()
-  const light=cabinLight(body,cube)
+  const light=cabinLight(body,cube,coach?.aperture)
   const handset=phone(light,views)
   const interior=coach?cell:group
   interior.add(handset.group)
@@ -43,7 +43,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     .add(skylight.mul(vec3(.095,.091,.08))).mul(sheen)
   const diamond=new T.MeshStandardMaterial({color:0x761d0e,roughness:.41,emissive:0x270502})
   const trim={satin,pad,metal,bakelite,diamond,thread}
-  const {wheel,dials,tuner,lining,stalks}=(coach?.fascia??targaDash)(dashboard,interior,a,trim,light,cube,sampleBias)
+  const {wheel,dials,tuner,lining,stalks,selector}=(coach?.fascia??targaDash)(dashboard,interior,a,trim,light,cube,sampleBias)
   const mount=new T.Group()
   mount.position.copy(cockpitHub)
   mount.rotation.x=-columnTilt
@@ -51,7 +51,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const starter=ignition(dashboard,a,light,bakelite,cube)
   consolidate(dashboard)
   interior.add(mount,tuner,starter.assembly,dashboard,stalks)
-  const lever=shifter(cell,original,bakelite,light,spec)
+  const lever=shifter(cell,original,bakelite,light,spec,selector)
   const shell=sightlines(original,bags,rear,side,spec?.cell)
   const image=views.target(rear.w,rear.h)
   image.isPlanar=true

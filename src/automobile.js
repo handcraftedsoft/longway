@@ -284,7 +284,7 @@ export function automobile(scene,a,cube,light,views,coach) {
   const car=new T.Group(),body=new T.Group()
   scene.add(car)
   car.add(body)
-  const finish=finishes(a,cube,light,body.matrixWorld,coach?.spec)
+  const finish=finishes(a,cube,light,body.matrixWorld,coach)
   const {mat,ivory,braking,beam}=finish
   const original=coach?a.valdora:a.targa
   body.add(original)

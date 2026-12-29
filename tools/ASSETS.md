@@ -11,6 +11,17 @@ listed in [the credits](../public/CREDITS.txt). Cache directories are local.
 
 ## Coachwork, luggage and driver
 
+* `.venv/bin/python tools/coachwork/valdora.py` lofts the open GT and
+  the sewn cushions and door panels in `saddle.py`. The shadow bake
+  includes the stowed and raised headlamp assemblies. Model dimensions
+  are in millimetres, with +Z towards the tail. `src/valdora.json` gives
+  the axle spacing and the translation to the driver's frame in metres.
+  `src/spyder/` assembles the interior in that frame and shares the
+  live wheel, selector, hand and radio positions with the simulation.
+  Run `node tools/spyder-trim.mjs` for the matched leather and walnut.
+  Only the roadster loads those maps. Inspect both sides, nose, tail,
+  wheels and instruments for marks before updating the reviewed model
+  digest in `tools/brand-assets.mjs`.
 * `.venv/bin/python tools/coachwork/targa.py` builds the body from sections
   in millimetres, traces 128 directions per vertex, bakes the pavement
   contact field, and packs the car with meshoptimizer. Outputs are

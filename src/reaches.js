@@ -96,7 +96,7 @@ export function gestures(mesh){
       const tick=band(.431,tunerContact,.519,.598,h.t)
       const twist=tune.direction*.104*smooth(.375,.583,h.t)
       look.copy(tuner).premultiply(spin.setFromAxisAngle(V(0,0,1),twist))
-      target.copy(pivot).sub(arc.copy(tip).applyQuaternion(look))
+      target.copy(v.chassis?.tunerKnob??pivot).sub(arc.copy(tip).applyQuaternion(look))
       target.z+=.0043*(1-tick)+.0022
       const pull=1-2*f
       arc.set(-.053+.066*pull+.1*smooth(.22,1.13,angle),-.069+.087*pull,.118-.055*pull)

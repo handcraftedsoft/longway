@@ -12,6 +12,8 @@ export function openingModels(spyder){
   const body=spyder?['valdora']:['targa','honey','claret']
   return [...body,'coat','portrait','gravel','basalt','granite']
 }
+// Only the open roadster uses the fine upholstery and laminated rim.
+export const coachTextures=spyder=>spyder?['valdora-walnut','valdora-saddle']:[]
 const textures=['chip','chip-n','seal','foam','powder','scree','scree-n','talus','beds','splits','asphalt','asphalt-n','grass','meadow','pasture','rock','rock-n','ground','shale','shale-n','hide','flora','scrub','contact','clouds','cirrus']
 const terrain=[...surveyMaps,'bars','soundings','karst','gorge']
 const inflate=blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -153,7 +155,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
   }
   const early=streaming?regionsAt(start):Object.keys(regional)
   // The occlusion table is valid only at the full survey pitch.
-  const opening=['massif',...models,...textures,...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
+  const opening=['massif',...models,...textures,...coachTextures(spyder),...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
   if(!compact)opening.push('sight')
   // The live title uses a second survey. Quote the size of the exact
   // variant it will request without adding it to the first-frame meter.

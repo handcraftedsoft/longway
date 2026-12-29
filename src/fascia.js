@@ -34,7 +34,7 @@ function dial(light){
   return glass
 }
 
-export function radio(dash,{metal,satin,bakelite,pad,diamond},light){
+export function radio(dash,{metal,satin,bakelite,pad,diamond},light,auxiliary=true){
   const x=.046
   // Return the chrome edge around the dial and its push-button well.
   block(dash,bakelite,x,.655,-.291,.112,.054,.009,.004)
@@ -70,6 +70,7 @@ export function radio(dash,{metal,satin,bakelite,pad,diamond},light){
     for(let j=0;j<4;j++)uv.setX(j,(i+uv.getX(j))/5)
     piece(dash,face,lettering,dx,.64,z+.00331)
   }
+  if(!auxiliary)return needle
   // Auxiliary controls flank the plated cigar lighter above the radio.
   for(const [i,dx] of [[-1,.014],[0,.057],[1,.1]]){
     const z=-.291

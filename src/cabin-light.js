@@ -23,9 +23,11 @@ fn throughGlass(point:vec3f,ray:vec3f,body:mat4x4f,open:f32)->f32{
   return max(smoothstep(-.048,.078,pane),open*smoothstep(-.051,.066,sky));
 }`)
 
-export function cabinLight(body,cube){
+export function cabinLight(body,cube,outline){
+  const boundary=outline?wgslFn(outline):aperture
   const open=uniform(0)
-  const window=aperture(positionWorld,reflectVector,uniform(body.matrixWorld),open)
+  const frame=uniform(body.matrixWorld)
+  const window=boundary(positionWorld,reflectVector,frame,open)
   const angle=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().clamp()
   const grazing=angle.oneMinus().pow(4)
   function polish(mip,base,edge){
@@ -42,5 +44,5 @@ export function cabinLight(body,cube){
   const sky=cubeTexture(cube,vec3(.073,.977,-.196),5.81).rgb
   const asphalt=cubeTexture(cube,vec3(.065,-.988,-.126),5.81).rgb
   const bounce=sky.mul(vec3(.56,.47,.391)).add(asphalt.mul(vec3(.65,.571,.48)))
-  return {open,polish,bounce}
+  return {open,polish,bounce,frame,window}
 }

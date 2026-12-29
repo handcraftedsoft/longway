@@ -286,7 +286,8 @@ fn metalMip(ray:vec3f,edge:f32)->f32{
   let cone=max(length(dpdx(ray)),length(dpdy(ray)));
   return clamp(log2(max(1.,cone*edge*.24)),0.,3.4);
 }`)
-export function finishes(a,cube,light,bodyMatrix,spec){
+export function finishes(a,cube,light,bodyMatrix,coach){
+  const spec=coach?.spec
   const inside=uniform(0),ivory=uniform(new T.Color(swatches[0].rgb)),braking=uniform(0),beam=uniform(0),indicator=uniform(0)
   const mat={}
   const vis=varying(attribute('color','vec4'))
@@ -386,10 +387,8 @@ export function finishes(a,cube,light,bodyMatrix,spec){
   mat.grilleSilver.outputNode=vec4(mix(output.rgb,oxidised,blades).mul(bridge.mul(-.71).add(1)),output.a)
   if(spec){
     // Rolled saddle leather with a darker welt around each bolster.
-    const hide=texture(a.hide,vec2(local.x.add(local.z.mul(.71)),local.y.sub(local.z.mul(.583))).mul(6.13))
-    const tan=metal('tan',0xbf8051,.017,.56,.012)
-    tan.colorNode=tan.colorNode.mul(hide.r.add(hide.g).sub(1).mul(.93).add(1))
-    tan.roughnessNode=hide.g.mul(.37).add(.36)
+    const tan=metal('tan',0xca8842,.017,.56,.007)
+    coach.dress(tan,a,relative)
     metal('welt',0x8f512a,.025,.41,.021,true)
     mat.grille.outputNode=mat.grilleSilver.outputNode=null
   }
@@ -452,7 +451,8 @@ export function finishes(a,cube,light,bodyMatrix,spec){
   const dust=texture(a.clouds,pupil.mul(1.728)).g.smoothstep(.924,.998).mul(.061).mul(skyDust)
   const {bead,rain}=glassRain(a.clouds,relative,light.t,spec)
   const smear=texture(a.clouds,pupil.mul(vec2(3.14,2.8))).r
-  const faint=innerGlass(relative,normalWorld,reflectVector,body,pupil,smear).mul(inside)
+  const laminate=coach?.laminate??innerGlass
+  const faint=laminate(relative,normalWorld,reflectVector,body,pupil,smear).mul(inside)
   const coverage=bead.r.mul(mix(.41,.89,inside)).add(dust.mul(inside)).add(faint.y.mul(.137)).add(faint.z)
   const trace=spec?float(0):demister(uv(),relative.z)
   glass.opacityNode=mix(f0.add(trans).add(coverage),1,trace).clamp(0,.989)

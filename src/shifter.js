@@ -59,7 +59,7 @@ export function removeFixedStick(original){
   }
 }
 
-export function shifter(body,original,bakelite,light,spec){
+export function shifter(body,original,bakelite,light,spec,selector){
   removeFixedStick(original)
   const joint=new T.Group()
   joint.name='Gear lever'
@@ -71,16 +71,29 @@ export function shifter(body,original,bakelite,light,spec){
   }
   // Shear the rubber bellows with the shaft, leaving the base fixed
   // to the tunnel and the top lip sealed in every slot.
-  const boot=lathe(body,[[.067,0],[.066,.012],[.056,.015],[.061,.022],[.059,.027],
+  const boot=selector?.boot??lathe(body,[[.067,0],[.066,.012],[.056,.015],[.061,.022],[.059,.027],
     [.042,.034],[.051,.039],[.049,.046],[.034,.051],[.039,.055],[.034,.062],
     [.023,.068],[.012,.069],[.011,.074],[.0078,.074]],bakelite)
+  if(selector)body.add(boot)
   boot.matrixAutoUpdate=false
   boot.matrix.setPosition(pivot)
-  const metal=new T.MeshStandardNodeMaterial({color:0x706a61,metalness:.91,roughness:.206})
-  metal.emissiveNode=light.polish(1.82,.23,.31)
-  lathe(joint,[[.009,.035],[.008,.084],[.0072,length-.048],[.010,length-.045],
+  const metal=selector?.metal??new T.MeshStandardNodeMaterial({color:0x706a61,metalness:.91,roughness:.206})
+  if(!selector)metal.emissiveNode=light.polish(1.82,.23,.31)
+  const foot=selector?[[.0075,selector.sleeve]]:[[.009,.035],[.008,.084]]
+  lathe(joint,[...foot,[.0072,length-.048],[.010,length-.045],
     [.010,length-.033],[.014,length-.031],[.014,length-.021]],metal)
 
+  const ball=selector?selector.handle(joint):shiftBall(joint,spec,light)
+  const up=new T.Vector3(0,1,0),tip=new T.Vector3()
+  return {ball,joint,update(v){
+    joint.quaternion.setFromUnitVectors(up,knobPosition(v,tip).sub(pivot).normalize())
+    if(selector)selector.pose(tip)
+    else boot.matrix.makeShear(0,0,tip.x/tip.y,tip.z/tip.y,0,0).setPosition(pivot)
+    boot.matrixWorldNeedsUpdate=true
+  }}
+}
+
+function shiftBall(joint,spec,light){
   const gloss=light.polish(2.31,.039,.169)
   const resin=new T.MeshStandardNodeMaterial({color:0x12110f,roughness:.202})
   resin.emissiveNode=gloss
@@ -93,10 +106,5 @@ export function shifter(body,original,bakelite,light,spec){
   }
   cap.computeVertexNormals()
   piece(ball,cap,knobTex(spec?.gates??'R24135',gloss),0,0,0).rotation.set(-.98,-.36,0,'YXZ')
-  const up=new T.Vector3(0,1,0),tip=new T.Vector3()
-  return {ball,joint,update(v){
-    joint.quaternion.setFromUnitVectors(up,knobPosition(v,tip).sub(pivot).normalize())
-    boot.matrix.makeShear(0,0,tip.x/tip.y,tip.z/tip.y,0,0).setPosition(pivot)
-    boot.matrixWorldNeedsUpdate=true
-  }}
+  return ball
 }

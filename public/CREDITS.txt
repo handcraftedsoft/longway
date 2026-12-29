@@ -108,6 +108,13 @@ followed by these identifiers.
   snow_01                 pine_bark               forrest_ground_01
   kloofendal_38d_partly_cloudy_puresky
 
+Roadster trim, CC0 surface scans from Poly Haven
+  natural_walnut_veneer by Jenelle van Heerden
+  https://polyhaven.com/a/natural_walnut_veneer
+  leather_white by Rob Tuytel
+  https://polyhaven.com/a/leather_white
+  Cropped, repacked as tone and gradients, and tinted in the car.
+
 Lakeside masonry and timber, CC0 photographs from Poly Haven
   red_plaster_weathered and wood_shutter by Rob Tuytel
   patterned_cobblestone by Rob Tuytel

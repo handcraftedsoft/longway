@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {chooseCar,garageLink} from '../src/garage.js'
 import {spec,fitDriver,linkHeadlamps} from '../src/spyder.js'
 import {Visits} from '../src/encounters/visits.js'
-import {openingModels} from '../src/assets.js'
+import {openingModels,coachTextures} from '../src/assets.js'
 import {Drive} from '../src/drive.js'
 import {drivetrain,shaftRPM} from '../src/gearbox.js'
 import {knobPosition,pivot,length} from '../src/selector.js'
@@ -24,6 +24,8 @@ test('Garage accepts two IDs, respects shared links and never shares a recovery 
   assert.deepEqual(Object.fromEntries(link.searchParams),{car:'spyder',s:'38029.62',view:'2',quality:'low',rolling:'1',paused:'1'})
   assert.equal(garageLink(link,'bad'),undefined)
   assert.ok(!openingModels(false).includes('valdora'))
+  assert.deepEqual(coachTextures(false),[])
+  assert.deepEqual(coachTextures(true),['valdora-walnut','valdora-saddle'])
   for(const id of ['honey','claret','targa'])assert.ok(!openingModels(true).includes(id))
 })
 
