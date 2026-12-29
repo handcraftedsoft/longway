@@ -1,4 +1,19 @@
-import {band,noise,rng,route,TILE} from '../route.js'
+import {band,noise,rng,route,TILE,LENGTH,mod} from '../route.js'
+import {beds} from './beds.js'
+
+// The tilt in placement.js rotates around the rock's *local* X axis.
+// Follow the rise along its rotated Z axis, including the road's sweep.
+// A cap tilted into a bank needs more vertical cover, not less.
+export function bedrockPose(dx,dz,aspect,roll,variation){
+  const grade=Math.hypot(dx,dz)
+  const weight=Math.min(1,grade*3.82)
+  const yaw=aspect*(1-weight)+(Math.atan2(dx,dz)+roll)*weight
+  const rise=dx*Math.sin(yaw)+dz*Math.cos(yaw)
+  const tilt=-(.763+.122*variation)*Math.atan(rise)+roll*(.317-.144*weight)
+  const fraction=.438+.172*variation+.124*Math.min(1,grade)
+  const cover=fraction/Math.cos(tilt)
+  return {yaw,tilt,cover}
+}
 
 // A joint sheds a slab, then smaller chips in the same direction. Spread
 // the breakage into fans that start above each turn and cross slopes
@@ -33,7 +48,51 @@ export function scree(start,contact,clear,marks,debris){
       }
     }
   }
-  const sample=(station,offset)=>contact(station,offset)
+  const axis=Array.from({length:TILE+1},(_,i)=>route(start+i).x)
+  const rX=z=>{
+    const d=z-start,i=Math.min(TILE-1,Math.floor(d))
+    return axis[i]+(d-i)*(axis[i+1]-axis[i])
+  }
+  function slabAt(z,a,mass,fall,dip,rand,expose=0){
+    const q=contact(z,a)
+    const h=mass*(.592+.637*rand()),width=mass*(.821+1.14*rand()),depth=mass*(.641+.718*rand())
+    const span=.63*Math.hypot(width,depth)+.46
+    if(q.x-rX(z)<5.11+span||clear(q.x,z,span))return
+    const step=Math.min(2.62,Math.max(.52,depth*.417))
+    const near=Math.max(start,z-step),far=Math.min(start+TILE,z+step)
+    const dx=(contact(z,a+step).y-contact(z,a-step).y)/(2*step)
+    const dz=(contact(near,q.x-rX(near)).y-contact(far,q.x-rX(far)).y)/(far-near)
+    const spin=rand(),lay=rand(),tint=.514+.487*rand()
+    const shape=mass<.286?3:mass<1.13?11:spin<.58?4+Math.floor(4*rand()):15+Math.floor(3*rand())
+    const {yaw,tilt,cover}=bedrockPose(dx,dz,fall+(rand()-.5)*2.442,dip+(spin-.5)*.754,lay)
+    debris.push(shape,q.x,q.y-h*(cover-expose),-z,width,h,depth,yaw,tilt,tint)
+    marks.push(a,z-start,.491*Math.hypot(width,depth),.731)
+  }
+  // Angular debris breaks from the downhill lip of each exposed bed.
+  // Fines travel farther than the buttresses. Regenerating a whole fan
+  // on both tiles retains its centreline through a streaming seam.
+  for(const [s,x,length,width,sweep,dip,scale] of beds){
+    const centre=start+s-mod(start,LENGTH)
+    if(centre<start-75||centre>start+TILE+75)continue
+    const rand=rng(Math.imul(s,1654177))
+    for(let j=0;j<length*.26;j++){
+      const u=length*(rand()-.5)*.947
+      const wall=x+u*sweep+4.32*(noise(.109*u+s,41.12)-.5)
+      const size=scale*(.32+1.269*rand()**1.51)
+      const bearing=(rand()-.457)*1.087
+      const count=9+Math.floor(rand()*24)
+      for(let k=0;k<count;k++){
+        const shift=k?1.26+rand()**2*18.81:0.
+        const along=shift*bearing+(rand()+rand()-1)*(.49*shift+6.73)
+        const z=centre+u+along
+        const off=wall-(.124+.447*rand())*width-shift
+        const r=k?(.132+rand()**2.4*(.461+size*.617))/(1.+shift*.054):size
+        const scatter=rng(Math.imul(s+317*j+31*k,488237))
+        if(z<start||z>=start+TILE)continue
+        slabAt(z,off-rX(z),r,sweep,dip,scatter,k?.083:.024)
+      }
+    }
+  }
   for(let j=0;j<154;j++){
     const s=start+random()*TILE
     const bank=band(13342,13487,14433,14691,s%32400)
@@ -54,19 +113,7 @@ export function scree(start,contact,clear,marks,debris){
       const z=s+u*fall+(random()-.5)*(.536*Math.abs(u)+2.81)
       if(z<start||z>=start+TILE)continue
       const mass=i?(.241+.66*random()**2.1)*(.23+slab*.63)*(.841-.396*u/32):slab
-      const a=off-u,q=sample(z,a)
-      const h=mass*(.468+.521*random()),width=mass*(.691+random()),depth=mass*(.971+.648*random())
-      const span=.63*Math.hypot(width,depth)+.46
-      if(q.x-route(z).x<5.11+span||clear(q.x,z,span))continue
-      // Steep slopes expose the downslope side of even a buried block.
-      const rise=sample(z,a+.67).y-sample(z,a-.67).y
-      const tilt=dip-.619*Math.atan2(rise,1.34)+(random()-.5)*.431
-      const slope=Math.min(.9,Math.abs(rise))
-      const cover=(.384+.262*random()-.145*slope)*h
-      const tint=.388+.436*random()
-      const shape=mass<.286?3:mass<1.13?11:4+Math.floor(4*random())
-      debris.push(shape,q.x,q.y-cover,-z,width,h,depth,fall+(random()-.5)*1.746,tilt,tint)
-      marks.push(a,z-start,span*.73,.85)
+      slabAt(z,off-u,mass,fall,dip,random)
     }
   }
 }

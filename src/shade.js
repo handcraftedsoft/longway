@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {texture,vec2,uv,positionWorld} from 'three/tsl'
-import {PAGES,soilLayout,SPAN} from './sod.js'
+import {PAGES,soilLayout,SPAN,passSoil} from './sod.js'
 import {TILE,mod} from './route.js'
 
 // Each row maps to a fixed position in road space, independent of camera
@@ -16,10 +16,29 @@ export function shade(renderer,light,compact=false){
   const gpu=renderer.backend.get(map).texture
   const {device}=renderer.backend
   const seen=[]
-  const v=uv(),st=vec2(v.x.div(SPAN).add(.5),v.y.div(TILE*PAGES))
-  const shadow=vec2(light.dir.x,light.dir.z.negate()).mul(vec2(.393/SPAN,.393/(TILE*PAGES)))
-  const fade=positionWorld.z.sub(light.axle.z).abs().smoothstep(87,152).oneMinus().mul(v.x.abs().smoothstep(29,37).oneMinus())
-  light.imprint=vec2(texture(map,st).r,texture(map,st.add(shadow)).g).mul(fade)
+  const v=uv(),row=v.y.div(TILE)
+  const offset=vec2(light.dir.x,light.dir.z.negate()).mul(.393)
+  const depth=positionWorld.z.sub(light.axle.z).abs().smoothstep(87,152).oneMinus()
+  let u=v.x.div(SPAN).add(.5),y=row,shadow=offset.div(vec2(SPAN,TILE*PAGES))
+  let side=v.x.abs().smoothstep(29,37).oneMinus()
+  if(!compact){
+    const {from,to,seam,left,span}=passSoil
+    const station=light.chart.sub(positionWorld.z)
+    const split=station.greaterThanEqual(from).and(station.lessThan(to))
+    const hill=v.x.greaterThan(seam)
+    // Overlap the masks laterally and clamp each bilinear footprint
+    // to its own rows. The following half-page can be 400 m away.
+    const half=row.floor().add(hill.select(.5,0))
+    const t=row.fract().mul(.5).clamp(1/height,.5-1/height)
+    const shifted=t.add(offset.y.div(TILE*2)).clamp(1/height,.5-1/height)
+    const delta=vec2(offset.x.div(hill.select(span,SPAN)),shifted.sub(t).div(PAGES))
+    shadow=split.select(delta,shadow)
+    y=split.select(half.add(t),row)
+    side=split.select(v.x.smoothstep(-37,-29).mul(v.x.smoothstep(left+span-19,left+span-4).oneMinus()),side)
+    u=split.and(hill).select(v.x.sub(left).div(span),u)
+  }
+  const st=vec2(u,y.div(PAGES))
+  light.imprint=vec2(texture(map,st).r,texture(map,st.add(shadow)).g).mul(depth.mul(side))
   return (s,corridor)=>{
     const tile=Math.floor(s/TILE)
     for(let i=tile-1;i<=tile+2;i++){

@@ -138,7 +138,7 @@ export function makeTile(id,local=false,delta,compact=false,grade){
 
   const contact=footing(ground,id)
   const marks=[],scrub=[],grass=[],shrubs=[],conifers=[],boulders=[],posts=[],fences=[],rails=[]
-  const {plant,resolve}=woodland(id,base,marks)
+  const {plant,resolve}=woodland(id,base,marks,!!grade?.trees)
   const rand=rng(Math.imul(id,0x369dea0f))
   for(let i=0;i<37800;i++){
     const s=start+rand()*TILE, r=route(s)
@@ -431,6 +431,6 @@ export function makeTile(id,local=false,delta,compact=false,grade){
     }
   }
   const roots=new Float32Array(grass)
-  return {id,base,road,ground,openCountry,snowy,debris,fallen,blocks,points:lightGrid(id),sod:imprint(marks,compact),scrub:new Float32Array(scrub),grass:roots,
+  return {id,base,road,ground,openCountry,snowy,debris,fallen,blocks,points:lightGrid(id),sod:imprint(marks,compact,id),scrub:new Float32Array(scrub),grass:roots,
     tussocks:roots.subarray(fringe),shrubs:new Float32Array(shrubs),conifers:new Float32Array(conifers),pine,boulders,posts,fences,rails}
 }

@@ -254,8 +254,17 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let fresh=crust+lee-.36*scoured+.284*erosion;
   let retention=fresh+spur*(.397*split-.237)+steep*.113*(plate.a-.975);
   let ledgeWidth=mix(.249,.058,smoothstep(.014,.36,max(spur,steep)));
+  let torri=smoothstep(13236.,13392.,station)*(1.-smoothstep(14417.,14678.,station))*
+    smoothstep(14.,57.,v.x)*(1.-smoothstep(406.,534.,v.x));
+  // The avalanche fans are mostly covered. Scour the convex lips in
+  // little runs along the bedding. Keep a shelf of firn over the joint,
+  // then transition into broken rock over centimetres, not metres.
+  let breakage=saturate(.38+.81*(beds.g-.476)+.67*(shale.g-.431)+
+      .56*(thicket.g-.417)+.66*(splits.b-.51)+.58*(scale.r-.47));
+  let settle=retention+torri*(.183*(breakage-.42)+.084*(noise0.g-.431)+.039-.134*steep);
+  let width=ledgeWidth*(1.-.51*torri);
   let snow=pack*smoothstep(driftLimit-.19,driftLimit+.38,bound)*
-    smoothstep(.522-ledgeWidth,.522+ledgeWidth,retention);
+    smoothstep(.522-width,.522+width,settle);
   let slush=1.-grit;
   let fluke=vec3f(wind.r-.5,0.,wind.g-.5);
   let detail=mix(.85*scree,mix((.34+1.09*shore)*scree,mix(face*.823+ridge*.691+crag*.913+plate.rgb*.86,scree*1.17+plate.rgb*.311,toe),ledge),smoothstep(4.12,5.,x));
@@ -264,7 +273,13 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let cut=normalize(mix(n,facet*sign(dot(n,facet)),.42*ledge*(1.-snow*.92)));
   let scab=vec3f(thicket.r-.49,0.,thicket.g-.481)*.132;
   let rime=ripple*1.687+fluke*1.13+scab*(.566+.628*scoured);
-  let dn=normalize(cut+mix(detail,rime,snow));
+  // Wind-carved ribs resolve from shoulder lumps to fine packed snow
+  // in the lee. Disrupt the slope normal at exposed limestone edges.
+  let edgePack=torri*(1.-smoothstep(.03,.296,abs(settle-.522)));
+  let curl=vec3f(wind.r+wind.g-1.,0.,.71*(drift.r-wind.r));
+  let chipFace=ridge*1.21+crag*1.073+plate.rgb*.371;
+  let bankN=detail+chipFace*edgePack;
+  let dn=normalize(cut+mix(bankN,rime*(1.-.24*torri)+curl*torri*(.427+.64*scoured)+edgePack*scab*3.,snow));
   let submerged=max(smoothstep(8.,17.,x)*min(1.,biome.a)*(1.-ocean*.616*smoothstep(.7,3.,bank)),smoothstep(1.15,1.78,biome.a))*(1.-steep);
   let moss=smoothstep(.54,.831,.317*scale.b+.645*block.r+.37*fine.r);
   let waterline=1.-smoothstep(.089,.836,bank+.47*(scale.g-.5)+.41*(pebble.b-.33)+.494*(tuft.r-.32));
@@ -284,11 +299,19 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let mixRock=mix(talus,rock,smoothstep(.029,.418,steep+.311*biome.r+.31*scoured));
   let rockBed=mix(wetStone,mixRock*vec3f(.84,.852,.88)*moraine,
     smoothstep(.129,.811,biome.b)*smoothstep(8.,69.,x));
-  let surface=mix(rockBed,dust*depth,snow);
+  let chalk=dot(rockBed,vec3f(.299,.58,.121))*vec3f(.924,.929,.971);
+  let shaleFace=mix(chalk,stone*vec3f(.87,.833,.796),.35)*
+    clamp(1.+.81*(breakage-.5)+.86*(block.g-.47)-.217*edgePack,.34,1.62);
+  let ice=vec3f(.826,.94,1.094)*(.794+.279*depth+.162*(snowDetail.b-.681));
+  let surface=mix(mix(rockBed,shaleFace,torri),mix(dust*depth,ice,torri),snow);
   let side=clamp(n.y*.54+.529,0.,1.);
   let ao=mix(1.,clamp(.346+.63*plate.a,.42,1.19),ledge*(1.-toe)*(1.-snow))*mix(.54,1.,side)*(.67+.46*fine.g+.22*scale.b)*mix(1.,.38+.79*fissure,ledge);
-  let shade=mix(incoming*.245+vec3f(.062,.075,.085)*ledge,vec3f(.162,.275,.465),snow*.6)*ao*cavity;
-  let direct=(1.-roots.g*.397)*max(dot(dn,sun),0.)*(.76+.372*noise0.r)*visibility*(.31+.69*cavity);
+  let skyLight=mix(incoming*.245+vec3f(.062,.075,.085)*ledge,vec3f(.162,.275,.465),snow*.6);
+  let reflectedSky=vec3f(.093,.217,.604)*(.713+.471*side);
+  let shade=mix(skyLight,reflectedSky,torri*(.34+.617*snow))*ao*cavity;
+  let slopeLight=max(dot(dn,sun),0.);
+  let direct=(1.-roots.g*.397)*slopeLight*(.76+.372*noise0.r)*visibility*(.31+.69*cavity)*
+    (1.+torri*(.543*slopeLight-.335-.126*edgePack));
   let crystal=snow*pow(max(0.,dot(normalize(normalize(eye-p)+sun),dn)),82.)*visibility*(1.1+16.*smoothstep(.83,1.,grass.r));
   let spangle=pow(max(dot(normalize(normalize(eye-p)+sun),dn),0.),139.)*damp*visibility;
   let snowAngle=pow(max(0.,dot(normalize(eye-p),sun)),9.);

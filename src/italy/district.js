@@ -79,9 +79,9 @@ export function district(maps,l,cube){
     const vein=texture(maps.rock,uv()).rg
     // Salt and exposed gravel collect in narrow horizontal bands
     // where the plough slices the face of the drift.
-    const cut=texture(maps.shale,uv().mul(vec2(1.21,5.32))).rgb
+    const cut=texture(maps.shale,uv().mul(vec2(1.625,2.614)).add(bank.mul(.16))).rgb
     const veins=cut.r.sub(.421).mul(1.447).add(rock.r.sub(.51).mul(.856))
-    const colour=crust.g.mul(1.061).add(.279).add(veins).clamp(.19,1.22).mul(vec3(.95,1.05,1.181))
+    const colour=crust.g.mul(.784).add(.469).add(veins.mul(.74)).clamp(.31,1.25).mul(vec3(.963,1.086,1.217))
     const flake=rock.r.sub(.51).mul(3.9).add(cut.r.sub(.51).mul(3.72))
       .add(vein.r.sub(.5).mul(1.24)).add(.961).clamp(.122,1.89)
     material.colorNode=snow.select(tint.mul(colour),slate.select(tint.mul(flake),
@@ -94,7 +94,9 @@ export function district(maps,l,cube){
     material.roughnessNode=zinc.select(crust.r.mul(.205).add(.214),snow.select(.693,material.roughnessNode))
     material.metalnessNode=zinc.select(.552,0)
     // Weathered zinc has a broad skylight highlight between the folds.
-    material.emissiveNode=zinc.select(tint.mul(vec3(.074,.099,.133)).mul(crust.r.add(.27)),vec3(0))
+    const bounce=tint.mul(colour).mul(vec3(.017,.075,.221))
+    material.emissiveNode=zinc.select(tint.mul(vec3(.074,.099,.133)).mul(crust.r.add(.27)),
+      snow.select(bounce,vec3(0)))
     const posters=maps.albergo
     posters.colorSpace=T.SRGBColorSpace
     posters.flipY=false

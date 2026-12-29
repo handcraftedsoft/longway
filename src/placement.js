@@ -296,8 +296,14 @@ export function placements(buf,grade){
         const q=contact(s,side*off)
         const h=(.59+crest*(.21+1.05*frost()**1.29))*(.47+.53*r.opening)
         const w=h*(1.381+1.62*frost())
-        faults[Math.floor(frost()*4)].push([q.x,q.y-h*(.457+.31*frost()),-s,w,h,h*1.83,
-          side*.27+frost()*.71,.568+.285*frost()])
+        const fault=faults[Math.floor(frost()*4)]
+        const slab=[q.x,q.y-h*(.457+.31*frost()),-s,w,h,h*1.83,
+          side*.27+frost()*.71,.568+.285*frost()]
+        // East of the survey the spur has its own tilted scree. Level
+        // moraine slabs here would project like shelves out of the bank.
+        // Consume their seeds above to leave the western tors untouched.
+        if(grade?.talus&&side>0&&off>25.6)continue
+        fault.push(slab)
       }
     }
   }

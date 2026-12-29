@@ -25,7 +25,7 @@ export function canopy(x,s){
 // bench. Choose the dominant stem first and leave room around the roots.
 // Compact the cards through the same test near the road. Distant stands
 // keep their existing density.
-export function woodland(id,base,marks){
+export function woodland(id,base,marks,extended=false){
   const start=id*TILE,stems=[],pine=[]
   // At the new cut and the bend below it, leave gaps for a second
   // generation of trees in the light between the mature stands.
@@ -68,7 +68,7 @@ export function woodland(id,base,marks){
     for(const {x,y,s,off,h,seed,habit,radius,shade} of stems){
       if(!room(x,s,h))continue
       pine.push(x,y,base-s,h,seed,habit)
-      if(Math.abs(off)<36)marks.push(off,s-start,radius,shade)
+      if(Math.abs(off)<36||extended&&off>0)marks.push(off,s-start,radius,shade)
     }
     let to=0
     for(let i=0;i<cards.length;i+=8){

@@ -152,7 +152,12 @@ export function earthworks(id,compact=false){
       const t=smooth(pass?44:21,compact?10.5:8.4,e)
       const pad=near.h-.236+(noise(off*.48,r.s*.48)-.61)*.116
       const rise=max(0,e-(compact?9.5:7.5))
-      const wall=pad+clamp(y-pad,-rise,rise)
+      // Break up the top of a road cut. A constant 45 degree batter
+      // would leave a perfectly straight join with the windblown snow.
+      const rib=pass&&!compact?.69*(noise(r.s*.163,(off-r.s*.279)*.167)-.5)+
+        .472*(noise(r.s*.384,off*.371)-.5):0
+      const face=rise*(1+rib*smooth(0,8,rise))
+      const wall=pad+clamp(y-pad,-face,face)
       y=mix(y,wall,t)
       if(!pass&&near.side>0){
         const port=band(370,398,768,794,near.u)

@@ -7,7 +7,7 @@ import {marina} from './marina.js'
 import {promenade} from './promenade.js'
 import {palazzi} from './palazzi.js'
 import {guardrail,signBack} from './guardrail.js'
-import {cutbank} from './cutbank.js'
+import {cutbank,outcrops} from './cutbank.js'
 import {windrows} from './windrows.js'
 import {refuge} from './refuge.js'
 import {masonry,besideLane} from './kit.js'
@@ -116,6 +116,7 @@ export function scene(grade,compact,tile){
     if(!compact){
       windrows(m,grade.line)
       cutbank(m,tile)
+      outcrops(m,tile,grade)
     }
     refuge(m,grade.line,tile)
   }

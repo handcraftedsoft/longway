@@ -8,11 +8,29 @@ import {pattern as P} from './patterns.js'
 
 // Distance from the cut, fraction of peak thickness, response to salt.
 const sections=[
-  [-.253,-.338,0x60574f],[-.148,.059,0x8b8178],[-.031,.162,0xb1aba4],
-  [.022,.314,0xbac0bf],[.057,.683,0xd5d7d7],[.161,.916,0xe2eaf1],
-  [.409,1.,0xedf1fc],[.87,.714,0xf4f7fa],[1.71,.362,0xebeff3],
-  [2.27,-.068,0xd2dce1],[2.51,-1.5,0xc2c9d7]
+  [-.29,-.138,0x524941],[-.16,.052,0x756d69],[-.059,.138,0xb8b5ad],
+  [.018,.309,0xb2bfcb],[.094,.594,0xe1e3e6],[.206,.931,0xeaf1ff],
+  [.438,1.,0xf7fbff],[.76,.758,0xf2f6ff],[1.193,.431,0xf2f9ff],
+  [1.738,.149,0xf2f8ff],[2.47,-.235,0xe4ebfc]
 ]
+
+// The blade leaves a fairly regular kerb on the lane side. Behind it
+// powder is thrown in pulses, then slumps in the thaw. Seed everything
+// by distance, including the two end sections of each streamed strip.
+function berm(u,inner,side,line){
+  const cut=band(54,109,line.length-93,line.length-51,u)*(1.-band(1302,1330,1398,1422,u))
+  const run=noise(.0187*u,inner)
+  const lobe=noise(.235*u,inner*.795)
+  const scrape=noise(.837*u,1.2*inner)
+  const drift=noise(.059*u,inner+9.12)
+  const cutback=smooth(.59,.271,drift+.17*(lobe-.45))
+  const volume=.068+.452*run**2.1+.229*lobe+.221*(scrape-.45)+.147*drift
+  const h=cut*Math.max(0,volume*(1.-.947*cutback)+.128*smooth(.59,.831,run))
+  const pad=side<0?0:layby(u)
+  const spread=.494+.471*h+.315*run+.287*noise(.3*u,inner+.164)
+  const x=3.773+.264*(scrape-.53)+.164*lobe+.391*cutback+pad
+  return {u,h,x,spread,cut,cutback,drift}
+}
 
 export function windrows(m,line){
   const step=.495,count=Math.floor((line.length-49)/step)
@@ -22,55 +40,56 @@ export function windrows(m,line){
     let row
     m.grid(end-start,sections.length-1,P.firn,(i,j)=>{
       if(!j){
-        const u=(start+i)*step,p=line.at(u)
-        m.origin(p)
-        const cut=band(54,109,line.length-93,line.length-51,u)*(1.-band(1302,1330,1398,1422,u))
-        const run=noise(.0187*u,inner)
-        const lobe=noise(.235*u,inner*.795)
-        const scrape=noise(.837*u,1.2*inner)
-        const volume=.076+.523*run**2.1+.249*lobe+.176*(scrape-.521)
-        const hollow=.119+.921*smooth(.285,.728,noise(.0715*u,inner+9.12))
-        const h=cut*Math.max(0,volume*hollow+.194*smooth(.53,.821,run))
-        const pad=side<0?0:layby(u)
-        const spread=.463+.421*run+.27*noise(.3*u,inner+.164)
-        const x=3.779+.198*(scrape-.47)+.167*lobe+pad
-        row={u,h,x,spread,cut}
+        const u=(start+i)*step
+        m.origin(line.at(u))
+        row=berm(u,inner,side,line)
       }
       const k=side===1?j:sections.length-1-j
       const [off,v,dye]=sections[k]
-      const {u,h,x,spread,cut}=row
+      const {u,h,x,spread,cut,cutback,drift}=row
       const chunk=noise(1.176*u+7*inner,k*.453)
       const dirty=noise(.622*u,k*1.14+inner)
       const seam=noise(4.87*u,inner*.081+k)*2-1
-      const lateral=x+off*spread+(.317*(chunk-.46)+.147*seam)*smooth(-.33,.514,off)
-      const tilt=k>6?.067*(k-6)*(.47-dirty):0
+      const chaos=.29*(chunk-.46)+.092*seam
+      const lateral=x+off*spread+chaos*smooth(.03,.952,off)
       const churn=noise(3.27*u+inner,k*.74)
-      const y=h*(v+.245*(chunk-.5)+.214*(dirty-.5)+.153*seam+tilt)-.067-.271*(1.-cut)+.089*(churn-.5)
-      const lip=Math.min(y,k===0||k===sections.length-1?-.42:1.3)
-      const scrub=.495+.347*dirty+.353*churn
-      const t=mix(scrub,.879+.163*chunk+.116*(churn-.5),smooth(.188,.83,v))
-      return [m.coords(side*lateral,lip,.089*seam),u*.563,(off*.837+v*.538),dim(dye,t)]
+      const ledge=k>=4?.134*(dirty-.42):.048*(dirty-.54)
+      const dome=v+.318*(chunk-.5)+.254*(dirty-.5)+.222*seam
+      const face=mix(v+.132*seam,dome,smooth(-.091,.576,off))
+      const base=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
+      const y=h*face+base+.082*(churn-.5)+ledge
+      const skirt=mix(y,-.254+.085*(churn-.6),smooth(.95,2.46,off))
+      const lip=k===0?-.36:k===sections.length-1?-.37:Math.min(skirt,1.137)
+      const earth=.411+.377*dirty+.373*churn
+      const tint=mix(earth,.875+.156*chunk+.184*(churn-.5),smooth(.073,.68,v+(.56-dirty)*.316+.12*drift))
+      // Anchor the grains to actual horizontal run and vertical height.
+      // A little cross-slope skew prevents the back of a drift stretching
+      // into lines parallel to the road when the pile grows or slumps.
+      const cross=lateral+(k<=6?lip:2*h-lip)*.653+.031*dirty
+      const a=u+.068*seam
+      return [m.coords(side*lateral,lip,.084*seam),a*.864-.314*cross,
+        cross*.848+.276*a+.112*churn,dim(dye,tint)]
     })
-    // A few frozen lumps that broke off juddering plough blades.
-    // Grow irregular caps from below the road shoulder, so low,
-    // thin cuts simply bury the toe in the bank beside them.
     for(let i=start;i<end;i++){
       const u=(i+.5)*step
       const r=rng(Math.imul(i,1522819)+inner)
       const dirty=noise(.357*u,inner+.163)
-      if(!band(75,123,line.length-126,line.length-77,u)||layby(u)||dirty<.517+r()*1.492)continue
-      const seat=line.at(u)
-      m.origin(seat)
-      const count=1+Math.floor(r()*2.6)
+      const {x,h,cut}=berm(u,inner,side,line)
+      if(cut<.21||layby(u)||dirty<.531+r()*2.083)continue
+      m.origin(line.at(u))
+      const count=1+Math.floor(r()*2.7)
       for(let j=0;j<count;j++){
-        const radius=.054+r()**1.2*.203,x=3.687+.23*r()+radius*.23
-        const z=(r()-.5)*.549,angle=.73*r(),shear=.76*r()-.41
-        const value=.487+.53*r()
-        m.rings(2,5,P.firn,radius*3.27,(t,a)=>{
-          const k=radius*(1.27-t**2*1.224)*(.71+.69*r())
+        const radius=.052+r()**1.68*(.126+.131*h)
+        const ox=Math.max(3.52+radius,x-.283+.293*r())
+        const oz=(r()-.5)*.726,angle=.73*r(),shear=.76*r()-.41
+        const value=.562+.464*r()
+        // The top ring closes on one point. A broad shoulder under it
+        // makes a broken clot of ice rather than a pointed spike.
+        m.rings(3,5,P.firn,radius*3.27,(t,a)=>{
+          const k=radius*(1-t**3)*(.71+.58*r())
           const u=k*Math.cos(a+angle),v=k*Math.sin(a+angle)
-          const y=radius*(t*2.15-1.+.561*r())-.115
-          return [side*x+u+y*shear,y,z+v*1.361,dim(0xd6d9dd,value*(.584+.62*t))]
+          const y=radius*(1.146-(1.-t)**1.9*2.11+(t===1?0:.349*(r()-.6)))-.061
+          return [side*ox+u+y*shear,y,oz+v*1.423,dim(0xdde5ed,value*(.452+.625*t))]
         })
       }
     }
