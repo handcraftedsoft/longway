@@ -38,8 +38,49 @@ ${armShader}
   if(textureSample(leaf,leaves,v.uv).a<.46){discard;}
 }
 `
-const pcss=wgslFn(`
-fn lookupSun(depth:texture_depth_2d,projection:mat4x4f,point:vec3f,normal:vec3f,sun:vec3f,radius:f32,quality:f32)->f32{
+// Match Three's actual depth bindings. On Android even samplerComparison()
+// yields an ordinary sampler, which custom WGSL cannot pass to a compare
+// instruction. In compatibility mode Three exposes raw depth as a float map.
+function sunSampling(renderer){
+  const compatibility=renderer.backend.compatibilityMode
+  const type=compatibility?'texture_2d<f32>':'texture_depth_2d'
+  const read=wgslFn(`
+fn sunDepth(d:${type},p:vec2i)->f32{
+  return textureLoad(d,p,0)${compatibility?'.x':''};
+}`)
+  if(compatibility||!renderer.hasCompatibility(T.Compatibility.TEXTURE_COMPARE)){
+    // Reverse Z, clamp to edge, compare before interpolating as a linear
+    // GreaterCompare sampler would. No extra sampler or texture binding.
+    const compare=wgslFn(`
+fn sunCompare(d:${type},uv:vec2f,z:f32)->f32{
+  let size=vec2f(textureDimensions(d));
+  let p=clamp(uv*size-.5,vec2f(0.),size-1.);
+  let lo=vec2i(p);
+  let hi=min(lo+1,vec2i(size)-1);
+  let depths=vec4f(sunDepth(d,lo),sunDepth(d,vec2i(hi.x,lo.y)),
+                   sunDepth(d,vec2i(lo.x,hi.y)),sunDepth(d,hi));
+  let lit=select(vec4f(0.),vec4f(1.),depths<vec4f(z));
+  let w=fract(p);
+  let rows=mix(lit.xz,lit.yw,w.x);
+  return mix(rows.x,rows.y,w.y);
+}`,[read])
+    return {type,read,compare,parameter:'',argument:'',samplers:[]}
+  }
+  // Keep this sampler local to the car. The terrain needs all 16 slots.
+  // An integer proxy works without the optional float32-filterable feature.
+  const filter=new T.DepthTexture(1,1,T.UnsignedIntType)
+  filter.compareFunction=T.GreaterCompare
+  filter.minFilter=filter.magFilter=T.LinearFilter
+  const compare=wgslFn(`
+fn sunCompare(d:texture_depth_2d,uv:vec2f,z:f32,sm:sampler_comparison)->f32{
+  return textureSampleCompareLevel(d,sm,uv,z);
+}`)
+  return {type,read,compare,parameter:',sm:sampler_comparison',argument:',sm',samplers:[samplerComparison(filter)]}
+}
+
+function sunShaders({type,read,compare,parameter,argument}){
+  const pcss=wgslFn(`
+fn lookupSun(depth:${type},projection:mat4x4f,point:vec3f,normal:vec3f,sun:vec3f,radius:f32,quality:f32)->f32{
   let res=f32(textureDimensions(depth).x);
   let pitch=radius*2./res;
   let range=select(6.*radius,128.,radius<10.);
@@ -63,7 +104,7 @@ fn lookupSun(depth:texture_depth_2d,projection:mat4x4f,point:vec3f,normal:vec3f,
   for(var k=0;k<9;k++){
     let stepDir=unit*sqrt(f32(k)*.125);
     unit=golden*unit;
-    let sample=textureLoad(depth,vec2i(xy+stepDir),0);
+    let sample=sunDepth(depth,vec2i(xy+stepDir));
     let height=clamp((sample-plane)*range,0.,217.);
     distance+=height;
     count+=select(0.,1.,height>0.);
@@ -79,14 +120,14 @@ fn lookupSun(depth:texture_depth_2d,projection:mat4x4f,point:vec3f,normal:vec3f,
   for(var i=0;i<samples;i++){
     let offs=unit*sqrt((f32(i)+.5)/f32(samples));
     unit=golden*unit;
-    let occ=textureLoad(depth,vec2i(xy+offs),0);
+    let occ=sunDepth(depth,vec2i(xy+offs));
     let bias=length(offs)*.54*(1.-nl)*pitch/range;
     visible+=select(0.,1.,occ<plane+bias);
   }
   return mix(1.,mix(visible/f32(samples),1.,smoothstep(.863,.993,edge)),smoothstep(.005,.075,projected.z));
-}`)
-const cascades=wgslFn(`
-fn sunlight(p:vec3f,n:vec3f,l:vec3f,d0:texture_depth_2d,d1:texture_depth_2d,d2:texture_depth_2d,
+}`,[read])
+  const cascades=wgslFn(`
+fn sunlight(p:vec3f,n:vec3f,l:vec3f,d0:${type},d1:${type},d2:${type},
    a:mat4x4f,b:mat4x4f,c:mat4x4f)->vec2f{
   let vehicle=lookupSun(d0,a,p,n,l,3.2625,1.);
   var surroundings=lookupSun(d1,b,p,n,l,49.,0.);
@@ -95,11 +136,11 @@ fn sunlight(p:vec3f,n:vec3f,l:vec3f,d0:texture_depth_2d,d1:texture_depth_2d,d2:t
   return vec2f(lit,surroundings-lit);
 }`,[pcss])
 
-// At chase distance a single forest-shadow texel can cover a hundred
-// pixels on the car. The branch shadow moves through the body frame
-// even when the projected velocity of the paint itself is zero.
-const chase=wgslFn(`
-fn chaseLight(p:vec3f,n:vec3f,l:vec3f,travel:vec3f,fetch:sampler_comparison,d0:texture_depth_2d,d1:texture_depth_2d,d2:texture_depth_2d,
+  // At chase distance a single forest-shadow texel can cover a hundred
+  // pixels on the car. The branch shadow moves through the body frame
+  // even when the projected velocity of the paint itself is zero.
+  const chase=wgslFn(`
+fn chaseLight(p:vec3f,n:vec3f,l:vec3f,travel:vec3f${parameter},d0:${type},d1:${type},d2:${type},
    a:mat4x4f,b:mat4x4f,c:mat4x4f)->f32{
   let vehicle=lookupSun(d0,a,p,n,l,3.2625,1.);
   if(vehicle<.01){return vehicle;}
@@ -117,7 +158,7 @@ fn chaseLight(p:vec3f,n:vec3f,l:vec3f,travel:vec3f,fetch:sampler_comparison,d0:t
   for(var j=0;j<9;j++){
     let t=(f32(j)-4.)*.125;
     let xy=centre+t*trail.xy*pitch+arc*1.89;
-    let height=textureLoad(d1,vec2i(xy),0)-z-t*trail.z;
+    let height=sunDepth(d1,vec2i(xy))-z-t*trail.z;
     distance+=max(0.,height);
     count+=select(0.,1.,height>0.);
     arc=golden*arc;
@@ -130,18 +171,18 @@ fn chaseLight(p:vec3f,n:vec3f,l:vec3f,travel:vec3f,fetch:sampler_comparison,d0:t
     let t=(f32((i*5)%16)-7.5)*.0625;
     let xy=centre+t*trail.xy*pitch+arc*radius*sqrt((f32(i)+.5)*.0625)-.5;
     arc=golden*arc;
-    lit+=textureSampleCompareLevel(d1,fetch,(xy+.5)/res,z+t*trail.z);
+    lit+=sunCompare(d1,(xy+.5)/res,z+t*trail.z${argument});
   }
   // The finer map covers all casters up to 185 m along the solar ray.
   // Beyond this point retain the mountains and spurs from the wide map.
   return min(min(vehicle,lit*.0625),lookupSun(d2,c,p+146.*l,n,l,325.,0.));
-}`,[pcss])
+}`,[pcss,compare])
 
-// A blade or spray covers a few pixels and is itself stochastic in the
-// temporal filter. Use a bilinear depth comparison here. The car, ground,
-// rock and film path retain blocker search and variable penumbra.
-const leafFilter=wgslFn(`
-fn leafShade(depth:texture_depth_2d,projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r:f32)->f32{
+  // A blade or spray covers a few pixels and is itself stochastic in the
+  // temporal filter. Use a bilinear depth comparison here. The car, ground,
+  // rock and film path retain blocker search and variable penumbra.
+  const leafFilter=wgslFn(`
+fn leafShade(depth:${type},projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r:f32)->f32{
   let res=f32(textureDimensions(depth).x);
   let nl=dot(n,l);
   let pitch=2.*r/res;
@@ -151,15 +192,15 @@ fn leafShade(depth:texture_depth_2d,projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r
   let uv=(q.xy*vec2f(.5,-.5)+.5)*res-.5;
   let origin=vec2i(uv);
   let z=q.z+(.27+1.5*(1.-abs(nl)))*pitch/select(6.*r,128.,r<10.);
-  let d=vec4f(textureLoad(depth,origin,0),textureLoad(depth,origin+vec2i(1,0),0),
-              textureLoad(depth,origin+vec2i(0,1),0),textureLoad(depth,origin+vec2i(1),0));
+  let d=vec4f(sunDepth(depth,origin),sunDepth(depth,origin+vec2i(1,0)),
+              sunDepth(depth,origin+vec2i(0,1)),sunDepth(depth,origin+vec2i(1)));
   let w=fract(uv);
   let lit=select(vec4f(0.),vec4f(1.),d<vec4f(z));
   let y=mix(lit.xz,lit.yw,w.x);
   return mix(mix(y.x,y.y,w.y),1.,smoothstep(.863,.993,edge));
-}`)
-const foliage=wgslFn(`
-fn foliageSun(p:vec3f,n:vec3f,l:vec3f,d0:texture_depth_2d,d1:texture_depth_2d,d2:texture_depth_2d,
+}`,[read])
+  const foliage=wgslFn(`
+fn foliageSun(p:vec3f,n:vec3f,l:vec3f,d0:${type},d1:${type},d2:${type},
    a:mat4x4f,b:mat4x4f,c:mat4x4f)->f32{
   var lit=leafShade(d0,a,p,n,l,3.2625);
   if(lit>.01){lit=min(lit,leafShade(d1,b,p,n,l,49.));}
@@ -167,19 +208,21 @@ fn foliageSun(p:vec3f,n:vec3f,l:vec3f,d0:texture_depth_2d,d1:texture_depth_2d,d2
   return lit;
 }`,[leafFilter])
 
-// All points on the Targa lie inside the nearest map. Use hardware
-// comparison filtering for the car and for its immediate surroundings.
-const coachShadow=wgslFn(`
-fn coachShadow(p:vec3f,n:vec3f,l:vec3f,sm:sampler_comparison,
-               d0:texture_depth_2d,d1:texture_depth_2d,a:mat4x4f,b:mat4x4f)->f32{
+  // All points on the Targa lie inside the nearest map. Use filtered
+  // comparisons for the car and for its immediate surroundings.
+  const coachShadow=wgslFn(`
+fn coachShadow(p:vec3f,n:vec3f,l:vec3f${parameter},
+               d0:${type},d1:${type},a:mat4x4f,b:mat4x4f)->f32{
   let pitch=6.525/f32(textureDimensions(d0).x);
   let q=(a*vec4f(p+n*pitch*(1.21-.92*saturate(dot(n,l))),1.)).xyz;
   let u=(b*vec4f(p,1.)).xyz;
   let clip=vec2f(.5,-.5);
-  let car=textureSampleCompareLevel(d0,sm,q.xy*clip+.5,q.z+pitch*.006);
-  let bank=textureSampleCompareLevel(d1,sm,u.xy*clip+.5,u.z+.00010);
+  let car=sunCompare(d0,q.xy*clip+.5,q.z+pitch*.006${argument});
+  let bank=sunCompare(d1,u.xy*clip+.5,u.z+.00010${argument});
   return min(car,bank);
-}`)
+}`,[compare])
+  return {cascades,chase,foliage,coachShadow}
+}
 
 function upload(device,data,usage){
   const buffer=device.createBuffer({size:(data.byteLength+3)&~3,usage,mappedAtCreation:true})
@@ -347,7 +390,9 @@ export function sunMaps(renderer,light,quality='film'){
   // axes. Texel pitch and the 128 m low-sun depth range stay unchanged.
   const levels=[layer(renderer,size*.75,3.2625,0),layer(renderer,Math.min(3072,size),49,1.7),layer(renderer,far,325,12)]
   const nodes=levels.map(l=>l.node),maps=levels.map(l=>l.projected)
-  const horizon=ridgeShadow(renderer,light,layer(renderer,far,extent,142))
+  const sampling=sunSampling(renderer)
+  const {cascades,chase,foliage,coachShadow}=sunShaders(sampling)
+  const horizon=ridgeShadow(renderer,light,layer(renderer,far,extent,142),sampling)
   const daylight=p=>light.direct(p).mul(horizon.factor(p))
   const visibility=(p,n)=>cascades(p,n,light.dir,...nodes,...maps)
   const primary=visibility(positionWorld,normalWorld).toVar()
@@ -362,17 +407,10 @@ export function sunMaps(renderer,light,quality='film'){
   light.foliage=quality==='film'?sample:(p,n)=>filtered(foliage(p,n,light.dir,...nodes,...maps).mul(daylight(p)))
   const travel=uniform(new T.Vector3())
   let passengers
-  // Keep the comparison sampler local to the car. The terrain samples
-  // raw depth and already fills all sixteen fragment sampler slots.
-  // Only its sampler is bound. A float proxy makes Three omit the WGSL
-  // sampler declaration on devices without optional float32 filtering.
-  const filter=new T.DepthTexture(1,1,T.UnsignedIntType)
-  filter.compareFunction=T.GreaterCompare
-  filter.minFilter=filter.magFilter=T.LinearFilter
-  const coach=chase(positionWorld,normalWorld,light.dir,travel,samplerComparison(filter),...nodes,...maps)
+  const coach=chase(positionWorld,normalWorld,light.dir,travel,...sampling.samplers,...nodes,...maps)
   if(compactGraphics&&quality!=='film'){
-    const nearby=coachShadow(positionWorld,normalWorld,light.dir,samplerComparison(filter),nodes[0],nodes[1],maps[0],maps[1])
-    light.coachSun=filtered(nearby.mul(light.direct(light.axle)).mul(horizon.atCar(samplerComparison(filter))))
+    const nearby=coachShadow(positionWorld,normalWorld,light.dir,...sampling.samplers,nodes[0],nodes[1],maps[0],maps[1])
+    light.coachSun=filtered(nearby.mul(light.direct(light.axle)).mul(horizon.atCar()))
   }
   const key=Fn(builder=>passengers?.has(builder.object)?coach:primary.x)()
   light.sun.shadow.shadowNode=filtered(key.mul(sunlight))
