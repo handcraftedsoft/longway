@@ -120,3 +120,32 @@ test('Two consistent slow windows replace a queued burst without overreacting to
   const expected=eta.prior+(45e6-loaded)/250000
   assert.ok(Math.abs(eta.remaining(12)-expected)<5)
 })
+
+test('A model delivered in short decoded bursts cannot set the rate for the whole valley',()=>{
+  const eta=new Estimate(),total=18e6,steady=220000
+  let loaded=2000
+  for(let i=0;i<=100;i++){
+    // Progress events on four parallel phone requests. A couple of
+    // responses advance much farther than the steady link in 200 ms.
+    if(i)loaded+=steady/20
+    if(i>2&&i<=6)loaded+=45000
+    if(i>47&&i<=51)loaded+=95000
+    eta.download({loaded,cached:0,total},i/20)
+    eta.measure(2+45*loaded/total,i/20)
+    const seconds=eta.remaining(i/20)
+    if(i>=20){
+      const expected=eta.prior+(total-loaded)/steady
+      assert.ok(Math.abs(seconds-expected)<5,'The first packets skewed the clock at '+i/20)
+    }
+  }
+})
+
+test('Sustained acceleration replaces the early rate even with frequent progress events',()=>{
+  const eta=new Estimate()
+  for(let i=0;i<=200;i++){
+    const t=i/20
+    const loaded=500+Math.min(5,t)*2e5+Math.max(0,t-5)*4e6
+    eta.download({loaded,cached:0,total:36e6},t)
+  }
+  assert.ok(eta.rate>3.8e6&&eta.rate<=4.01e6)
+})

@@ -35,15 +35,35 @@ export class Estimate {
     // Waiting for the first packet (or for a connection to recover)
     // doesn't tell us how fast the rest of the data can travel.
     if(this.sampleAt===undefined||now-this.lastByteAt>7){
-      this.sampleAt=now
-      this.sampleBytes=bytes
+      this.sampleAt=this.sliceAt=now
+      this.sampleBytes=this.sliceBytes=bytes
+      this.rates=[]
       this.rate=this.seconds=this.window=undefined
     }
     this.lastByteAt=now
+    // Decoding a block can advance the progress of a large model by
+    // hundreds of KB in one callback. Measure shorter intervals too so
+    // that burst doesn't set the ETA for all the remaining textures.
+    const span=now-this.sliceAt
+    if(span>=.15){
+      if(span>.5)this.rates.length=0
+      else if(bytes>this.sliceBytes){
+        this.rates.push((bytes-this.sliceBytes)/span)
+        if(this.rates.length>12)this.rates.shift()
+      }
+      this.sliceAt=now
+      this.sliceBytes=bytes
+    }
     const elapsed=now-this.sampleAt
     if(elapsed>=1&&bytes>this.sampleBytes){
-      const received=bytes-this.sampleBytes
-      const rate=received/elapsed,prior=this.window
+      const prior=this.window
+      let rate=(bytes-this.sampleBytes)/elapsed
+      if(this.rates.length>=4){
+        const sorted=this.rates.slice().sort((a,b)=>a-b)
+        const typical=sorted[Math.floor((sorted.length-1)/2)]
+        if(rate>typical*1.25&&sorted.at(-1)>typical*1.6)rate=typical
+      }
+      const received=rate*elapsed
       // A link change can flush several queued responses at once. If
       // two subsequent windows agree on a very different speed, measure
       // across that pair instead of waiting for the burst to decay.
