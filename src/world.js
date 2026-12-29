@@ -257,7 +257,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
   }
   await loading?.yieldForInput()
-  Object.assign(shapes,outcrops(a,light))
+  Object.assign(shapes,outcrops(a,light,compact))
   await loading?.yieldForInput()
   Object.assign(shapes,roadside(a,light))
   const cuttings=portals(scene,a,light,mats)

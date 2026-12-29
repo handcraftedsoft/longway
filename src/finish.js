@@ -1,5 +1,7 @@
 import dimensions from './coachwork.json' with {type:'json'}
 import {normal as lampAxis,across as lampRight,up as lampUp,scale as lampScale} from './headlamp.js'
+import {compactGraphics} from './picture.js'
+import {coachPrograms} from './coach-program.js'
 import {glassRain} from './glass-rain.js'
 import {swatches,available} from './paint.js'
 import {cameraProjectionMatrix,cameraViewMatrix,normalView,viewportSize,output} from 'three/tsl'
@@ -589,6 +591,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
       f.emissiveNode=f.emissiveNode.add(vec3(1.81,.301,.002).mul(glow))
     }
   }
+  if(compactGraphics)coachPrograms(mat,!!coach)
   function livery({color,wishes}){
     const paint=(spec?.palette??swatches)[available(color,wishes)?color:0]
     ivory.value.set(paint.rgb)

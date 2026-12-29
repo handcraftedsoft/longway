@@ -1,4 +1,6 @@
+import {FrontSide} from 'three/webgpu'
 import {cameraPosition,diffuseColor,metalness,normalWorld,positionWorld,roughness,wgslFn} from 'three/tsl'
+import {sharedFinish} from './coach-program.js'
 
 // Each cabin finish, wheel and lamp otherwise embeds a complete general
 // lighting stack in *both* the mirror and the motion-vector pipelines.
@@ -24,17 +26,33 @@ fn coachLight(base:vec3f,metal:f32,rough:f32,n:vec3f,v:vec3f,l:vec3f,
 
 export function coachLight(car,light,library){
   const view=cameraPosition.sub(positionWorld).normalize()
+  // Emit the key light before branching on reflected light. Otherwise
+  // TSL repeats every normal-map branch inside each reflected finish.
   const shade=()=>illuminate(diffuseColor.rgb,metalness,roughness,normalWorld,view,
-    light.dir,light.sunColor,light.coachFill,light.coachSun)
-  const converted=new Map()
+    light.dir,light.sunColor,light.coachFill,light.coachSun).toVar()
+  const converted=new Map(),smooth=new Set(),grained=new Set(),printed=new Set(),cases=new Set()
   car.traverse(mesh=>{
     let m=mesh.material
     if(library&&m?.isMeshStandardMaterial&&!m.isNodeMaterial){
       if(!converted.has(m))converted.set(m,library.fromMaterial(m))
       m=mesh.material=converted.get(m)
     }
+    // Keep mirrors and the phone's render target out of the printed
+    // dial and radio sheets. A capture must never sample itself.
+    if(m?.isMeshBasicNodeMaterial&&m.side===FrontSide&&m.colorNode&&
+      !m.receiverNode&&!m.transparent&&!m.positionNode&&!m.map)printed.add(m)
     if(!m?.isMeshStandardNodeMaterial||m.clearcoat)return
+    // Both luggage scans keep their own colour, normal and metal maps.
+    if(m.map&&m.metalnessMap&&m.normalMap&&m.roughnessMap&&m.colorNode)cases.add(m)
     m.lights=false
     m.setupOutgoingLight=shade
+    // Exterior parts (double-sided), imported skins and the printed
+    // dial sheets use different attributes or sampler layouts. Among
+    // the cabin fittings separate the textured normals from bare trim.
+    if(m.side!==FrontSide||m.map||m.normalMap||m.bumpMap||m.vertexColors||
+      m.transparent||m.positionNode||m.maskNode||m.outputNode||m.opacityNode)return
+    const family=m.normalNode?grained:smooth
+    family.add(m)
   })
+  for(const family of [smooth,grained,printed,cases])if(family.size>1)sharedFinish([...family])
 }

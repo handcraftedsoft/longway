@@ -393,6 +393,7 @@ async function cold(mode){
     assert.ok(metrics.maxGap<budget*5,'Visible stall after handoff')
     assert.ok(metrics.peakMiB<(WISHES?380:335),'Mobile allocation budget exceeded')
     assert.equal(metrics.overlap,1,'Overlapping native compiles on the phone')
+    if(!recovery)assert.ok(metrics.pipelines<=(WISHES?76:70),'Too many separate phone render pipelines')
     assert.ok(metrics.distinctKiB<(WISHES?1900:1550),'Too many distinct mobile shaders')
     assert.ok(metrics.shaderKiB<(WISHES?2100:mode==='lens'?1800:1650),'Mobile shader budget exceeded')
     assert.deepEqual(errors,[])

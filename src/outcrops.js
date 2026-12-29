@@ -5,7 +5,7 @@ import {fissures,stratumSamples,rockFace} from './fissures.js'
 import {blockStone} from './scarp.js'
 import {greywacke,shard} from './greywacke.js'
 import {spur} from './spur.js'
-import {uv,normalWorld,positionWorld,positionLocal,cameraPosition,texture,positionGeometry,varying,vec3,vec4,wgslFn,materialColor,instanceColor} from 'three/tsl'
+import {uniform,uv,normalWorld,positionWorld,positionLocal,cameraPosition,texture,positionGeometry,varying,vec3,vec4,wgslFn,materialColor,instanceColor} from 'three/tsl'
 import {planes} from './materials.js'
 import {air} from './light.js'
 
@@ -87,11 +87,15 @@ function climate(l){
   }
   return varying(vec4(snow,wet,level,forestCover(d,envelope)))
 }
-function crag(a,l,original,fractured=false){
+function crag(a,l,original,fractured=false,shared=false){
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
   const p=l.mapPoint(positionWorld),n=normalWorld
-  const grain=fractured?p.mul(4.):p
-  const tri=planes(grain,n,fractured?-.59:0)
+  // On phones the broken edges, river shards and overhangs share a
+  // single double-sided pipeline. Preserve the physical grain size
+  // and filtering bias in the material uniforms of the smaller shards.
+  const grain=shared?p.mul(uniform(fractured?4:1)):fractured?p.mul(4.):p
+  const bias=fractured?-.59:0
+  const tri=planes(grain,n,shared?uniform(bias):bias)
   const big=tri(a.clouds,.012),small=tri(a.clouds,.209)
   const weather=climate(l)
   mat.colorNode=stratify(p,n,l.mapPoint(cameraPosition),l.dir,l.sunColor,l.gold,l.visibility(positionWorld,n),l.local(n),
@@ -147,7 +151,7 @@ export function smallStone(geometry,triangles=132){
   return smaller
 }
 export const simplifierReady=MeshoptSimplifier.ready
-export function outcrops(assets,light){
+export function outcrops(assets,light,compact=false){
   const surfaces=['gravel','basalt','granite'].map(name=>unitMesh(assets[name]))
   for(let i of [0,2]){
     surfaces[i].material=crag(assets,light,surfaces[i].material)
@@ -177,22 +181,32 @@ export function outcrops(assets,light){
   const bounce=light.local(n).mul(.242)
   silt.colorNode=air(sun.add(bounce).mul(mineral).mul(dry.mul(.629).add(.371)),p,cameraPosition,light.dir,light.gold)
   surfaces.push({geometry:shoal,material:silt})
-  const blocks=crag(assets,light,null)
+  const blocks=crag(assets,light,null,false,compact)
   // Closed, outward-facing blocks, including their simplified meshes.
   // Keep scanned rocks, shards and the mirrored water view double-sided.
-  blocks.side=T.FrontSide
-  const sliced=blocks.clone()
-  sliced.side=T.DoubleSide
+  const sliced=compact?null:blocks.clone()
+  if(!compact)blocks.side=T.FrontSide
   for(let i=0;i<4;i++)surfaces.push({geometry:blockStone(i),material:blocks})
   for(let i=0;i<3;i++)surfaces.push({geometry:stack(i),material:blocks})
-  surfaces.push({geometry:shard(),material:crag(assets,light,null,true)})
+  surfaces.push({geometry:shard(),material:crag(assets,light,null,true,compact)})
   for(let i=0;i<3;i++)surfaces.push({geometry:spur(i),material:blocks})
+  if(compact){
+    // Greywacke has baked vertex occlusion. One shared buffer of
+    // unit multipliers lets unoccluded blocks use the same layout.
+    const members=surfaces.slice(4)
+    const count=Math.max(...members.map(({geometry})=>geometry.attributes.position.count))
+    const neutral=new T.BufferAttribute(new Float32Array(count*3).fill(1),3)
+    for(const {geometry,material} of members){
+      if(!geometry.attributes.color)geometry.setAttribute('color',neutral)
+      material.vertexColors=true
+    }
+  }
   const fields=Object.fromEntries(surfaces.map(({geometry,material},i)=>[
     'stone'+i,{geometry,proxy:i===11?null:smallStone(geometry,i>=12?396:i>=8?168:i<3?66:76),material,tint:true,
       range:i===11?'detail':i>=8?'cape':i===0||i===1||i===3?'detail':'woods',shadow:i!==1&&i!==3,
       sliced:material===blocks?sliced:null}
   ]))
-  const cracked=crag(assets,light,null,true)
+  const cracked=crag(assets,light,null,true,compact)
   cracked.vertexColors=true
   for(let i=0;i<3;i++){
     const geometry=greywacke(i)
