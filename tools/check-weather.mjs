@@ -35,6 +35,13 @@ try{
     await p.waitForFunction(()=>endlessRoad.drive.state.screen.count>=3&&endlessRoad.drive.state.screen.angle>1.01)
     await shot('return')
     await p.waitForFunction(()=>endlessRoad.drive.state.screen.age>2)
+    // The fixed simulation can be up to one presentation ahead of
+    // the geometry. Require both linkages to park by the next clear view.
+    await p.waitForFunction(()=>{
+      const {body}=endlessRoad.rt.world.auto
+      return ['springL','springR','bladeL','bladeR'].every(name=>
+        body.getObjectByName(name).matrix.elements.every((n,i)=>Math.abs(n-(i%5===0?1:0))<1e-6))
+    },null,{timeout:500})
     await shot('clear')
     const parked=await p.evaluate(()=>{
       const a=endlessRoad,blade=a.rt.world.auto.body.getObjectByName('bladeL')
