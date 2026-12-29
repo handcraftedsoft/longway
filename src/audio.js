@@ -225,13 +225,17 @@ export class Sound {
     old.gain.linearRampToValueAtTime(0,now+seconds)
     old.source.stop(now+seconds+.02)
   }
-  async play(index,offset=0,cross=.54){
+  async play(index,offset=0,cross=.54,manual=0){
     const version=++this.version
     this.pending=index
     const c=this.ctx
     try{
       const buffer=await this.track(index)
       if(version!==this.version)return
+      if(manual&&this.beforeTune){
+        await this.beforeTune(manual)
+        if(version!==this.version)return
+      }
       const now=c.currentTime
       this.stopOld(cross)
       const source=c.createBufferSource()
@@ -307,7 +311,7 @@ export class Sound {
     const from=typeof this.pending==='number'?this.pending:this.index
     const to=step===1&&from===overrun-1?overrun:
       from===overrun&&step>0?0:mod(from+step,playlist.length)
-    return this.play(to,0,.72)
+    return this.play(to,0,.72,step)
   }
   musicToggle(){
     if(!this.enabled&&this.radio){this.toggle(true);return}

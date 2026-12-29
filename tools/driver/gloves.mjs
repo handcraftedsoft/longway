@@ -3,7 +3,7 @@
 // independently. Split neighbouring triangles on their common edges too.
 import {Vector3} from 'three'
 
-export function refineHands(prim,close=false,contact){
+export function refineHands(prim,close=false,contact,cup){
   const attr=k=>prim.getAttribute(k)
   const points=attr('POSITION'),normals=attr('NORMAL')
   const uv=attr('TEXCOORD_0'),weights=attr('_ARM')
@@ -41,8 +41,10 @@ export function refineHands(prim,close=false,contact){
     edge(group[c],group[a],group[b])
   })
   const vertices=[],texture=[],bones=[],tri=[],n=[],original=[]
+  const cloth=attr('_PATCH'),patches=[]
   const add=(p,st,w,normal,f)=>{
-    vertices.push(contact&&w[2]>.94&&!w[3]?contact(p):p)
+    const mould=w[3]?cup:contact
+    vertices.push(mould&&w[2]>.94?mould(p):p)
     texture.push(...st)
     bones.push(...w)
     n.push(new Vector3())
@@ -57,6 +59,7 @@ export function refineHands(prim,close=false,contact){
       q.multiplyScalar(1-beta*neighbours.size)
       for(const v of neighbours)q.addScaledVector(v.p,beta)
     }
+    if(cloth)patches.push(...cloth.getElement(i,[]))
     add(q,uv.getElement(i,[]),weights.getElement(i,[]),XYZ(normals,i),w)
   }
   const inserted=new Map()
@@ -76,6 +79,7 @@ export function refineHands(prim,close=false,contact){
         return attribute.getElement(i,[]).map((x,k)=>(x+v[k])*.5)
       }
       const normal=XYZ(normals,i).add(XYZ(normals,j)).normalize()
+      if(cloth)patches.push(...avg(cloth))
       inserted.set(key,add(p,avg(uv),avg(weights),normal,w))
     }
     return inserted.get(key)
@@ -117,6 +121,7 @@ export function refineHands(prim,close=false,contact){
   points.setArray(array(vertices))
   normals.setArray(array(N))
   uv.setArray(new Float32Array(texture))
+  if(cloth)cloth.setArray(new Float32Array(patches))
   weights.setArray(packed)
   ix.setArray(new Uint32Array(tri))
 }

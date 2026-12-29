@@ -3,6 +3,7 @@ import * as T from 'three/webgpu'
 import {wgslFn,Fn,attribute,uniform,varying,cubeTexture,reflectVector,vec3,vec4,texture,uv,
   positionGeometry,normalGeometry,normalLocal,normalMap,positionView,vec2} from 'three/tsl'
 import {gripPose,armShader,armSlots,hub,fingerWeights} from './grip.js'
+import {gestures} from './reaches.js'
 import {propGrip} from './intro/grasp.js'
 import {cabinLight} from './cabin-light.js'
 
@@ -11,7 +12,7 @@ const arm=wgslFn(armShader)
 // Keep the perforations, sleeve ribs and folded seams in the rest pose
 // so that small features follow the moving fabric, including its normals.
 const textile=wgslFn(`
-fn hideAndCotton(p:vec3f,base:vec3f,seam:vec3f,knit:vec3f,arm:vec3f,hand:vec3f,leather:f32)->vec4f{
+fn hideAndCotton(p:vec3f,base:vec3f,seam:vec3f,knit:vec3f,arm:vec3f,hand:vec3f,leather:f32,cut:vec3f)->vec4f{
   // Project the perforation dies from the three palm axes. A single
   // projection makes a row of long slits on the outside of the thumb.
   let local=hand*223.;
@@ -34,8 +35,40 @@ fn hideAndCotton(p:vec3f,base:vec3f,seam:vec3f,knit:vec3f,arm:vec3f,hand:vec3f,l
   let threadInHide=dart*rope+welt*smoothstep(-.3,.41,sin(2051.*hand.y));
   let hole=inset*film*(1.-seamLine)*smoothstep(.007,.013,cuffLine);
   let grain=clamp(.956+.766*(seam.g-.49)+.67*(seam.r-.51),.563,1.58);
-  let glove=vec3f(.131,.044,.013)*grain*(.91+.57*(knit.r-.56))*(1.-.674*hole)*(1.-.48*seamLine+.875*threadInHide);
+  let glove=vec3f(.082,.022,.0062)*grain*(.91+.57*(knit.r-.56))*(1.-.674*hole)*(1.-.48*seamLine+.875*threadInHide);
   let peel=.000124*(seam.g+seam.r-1.)-.000211*hole-.00025*seamLine+.000223*threadInHide;
+
+  // Spring gloves, turned and bound edges. The four knuckle ports
+  // and the larger dorsal opening sit in the palm's reference frame.
+  let a=hand*1000.;
+  let count=clamp(round((a.y+1.)/18.),-2.,1.);
+  let port=length(vec2f((a.x-80.+max(0.,-count*count*count)*1.14)*.93,a.y+1.-18.*count))-4.85;
+  let arch=(length((a.xy-vec2f(41.,-5.))*vec2f(1.43,.84))-19.);
+  let air=-min(port+.4,arch);
+  let window=min(air,-a.z-3.8);
+  let line=max(window,cut.x*32.);
+  let aa=clamp(fwidth(line)*.48,.22,1.6);
+  let opening=smoothstep(-aa,aa,line);
+  let bound=1.-smoothstep(.74,1.68+aa,abs(line+1.55));
+  let edgeInset=1.-smoothstep(.16,1.24+aa,abs(line+.18));
+  let pressure=smoothstep(-.25,3.3,line);
+  let thumb=smoothstep(22.,31.,a.y)*(1.-smoothstep(83.,92.,a.x));
+  let arc=a.y-41.-.29*(a.x-69.);
+  let bed=vec2f(arc/6.27+(a.z-32.)*.037,(a.x-69.6+arc*.24)/7.14);
+  let nailUV=mix(cut.yz*4.,bed,thumb);
+  let nailEdge=length(pow(abs(nailUV),vec2f(1.44)))+thumb*smoothstep(35.,38.,a.z)*2.;
+  let nail=(1.-smoothstep(.79,1.12,nailEdge))*smoothstep(.36,.75,cut.x);
+  let border=1.-smoothstep(.03,.29,abs(nailEdge-1.));
+  let joint=mix(32.*(cut.x-.5),a.x-55.2+.24*arc,thumb)+.79*sin(a.y*.61)+.42*knit.r;
+  let fold=(1.-smoothstep(.1,.76,abs(fract(.443*joint)-.5)*2.))*(1.-smoothstep(.3,5.3,abs(joint)))*smoothstep(.13,.27,cut.x);
+  let bloom=smoothstep(.57,.94,nailUV.y);
+  let skin=.877+.111*pressure+.48*(knit.g-.34)+.54*(seam.r-.48)+.19*(seam.g-.5);
+  let pink=vec3f(.289,.104,.055)*skin*(1.-.184*fold);
+  let warm=mix(pink,vec3f(.424,.179,.12)+bloom*vec3f(.062,.052,.037),nail)*(1.-.21*border);
+  let leatherTip=glove*(1.-.21*bound+.98*bound*rope);
+  let tint=mix(leatherTip,warm,opening)*(1.-.45*edgeInset);
+  let fingertip=(.00016*(seam.r+seam.g-1.)-.00021*fold)*(1.-nail)+.000405*nail-.000226*border-.00032*(1.-pressure);
+  let stepHeight=mix(peel,fingertip,opening)+.000481*bound-.000369*edgeInset;
 
   let angle=atan2(arm.y,arm.x+.00001);
   let armWeight=(1.-smoothstep(.07,.105,length(arm.xy)))*smoothstep(-.235,-.145,arm.z);
@@ -49,7 +82,7 @@ fn hideAndCotton(p:vec3f,base:vec3f,seam:vec3f,knit:vec3f,arm:vec3f,hand:vec3f,l
   let warp=sin(p.y*3105.-1312.*p.x)*sin(1183.*p.y+3098.*p.z);
   let cloth=.89+.145*crease*armWeight+.173*warp+.73*(knit.g-.53)+.55*(seam.r-.5);
   let coat=vec3f(.035,.033,.027)*cloth*(.16+9.18*base.g)*(1.-cuff*(.37-.28*rib))*(1.+armWeight*(thread*.92-.43*hem));
-  return vec4f(mix(coat,glove,leather),mix(relief*armWeight+.000023*warp,peel,leather));
+  return vec4f(mix(coat,tint,leather),mix(relief*armWeight+.000023*warp,stepHeight,leather));
 }`)
 const folds=wgslFn(`
 fn sleeveNormal(n:vec3f,p:vec3f,height:f32)->vec3f{
@@ -144,7 +177,7 @@ export function driver(a,body,original,cube){
   top.rotation.y=Math.PI
   look.add(top)
   passenger.add(jacket,look)
-  const turn=gripPose(jacket),hold=propGrip(jacket)
+  const turn=gripPose(jacket),hold=propGrip(jacket),reach=gestures(jacket)
   const local=uniform(new T.Vector4(...jacket.position,jacket.scale.x))
   const old=jacket.material
   const coat=new T.MeshStandardNodeMaterial({side:T.DoubleSide})
@@ -153,16 +186,20 @@ export function driver(a,body,original,cube){
   const normalDeltas=fingerAttributes(jacket.geometry,true)
   const extent=jacket.userData.fingerRange/jacket.scale.x
   const flex=uniform(new T.Vector3()),lastFlex=uniform(new T.Vector3())
+  const rightFlex=uniform(new T.Vector3()),priorRight=uniform(new T.Vector3())
+  jacket.geometry.userData.rightFlex=rightFlex.value
   jacket.geometry.userData.flex=flex.value
   jacket.geometry.userData.extent=extent
   const blend=([a,b,c],w)=>a.mul(w.x).add(b.mul(w.y)).add(c.mul(w.z))
   const fingers=amount=>positionGeometry.add(blend(positionDeltas,amount).xyz.mul(extent))
-  const detail=blend(normalDeltas,flex)
+  const choose=(l,r)=>weight.w.lessThan(.5).select(l,r)
+  const amount=choose(flex,rightFlex),before=choose(lastFlex,priorRight)
+  const detail=blend(normalDeltas,amount)
   coat.positionNode=Fn(()=>{
     normalLocal.assign(arm(vec4(normalGeometry.add(detail.xyz.mul(2)),0),weight,...current).normalize())
-    return arm(vec4(fingers(flex),1),weight,...current)
+    return arm(vec4(fingers(amount),1),weight,...current)
   })()
-  coat.lastPoseNode=arm(vec4(fingers(lastFlex),1),weight,...previous)
+  coat.lastPoseNode=arm(vec4(fingers(before),1),weight,...previous)
   const rest=positionGeometry.mul(local.w).add(local.xyz)
   coat.maskNode=inside.lessThan(.5).or(varying(weight.xyz.dot(vec3(1))).greaterThan(.19)).or(varying(rest.y).lessThan(.866))
   const [left,right]=jacket.userData.arms.map(sleeveFrame)
@@ -181,8 +218,9 @@ export function driver(a,body,original,cube){
   // The source atlas repeats brown dye on the seat of the trousers.
   // Only hand-weighted vertices receive perforations, seams and polish.
   const gloves=dyed.r.sub(dyed.g.mul(.61)).smoothstep(.07,.291).mul(varying(weight.z).smoothstep(.03,.62))
+  const cuts=varying(vec3(...positionDeltas.map(n=>n.w)))
   const fabric=textile(point,dyed,texture(a.hide,projection.mul(5.1)).rgb,
-    texture(a.grass,projection.mul(1.26)).rgb,sleeve,hand,gloves).toVar()
+    texture(a.grass,projection.mul(1.26)).rgb,sleeve,hand,gloves,cuts).toVar()
   // WebGPU accepts normalised eight-bit data in pairs or fours.
   const packed=jacket.geometry.getAttribute('_cavity')
   const sky=Float32Array.from({length:packed.count},(_,i)=>packed.getX(i))
@@ -192,7 +230,10 @@ export function driver(a,body,original,cube){
   coat.colorNode=fabric.rgb.mul(light.mul(.44).add(.56))
   coat.roughnessNode=dyed.r.smoothstep(.07,.48).mul(-.237).add(.861).add(light.oneMinus().mul(.15))
   const skylight=cabinLight(body,cube)
+  const flesh=cuts.x.smoothstep(-.043,.08).mul(gloves)
+  // Warm sub-surface scatter on the thin fingertips in shaded cabins.
   coat.emissiveNode=skylight.polish(5.4,.0031,.019).mul(gloves).mul(inside).mul(light)
+    .add(skylight.bounce.mul(flesh).mul(light).mul(vec3(.025,.0057,.0027)))
   coat.normalNode=folds(normalMap(texture(old.normalMap),vec2(.52)),positionView,fabric.a)
   jacket.material=coat
   jacket.castShadow=jacket.receiveShadow=true
@@ -213,17 +254,19 @@ export function driver(a,body,original,cube){
   }
   function savePose(){
     lastFlex.value.copy(flex.value)
+    priorRight.value.copy(rightFlex.value)
     for(let i=0;i<pose.length;i++)previous[i].value.copy(pose[i])
   }
   return {look,jacket,passenger,savePose,reaching:false,update(v){
     const wheel=v.wheel||0
-    this.reaching=v.cockpit&&v.shift<1
     turn(pose,shaft.quaternion,wheel,v.cockpit||!!v.chassis,v)
+    const movement=reach(pose,v,flex.value,rightFlex.value)
+    this.reaching=v.cockpit&&(v.shift<1||movement)
     const left=v.intro?.leftHand
     if(left){
       hold(pose,left,wheel)
       flex.value.copy(left.flex)
-    }else flex.value.setScalar(0)
+    }
     look.visible=!v.cockpit
     inside.value=v.cockpit?1:0
     skylight.open.value=v.open?1:0

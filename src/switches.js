@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {positionGeometry,vec3,wgslFn,float} from 'three/tsl'
-import {piece,block} from './automobile.js'
+import {piece,block,consolidate} from './automobile.js'
 import {artwork,emboss,turned,vinyl} from './trim.js'
 
 // Interlaced embossed vinyl, about 32 rows in the 84 mm insert. Filter
@@ -103,7 +103,7 @@ export function switches(dash,a,light,metal,bakelite){
   }
   turned(dash,bakelite,-.624,.744,-.32,[[0,0],[6.5,1],[6,29],[12,32],[13.2,34],[13,36],[11.8,37],[0,37]])
   sign(-.624,.744,-.2825,.0115,2)
-  column(dash,metal,bakelite,rubber)
+  return column(dash,metal,bakelite,rubber)
 }
 
 export function column(dash,metal,bakelite,rubber){
@@ -115,13 +115,21 @@ export function column(dash,metal,bakelite,rubber){
   turned(stem,bakelite,0,0,0,[[0,-221],[31,-216],[31,-111],[34,-104],[35,-81],[34,-78],[35,-76],[35,-35],[32,-31],[0,-31]])
   turned(stem,metal,0,0,0,[[30,-39],[35,-38],[35.7,-35],[33,-33]])
   turned(stem,rubber,0,0,0,[[0,-35],[35,-35],[36,-29],[34,-26],[37,-25],[38,-9],[43,-5],[43,7],[0,7]])
+  // Keep the two fulcrums separate from the instrument panel batch.
+  // The outboard 44 mm is the textured cap touched by the index finger.
+  const stalks=new T.Group()
+  stalks.position.copy(stem.position)
+  stalks.rotation.copy(stem.rotation)
   for(const s of [-1,1]){
-    const handle=new T.Group()
-    stem.add(handle)
-    handle.position.set(s*.022,.003,-.069)
+    const pivot=new T.Group(),handle=new T.Group()
+    stalks.add(pivot)
+    pivot.position.set(s*.022,.003,-.103)
+    pivot.add(handle)
     handle.rotation.set(-.091,s*1.186,s*.29)
     turned(handle,bakelite,0,0,0,[[2.8,6],[3.6,38],[3.8,121],[5.8,122],[5.8,138]],20)
     block(handle,rubber,0,0,.142,.0114,.014,.048,.0054)
     for(let j=0;j<4;j++)block(handle,bakelite,0,0,.145+j*.003,.0119,.0146,.0016,.0007)
+    consolidate(handle)
   }
+  return stalks
 }

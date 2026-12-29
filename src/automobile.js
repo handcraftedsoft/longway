@@ -365,6 +365,7 @@ export function automobile(scene,a,cube,light,views,coach) {
     occupant.update(state)
     this.companions?.update(state)
     braking.value=state.brake||0
+    finish.indicator.value=state.hands?.lamp||0
     const flash=state.visits?.beam||0
     beam.value=Math.max(state.lamps??r.lamps,flash)
     light.lamps.value=Math.max(beam.value,flash*2.8)

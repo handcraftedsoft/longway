@@ -4,6 +4,7 @@
 import {CRUISE,LANE,clamp,mix,relax,frame,noise} from './route.js'
 import {junction,path,roadFrame,layby} from './turnoffs.js'
 import {curvature,gripLimit,steeringRatio,wheelbase} from './steering.js'
+import {Gestures} from './gestures.js'
 import {drivetrain,ignition,select,nextGear,transmission,mounts,speedLimit} from './gearbox.js'
 
 export const STEP=1/240, IDLE_RETURN=2.75
@@ -47,6 +48,8 @@ export class Drive {
     this.lat=0
     this.residual=0
     this.road=frame(s)
+    this.state.hands?.release()
+    this.state.hands=new Gestures()
     this.state.visits?.reset(s)
     this.rate=0
     this.inputsHeld=false
@@ -57,8 +60,18 @@ export class Drive {
     const v=this.state,turn=junction(v.s)
     if(v.branch||!turn||id&&id!==turn.id)return false
     v.choice=(on??!v.choice)?turn.id:null
+    v.hands.split=!!v.choice
+    v.hands.indicate(v.choice?1:0)
     if(v.choice)path(v.choice,v.s)
     return true
+  }
+  signal(side){
+    const v=this.state,dir=v.hands.want===side?0:side
+    if(!v.branch&&junction(v.s)&&(dir===1||v.choice)){
+      this.choose(null,dir===1)
+      if(dir!==-1)return
+    }
+    v.hands.indicate(dir)
   }
   // Direct cuts and returning from the garage share the exact station
   // mapping with an ordinary drive. Never infer a point on a serpentine
@@ -221,6 +234,7 @@ export class Drive {
     this.rate=relax(this.rate,yawRate,8,dt)
     this.road=then
 
+    v.hands.step(v,dt,branch?branch.length-v.u:Infinity)
     const shoulder=clamp((abs(v.offset)-1.95-(v.offset>0?bay:0))*2.5)
     const pressure=(this.lat-previous)/dt
     const bank=clamp((pressure*.33-this.rate*v.speed)*.0067,-.032,.032)

@@ -136,7 +136,7 @@ export function counters(metres){
   return [(45312+Math.floor(t/10))%100000,(276+t)%10000]
 }
 const instrument=wgslFn(`
-fn instrument(art:texture_2d<f32>,s:sampler,st:vec2f,odometer:vec2f,direction:vec3f,sky:vec3f,bias:f32,lamps:vec4f)->vec3f{
+fn instrument(art:texture_2d<f32>,s:sampler,st:vec2f,odometer:vec2f,direction:vec3f,sky:vec3f,bias:f32,lamps:vec4f,turn:f32)->vec3f{
   let tile=st.x*6.;
   let offset=vec2f(fract(tile)-.5,.5-st.y)*512.;
   let local=offset/256.;
@@ -179,6 +179,10 @@ fn instrument(art:texture_2d<f32>,s:sampler,st:vec2f,odometer:vec2f,direction:ve
     glow+=red*sector*lamps.z*(.018+.073*exp(-11.*local.x*local.x));
   }
   if(floor(tile)==2.){
+    let arrow=offset-vec2f(turn*61.,-164.);
+    let bulb=max(arrow.x*turn+abs(arrow.y)*1.55-12.,-10.-arrow.x*turn);
+    let spill=(1.-smoothstep(3.,23.,length(arrow)))*.124;
+    glow+=vec3f(.044,1.68,.35)*abs(turn)*(spill+1.-smoothstep(-1.4,1.7,bulb));
     let rBlue=length(offset-vec2f(0.,191.));
     glow+=vec3f(.037,.29,1.53)*(1.-smoothstep(9.,16.,rBlue))*lamps.w;
   }
@@ -222,9 +226,9 @@ export function warningLamps(state){
 export function instruments(group,metal,bakelite,cube,sampleBias,light){
   const dials=new T.MeshBasicNodeMaterial()
   const art=texture(dialFaces())
-  const distance=uniform(new T.Vector2()),lamps=uniform(new T.Vector4())
+  const distance=uniform(new T.Vector2()),lamps=uniform(new T.Vector4()),turn=uniform(0)
   const reflection=cubeTexture(cube,reflectVector,3.4).rgb
-  dials.colorNode=instrument(art,sampler(art),uv(),distance,positionViewDirection,reflection,sampleBias,lamps)
+  dials.colorNode=instrument(art,sampler(art),uv(),distance,positionViewDirection,reflection,sampleBias,lamps,turn)
   const cap=new T.MeshBasicNodeMaterial()
   cap.colorNode=radial(uv(),positionViewDirection,reflection)
   const rim=new T.MeshStandardNodeMaterial({color:0x151514,metalness:.63,roughness:.244})
@@ -289,6 +293,7 @@ export function instruments(group,metal,bakelite,cube,sampleBias,light){
     const {speed=18,rpm=870+speed*128,travel=state.s,time=state.s/18}=state
     distance.value.fromArray(counters(travel))
     lamps.value.set(...warningLamps(state),state.visits?.beam||0)
+    turn.value=state.hands?.lamp||0
     const ignition=state.intro?.ignition
     const awake=ignition?ease(contacts.ignition,contacts.ignition+1.32,ignition.time):1
     hand(0,-28+awake*(2+52*(.91-.63*(travel%162000)/162000)))

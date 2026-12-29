@@ -92,7 +92,7 @@ export function gestures(doc,prim,targets){
   const buffer=attr(pos).getBuffer()
   const count=attr(pos).getCount()
   for(const gesture of targets){
-    const p=prim.clone()
+    const p=prim.clone().setAttribute('_PATCH',null)
     for(const k of [pos,norm,'_ARM','TEXCOORD_0'])p.setAttribute(k,attr(k).clone())
     p.setIndices(prim.getIndices().clone())
     const point=p.getAttribute(pos),normal=p.getAttribute(norm)
@@ -103,7 +103,7 @@ export function gestures(doc,prim,targets){
       normal.setElement(i,moved.n.normalize().toArray())
     }
     refineHands(p)
-    refineHands(p,true,gesture.name==='reach'?null:gesture.fit)
+    refineHands(p,true,gesture.name==='reach'?null:gesture.fit,gesture.contact)
     gesture.prim=p
     gesture.occlusion=gloveLight(p,new Vector3(0,8,0),new Vector3(0,0,1))
   }
@@ -114,12 +114,13 @@ export function gestures(doc,prim,targets){
   function add(k,type,array){
     prim.setAttribute(k,doc.createAccessor().setType(type).setArray(array).setNormalized(true).setBuffer(buffer))
   }
-  for(const {name,prim:p,occlusion} of targets){
+  const pattern=attr('_PATCH')
+  for(const [part,{name,prim:p,occlusion}] of targets.entries()){
     if(p.getAttribute(pos).getCount()!==n)throw Error('Pose lost correspondence')
     const d=new Int16Array(n*4),g=new Int8Array(n*4)
     for(let i=0;i<n;i++){
-      const [,,glove,right]=attr('_ARM').getElement(i,[])
-      if(!glove||right)continue
+      if(!attr('_ARM').getElement(i,[])[2])continue
+      d[i*4+3]=Math.round(32767*pattern.getElement(i,[])[part])
       const q=p.getAttribute(pos).getElement(i,[]),v=attr(pos).getElement(i,[])
       const N=p.getAttribute(norm).getElement(i,[]),normal=attr(norm).getElement(i,[])
       for(let j=0;j<3;j++){

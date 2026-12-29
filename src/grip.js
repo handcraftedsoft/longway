@@ -88,6 +88,18 @@ export function arm([shoulder,elbow,wrist],side){
   }
 }
 
+// Open the right fingers around the knuckles while the thumb stays
+// outside the timber. Both the tuner reach and the shifter use this hinge.
+export function knucklePose(mesh){
+  const hinge=grip.clone().addScaledVector(radial,.028).sub(mesh.position).divideScalar(mesh.scale.x)
+  const about=new Matrix4().makeTranslation(hinge.clone().negate())
+  const knuckles=new Matrix4()
+  return (fingers,hand,amount)=>{
+    knuckles.makeRotationAxis(across,-.89*amount).setPosition(hinge).multiply(about)
+    fingers.multiplyMatrices(hand,knuckles)
+  }
+}
+
 export function gripPose(mesh){
   const local=p=>p.clone().sub(mesh.position).divideScalar(mesh.scale.x)
   const start=local(hub),driver=local(cockpitHub)
@@ -96,12 +108,13 @@ export function gripPose(mesh){
   const [left,right]=mesh.userData.arms.map((points,i)=>
     arm(points.map(p=>local(new Vector3(...p))),2*i-1))
   const contact=local(centreOfBall)
-  const hinge=local(grip.clone().addScaledVector(radial,.028))
-  const aboutHinge=new Matrix4().makeTranslation(hinge.clone().negate())
+  const fold=knucklePose(mesh)
   const aboutGrip=new Matrix4().makeTranslation(contact.clone().negate())
-  const point=new Vector3(),ball=new Vector3(),knuckles=new Matrix4()
+  const point=new Vector3(),ball=new Vector3()
   const away=column.clone().multiplyScalar(.085).addScaledVector(radial,.011).divideScalar(mesh.scale.x)
   const lift=new Vector3()
+  const wristRoll=new Quaternion(),vertical=new Vector3(0,1,0)
+  const pitchAxis=new Vector3(1,0,0)
   return (pose,shaft,angle,inside,v)=>{
     shaft.setFromAxisAngle(column,angle)
     rotation.copy(shaft)
@@ -124,12 +137,17 @@ export function gripPose(mesh){
       point.y=mix(point.y,ball.y,reach)+arc*(.059+.05*smooth(0,-1,angle))
       point.z=mix(point.z,ball.z,reach)+arc*.023
       rotation.slerp(hold,reach)
+      // The lever inclines toward the selected gate. Roll over the
+      // rounded grip as the chrome shaft crosses neutral and seats.
+      const x=ball.x*mesh.scale.x+mesh.position.x
+      const z=ball.z*mesh.scale.x+mesh.position.z+.146
+      rotation.premultiply(wristRoll.setFromAxisAngle(vertical,-2.19*x*reach))
+        .premultiply(wristRoll.setFromAxisAngle(pitchAxis,2.41*z*reach))
       scale.setScalar(mix(scale.x,1,reach))
       hand.compose(point,rotation,scale).multiply(aboutGrip)
     }else hand.copy(palm)
     right(pose[2],pose[3],hand,rotation,angle*(1-reach))
     const flex=band(0,.080,.215,.315,p)+band(.69,.81,.943,1,p)
-    knuckles.makeRotationAxis(across,-.89*flex).setPosition(hinge).multiply(aboutHinge)
-    fingers.multiplyMatrices(hand,knuckles)
+    fold(fingers,hand,flex)
   }
 }

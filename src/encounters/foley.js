@@ -1,3 +1,4 @@
+import {flasher} from '../relay.js'
 import {arrival} from './visits.js'
 
 // Four short effects on a single mono reel. Keep the deck separate
@@ -11,6 +12,7 @@ const cues={
 }
 export function foley(sound){
   let pending,buffer,bird,leaving,cycle,lastHorn=-Infinity
+  const tick=flasher(sound)
   const sources=new Map()
   function fade(now,birdOnly=false){
     for(const [source,{gain,name}] of sources){
@@ -41,6 +43,7 @@ export function foley(sound){
       if(sound.enabled&&sound.ctx&&sound.nature&&!pending){
         pending=sound.decode('wayside').then(b=>{buffer=b}).catch(()=>{})
       }
+      tick(v)
       const visits=v.visits
       if(visits.honked!==lastHorn){
         lastHorn=visits.honked

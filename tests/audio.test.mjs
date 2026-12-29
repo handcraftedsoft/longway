@@ -233,3 +233,31 @@ test('The summit cue gains body and opens its treble toward the refuge, then rec
   assert.deepEqual(response(),start)
   assert.equal(sound.tracks.size,1)
 })
+
+test('Manual tuning retains the live source until the new record is decoded and the fingertip reaches the knob',async()=>{
+  const {sound}=radio()
+  await sound.play(0)
+  const original=sound.live
+  const {promise,resolve}=Promise.withResolvers()
+  let touched
+  sound.beforeTune=dir=>{touched=dir;return promise}
+  const next=sound.next()
+  assert.equal(touched,undefined)
+  await sound.tracks.get(1)
+  assert.equal(touched,1)
+  assert.equal(sound.live,original)
+  assert.equal(sound.index,0)
+  resolve()
+  await next
+  assert.notEqual(sound.live,original)
+  assert.equal(sound.index,1)
+  const pending=Promise.withResolvers()
+  sound.beforeTune=()=>pending.promise
+  const first=sound.next(-1)
+  await sound.tracks.get(0)
+  sound.musicToggle()
+  pending.resolve()
+  await first
+  assert.equal(sound.live,null)
+  assert.equal(sound.index,1)
+})

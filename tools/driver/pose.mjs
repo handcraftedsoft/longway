@@ -9,6 +9,7 @@ import {MeshoptEncoder} from 'meshoptimizer'
 import {Matrix4,Quaternion,Vector3} from 'three'
 import sharp from 'sharp'
 import fs from 'node:fs'
+import {rightHand,tailor} from './grips.mjs'
 import {fingerPoses,gestures,range} from './fingers.mjs'
 
 const input='.cache/reference/driver/'
@@ -103,6 +104,7 @@ for(const s of [-1,1]){
       [handle(.022,-.026,height),handle(-.006,-.028,height),handle(-.023,-.012,height)]
   }))
   if(s<0)targets=fingerPoses(wrist,leftPalm,fingers)
+  else rightHand(targets,wrist,rightPalm,fingers,handle(-.011,.007))
 }
 
 const bones=fit=>joints.map((j,i)=>{
@@ -134,11 +136,13 @@ const chains=['L','R'].map(side=>{
   const gloveAxis=delta(h,e).normalize().addScaledVector(axis,-.72).normalize()
   return {e,h,elbowAxis,gloveAxis,line:delta(h,e).normalize()}
 })
+const pattern=tailor(joints,skin,pts,k),digits=new Float32Array(count*3)
 const drop=new Uint8Array(count)
 for(let j=0;j<count;j++){
   const raw=V(...coord.getElement(j,[])),N=V(...normals.getElement(j,[]))
   const p=V(),n=V()
   const joint=index.getElement(j,[]),weight=weights.getElement(j,[])
+  digits.set(pattern(raw,joint,weight),3*j)
   let grip=0,face=0
   for(let c=0;c<4;c++){
     const {m,grip:w,name}=skinning[joint[c]]
@@ -203,7 +207,10 @@ for(let i=0;i<source.length;i+=3){
 tri.setArray(new Uint32Array(faces))
 prim.setAttribute('WEIGHTS_0',null).setAttribute('JOINTS_0',null)
 prim.setAttribute('_ARM',doc.createAccessor().setType('VEC4').setArray(arms).setNormalized(true).setBuffer(root.listBuffers()[0]))
+const seams=doc.createAccessor().setType('VEC3').setArray(digits).setBuffer(root.listBuffers()[0])
+prim.setAttribute('_PATCH',seams)
 const light=gestures(doc,prim,targets)
+seams.dispose()
 prim.setAttribute('_CAVITY',doc.createAccessor().setType('SCALAR').setArray(light).setNormalized(true).setBuffer(root.listBuffers()[0]))
 const node=root.listNodes().find(n=>n.getMesh())
 node.setSkin(null).setName('Coat')

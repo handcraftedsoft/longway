@@ -2,7 +2,7 @@
 // expressed relative to the seated driver. Exterior stations are in the
 // axle-midpoint frame used by the coachbuilder and the tyre solver.
 import * as T from 'three/webgpu'
-import {texture,uv,vec3,vec2,positionGeometry} from 'three/tsl'
+import {texture,uv,vec3,vec2,positionGeometry,uniform} from 'three/tsl'
 import chassis from './valdora.json' with {type:'json'}
 import {piece,block,sweep,consolidate} from './automobile.js'
 import {artwork,turned,vinyl,die} from './trim.js'
@@ -151,7 +151,7 @@ function dialAtlas(){
           g.beginPath();g.arc(x,103,17,0,2*PI)
           g.fillStyle='#474136';g.fill()
           g.beginPath();g.arc(x,103,14,0,2*PI)
-          g.fillStyle=x>0?'#44100c':x<0?'#0a2925':'#43300f';g.fill()
+          g.fillStyle=x?'#0a2925':'#43300f';g.fill()
         }
       }
       if(large){
@@ -165,7 +165,12 @@ function dialAtlas(){
 
 function instruments(dashboard,interior,trim,light){
   const ink=new T.MeshBasicNodeMaterial()
+  const indicator=uniform(0)
+  const centre=vec2(indicator.mul(58).add(768),359)
+  const bulb=uv().mul(vec2(1024,-768)).add(vec2(0,768)).sub(centre).length()
+  const filament=bulb.smoothstep(7,16).oneMinus().add(bulb.smoothstep(7,37).oneMinus().mul(.27))
   ink.colorNode=texture(dialAtlas(),uv()).rgb.mul(.729).add(light.polish(3.26,.018,.094))
+    .add(vec3(.039,1.22,.216).mul(filament).mul(indicator.abs()))
   const sweep=new T.MeshStandardMaterial({color:0xf6e7c9,emissive:0x988769})
   const {metal,bakelite,pad}=trim
   const pivots=[]
@@ -188,6 +193,7 @@ function instruments(dashboard,interior,trim,light){
     turned(dashboard,metal,x,y,z,[[r*.11,9.1],[r*.12,10],[r*.09,10.3],[r*.085,9.6]],24)
   }
   return {update(v){
+    indicator.value=v.hands?.lamp||0
     const rpm=v.rpm??v.speed*94
     const supply=smooth(0,600,rpm)
     const oil=smooth(0,3500,rpm)*.59+.11*supply
@@ -240,6 +246,6 @@ export function fascia(dash,interior,a,trim,light){
   const wheel=timberWheel(a,trim,light)
   const tuner=radio(dash,trim,light)
   const dials=instruments(dash,interior,trim,light)
-  column(dash,metal,bakelite,pad)
-  return {wheel,dials,tuner}
+  const stalks=column(dash,metal,bakelite,pad)
+  return {wheel,dials,tuner,stalks}
 }

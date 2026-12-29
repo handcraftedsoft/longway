@@ -1,5 +1,6 @@
 // One optical size across the instrument bar.
 const paths={
+  blink:'<path d="M2.1 9.1H12V4l9.9 8-9.9 8v-5.1H2.1Z"/>',
   flag:'<path d="M5.5 21V3.5m0 1C11 .5 14 9 20 4v9c-6 5-9-3.5-14.5.5M2 21h8"/>',
   anchor:'<circle cx="12" cy="5" r="2.7"/><path d="M12 8v13M7.5 10.5h9M3 14q1 6 9 7 8-1 9-7M2 18l1-4 4 2m10 0 4-2 1 4"/>',
   junction:'<path d="M6 21V2m-3 3 3-3 3 3M6 18c1-6 7-6 13-12m-5-.3h5v5"/>',

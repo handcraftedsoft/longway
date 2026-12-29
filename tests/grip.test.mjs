@@ -182,3 +182,48 @@ test('The fingers clear the rim and the ball on the way out and back at steering
     }
   }
 })
+
+test('The packed glove points, reaches and waves without crossing the timber or the gear knob',async()=>{
+  const {gestures}=await import('../src/reaches.js')
+  const actuate=gestures({position,scale,userData})
+  const pose=poseArray(),shaft=new Quaternion(),p=new Vector3(),tip=new Vector3()
+  const L=new Vector3(),R=new Vector3(),axle=new Vector3(0,Math.sin(columnTilt),Math.cos(columnTilt))
+  const knobs=[1,2,3,4,5].map(gear=>knobPosition({gear},new Vector3()))
+  const tuner=new Vector3(-.028,.656,-.2705)
+  const cut=['_HOLD','_REACH','_PINCH'].map(n=>primitive.getAttribute(n))
+  const fingers=verts.map((vert,i)=>({...vert,curl:gloveWeight(i),d:cut.map(a=>
+    new Vector3().fromArray(a.getElement(i,[])).multiplyScalar(userData.fingerRange/scale.x))}))
+  function gloveWeight(i){return (weights.getW(i)*255-128)/127}
+  for(const [kind,at] of Object.entries({wave:.7,point:.65,tune:.49,stalk:.338})){
+    const k=+(kind==='point'||kind==='tune')
+    const selected=fingers.filter(g=>g.index===k*2&&g.h>.999)
+    assert.ok(selected.length>300)
+    const [,e,w]=userData.arms[k].map(p=>local(p))
+    for(const wheel of [-gripLimit,-.67,0,.36,.69,gripLimit])for(const side of [-1,1]){
+      let rim=1,ball=1,touch=1
+      for(let j=0;j<=16;j++){
+        const v={wheel,shift:1,hands:{[kind]:{side,from:0,press:side,direction:side,t:at*j/16}}}
+        turn(pose,shaft,wheel,true,v)
+        actuate(pose,v,L,R)
+        const f=k?R:L
+        assert.ok(f.x+f.y+f.z<=1.00001&&Math.min(...f.toArray())>=0)
+        for(const [joint,i,u] of [[e,2*k,2*k+1],[w,2*k+1,4+k]]){
+          assert.ok(p.copy(joint).applyMatrix4(pose[i]).distanceTo(tip.copy(joint).applyMatrix4(pose[u]))<1e-6)
+        }
+        for(const {v,curl,d} of selected){
+          p.copy(v).addScaledVector(d[0],f.x).addScaledVector(d[1],f.y).addScaledVector(d[2],f.z)
+          tip.copy(p).applyMatrix4(pose[4+k])
+          if(k)tip.lerp(p.applyMatrix4(pose[6]),curl)
+          tip.applyMatrix4(matrix)
+          if(j===16)touch=Math.min(touch,tip.distanceTo(tuner))
+          if(k)for(const knob of knobs)ball=Math.min(ball,tip.distanceTo(knob)-radius)
+          tip.sub(cockpitHub)
+          const depth=tip.dot(axle)
+          rim=Math.min(rim,Math.hypot(tip.addScaledVector(axle,-depth).length()-rimRadius,depth)-.0131)
+        }
+      }
+      assert.ok(rim>=0&&ball>=0,kind+' at '+wheel+': '+rim+' rim, '+ball+' ball')
+      if(kind==='tune')assert.ok(touch<.0045,'Radio contact '+touch)
+    }
+  }
+})

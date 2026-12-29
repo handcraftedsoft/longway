@@ -43,14 +43,14 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     .add(skylight.mul(vec3(.095,.091,.08))).mul(sheen)
   const diamond=new T.MeshStandardMaterial({color:0x761d0e,roughness:.41,emissive:0x270502})
   const trim={satin,pad,metal,bakelite,diamond,thread}
-  const {wheel,dials,tuner,lining}=(coach?.fascia??targaDash)(dashboard,interior,a,trim,light,cube,sampleBias)
+  const {wheel,dials,tuner,lining,stalks}=(coach?.fascia??targaDash)(dashboard,interior,a,trim,light,cube,sampleBias)
   const mount=new T.Group()
   mount.position.copy(cockpitHub)
   mount.rotation.x=-columnTilt
   mount.add(wheel)
   const starter=ignition(dashboard,a,light,bakelite,cube)
   consolidate(dashboard)
-  interior.add(mount,tuner,starter.assembly,dashboard)
+  interior.add(mount,tuner,starter.assembly,dashboard,stalks)
   const lever=shifter(cell,original,bakelite,light,spec)
   const shell=sightlines(original,bags,rear,side,spec?.cell)
   const image=views.target(rear.w,rear.h)
@@ -84,7 +84,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     renderer.setRenderTarget(index?roundImage:image)
     return lens
   }
-  return {group,mount,wheel,lever,mirror,image,left,roundImage,view,shell,update(state){
+  return {group,mount,wheel,lever,stalks,mirror,image,left,roundImage,view,shell,update(state){
     const on=!!state.cockpit
     group.visible=on
     if(oldWheel)oldWheel.visible=!on
@@ -96,6 +96,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     if(!on&&!coach)return
     dials.update(state)
     wheel.rotation.z=state.wheel||0
+    stalks.children[0].rotation.z=-.14*(state.hands?.lever||0)
     // A sixth click carries the pointer past the printed frequency scale.
     tuner.position.x=state.station==null?.057:.009+state.station*.0165
     if(lining)lining.visible=!state.open
@@ -132,11 +133,11 @@ function targaDash(dashboard,group,a,trim,light,cube,sampleBias){
   const tuner=fascia(dashboard,trim,light)
   // The passenger-side seam follows the leather around the dash lip.
   for(let i=0;i<62;i++)block(dashboard,thread,.014+i*.0096,.812,-.316,.0058,.00066,.00093,.00032)
-  switches(dashboard,a,light,metal,bakelite)
+  const stalks=switches(dashboard,a,light,metal,bakelite)
   // The inner windscreen reveal and both A-pillars are built on the
   // glass in greenhouse.py. Stop the door cap at the actual pillar.
   for(const side of [-1,1]){
     sweep(dashboard,pad,[[.676*side,.84,-.405],[.655*side,.839,-.29],[.651*side,.841,.09],[.654*side,.838,.31]],.027,25)
   }
-  return {wheel,dials,tuner,lining}
+  return {wheel,dials,tuner,lining,stalks}
 }

@@ -314,7 +314,7 @@ fn metalMip(ray:vec3f,edge:f32)->f32{
   return clamp(log2(max(1.,cone*edge*.24)),0.,3.4);
 }`)
 export function finishes(a,cube,light,bodyMatrix,spec){
-  const inside=uniform(0),ivory=uniform(new T.Color(swatches[0].rgb)),braking=uniform(0),beam=uniform(0)
+  const inside=uniform(0),ivory=uniform(new T.Color(swatches[0].rgb)),braking=uniform(0),beam=uniform(0),indicator=uniform(0)
   const mat={}
   const vis=varying(attribute('color','vec4'))
   const view=cameraPosition.sub(positionWorld).normalize()
@@ -586,6 +586,14 @@ export function finishes(a,cube,light,bodyMatrix,spec){
     const transmission=amber?vec3(1.21,.875,.541):vec3(1.23,.719,.826)
     if(!glass)f.emissiveNode=f.emissiveNode.mul(transmission)
     f.emissiveNode=f.emissiveNode.add(inside)
+    if(amber){
+      // The two sides share one draw. Work in body space so a mirrored
+      // UV island cannot switch the wrong side on at a rear lamp.
+      const lit=relative.x.sign().mul(indicator).max(0)
+      const core=h.sub(.5).abs().smoothstep(.19,.5).oneMinus()
+      const glow=core.add(bulb.mul(1.14)).mul(.695).add(.176).mul(prism).mul(ridge).mul(lit)
+      f.emissiveNode=f.emissiveNode.add(vec3(1.81,.301,.002).mul(glow))
+    }
   }
   function livery({color,wishes}){
     const paint=(spec?.palette??swatches)[available(color,wishes)?color:0]
@@ -595,5 +603,5 @@ export function finishes(a,cube,light,bodyMatrix,spec){
     shell.receiverNode.value=paint.ink??.75
     lowered.value=wishes?1:0
   }
-  return {mat,ivory,braking,beam,inside,livery}
+  return {mat,ivory,braking,beam,indicator,inside,livery}
 }

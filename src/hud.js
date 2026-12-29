@@ -14,6 +14,7 @@ const shortcutList=[
   ['Change camera','C'],['Targa top','G'],['Pause drive','Space'],
   ['Take or cancel a turn','T'],['Previous / next chapter','[ ]'],['Sound','M'],['Radio / next song','J','N'],
   ['Previous song','Shift N'],['Flash headlights','L'],['Horn','B'],
+  ['Signal left / right',',','.'],['Wave','Y'],['Point right / left','K','Shift K'],
   ['Replay intro','I'],['Full screen','F'],['Show or hide controls','H'],['Performance','`']
 ]
 const shortcutText=shortcutList.map(([title,...keys])=>`<div><span>${title}</span>${keys.map(k=>`<kbd>${k}</kbd>`).join('')}</div>`).join('')
@@ -41,6 +42,7 @@ const touchHelp=`
       <li>${icon('steering')}<span>Scenic Cruise resumes after you lift. For manual driving, tap the wheel before you drag.</span></li>
       <li>${icon('up')}<span>In manual, tap − or + beside the gear. From neutral (N), tap + for first. The driver operates the clutch.</span></li>
       <li>${icon('camera')}<span>Drag in the upper half to look around. Lift to centre the view while driving. When paused, tap the same camera view to reset it.</span></li>
+      <li>${icon('blink')}<span>Tap an arrow to signal. Tap again to cancel. At a junction the right arrow also takes the side road.</span></li>
       <li>${icon('horn')}<span>Tap the horn or headlight button when it appears. The wheel centre also sounds the horn.</span></li>
       <li>${icon('sound')}<span>Turn all sound on or off.</span></li>
       <li>${icon('radio')}<span>Tap the waves to pause the radio. In Driver view, turn your phone sideways and tap either end of the radio scale to tune.</span></li>
@@ -69,6 +71,10 @@ const template=`
   </aside>
   <div id="touch-point" aria-hidden="true"><i></i></div>
   <div id="controls">
+    <div id="stalks" role="group" aria-label="Steering column">
+      ${button('leftLamp','Signal left (,)','blink','','aria-pressed="false"')}
+      ${button('rightLamp','Signal right (.)','blink','','aria-pressed="false"')}
+    </div>
     <section aria-label="Location" id="place">
       <div id="part"><b>01</b><i></i>05</div>
       <h2>Tasman Valley</h2>
@@ -343,13 +349,21 @@ export function hud(app){
     if(wrongGear&&!needsFirst)notice(v.gear?'Shift down to first':'Select first gear')
     needsFirst=wrongGear
     encounters(v)
+    const {lamp=0,want=0}=v.hands||{}
+    if(visible){
+      e.leftLamp.classList.toggle('lit',lamp<0)
+      e.rightLamp.classList.toggle('lit',lamp>0)
+    }
     map.update(visible,!locked&&!bar.inert&&!active)
     if(visible)speed.textContent=String(Math.round(v.speed*3.6))
     const openRoof=app.requestedRoof??v.open
-    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,
+    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,want,
       sound.enabled,sound.radio,sound.title,!!document.fullscreenElement].join('/')
     if(id===displayed)return
     displayed=id
+    e.leftLamp.setAttribute('aria-pressed',want<0)
+    e.rightLamp.setAttribute('aria-pressed',want>0)
+    e.leftLamp.disabled=e.rightLamp.disabled=app.paused
     glyph(e.playing,app.paused?'play':'pause',(app.paused?'Resume':'Pause')+' drive (Space)')
     e.pilot.setAttribute('aria-pressed',v.cruise)
     mode.textContent=v.cruise?'Scenic Cruise':v.assistance?'Steering':'Manual'
@@ -385,6 +399,7 @@ export function hud(app){
   }
   const click={
     lower:()=>app.action('KeyQ'),higher:()=>app.action('KeyE'),
+    leftLamp:()=>app.action('Comma'),rightLamp:()=>app.action('Period'),
     full:()=>app.action('KeyF'),pilot:()=>app.action('KeyR'),playing:()=>app.action('Space'),
     sound:()=>app.action('KeyM'),top:()=>app.action('KeyG'),radio:()=>app.action('KeyJ'),
     music:()=>app.action('KeyJ'),next:()=>app.action('KeyN'),skip:()=>app.action('KeyN'),
@@ -396,7 +411,7 @@ export function hud(app){
   }
   for(const [key,fn] of Object.entries(click))e[key].onclick=fn
   // A second touch while dragging the road doesn't produce a click.
-  for(const key of ['lower','higher'])e[key].onpointerdown=ev=>{
+  for(const key of ['lower','higher','leftLamp','rightLamp'])e[key].onpointerdown=ev=>{
     if(ev.pointerType==='touch'&&!ev.isPrimary&&!e[key].disabled){
       ev.preventDefault()
       click[key]()
@@ -421,7 +436,7 @@ export function hud(app){
       sound.adjust();update()
     }
   }
-  for(const zone of bar.querySelectorAll('nav,#track,#middle,#gears,.glass')){
+  for(const zone of bar.querySelectorAll('nav,#track,#middle,#gears,#stalks,.glass')){
     zone.addEventListener('pointerenter',ev=>{if(ev.pointerType==='mouse'){hovered=true;wake()}})
     zone.addEventListener('pointerleave',()=>{hovered=false;autoHide()})
   }

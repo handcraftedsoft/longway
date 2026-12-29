@@ -27,7 +27,8 @@ struct Vertex{@builtin(position) clip:vec4f,@location(0) uv:vec2f};
 ${armShader}
 @vertex fn driver(@location(0) p:vec3f,@location(2) w:vec4f,@location(3) hold:vec4f,
     @location(4) reach:vec4f,@location(5) pinch:vec4f,@builtin(instance_index) i:u32)->@builtin(position) vec4f{
-  let flex=transforms[i+${armSlots+1}][0];
+  let gestures=transforms[i+${armSlots+1}];
+  let flex=select(gestures[0],gestures[1],w.w>.5);
   let hand=p+(hold.xyz*flex.x+reach.xyz*flex.y+pinch.xyz*flex.z)*flex.w;
   let arm=driveArm(vec4f(hand,1.),w,${Array.from({length:armSlots},(_,i)=>'transforms[i+'+(i+1)+']').join(',')});
   return transforms[i]*vec4f(arm,1.);
@@ -442,7 +443,8 @@ export function sunMaps(renderer,light,quality='film'){
           pass.setVertexBuffer(2,fingers)
           for(const matrix of geo.userData.armPose)matrix.toArray(data,16*used++)
           geo.userData.flex.toArray(data,16*used)
-          data[16*used+3]=geo.userData.extent
+          geo.userData.rightFlex.toArray(data,16*used+4)
+          data[16*used+3]=data[16*used+7]=geo.userData.extent
           used++
         }
         if(skin){

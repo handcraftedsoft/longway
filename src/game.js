@@ -57,6 +57,7 @@ export async function game(canvas,params,loading){
   const adaptive=new Adaptive(dims.scale)
   let controls,ticker,timer,resizeTimer,stopped=false,repeat,pickup
   function halt(){
+    v.hands.release()
     stopped=true
     app.started=false
     app.paused=true
@@ -95,6 +96,9 @@ export async function game(canvas,params,loading){
   },{signal:world.signal})
   const sounds=foley(sound)
   let dirty=true,busy=false,wanted,priorCruise=true,refining=false
+  sound.beforeTune=direction=>{
+    if(app.started&&!app.paused&&!busy&&!document.hidden&&!stopped)return v.hands.radio(direction)
+  }
   let jump,redirect
   let stillView=null,renderingStill=null,epoch=0,unseen=0
   async function nextPaint(){
@@ -354,6 +358,15 @@ export async function game(canvas,params,loading){
       case 'KeyJ':sound.musicToggle();break
       case 'KeyT':
         if(!busy&&!v.branch&&drive.choose())ui.update()
+        return true
+      case 'Comma':case 'Period':
+        if(!busy&&!app.paused)drive.signal(key==='Comma'?-1:1)
+        return true
+      case 'KeyY':case 'KeyK':
+        if(!busy&&!app.paused){
+          if(key==='KeyY')v.hands.greet()
+          else v.hands.show(ev?.shiftKey?-1:1)
+        }
         return true
       case 'KeyB':
         if(!busy&&!app.paused&&v.visits.honk(v))sounds.update(v)

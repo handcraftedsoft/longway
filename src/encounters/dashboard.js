@@ -16,6 +16,13 @@ export function dashboardTap({camera,auto},{currentTarget,clientX,clientY,shiftK
     if(d<best){choice=key;best=d}
   }
   hit(auto.dash.mount,'KeyB',0,0,.049,.065)
+  // Press above or below the left stalk. The pivot carries the current
+  // notch, as well as the offset of the roadster's lower seating cell.
+  if(auto.dash.stalks){
+    const parent=auto.dash.stalks.children[0]
+    hit(parent,'Period',-.137,.027,.074,.022)
+    hit(parent,'Comma',-.137,-.012,.057,.022)
+  }
   hit(auto.cell??auto.body,'KeyL',-.631,.667,-.266,.033)
   hit(auto.cell??auto.body,'KeyJ',-.028,.656,-.271,.029)
   hit(auto.cell??auto.body,'tuneBack',.024,.662,-.277,.032)
