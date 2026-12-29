@@ -1,11 +1,16 @@
 // A rotated phone can have a wider viewport than a laptop window. Pick
 // one memory budget for the entire drive, including landscape and iPadOS
 // with a trackpad. Never swap the terrain set on a live quality change.
-export function touchDevice(coarse,agent,points){
-  return coarse||/iPhone|iPad|iPod|Android/i.test(agent)||points>1&&/Macintosh/i.test(agent)
+export function appleSystem(agent,points,platform){
+  if(/iPhone|iPod/i.test(agent))return 'iOS'
+  if(/iPad/i.test(agent))return 'iPadOS'
+  if(points>0&&(/Macintosh/i.test(agent)||platform==='MacIntel'&&!/Android|Windows|Linux/i.test(agent)))return 'iPadOS'
+}
+export function touchDevice(coarse,agent,points,platform){
+  return coarse||/Android/i.test(agent)||!!appleSystem(agent,points,platform)
 }
 export const mobile=typeof window!=='undefined'&&touchDevice(
-  matchMedia('(pointer: coarse)').matches,navigator.userAgent,navigator.maxTouchPoints)
+  matchMedia('(pointer: coarse)').matches,navigator.userAgent,navigator.maxTouchPoints,navigator.platform)
 
 // Keep a reduced memory budget for this device's whole lifetime, even
 // after the loader clears the retry marker. Input still follows mobile.

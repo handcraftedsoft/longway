@@ -239,6 +239,69 @@ body{margin:0;background:#141815;color:#faf8f1;overflow:hidden}
   #readout{gap:7px;font-size:11px}
   #load-detail:not(:empty)::before{margin-right:7px}
 }
+/* Keep the cover and masthead, with the drive controls out of the way
+   until the link opens in a browser that can run the renderer. */
+#loader.browser-help{grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;align-items:center;column-gap:8px}
+#loader.browser-help :is(#tuner,#picture,#departure){display:none}
+.browser-help #landscape{height:100%}
+.browser-help #landscape::after{
+  background:linear-gradient(180deg,#07120fc9,transparent 35%,#0b100d33 70%,#0b100db3),
+    linear-gradient(105deg,transparent 36%,#0b1210c9 68%,#0b1210f2)
+}
+#loader.browser-help #retry{grid-column:2;grid-row:1;margin:0;background:#1015113b}
+.browser-help #journal{width:min(42vw,490px);margin:32px 0 clamp(20px,9vh,132px)}
+.browser-help #journal #problem{max-height:none;font-size:clamp(16px,1.28vw,19px);text-wrap:pretty}
+#browser-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:24px}
+#loader #browser-actions>*{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;height:48px;padding:0 20px;
+  border:1px solid #fff9ec99;border-radius:25px;font:600 15px/1.2 var(--type);text-decoration:none;
+  white-space:nowrap;text-shadow:none;touch-action:manipulation;background:#10151254;outline-offset:4px
+}
+#loader #browser-actions>:first-child{color:#131915;background:var(--ivory);border-color:transparent}
+#loader #browser-actions>:focus-visible{outline:2px solid var(--gold)}
+#browser-actions svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+#copy-result{min-height:1.5em;margin-top:12px;color:var(--gold);font-size:14px}
+.browser-help input{
+  width:100%;font:16px var(--type);color:inherit;background:#0b100d88;min-height:44px;padding:8px 12px;
+  border:1px solid #fff9ec80;border-radius:8px;user-select:all;-webkit-user-select:text
+}
+@media(hover:hover){
+  #loader #browser-actions>:hover{background:#fff9ec24}
+  #loader #browser-actions>:first-child:hover{background:var(--gold)}
+}
+@media(max-aspect-ratio:1/1),(max-width:750px) and (min-height:491px){
+  #loader.browser-help{--above:max(24px,env(safe-area-inset-top));padding-block:var(--above) max(12px,env(safe-area-inset-bottom))}
+  .browser-help #landscape{grid-row:1/3;top:calc(-1 * var(--above));bottom:-8vh;height:auto}
+  .browser-help #landscape img{object-position:38% 70%}
+  .browser-help #landscape::after{background:linear-gradient(#07120fd9,transparent 37%,transparent 61%,#101512 100%)}
+  .browser-help #journal{width:min(100%,540px);justify-self:start;margin:0 0 2vh}
+  .browser-help #journal h2{font-size:clamp(35px,10.3vw,55px)}
+  .browser-help #journal #problem{font-size:clamp(15px,3.9vw,18px)}
+}
+@media(max-width:920px){
+  #loader #browser-actions>*{font-size:14px;padding:0 15px;gap:7px}
+  #browser-actions{gap:9px;margin-top:18px}
+  #loader.browser-help #retry{padding:0 15px}
+}
+@media(max-height:490px) and (orientation:landscape){
+  .browser-help #journal{width:max(48%,305px);max-width:100%;margin:8px 0 0}
+  .browser-help #journal #problem{font-size:14px;line-height:1.4}
+  .browser-help #landscape::after{background:linear-gradient(#10151277,transparent 68%),linear-gradient(100deg,transparent 21%,#0b1210d9 52%,#0b1210fa)}
+  #browser-actions{margin-top:13px}
+  #loader #browser-actions>*{height:44px;padding:0 12px}
+  #copy-result:empty{display:none}
+}
+@media(max-width:380px){
+  #loader #browser-actions>*{padding:0 12px;font-size:13px}
+  #browser-actions{gap:8px}
+}
+@media(max-height:275px) and (orientation:landscape){
+  #loader.browser-help{grid-template-columns:auto 1fr;grid-template-rows:auto 1fr}
+  .browser-help #landscape::after{background:linear-gradient(100deg,#0b121061 15%,#0b1210cc 33%,#0b1210fa)}
+  .browser-help #edition .signature{font-size:29px}
+  #loader.browser-help #retry{grid-column:1;grid-row:2;justify-self:start;align-self:end}
+  .browser-help #journal{grid-column:2;grid-row:1/3;width:min(100%,390px);min-width:0;margin:0}
+}
 @media(prefers-reduced-motion:reduce){
   #loader,#loader *,#loader *::after{transition:none!important;animation:none!important}
 }
