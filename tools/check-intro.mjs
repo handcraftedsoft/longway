@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {chromium,webkit} from 'playwright'
+import sharp from 'sharp'
 import {muteSpeakers,watchGPU} from './browser-checks.mjs'
 import {boot,length,modern,pullback,cabinSeconds,crank,contacts,glass,caption,captions,fps} from '../src/intro/timeline.js'
 import {warm} from '../src/gearbox.js'
@@ -113,7 +114,19 @@ if(natural||pace)await page.addInitScript(({trace,modern})=>{
 const paint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
 const shot=async key=>{
   await paint()
-  await page.screenshot({path:OUT+'/'+key+'.png'})
+  const frame=await page.screenshot({path:OUT+'/'+key+'.png'})
+  // Check the first composited image, including a live sound gesture.
+  // A valid worker state alone cannot tell us if the prompt was visible.
+  if((key==='boot'||key<boot)&&await page.evaluate(t=>window.roadIntro?.time<t,boot)){
+    const {data,info}=await sharp(frame).removeAlpha().raw().toBuffer({resolveWithObject:true})
+    const {width:w,height:h}=info
+    let lit=0
+    for(let j=Math.floor(.32*h);j<.68*h;j++)for(let i=0;i<w;i++){
+      const k=(j*w+i)*3
+      if(data[k+1]>160&&data[k+1]-data[k]>39)lit++
+    }
+    assert.ok(lit>Math.min(w,h)**2*.00045,'Missing green disk prompt at '+key)
+  }
 }
 const check=async fn=>{
   await page.waitForFunction('('+fn.toString()+')()||document.querySelector("#problem")?.textContent||document.querySelector("#recover")?.open')
