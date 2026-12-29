@@ -3,6 +3,7 @@ import {Drive} from './drive.js'
 import {Director,lenses} from './director.js'
 import {Cadence,Adaptive,ExposureQueue} from './cadence.js'
 import {hud} from './hud.js'
+import {followPrompt} from './follow.js'
 import {valid} from './loader.js'
 import {audioClock} from './audio-clock.js'
 import {tickerGate,stopTicker} from './ticker.js'
@@ -38,7 +39,9 @@ export async function game(canvas,params,loading){
   const paint=paintwork(v,prefs,window)
   v.open=!!prefs.open
   const app={started:false,paused:params.has('paused'),drive,director,sound,quality,action,redraw,camera,preset,seek,cadence}
-  const ui=hud(app)
+  const follow=followPrompt(window)
+  const ui=hud(app,()=>app.started&&!busy&&!document.hidden&&follow.claim())
+  window.addEventListener('pagehide',follow.save)
   if(params.has('debug'))ui.debug()
   function save(){
     try{localStorage.setItem('longway.prefs',JSON.stringify({...paint.prefs(),open:app.requestedRoof??v.open,quality:loading?.quality??app.quality,
@@ -390,6 +393,7 @@ export async function game(canvas,params,loading){
     return true
   }
   document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)follow.save()
     if(!app.started)return
     timekeeper()
     cadence.reset()
@@ -402,6 +406,9 @@ export async function game(canvas,params,loading){
   let openingUntil=0
   let observingMix=false
   function draw(dt){
+    // Only the live cadence calls draw. Count motion before skipped
+    // exposures are carried into the next render, never a chapter seek.
+    if(v.speed>0&&!ui.active)follow.drive(dt)
     const now=performance.now()
     const age=queue.age(now,profile.gpu)
     if(age&&!app.paused){
