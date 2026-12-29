@@ -12,7 +12,7 @@
 #screening canvas,#screening .leader{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
 #screening canvas{transform:scale(var(--snap));filter:blur(var(--blur))}
 #screening .plot,#screening.digital .solid{image-rendering:pixelated}
-#screening.exposed .leader,#screening.live .leader,#screening.live canvas{display:none}
+#screening.exposed:not(.boot) .leader,#screening.live .leader,#screening.live canvas{display:none}
 #screening.live{background:transparent}
 #screening.leaving::after{content:'';position:absolute;inset:0;background:#000;animation:cover-glass .23s ease both}
 @keyframes cover-glass{from{opacity:0}to{opacity:1}}

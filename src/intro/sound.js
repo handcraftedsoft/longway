@@ -162,7 +162,9 @@ export function soundtrack(sound,signal,update){
       return
     }
     const {c,detents,turnover,boxer,cut,synth}=session
-    if(t<previous||t-previous>.69){
+    // The disk and the worker follow wall time through foreground
+    // loading stalls. A late callback here is not a seek.
+    if(t<previous||(previous>=boot&&t-previous>.69)){
       engine?.stop()
       foley?.stop()
       disk?.stop()

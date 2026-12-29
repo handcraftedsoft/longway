@@ -64,6 +64,13 @@ test('An audio gesture joins the disk read in progress without replaying it afte
   assert.equal(late.starts.length,0)
 })
 
+test('Foreground stalls leave the disk voice on its original audio clock',async()=>{
+  const {starts,stops,mix}=await cueSheet()
+  for(const t of [.11,.58,1.06,1.90,2.37,boot])mix(t)
+  assert.deepEqual(starts.map(s=>[s.name,s.offset]),[['disk',.11]])
+  assert.deepEqual(stops,[])
+})
+
 test('Without the optional film loop, the arcade bed fades with the phone and clears the key sounds',async()=>{
   const {starts,levels,mix}=await cueSheet()
   const times=[13,42,65,pullback+1,pullback+2]

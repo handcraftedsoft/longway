@@ -8,8 +8,8 @@ import {boot,caption,chapter,modern,pullback,length,prepareAt,advanceTitle,proje
 
 const template=`
   <canvas class="solid" aria-hidden="true"></canvas>
-  <canvas class="plot" aria-hidden="true"></canvas>
   <div class="leader" aria-hidden="true"></div>
+  <canvas class="plot" aria-hidden="true"></canvas>
   <div class="supers" aria-live="polite" aria-atomic="true">
     <div><span></span><i></i><b></b></div>
     <p></p>

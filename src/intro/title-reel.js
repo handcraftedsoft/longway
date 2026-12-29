@@ -28,14 +28,6 @@ export function titleReel(root,sound){
       console.warn('Intro running in raster mode.',event.message)
       return
     }
-    if(worker&&!event.solid&&!root.classList.contains('exposed')){
-      // WebKit can return black on the first composite of a transferred
-      // canvas, even after the worker presents. Prime one pixel while
-      // the HTML prompt still covers it. No readback on subsequent frames.
-      const swatch=document.createElement('canvas')
-      swatch.width=swatch.height=1
-      swatch.getContext('2d')?.drawImage(plot,0,0,1,1,0,0,1,1)
-    }
     // Leave the 3D surface composited behind the opaque raster until
     // its first exposure has reached the document.
     plot.hidden=event.solid

@@ -12,7 +12,10 @@ const loadScene=solid=>import('./polygons.js').then(({polygons})=>polygons(solid
 const transfer=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
 
 export function projector(plot,solid,createScene=loadScene){
-  const ctx=plot.getContext('2d',{alpha:false,desynchronized:true})
+  // Leave the HTML prompt behind this transparent layer until 1976.
+  // WebKit can present the transferred surface before its first pixels.
+  // Every completed 2D frame paints its entire background.
+  const ctx=plot.getContext('2d',{desynchronized:true})
   let width,height,draw,glass,current,geometry,preview
   function resize(w,h){
     width=w;height=h;current=geometry=preview=null
