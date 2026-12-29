@@ -287,6 +287,7 @@ export function automobile(scene,a,cube,light,views,coach) {
   const original=coach?a.valdora:a.targa
   body.add(original)
   const wipers=linkage(original,!!coach)
+  const raiseLights=coach?.linkHeadlamps(original)
   const wheels=[]
   original.traverse(o=>{
     if(o.isMesh){
@@ -371,7 +372,9 @@ export function automobile(scene,a,cube,light,views,coach) {
     braking.value=state.brake||0
     finish.indicator.value=state.hands?.lamp||0
     const flash=state.visits?.beam||0
-    beam.value=Math.max(state.lamps??r.lamps,flash)
+    const level=state.lamps??r.lamps??0
+    raiseLights?.(level,state.time??0,state.visits?.flashed)
+    beam.value=Math.max(level,flash)
     light.lamps.value=Math.max(beam.value,flash*2.8)
     for(const {pivot,steering,front} of wheels){
       const {x,z}=steering.position

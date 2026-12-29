@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3,BufferGeometry,Float32BufferAttribute} from 'three/webgpu'
+import {Group,Vector3,BufferGeometry,Float32BufferAttribute} from 'three/webgpu'
 import {readFileSync} from 'node:fs'
 import {chooseCar,garageLink} from '../src/garage.js'
-import {spec,fitDriver} from '../src/spyder.js'
+import {spec,fitDriver,linkHeadlamps} from '../src/spyder.js'
+import {Visits} from '../src/encounters/visits.js'
 import {openingModels} from '../src/assets.js'
 import {Drive} from '../src/drive.js'
 import {drivetrain,shaftRPM} from '../src/gearbox.js'
@@ -36,8 +37,34 @@ test('Both shells are unmarked and share four working wheel and wiper assemblies
       assert.ok(nodes.some(n=>n.name===id),name+' '+id)
     if(name==='valdora'){
       assert.ok(!nodes.some(n=>n.name==='panel'))
+      for(const id of ['eyelids','reflectors_headlamp','reflectors_bowl'])
+        assert.ok(nodes.some(n=>n.name===id),id)
       assert.ok(bytes.length<3100000)
     }
+  }
+})
+
+test('The GT raises flush lids before a flash and holds them open across a tunnel',()=>{
+  const car=new Group(),doors=new Group(),units=new Group()
+  doors.name='eyelids';units.name='reflectors'
+  car.add(doors,units)
+  const motion=linkHeadlamps(car)
+  const drive=new Drive(0,spec).state
+  const visits=new Visits(0,false)
+  visits.flash(drive)
+  const fixed=new Vector3(0,spec.headlamps.y,spec.headlamps.z)
+  for(const [t,level,on,raised] of [[0,0,false,false],[.09,0,false,true],
+    [.3,0,true,true],[.62,0,false,true],[.97,0,false,false],[4,1,false,true],[8,0,false,false]]){
+    drive.time=t
+    visits.advance(drive,{lamps:level},0,.01)
+    motion(level,t,visits.flashed)
+    assert.equal(visits.beam>0,on)
+    assert.equal(units.visible,raised)
+    assert.equal(doors.rotation.x,units.rotation.x)
+    if(on||level)assert.equal(doors.rotation.x,spec.headlamps.travel)
+    if(!raised)assert.equal(doors.rotation.x,0)
+    assert.ok(doors.localToWorld(fixed.clone()).distanceTo(fixed)<1e-8)
+    assert.ok(units.localToWorld(fixed.clone()).distanceTo(fixed)<1e-8)
   }
 })
 

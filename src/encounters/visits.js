@@ -125,7 +125,8 @@ export class Visits {
   }
   advance(v,r,throttle,dt){
     if(v.s>=(this.lap+1)*LENGTH)this.reset(v.s)
-    this.beam=band(0,.048,.334,.445,v.time-this.flashed)
+    const elapsed=v.time-this.flashed
+    this.beam=v.chassis&&r.lamps<.37?band(.146,.224,.453,.535,elapsed):band(0,.048,.334,.445,elapsed)
     if(!this.enabled)return Infinity
     const still=v.open&&!v.chassis&&v.speed<.027&&throttle<=.002&&!r.tunnel
     if(still&&!this.kea){

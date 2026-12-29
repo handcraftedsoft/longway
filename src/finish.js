@@ -476,8 +476,8 @@ export function finishes(a,cube,light,bodyMatrix,spec){
   const coords=uv().mul(2).sub(1)
   const flute=flutes(coords)
   const sign=relative.x.sign()
-  const right=vec3(sign.mul(lampRight[0]),0,lampRight[2])
-  const up=vec3(sign.mul(lampUp[0]),lampUp[1],lampUp[2])
+  const right=spec?vec3(sign,0,0):vec3(sign.mul(lampRight[0]),0,lampRight[2])
+  const up=spec?vec3(0,1,0):vec3(sign.mul(lampUp[0]),lampUp[1],lampUp[2])
   const ripple=body.mul(vec4(right.mul(flute.x).add(up.mul(flute.y)),0)).xyz
   const ray=reflectVector.add(ripple).normalize()
   const sight=vec4(view,0).mul(body).xyz

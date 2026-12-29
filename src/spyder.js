@@ -10,7 +10,7 @@ import {swatches} from './paint.js'
 import {column} from './switches.js'
 import {radio} from './fascia.js'
 import {rear} from './rearview.js'
-import {clamp,smooth} from './math.js'
+import {band,clamp,smooth} from './math.js'
 
 export const spec={...chassis,palette:[
   {name:'Ferro',code:'AG 42',rgb:0x767d80,metal:.332},
@@ -21,6 +21,26 @@ export const mirror={...rear,mount:[0,1.062,.096],eye:[0,1.062,.120],aim:[-.001,
 
 const {PI,sin,cos}=Math
 const radians=PI/180
+// The headlamp doors and carriers share a shaft. Both are authored in the
+// parked pose, so there is no need to upload moving vertices or separate
+// panels per side. Only expose the extra glass draws during the stroke.
+export function linkHeadlamps(shell){
+  const doors=shell.getObjectByName('eyelids')
+  const units=shell.getObjectByName('reflectors')
+  const {y,z,travel}=chassis.headlamps
+  let angle
+  return (level,time,flashed=-Infinity)=>{
+    const stroke=Math.max(smooth(.01,.37,level),band(0,.224,.535,.853,time-flashed))
+    if(angle===stroke)return
+    angle=stroke
+    units.visible=stroke>0
+    const pitch=stroke*travel,c=1-cos(pitch),s=sin(pitch)
+    doors.rotation.x=units.rotation.x=pitch
+    doors.position.set(0,y*c+z*s,z*c-y*s)
+    units.position.copy(doors.position)
+  }
+}
+
 // The driver sits 116 mm lower. Flex at the knee to put the soles on
 // the raised footboard. The vertex stream also feeds the shadow pass,
 // so the shoes cannot cast a phantom shadow below the sill.

@@ -11,10 +11,10 @@ from embreex import rtcore_scene
 from embreex.mesh_construction import TriangleMesh
 from coach import ROOT,cache
 
-def integrate(meshes,output='contact'):
+def integrate(meshes,output='contact',occluders=None):
     scene=rtcore_scene.EmbreeScene()
     handles=[]
-    for group,mat,p,n,uv,idx in meshes:
+    for group,mat,p,n,uv,idx in (meshes if occluders is None else occluders):
         if mat not in {'windows','headlamp'}:
             handles.append(TriangleMesh(scene,p,idx.astype('i')))
     p=np.vstack([m[2] for m in meshes])
@@ -43,12 +43,13 @@ def integrate(meshes,output='contact'):
         weights[:,layer]+=cosine
         energy[:,2]+=cosine*(1-np.exp(-np.minimum(dist,.9)*14))
         weights[:,2]+=cosine
-        if y>0:
+        if y>0 and output:
             t=np.minimum(5,scene.run(pavement,d,query='DISTANCE'))
             contact+=y*np.exp(-t*1.32)*(4/count)
-    field.tofile(cache/'visibility.2bit')
+    if output:field.tofile(cache/'visibility.2bit')
     # Blue is diffuse micro-occlusion independent of the normal.
     vis=np.divide(energy,weights,out=np.ones_like(energy),where=weights>1e-6)
     color=np.uint8(np.round(np.clip(np.c_[vis,np.ones(len(p))],0,1)*255))
-    Image.fromarray(np.uint8(np.clip(gaussian_filter(contact.reshape(h,w),1.09),0,1)*255)).save(ROOT/'public/textures'/f'{output}.webp',lossless=True)
+    if output:
+        Image.fromarray(np.uint8(np.clip(gaussian_filter(contact.reshape(h,w),1.09),0,1)*255)).save(ROOT/'public/textures'/f'{output}.webp',lossless=True)
     return np.split(color,np.cumsum([len(m[2]) for m in meshes])[:-1])

@@ -54,6 +54,43 @@ def cap(u,z):
     return skin(x,z)
 def overline(x,z,r=1.62,material='shut'):
     tube(material,skin(x,z,.37),r,7,up=[0,1,0])
+# Longitudinal hinge axis shared with the electric lift in spyder.js.
+# Keep the four cuts square in X even where the nose rolls in under them.
+leading,trailing=-2140,-1911
+doorIn,doorOut=310,635
+def bonnet(t,z):
+    w=width(z)
+    fade=sm(-2192,leading,z)*sm(-1778,trailing,z)
+    a,b=.439,.849
+    f=abs(t)
+    inner=doorIn-w*a
+    edge=doorOut-w*b
+    d=np.where(f<a,inner*np.clip((f-.244)/(a-.244),0.,1.),
+               np.where(f<b,lerp(inner,edge,(f-a)/(b-a)),edge*np.clip((.93-f)/(.93-b),0.,1.)))
+    return skin(t*w+np.sign(t)*fade*d,z)
+
+def nose(p,z,u):
+    # One derivative field across the closed lid and the wing. A cut in
+    # the geometry must not introduce a corresponding kink in highlights.
+    n=unit(np.cross(np.gradient(p,axis=0),np.gradient(p,axis=1)))
+    start,end=np.searchsorted(z,[leading,trailing])
+    lo,hi=np.searchsorted(u,[-.439,.439])
+    def section(a,b,i,j,group='shell'):
+        region=np.s_[a:b+1,i:j+1]
+        patch('ivory',p[region],out=True,normal=n[region],group=group)
+    section(0,start,0,len(u)-1)
+    section(end,len(z)-1,0,len(u)-1)
+    section(start,end,lo,hi)
+    for sign,(i,j) in zip((-1,1),[(0,lo),(hi,len(u)-1)]):
+        section(start,end,i,j,'eyelids')
+        outline=np.vstack([p[start,i:j+1],p[start+1:end,j],p[end,i:j+1][::-1],p[start+1:end,i][::-1],p[start,i]])
+        tube('shut',outline,1.43,7,up=[0,1,0])
+        # The black returns line the cavity even partway through the lift.
+        lower=outline.copy()
+        lower[:,1]=453.
+        patch('black',np.stack([outline-[0,1.,0],lower]),out=True)
+        box('black',[sign*472.5,451,-2010],[329,5,253])
+
 def paintwork():
     # One-half transverse station from the flat of the hood to the wheel
     # arch. Split at the cockpit boundary so the footwell is fully open.
@@ -65,13 +102,17 @@ def paintwork():
                 b=mid+sign*np.r_[span(338,375,6),span(376,411,22),span(417,449,6)]
                 for x in b[(b>lo)&(b<hi)]:
                     if np.min(abs(a-x))>1.05:a=np.r_[a,x]
+        if lo==-2195:
+            for end in (leading,trailing):a=np.r_[a[abs(a-end)>4],end]
         z=np.sort(a)
         # Deck boundaries are cut to the windscreen and the luggage well.
         if hi!=1105:
             u=np.r_[span(0,.169,10),span(.181,.244,9),span(.275,.849,22)]
+            if lo==-2195:u[np.argmin(abs(u-.439))]=.439
             u=np.r_[-u[:0:-1],u]
             zz,t=np.meshgrid(z,u,indexing='ij')
-            patch('ivory',cap(t/.93,zz),[0,1,0])
+            if lo==-2195:nose(bonnet(t,zz),z,u)
+            else:patch('ivory',cap(t/.93,zz),[0,1,0])
         for s in (-1,1):
             edge=wheel_well(z)
             wing=shoulder(z)
@@ -79,7 +120,7 @@ def paintwork():
             y=crown(.93*x,z)
             # Rounded upper wing, sharp shoulder and rolled hem.
             t=span(.849,.93,8)
-            flat=skin(s*t*x[:,None],z[:,None])
+            flat=bonnet(s*t,z[:,None])
             R=wing+(y-wing)*.56
             profile=np.stack([flat[:,-1],vec(s*x*.981,R+(.24*(y-R)),dz(x*.981,z)),
                               vec(s*x*.9992,wing+8,dz(x*.9992,z)),vec(s*x,wing,dz(x,z))])
@@ -167,9 +208,6 @@ def trim():
         for z0 in [-1864,-538]:
             x=span(0,451 if z0<-1000 else 544,52)
             overline(s*x,z0)
-        # Concealed headlamps, no lettering or marque on the long nose.
-        for q in [334,660]:overline(s*q,span(-2125,-1907,30))
-        for z0 in [-2125,-1907]:overline(s*span(334,660,26),z0)
         x=span(0,629,43)
         overline(s*x,2284+8*sm(0,623,x))
         overline(s*x,1301-15*sm(0,623,x))
@@ -190,6 +228,66 @@ def rounded(w,h,r,n=8):
         a=span(i*pi/2.,(i+1)*pi/2.,n)
         pts.extend(zip(sx*(w/2-r)+r*cos(a),sy*(h/2-r)+r*sin(a)))
     return np.array(pts+[pts[0]])
+
+def retractors():
+    hinge=spec['headlamps']
+    alpha=hinge['travel']
+    centre=np.array([0,hinge['y'],hinge['z']])*1000
+    turn=np.array([[1,0,0],[0,cos(alpha),-sin(alpha)],[0,sin(alpha),cos(alpha)]])
+    def raised(points):return (points-centre)@turn.T+centre
+    # Loft in the raised position. Return to the closed, flush pose to
+    # bake occlusion so a raised lid casts no permanent shadow on the wing.
+    g='reflectors'
+    for sign in [-1,1]:
+        x=sign*span(312,633,18)
+        z=span(leading+2,trailing,19)
+        lip=raised(skin(x,leading+2,-.9))
+        tube('ivory',lip,1.59,7,g,up=[0,1,0])
+        for px in (x[0],x[-1]):
+            top=raised(skin(px,z,-1.1))
+            bottom=top.copy()
+            bottom[:,1]=538.
+            patch('black',np.stack([top,bottom]),[np.sign(px)*(1 if px==x[-1] else -1),0,0],group=g)
+            tube('ivory',top,1.41,6,g,up=[1,0,0])
+        patch('black',np.stack([lip,lip-[0,8,-2]]),[0,0,-1],group=g)
+        x,z=np.meshgrid(x,z)
+        patch('black',raised(skin(x,z,-2.)),[0,-1,0],group=g)
+        box('black',[sign*472,686,-2050],[315,150,7],3,g)
+        box('rim',[sign*472,609,-2093],[319,4,17],1.5,g)
+        for px in (393,551):
+            c=np.array([px*sign,697-3*(px>500),-2074])
+            axis=[0,0,-1]
+            def optic(mat,shape,res=36):
+                def planar(p):return np.clip(.5+(p-c)[:,:,:2]*[sign,1]/129,0,1)
+                roll(mat,c,axis,shape,res,g,project=planar if mat in ('headlamp','bowl') else None)
+            optic('black',[(74,-25),(75,-5),(74,8),(69.5,12),(64,11)])
+            optic('chrome',[(70,7),(71,10),(70,13),(68,14.8),(65,14.8),(63,12),(62,8)],44)
+            optic('bowl',[(64,11),(59,5),(51,-2),(42,-8),(32,-13),(19,-16),(0,-17)],40)
+            optic('chrome',[(0,-18),(8,-16),(5,-4),(6,6),(5,8),(0,8)],16)
+            optic('headlamp',[(64.5,11),(63,16),(52,20),(35,23.5),(15,25),(0,25.3)],44)
+        for px in (323,472,622):
+            roll('chrome',[px*sign,751,-2054],[0,0,-1],[(3,0),(3,1),(1.5,2),(0,2)],9,g)
+    for (name,mat),parts in pool.items():
+        if name!=g:continue
+        for p,n,uv,idx in parts:
+            p[:]=(p-centre)@turn+centre
+            n[:]=n@turn
+            # Invert the wing sweep, then check the parked housings
+            # against the actual curved lid. Only the rolled paint edge
+            # can project above the panel by a fraction of a millimetre.
+            x,y,at=p.T
+            z=at
+            for _ in range(5):z=z+at-dz(x,z)
+            assert np.max(y-crown(x,z))<(1 if mat=='ivory' else 0),mat
+    def deployed(meshes):
+        lifted=[]
+        for group,mat,p,n,t,idx in meshes:
+            if group in ('eyelids',g):
+                p=np.ascontiguousarray(raised(p*1000)*.001,'f')
+                n=np.ascontiguousarray(n@turn.T,'f')
+            lifted.append((group,mat,p,n,t,idx))
+        return g,lifted
+    return deployed
 
 def lights():
     # The one-piece chromed hoop surrounds a recessed intake. Sweep
@@ -405,7 +503,8 @@ if __name__=='__main__':
     paintwork()
     trim()
     lights()
+    deployed=retractors()
     spokes()
     scuttle()
     cabin()
-    finish('valdora','valdora-contact')
+    finish('valdora','valdora-contact',deployed)

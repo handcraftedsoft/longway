@@ -122,7 +122,7 @@ def check_faces(group,mat,p,n,faces):
     # a fan instead of a strip with alternating empty triangles.
     return faces[np.linalg.norm(normal,axis=1)>1.e-7]
 
-def finish(model='targa',contact='contact'):
+def finish(model='targa',contact='contact',deployed=None):
     meshes=[]
     for (group,mat),items in pool.items():
         ps,ns,uvs,idx=zip(*items)
@@ -138,6 +138,13 @@ def finish(model='targa',contact='contact'):
     else:
         from visibility import integrate
         colors=integrate(meshes,contact)
+        if deployed:
+            # Keep the normal road contact and skin bake. Relight only the
+            # exposed insides of parts that are hidden in the parked pose.
+            target,posed=deployed(meshes)
+            parts=[i for i,part in enumerate(posed) if part[0]==target]
+            exposed=integrate([posed[i] for i in parts],None,occluders=posed)
+            for i,ao in zip(parts,exposed):colors[i]=ao
     desc=[]
     with open(cache/'vertices.bin','wb') as f:
         for (group,mat,p,n,t,indices),color in zip(meshes,colors):
