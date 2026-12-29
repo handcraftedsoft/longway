@@ -86,7 +86,7 @@ The default set in `.cache/coach/views` includes side, top, front and
 rear orthographic views at 400 px per metre and two perspective views at
 a 14.6 degree vertical field of view. The studio uses neutral materials,
 omits the rack, plates and driver, and saves a colour image and a mask
-per view. Inspect real reflections, optics and emblems in the game.
+per view. Inspect real reflections, optics and trim in the game.
 
 [`poses.json`](poses.json) holds fixed camera-to-world matrices in Three.js
 column order and vertical fields of view in degrees. The original lenses

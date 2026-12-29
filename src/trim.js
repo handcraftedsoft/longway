@@ -38,12 +38,6 @@ export function turned(group,surface,x,y,z,profile,segments=48){
 export function die(shape,depth=.002,bevel=.00035){
   return new T.ExtrudeGeometry(shape,{depth,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3,curveSegments:14})
 }
-export function crest(group,badge,x,y,z,width){
-  const geo=new T.PlaneGeometry(width,width*1.27,12,16)
-  const st=geo.attributes.uv
-  for(let i=0;i<st.count;i++)st.setY(i,1-st.getY(i))
-  return piece(group,geo,badge,x,y,z)
-}
 export function artwork(w,h,draw){
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h

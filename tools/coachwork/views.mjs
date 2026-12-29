@@ -93,7 +93,7 @@ try{
       grilleSilver:[0xb9b5ac,.28,.91],enamel:[0x181818,.35,.22],
       leather:[0x272421,.58],hide:[0x342e27,.8],top:[0x242325,.56],
       amber:[0xd56712,.28,.26],ruby:[0x9e1010,.23,.21],prism:[0xc6c0b3,.2,.45],
-      badge:[0x79512a,.35,.48],reflector:[0x9d110b,.24],disc:[0x504942,.45,.61],
+      reflector:[0x9d110b,.24],disc:[0x504942,.45,.61],
       tyre:[0x191817,.73],sidewall:[0x1e1c1a,.81],tread:[0x202020,.77],
       windows:[0x7799a5,.117,.32,.39],headlamp:[0xe0e4e5,.34,.23,.36],
       bowl:[0xbcc2c1,.29,.76],bulb:[0xffeed4,.1,.34]

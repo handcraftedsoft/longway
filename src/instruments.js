@@ -108,9 +108,6 @@ function print(c,index){
       c.restore()
     }
   }
-  const by={rpm:213,speed:203,oil:98,fuel:98,clock:87}[kind]
-  type('VDO',0,by,kind==='rpm'?13:16)
-  if(kind!=='rpm')type('GERMANY',0,by+13,8,'#b5b09d')
   c.restore()
 }
 // The last column of the atlas holds the ten normal and ten red-on-ivory

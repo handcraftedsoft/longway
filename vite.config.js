@@ -1,4 +1,5 @@
 import {defineConfig} from 'vite'
+import {inspectBuild} from './tools/brand-assets.mjs'
 import {createHash} from 'node:crypto'
 import {readdirSync,readFileSync,statSync} from 'node:fs'
 import sharp from 'sharp'
@@ -98,6 +99,9 @@ export default defineConfig(async({command,isPreview})=>{
     define:{__LONGWAY_MEDIA__:JSON.stringify(media),__LONGWAY_TITLE_BYTES__:artwork},
     plugins:[{
       name:'versioned-media',
+      writeBundle({dir}){
+        if(dir&&command==='build')inspectBuild(dir)
+      },
       buildStart(){
         if(command!=='build')return
         for(const [path,{version}] of Object.entries(media)){
@@ -124,6 +128,9 @@ export default defineConfig(async({command,isPreview})=>{
     }],
     build:{
       copyPublicDir:false,
+      // Avoid embedding unused route notes in the opening JavaScript and
+      // keep each photograph individually reviewable in the release.
+      assetsInlineLimit:path=>path.includes('/src/stills/')?false:undefined,
       chunkSizeWarningLimit:1150,
       // Optional chunks share the media cache with the running entry
       // module. WebKit can fetch that entry again for a late preload.

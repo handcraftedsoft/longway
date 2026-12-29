@@ -53,13 +53,14 @@ test('Packing preserves the winding and area of every face, including the small 
   }
 })
 
-test('The bonnet emblem reads upright to an observer in front of the car',()=>{
-  const badge=vertices('shell_badge')
-  const corner=(x,y)=>badge.find(v=>Math.abs(v.uv[0]-x)<.001&&Math.abs(v.uv[1]-y)<.001).p
-  // flipY is off on the horn and bonnet textures.
-  assert.ok(corner(0,0).x>corner(1,0).x)
-  assert.ok(corner(0,0).y>corner(0,1).y)
-  assert.ok(corner(0,0).z>corner(0,1).z)
+test('The shipped shell has plain trim and independent articulated wipers',()=>{
+  for(const part of [...model.listNodes(),...model.listMaterials()]){
+    assert.doesNotMatch(part.getName(),/badge|crest|emblem|logo|script/i)
+  }
+  for(const side of ['L','R']){
+    assert.ok(node('blade'+side+'_rubber'))
+    assert.ok(node('spring'+side+'_enamel'))
+  }
 })
 test('The reflection plane clears the curved windscreen and sits ahead of its camera',()=>{
   const frame=bounds('mirrorGlass_mirror')
@@ -538,16 +539,12 @@ test('Lens and bowl share the bucket projection for both headlights',()=>{
     }
   }
 })
-test('The curved shield follows the bonnet without being buried in it',()=>{
-  const panel=probe('shell_ivory')
-  const normal=new Vector3(0,1,-.58).normalize()
-  const inward=normal.clone().negate()
-  for(const {p} of vertices('shell_badge')){
-    const gap=panel(p.clone().addScaledVector(normal,.012),inward)-.012
-    assert.ok(gap>.0008&&gap<.004,'Badge offset '+gap)
+test('The hood and rear deck are free of raised marks',()=>{
+  for(const {p} of vertices('shell_chrome')){
+    const x=Math.abs(p.x)
+    assert.ok(!(x<.37&&p.y>.59&&p.z>1.893||x<.068&&p.z>1.742&&p.z<1.779),'Raised rear lettering')
   }
 })
-
 test('The steel return reaches the forward edge of both rear indicators',()=>{
   const panel=probe('shell_ivory')
   const edge=vertices('shell_amber').filter(({p,uv})=>p.z>1.7&&uv[0]>.999)

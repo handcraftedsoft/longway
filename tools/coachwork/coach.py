@@ -107,49 +107,6 @@ def box(mat,c,size,r=0,group='shell',basis=None,n=2):
                 N=unit(p-t);p=t+N*radius
             if basis is not None:p=p@basis;N=N@basis
             patch(mat,p+np.array(c),out=sign<0,normal=N,group=group)
-def casting(mat,path,normal,width,height):
-    """A shallow chrome casting with a dark seat and bevelled face.
-
-    Mitre consecutive strokes in the tangent plane and narrow the
-    bevel on the inside of a tight bend. A tube of constant radius
-    doubles back through itself in the small script and numerals.
-    """
-    n=unit(np.asarray(normal))
-    steps=np.diff(path,axis=0)
-    steps-=np.outer(steps@n,n)
-    length=np.linalg.norm(steps,axis=1)
-    closed=np.linalg.norm(path[0]-path[-1])<.001
-    t=unit(steps)
-    a=np.vstack([t[-1 if closed else 0],t])
-    b=np.vstack([t,t[0 if closed else -1]])
-    side=unit(np.cross(n,a+b))
-    # Reserve 16% of the inside edge between the two mitres. Limit
-    # how fast the casting can widen after a tight turn.
-    previous=np.r_[length[-1 if closed else 0],length]
-    run=np.r_[length,length[0 if closed else -1]]
-    sine=np.abs(np.sum(a*side,axis=1))
-    cosine=np.maximum(.2,np.sqrt(np.maximum(0,1-sine*sine)))
-    limit=.42*np.minimum(previous,run)*cosine/np.maximum(sine,.001)
-    u=np.r_[0,np.cumsum(length)]
-    w=np.minimum(width,np.min(limit+.24*np.abs(u[:,None]-u),axis=1))/cosine
-    # Flat centre, soft rolled arrises, sharp undercut. Finish just
-    # inside the panel at the bottom of the seat.
-    across,depth=np.array([(-1.,-.41),(-1.,.19),(-.98,.26),(-.94,.71),
-                           (-.81,.94),(-.62,1.),(.62,1.),(.81,.94),
-                           (.94,.71),(.98,.26),(1.,.19),(1.,-.41)]).T
-    section=path[:,None]+(side*w[:,None])[:,None]*across[:,None]+n*height*depth[:,None]
-    # The tangent can turn sharply at a corner of a stamped letter.
-    # Keep the face normal fixed and carry the bevel around that turn.
-    normals=unit(n*width*np.gradient(across)[:,None]
-                 -side[:,None]*height*np.gradient(depth)[:,None])
-    patch(mat,section[:,1:-1],out=True,normal=normals[:,1:-1])
-    for edge in (slice(0,2),slice(-2,None)):
-        patch('shut',section[:,edge],out=True,normal=normals[:,edge])
-    if not closed:
-        for k,tip in [(0,-t[0]),(-1,t[-1])]:
-            cap=section[k]
-            patch(mat,np.stack([cap[:6],cap[:5:-1]]),tip)
-
 def check_faces(group,mat,p,n,faces):
     """End a folded strip here, before tracing the occlusion field."""
     a,b,c=faces.T

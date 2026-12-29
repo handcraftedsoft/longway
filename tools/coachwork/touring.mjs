@@ -30,14 +30,8 @@ for(const node of src.getRoot().listNodes()){
       v.fromArray(dir.getElement(i,[])).transformDirection(mat).toArray(normal,i*3)
     }
     const source=new Uint32Array(part.getIndices().getArray())
-    // Keep the small cast letters as whole islands. Ordinary screen
-    // error pruning removes random strokes across the rear decklid.
-    const locks=name==='chrome'?Uint8Array.from({length:p.length/3},(_,i)=>{
-      const x=Math.abs(p[i*3]),y=p[i*3+1],z=p[i*3+2]
-      return +(x<.369&&y>.59&&z>1.893||x<.068&&z>1.742&&z<1.779)
-    }):null
     const [indices]=MeshoptSimplifier.simplifyWithAttributes(source,p,3,normal,3,[.018,.018,.018],
-      locks,Math.min(budgets[name]*3,source.length),.041,['Permissive','Prune'])
+      null,Math.min(budgets[name]*3,source.length),.041,['Permissive','Prune'])
     if(!indices.length)continue
     const [remap,count]=MeshoptSimplifier.compactMesh(indices)
     if(count>=65535||indices.length>=65535)throw Error(name+' exceeds 16-bit range')

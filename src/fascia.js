@@ -95,25 +95,6 @@ function air(dash,{bakelite,satin,metal,pad,diamond}){
   for(let j=0;j<3;j++)block(dash,metal,x+.041+.003*j,.674,-.2815,.00084,.0026+.0015*j,.00075,.000365)
 }
 
-// Separate raised, bevelled numerals on the glovebox. Use the same
-// squat, squared-off style as the small script on the engine lid.
-function emblem(group,metal,bakelite){
-  const digits=[
-    [[0,0],[19,0],[21,2],[21,11],[19,13],[2,13],[0,11],[0,7],[2,5],[17,5],[17,3],[0,3]],
-    [[24,10],[27,10],[27,0],[31,0],[31,13],[24,13]],
-    [[34,10],[51,10],[51,8],[36,8],[34,6],[34,0],[55,0],[55,3],[38,3],[38,5],[53,5],[55,7],[55,11],[53,13],[34,13]]
-  ]
-  const polygon=points=>new T.Shape(points.map(([x,y])=>new T.Vector2(.001*x,.001*y)))
-  for(const [i,path] of digits.entries()){
-    const shape=polygon(path)
-    if(!i)shape.holes.push(polygon([[4,8],[4,10],[17,10],[17,8]]))
-    for(const [m,d,z] of [[bakelite,.00067,-.2903],[metal,.00032,-.2894]]){
-      const g=new T.ExtrudeGeometry(shape,{depth:.00078,bevelSize:d,bevelThickness:d,bevelSegments:2})
-      piece(group,g,m,.502,.624,z)
-    }
-  }
-}
-
 export function fascia(dash,materials,light){
   const {pad,metal,bakelite}=materials
   const cloth=basketweave(light)
@@ -136,7 +117,6 @@ export function fascia(dash,materials,light){
   disc(metal,.358,.726,-.289,.0094,.007)
   disc(bakelite,.358,.726,-.284,.007,.003)
   block(dash,metal,.358,.726,-.282,.0105,.0014,.0009,.0003)
-  emblem(dash,metal,bakelite)
 
   air(dash,materials)
   return radio(dash,materials,light)

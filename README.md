@@ -1,6 +1,6 @@
 # Endless Road
 
-A quiet drive from a glacial valley to the ocean in a late-sixties Porsche 912 Targa. Two suitcases ride on the roof. Open the Targa and a cream case travels on a chrome rack above the rear grille. There's no timer or destination.
+A quiet drive from a glacial valley to the ocean in a late-sixties 912-style Targa. Two suitcases ride on the roof. Open the Targa and a cream case travels on a chrome rack above the rear grille. There's no timer or destination.
 
 [![Endless Road in Tasman Valley](film/opening.jpg)](https://endlessroad-alps.vercel.app/)
 
@@ -8,7 +8,7 @@ A quiet drive from a glacial valley to the ocean in a late-sixties Porsche 912 T
 
 [v2 picture sequence](film/evolution.jpg) · [Inside the Targa](film/reveal.jpg) · [Body study](film/studio.jpg)
 
-Endless Road is a fan-made, non-commercial tribute to nature and classic Porsches. This project has no affiliation, sponsorship, or business relationship with Porsche AG. You can also read this notice under **Settings → About Endless Road**.
+Endless Road is a fan-made, non-commercial tribute to nature and classic cars. This independent project has no affiliation, sponsorship, or business relationship with any vehicle manufacturer. You can also read this notice under **Settings → About Endless Road**.
 
 ## Take the wheel
 

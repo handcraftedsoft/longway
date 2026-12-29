@@ -1,6 +1,5 @@
 import dimensions from './coachwork.json' with {type:'json'}
 import {normal as lampAxis,across as lampRight,up as lampUp,scale as lampScale} from './headlamp.js'
-import {enamel} from './enamel.js'
 import {compactGraphics} from './picture.js'
 import {swatches,available} from './paint.js'
 import {cameraProjectionMatrix,cameraViewMatrix,normalView,viewportSize,output} from 'three/tsl'
@@ -579,7 +578,6 @@ export function finishes(a,cube,light,bodyMatrix){
     if(!glass)f.emissiveNode=f.emissiveNode.mul(transmission)
     f.emissiveNode=f.emissiveNode.add(inside)
   }
-  mat.badge=enamel()
   function livery({color,wishes}){
     const paint=swatches[available(color,wishes)?color:0]
     ivory.value.set(paint.rgb)

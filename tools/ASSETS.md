@@ -26,7 +26,9 @@ listed in [the credits](../public/CREDITS.txt). Cache directories are local.
   `src/temporal.js` uses the forged spoke profile in `rolling.py` for
   wheel blur. The 170 mm valve turns with the tyre while the continuous
   lathed rim keeps its highlight.
-  Run `node --test tests/targa.test.mjs` against the packed result.
+  Run `node tools/coachwork/touring.mjs` to refresh the smaller body in the
+  film and the oncoming car. Run `node --test tests/targa.test.mjs` against
+  the packed result. Inspect before changing the reviewed asset hashes.
 * `node tools/models.mjs` downloads the two suitcase meshes listed in
   `models.json`, verifies the source files and bakes `honey.glb` and
   `claret.glb`. The rack is in `src/automobile.js`. The contours of the

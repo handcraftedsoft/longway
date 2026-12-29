@@ -15,7 +15,7 @@ def integrate(meshes):
     scene=rtcore_scene.EmbreeScene()
     handles=[]
     for group,mat,p,n,uv,idx in meshes:
-        if mat not in {'windows','headlamp','badge'}:
+        if mat not in {'windows','headlamp'}:
             handles.append(TriangleMesh(scene,p,idx.astype('i')))
     p=np.vstack([m[2] for m in meshes])
     n=np.vstack([m[3] for m in meshes])

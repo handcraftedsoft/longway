@@ -36,7 +36,6 @@ def valley(z):
     return (1-sm(-814,-520,z))*(11+11*sm(-1702,-1245,z))+sm(733,1140,z)*(36+8*sm(1140,1285,z)-17*sm(1321,1411,z)-21*sm(1780,2040,z))
 def hoodPlan(x,z):
     # Roll the centre of the bonnet into the top of the bumper.
-    # Use the same plan for the small enamel shield on the pressing.
     return z-14.*(1-(x/bonnet(z))**2)*sm(-1660.,-1920.,z)
 def tailPlan(x,z):
     # The quarter panel wraps forwards outside the engine lid.

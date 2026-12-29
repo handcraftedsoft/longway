@@ -1,10 +1,9 @@
 import * as T from 'three/webgpu'
 import {TessellateModifier} from 'three/addons/modifiers/TessellateModifier.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
-import {texture,vec3,positionGeometry} from 'three/tsl'
 import {block,piece,consolidate} from './automobile.js'
 import {rimRadius} from './grip.js'
-import {crest,die,vinyl,emboss} from './trim.js'
+import {die,vinyl} from './trim.js'
 
 const {PI,sin,cos}=Math
 const tau=2*PI
@@ -97,25 +96,7 @@ function spoke(group,s,t,material){
   piece(group,roundedPart(g),material,0,0,0)
 }
 
-function hornButton(a,badge,light,wheel){
-  // The emblem is pressed into the black rubber. Use the crest's
-  // engraving for relief without carrying the exterior enamel colours.
-  const m=new T.MeshStandardNodeMaterial({map:badge.map,alphaTest:.4,roughness:.41})
-  const mark=texture(badge.map)
-  const pebble=texture(a.hide,positionGeometry.xy.mul(17)).r
-  const sink=mark.rgb.dot(vec3(.33,.42,.25))
-  m.opacityNode=mark.a
-  m.normalNode=emboss(sink.mul(.000196).add(pebble.mul(.000036)))
-  m.colorNode=vec3(.014,.013,.012).mul(sink.mul(1.29).add(.48))
-  m.emissiveNode=light.polish(2.16,.026,.085).mul(sink.add(.33))
-  const stamp=crest(wheel,m,0,0,.04972,.0284)
-  const p=stamp.geometry.attributes.position
-  for(let j=0;j<p.count;j++)p.setZ(j,crown(p.getX(j),p.getY(j)))
-  stamp.geometry.computeVertexNormals()
-  stamp.castShadow=false
-}
-
-export function wheelAssembly(a,{bakelite},badge,light){
+export function wheelAssembly(a,{bakelite},light){
   const wheel=new T.Group()
   const leather=vinyl(a,light,0x161514,.343,7.8)
   const hard=vinyl(a,light,0x0c0d0e,.283,5.6)
@@ -149,7 +130,6 @@ export function wheelAssembly(a,{bakelite},badge,light){
     piece(wheel,link,soft,0,0,.03283).rotation.z=sign>0?-.4825:PI-.4825
   }
   piece(wheel,pad(),soft,0,0,.03)
-  hornButton(a,badge,light,wheel)
   consolidate(wheel)
   return wheel
 }

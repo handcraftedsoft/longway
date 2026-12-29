@@ -39,4 +39,4 @@ For a closer look, follow the road along the [lake terrace](film/terrace.jpg), p
 
 ## Reference material
 
-Denis’s Mount Cook road, Hooker River and tussock photographs are the main colour and scale references. The [1969 Targa photographs](https://www.elferspot.com/de/fahrzeug/porsche-912-1969-2881989/) and [Porsche colour chart](https://files.porsche.com/f/332100/55be39a8dd/911-f-1969-colour-information-de-int-fr-it.pdf) informed the car. The private comparison sheets stay on the development machine. See the [data and asset credits](public/CREDITS.txt) and [preparation notes](tools/ASSETS.md) for the sources used inside the game.
+Denis’s Mount Cook road, Hooker River and tussock photographs are the main colour and scale references. The [1969 Targa photographs](https://www.elferspot.com/de/fahrzeug/porsche-912-1969-2881989/) and [colour chart](https://files.porsche.com/f/332100/55be39a8dd/911-f-1969-colour-information-de-int-fr-it.pdf) informed the car. The private comparison sheets stay on the development machine. See the [data and asset credits](public/CREDITS.txt) and [preparation notes](tools/ASSETS.md) for the sources used inside the game.

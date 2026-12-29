@@ -101,7 +101,7 @@ const template=`
       <button id="visitors" type="button" role="switch" aria-checked="true">Roadside encounters<span class="toggle"></span></button>
       <button id="wishes" type="button" role="switch" aria-checked="false">Denis's Daughter's Wishes<span class="toggle"></span></button>
       <hr>
-      <p>1969 Porsche 912 Targa</p>
+      <p>1969 912-style Targa</p>
       <div class="swatches">${colours}</div>
       <button id="top" type="button" role="switch" aria-checked="false">Open roof<span class="toggle"></span></button>
       <label>Vibration<input type="range" id="shake" min="0" max="100" step="1" aria-label="Chassis vibration"></label>
@@ -120,8 +120,8 @@ const template=`
       ${button('keys','Driving controls',mobile?'help':'key','<span>Controls</span>'+icon('forward'))}
       <details id="about">
         <summary>About Endless Road</summary>
-        <div>Endless Road is a fan-made, non-commercial tribute to nature and classic Porsches.</div>
-        <div>This project has no affiliation, sponsorship, or business relationship with Porsche AG.</div>
+        <div>Endless Road is a fan-made, non-commercial tribute to nature and classic cars.</div>
+        <div>This independent project has no affiliation, sponsorship, or business relationship with any vehicle manufacturer.</div>
       </details>
     </div>
     <div id="help" hidden>

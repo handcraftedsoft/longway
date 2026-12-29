@@ -1,0 +1,58 @@
+// One release policy. Deliberately independent of preferences, URL flags and
+// runtime material visibility. Both the packer check and CI use this value.
+import {readFileSync,readdirSync} from 'node:fs'
+import {relative,resolve} from 'node:path'
+import {createHash} from 'node:crypto'
+
+export const BRAND_ASSETS=false
+
+// Some lettering used to be individual triangles merged into the same mesh
+// as the bumpers. A texture/name search alone cannot catch an older export.
+// Require a visual review when either body or a baked route card changes.
+const reviewed={
+  'cover.webp':'033dfdaf9b5341b224c9cd1c8db4c4ef6e9ef7413002bf7db07b4027c731c1e6',
+  'dusk-small.webp':'854a00d01a5639fdadff3933b4a37fd9faf25ee7454c316ae3ac9dce8e9ba463',
+  'dusk.webp':'dcdccd817355b6a9fff4769aa0e313ffe534d8561f0bba0e2a80a711afb3d44b',
+  'forest-small.webp':'7f1e9126f065ea82cc63ce0f9e048ba4a7c893d0cc55bdaeb0ada366789d8b13',
+  'forest.webp':'512133fe1ede06340c1cb641933af171a2bb3a24ebead3a581e1d6ae51b6eeee',
+  'lake-small.webp':'21d31f5b8d567d4a8c91014bde7292f504b60f4b68eed8e26a6eec472fe15fba',
+  'lake.webp':'9ea00efc8511126a9637232adb11b5dd100177baab28f42616f0aaa895f61294',
+  'opening-small.webp':'13c821aae570d27d76edf5325d5c2139f0f82b2a40c1f7ce7f4ea940e49be412',
+  'snow-small.webp':'2e0592f498ee8e8192d74f67d277048593897cbcdab8c015142bc06d1e6e9113',
+  'snow.webp':'af49c2279a6fc3d01a8cec58caf0f1f924562193817f497b6ae05177604bd801',
+  'targa.glb':'c705081dbbd28d0d3240071be83cdba794bb065fd18c8062cea5e87d906ab729',
+  'touring.bin':'942fa9fba5b28e7fd845750811588902372a34b702a91cb91944fb8943ed0db0',
+}
+const namePattern=/porsche|maserati|ghibli|stuttgart/i
+const markPattern=/badge|crest|emblem|trident|wordmark|manufacturer[-_ ]?logo/i
+export function unmarked(path,data){
+  if(BRAND_ASSETS)return
+  const body=Buffer.isBuffer(data)?data:Buffer.from(data)
+  const leaf=path.split('/').at(-1).replace(/-[\w-]{8}(?=\.[^.]+$)/,'')
+  if(namePattern.test(path)||markPattern.test(path))throw Error('Branded asset path: '+path)
+  const text=body.toString('latin1')
+  if(namePattern.test(text)||/\bp\x00o\x00r\x00s\x00c\x00h\x00e/i.test(text))
+    throw Error('Manufacturer in '+path)
+  // Terrain and whitecaps legitimately have crests. Check the GLB scene
+  // names and actual image/model URLs, not arbitrary shader variables.
+  const glb=leaf.endsWith('.glb')&&body.length>=20&&body.readUInt32LE(0)===0x46546c67
+  if(glb&&markPattern.test(text.slice(20,20+body.readUInt32LE(12)))||
+     /(?:crest|emblem|badge|wordmark|trident)[\w.-]*\.(?:webp|svg|png|jpg|glb|bin)\b|\bVDO\b/.test(text)&&/\.(?:html|js|json|css|svg)$/.test(leaf))
+    throw Error('Manufacturer mark in '+path)
+  if(reviewed[leaf]&&createHash('sha256').update(body).digest('hex')!==reviewed[leaf])
+    throw Error('Review changed vehicle artwork before publishing: '+path)
+  return leaf
+}
+export function inspectBuild(dir){
+  const found=new Set()
+  for(const file of readdirSync(dir,{recursive:true,withFileTypes:true})){
+    if(file.isFile()){
+      const path=resolve(file.parentPath,file.name)
+      found.add(unmarked(relative(dir,path),readFileSync(path)))
+    }
+  }
+  if(!BRAND_ASSETS)for(const name of Object.keys(reviewed)){
+    if(!found.has(name))throw Error('Missing reviewed artwork: '+name)
+  }
+  return found.size
+}

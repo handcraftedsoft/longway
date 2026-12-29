@@ -1,7 +1,7 @@
 import {chapters,chapterAt,mod} from './route.js'
 
 const notes=[
-  ['opening','A 1969 Porsche 912 Targa, luggage strapped down and 32.4\u00a0km of open road.'],
+  ['opening','A 1969 912-style Targa, luggage strapped down and 32.4\u00a0km of open road.'],
   ['lake','Near the seventh kilometre, a waterfall sends a fine spray across the lake road.',38],
   ['snow','Beyond the first tunnel, snow settles in the folds of the limestone.',43],
   ['forest','The pines part for a moment as the road crosses a 144-metre bridge over the gorge.',43],

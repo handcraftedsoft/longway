@@ -21,6 +21,7 @@ tmp/
 tests/
 tools/*
 !tools/compact-model.mjs
+!tools/brand-assets.mjs
 test-results/
 playwright-report/
 *.log

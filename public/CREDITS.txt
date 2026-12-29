@@ -40,8 +40,9 @@ The body, glass, wheels, lighting, cockpit and luggage rack were built
 for Endless Road. Proportion studies used the following Outlines drawings
 under Creative Commons Attribution 4.0.
 https://creativecommons.org/licenses/by/4.0/
-https://getoutlines.com/blueprints/28372/1967-porsche-911-targa-targa-blueprints
-https://getoutlines.com/blueprints/28234/1967-porsche-911-tag-blueprints
+GetOutlines.com drawings 28372 and 28234. The original source links
+are preserved in the design notes at
+https://github.com/handcraftedsoft/longway/blob/6caa06fe41c0566e5f1620894e070d5993186152/public/CREDITS.txt#L43-L44
 
 The two cases use Creative Commons Attribution 4.0 models from
 Sketchfab via Objaverse. They were cleaned, resized, compressed,
@@ -63,15 +64,12 @@ character images by Google Nano Banana 3 and 3D bases by Meshy 7.5 via fal.
 The seated outfit, hands, booster, rigging and animation were built for
 the 912 Targa.
 
-Paint names and codes follow the Rennbow Porsche colour archive.
-Rubystone Red (Ruby Star) / Sternrubin, 82N
-https://www.rennbow.org/porsche-colors/Rubystone
-https://www.rennbow.org/porsche-colors/Rubystar
-Ultraviolet / Ultraviolett, M4A
-https://www.rennbow.org/porsche-colors/Ultraviolet
+Paint reference: Rennbow colour archive, Rubystone Red 82N
+and Ultraviolet M4A. Original source links
+https://github.com/handcraftedsoft/longway/blob/6caa06fe41c0566e5f1620894e070d5993186152/public/CREDITS.txt#L66-L71
 
-Porsche, the designations and the crest belong to Porsche AG.
-This independent project has no sponsorship or affiliation with Porsche.
+Endless Road is a fan-made, non-commercial tribute to nature and classic cars.
+This independent project has no affiliation, sponsorship, or business relationship with any vehicle manufacturer.
 
 SURFACES
 

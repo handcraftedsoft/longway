@@ -26,13 +26,6 @@ def wheels():
             spin('enamel',[(83,14),(82,37),(79,43),(72,45),(58,47),(42,58),(34,66),(.01,67)],50)
             spin('rim',[(39,61),(39,69),(37,72),(35,72),(34,71.5),(33,72),(31,73),(.1,73.8)],48)
             spin('rim',[(48,54),(45,60),(42,66),(39.8,67),(38,66)],50)
-            # The centre disk carries shallow unpainted relief on early wheels.
-            cap=curve((-14,11),(0,14),(14,11),(13,2),(11,-6),(0,-15),(-11,-6),(-13,2),n=38,periodic=True)
-            tube('disc',c+vec(sign*73.5,cap[:,1],cap[:,0]),.678,5,group=name,up=[1,0,0])
-            tube('rim',c+vec(sign*74,cap[:,1]+.4,cap[:,0]*.89),.561,5,group=name,up=[1,0,0])
-            for y0 in [-3.5,.4,3.9,7.8]:
-                x0=2.5 if y0<3 else -10
-                tube('disc',c+vec(sign*73.7,y0,[x0,x0+6]),.573,5,group=name,up=[1,0,0])
             for i in range(5):
                 b=2*pi*i/5+.38
                 radial=np.array([0,cos(b),sin(b)])

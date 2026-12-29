@@ -354,7 +354,7 @@ def engine():
     roll('steel',c,[0,-.092,1],[(31,-91),(35,-54),(34,42),(33,45),(30,45),(28,43)])
     roll('black',c,[0,-.092,1],[(28,43),(28,24),(27,-64),(.01,-66)])
 
-def badges():
+def grille():
     # Horizontal aluminium blades extend beyond the narrower dark
     # opening at both ends. The five mounting bridges lie beneath.
     grille=dimensions['grille']
@@ -387,38 +387,3 @@ def badges():
     for x0 in [-400,-200,0,200,400]:
         line=vec(x0,deck(x0,z)+4.55,z)
         tube('grilleSilver',line,2.92,7,uv=vec(span(n=len(line))[:,None],np.ones(8)))
-    # Thin, raised cast letters. Compact stroked geometry, with a dark edge.
-    lettering=dict(P=[[(-1,-1),(-1,1),(.8,1),(1,.7),(1,.3),(.9,0),(-1,0)]],
-      O=[[(-.74,-1),(-1,-.74),(-1,.74),(-.74,1),(.74,1),(1,.74),(1,-.74),(.74,-1),(-.74,-1)]],
-      R=[[(-1,-1),(-1,1),(.85,1),(1,.77),(1,.28),(.82,0),(-1,0)],[(.2,0),(1,-1)]],
-      S=[[(1,1),(-.84,1),(-1,.75),(-1,.3),(-.83,0),(.83,0),(1,-.22),(1,-.77),(.76,-1),(-1,-1)]],
-      C=[[(1,1),(-.77,1),(-1,.6),(-1,-.6),(-.7,-1),(1,-1)]],
-      H=[[(-1,-1),(-1,1)],[(1,-1),(1,1)],[(-1,0),(1,0)]],
-      E=[[(1,1),(-1,1),(-1,-1),(1,-1)],[(-1,0),(.79,0)]])
-    lettering.update({'9':[[(-1,-1),(.86,-1),(1,-.82),(1,.82),(.82,1),(-.79,1),(-1,.88),(-1,.09),(-.79,-.05),(1,-.05)]],
-                      '1':[[(-.4,1),(.25,1),(.25,-1)]],
-                      '2':[[(-1,1),(.8,1),(1,.76),(1,.3),(.69,0),(-.83,0),(-1,-.26),(-1,-1),(1,-1)]]})
-    # The small numerals share a single narrow lower rail.
-    def letter(x,z,width,height):
-        p=vec(x,deck(x,z),tailPlan(x,z))
-        u,v=x.mean(),z.mean()
-        along=vec(0.,deck(u,v+1)-deck(u,v-1),tailPlan(u,v+1)-tailPlan(u,v-1))
-        cross=vec(2.,deck(u+1,v)-deck(u-1,v),tailPlan(u+1,v)-tailPlan(u-1,v))
-        casting('chrome',p,np.cross(along,cross),width,height)
-    for logo,z0,spacing,wide,tall in [('PORSCHE',1975,107,22.8,9.3),('912',1759,40.,15.9,8.3)]:
-        for i,ch in enumerate(logo):
-            for stroke in lettering[ch]:
-                x,g=np.array(stroke).T
-                x=x*wide+spacing*(i-(len(logo)-1)/2)
-                z=z0-g*tall
-                if logo=='912':letter(x,z,2.63,4.05)
-                else:letter(x,z,2.94,4.4)
-    letter(span(-56.,56.,9),np.full(9,1768.8),1.47,3.55)
-    # A shallow domed escutcheon at the foot of the bonnet. In a front
-    # view the photographer's right is the car's left. The emblem carries
-    # its own outline, so do not squeeze the UVs a second time.
-    u,v=grid(15,17)
-    z=-1779-70*v
-    x=(.5-u)*56
-    camber=4.3-1.48*(2*u-1)**2-1.26*(2*v-1)**2
-    patch('badge',vec(x,deck(x,z)+camber,hoodPlan(x,z)),[0,1,-1],uv=vec(u,v))

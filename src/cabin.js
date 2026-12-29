@@ -39,7 +39,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views){
   const diamond=new T.MeshStandardMaterial({color:0x761d0e,roughness:.41,emissive:0x270502})
   const lining=upholstery(dashboard,a,light,{pad,metal,bakelite})
   group.add(lining)
-  const wheel=wheelAssembly(a,{bakelite},mat.badge,light)
+  const wheel=wheelAssembly(a,{bakelite},light)
   const mount=new T.Group()
   mount.position.copy(cockpitHub)
   mount.rotation.x=-columnTilt
@@ -56,7 +56,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views){
   // The passenger-side seam follows the leather around the dash lip.
   for(let i=0;i<62;i++)block(dashboard,thread,.014+i*.0096,.812,-.316,.0058,.00066,.00093,.00032)
   switches(dashboard,a,light,metal,bakelite)
-  const starter=ignition(dashboard,a,light,mat.badge,bakelite,cube)
+  const starter=ignition(dashboard,a,light,bakelite,cube)
   group.add(starter.assembly)
   // The inner windscreen reveal and both A-pillars are built on the
   // glass in greenhouse.py. Stop the door cap at the actual pillar.

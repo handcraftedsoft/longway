@@ -83,30 +83,6 @@ def seal(p,r=12,group='shell',mat='chrome'):
     if mat:
         normal=unit((p-[0,862,325])*[1,1.45,.5])
         tube(mat,p+normal*r*.72,r*.49,n=9,group=group)
-def signature(s):
-    # A tiny cast script, curved to the hoop with a darker undercut. Units
-    # on the drawing are about 1.3 mm. Keep the two sides reading forwards.
-    paths=[
-        [(0,10),(8,10),(17,10),(23,10)],
-        [(13,15),(9,11),(5,6),(5.2,3.6),(9,2.2),(16,4.1),(23,7.3)],
-        [(36,10),(31,10.4),(26,9.2),(22,6.5),(20,3.9),(22.4,2.5),(28,3.5),(34.8,7.5),(37,10.2),
-         (32.2,4.3),(33,2.7),(37.6,3),(43.4,6.5),(46,11),(41,2.8),(49,9.3),(53.8,10.4),(57,9.3),(60,7.4)],
-        [(71,9.7),(66,10.2),(59,7.4),(55.8,4.3),(57.7,2.6),(62.7,3.2),(69.4,7),(72.4,10.5),(65.8,1),
-         (62,-3),(57,-4.2),(55.2,-2.6),(58,0.),(65.8,1.9),(75,5.6),(79.7,8.3)],
-        [(93,9.9),(86,10.4),(79.6,8.3),(75.6,5),(76.8,2.8),(82.4,3.2),(89.7,7.1),(93,10.4),
-         (88.6,4.5),(89.5,2.7),(94,3.4),(102.8,7.)]]
-    for pts in paths:
-        u,v=curve(*pts,n=len(pts)*4).T
-        t=.951-(v+2)*.00122
-        b=.5-s*(u/103-.5)*.671
-        line=bar(t,s,b)
-        # Each reversal in the script starts a new overlapping
-        # stroke. Joining those into one sweep would invert its edge.
-        d=unit(np.diff(line,axis=0))
-        tips=np.flatnonzero(np.sum(d[:-1]*d[1:],axis=1)<-.39)+1
-        for start,end in zip(np.r_[0,tips],np.r_[tips,len(d)]):
-            casting('rim',line[start:end+1],[s,.31,.024],1.42,2.84)
-
 def door_mirror():
     # The base is pressed to the actual door curvature. The rubber skirt
     # seats under the surface even at the tapered forward end.
@@ -229,6 +205,10 @@ def wiper(f):
         dv=front(u,v+.001)-front(u,v-.001)
         normal=unit(np.cross(dv,du))
         return front(u,v)+normal*np.asarray(h)[...,None]
+    # Keep the resting shapes, but let each spring, bow and blade follow
+    # the curved windscreen independently of the fixed spindle.
+    side='L' if f<.5 else 'R'
+    group='blade'+side
     def strip(path,width,depth):
         along=unit(np.gradient(path,axis=0))
         across=unit(np.cross(along,[0,1,-1]))
@@ -238,20 +218,20 @@ def wiper(f):
         edge=path[:,None]+across[:,None]*corners[:,0,None]+high[:,None]*corners[:,1,None]
         for i in range(4):
             pair=edge[:,[i,(i+1)%4]]
-            patch('enamel',pair,(pair-path[:,None]).mean(axis=(0,1)))
+            patch('enamel',pair,(pair-path[:,None]).mean(axis=(0,1)),group=group)
     t=span(n=29)
-    tube('rubber',rail(t,2.6),3.45,n=8)
+    tube('rubber',rail(t,2.6),3.45,n=8,group=group)
     strip(rail(t,7.2),8.1,5.2)
     for start in [.079,.547]:
         u=span(n=11)
         k=start+.374*u
         strip(rail(k,9.4+8.8*(1.-(u*2.-1.)**2)),7.9,4.1)
         for grip in [k[0],k[-1]]:
-            bead('enamel',rail(grip,8.),None,[5.4,5.1,5.7],n=8,m=4)
+            bead('enamel',rail(grip,8.),None,[5.4,5.1,5.7],n=8,m=4,group=group)
     u=span(n=15)
     strip(rail(.266+.468*u,18.+9.8*(1.-(u*2.-1.)**2)),8.7,4.7)
     for t,v in [(.266,18.),(.734,18.),(.5,28.)]:
-        roll('grilleSilver',rail(t,v),[0,1,1],[(.04,-5.),(2.6,-4.7),(2.8,5),(.04,5)],n=9)
+        roll('grilleSilver',rail(t,v),[0,1,1],[(.04,-5.),(2.6,-4.7),(2.8,5),(.04,5)],n=9,group=group)
     x,_,z=front(f-.44,0.)
     z-=36.
     base=vec(x,deck(x,z)-3.,z)
@@ -260,12 +240,13 @@ def wiper(f):
     roll('rim',base,up,[(11.,6.),(11.,8.),(9.,10.),(9.,17.),(.1,17.)],n=17)
     roll('enamel',base,up,[(9.,14.),(11.,17.),(11.,25.),(.1,26.)],n=13)
     roll('steel',base,up,[(6.,25.),(6.,30.),(.1,30.)],n=6)
+    group='spring'+side
     neck=base+up*21.
     coupler=rail(.5,28.)
     elbow=lerp(neck,coupler,.416)+[0,12.,-9.]
     strip(curve(neck,elbow,coupler,n=18),9.,4.3)
     strip(curve(neck,lerp(neck,elbow,.43)+[0,1.,-2.],elbow,n=9),13.4,8.2)
-    bead('enamel',coupler,None,[10.,5.8,6.7],n=11,m=6)
+    bead('enamel',coupler,None,[10.,5.8,6.7],n=11,m=6,group=group)
 
 def windscreen():
     # A single continuous weatherstrip turns around all four corners.
@@ -366,8 +347,6 @@ def greenhouse():
         patch('leather',inside,[-s,-1,0])
         patch('rubber',np.stack([p[0],inside[0]]),[0,0,-1])
         patch('rubber',np.stack([p[-1],inside[-1]]),[0,0,1])
-        # The smooth early band carries a small script at its foot.
-        signature(s)
         t,v=grid(42,24)
         pane=rear(t,s,v)
         # The glass is continuous across the centre. Match its tangent

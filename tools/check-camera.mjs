@@ -84,7 +84,7 @@ try{
     await roof(true)
     await click('#about summary')
     await frames(5)
-    assert.match(await page.locator('#about').innerText(),/fan-made, non-commercial.*no affiliation, sponsorship, or business relationship with Porsche AG/s)
+    assert.match(await page.locator('#about').innerText(),/fan-made, non-commercial.*no affiliation, sponsorship, or business relationship with any vehicle manufacturer/s)
     await shot('about')
     await click('#about summary')
     for(const quality of ['low','medium','high']){

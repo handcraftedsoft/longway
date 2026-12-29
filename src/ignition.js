@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {cubeTexture,mix,reflectVector,texture,uniform,vec2,vec3,vec4,positionGeometry} from 'three/tsl'
 import {piece,block,consolidate} from './automobile.js'
-import {bright,turned,vinyl,artwork,crest,die,emboss} from './trim.js'
+import {bright,turned,vinyl,die,emboss} from './trim.js'
 import {lock} from './intro/grasp.js'
 import {ease,contacts} from './intro/timeline.js'
 
@@ -36,32 +36,13 @@ function key(rotor,nickel,brass,ink){
     piece(rotor,new T.TorusGeometry(.00264,.00021,7,36),nickel,s*.00101,offset.y,offset.z).rotation.y=PI*.5
     for(const k of [-.0028,.0012])block(rotor,nickel,s*.00084,k,-.0191,.0006,.00087,.022,.000174)
   }
-  const stamp=artwork(512,120,c=>{
-    c.translate(512,120)
-    c.rotate(PI)
-    c.textAlign='center';c.font='bold 94px Arial'
-    c.letterSpacing='4px'
-    for(const [tint,dy] of [['#fff6cf',6],['#3a2717',0]]){
-      c.fillStyle=c.strokeStyle=tint
-      c.lineWidth=3
-      c.strokeText('PORSCHE',256,83+dy,493)
-      c.fillText('PORSCHE',256,83+dy,493)
-      c.fillRect(16,97+dy,480,5)
-    }
-  })
-  const letters=new T.MeshStandardMaterial({map:stamp,alphaTest:.25,roughness:.44})
-  for(const s of [-1,1]){
-    const face=new T.PlaneGeometry(.0186,.00597).rotateY(s<0?PI:0).applyMatrix4(octant)
-    const mark=piece(rotor,face,letters,s*.00121,.00021,-.00138)
-    mark.castShadow=false
-  }
   turned(rotor,nickel,0,0,-.0199,[[0,-4],[7.45,-4],[7.45,0],[7.24,.55],[6.86,.76],[0,.76]])
   turned(rotor,brass,0,0,-.0199,[[4.2,.8],[4.5,.98],[4.76,.87],[4.8,.78]])
   block(rotor,ink,0,0,-.01889,.00321,.0104,.0005,.00016)
   consolidate(rotor)
 }
 
-function leatherTag(tag,hide,nickel,brass,badge){
+function leatherTag(tag,hide,nickel,brass){
   const tab=new T.Shape()
   tab.moveTo(-.0054,-.0076)
   tab.lineTo(-.0054,-.014)
@@ -87,7 +68,6 @@ function leatherTag(tag,hide,nickel,brass,badge){
   block(tag,hide,0,-.0083,0,.0107,.019,.005,.0023)
   turned(tag,brass,0,-.0103,.00262,[[2.41,-1.1],[2.44,0],[1.77,.61],[0,.83]],28)
   turned(tag,nickel,0,-.0103,.00292,[[1.1,.21],[1.36,.36],[1.59,.27]],24)
-  crest(tag,badge,0,-.0374,.00235,.0244)
   consolidate(tag)
 }
 
@@ -102,7 +82,7 @@ function swing(t){
   }
   return phase
 }
-export function ignition(dash,a,light,badge,bakelite,cube){
+export function ignition(dash,a,light,bakelite,cube){
   const assembly=new T.Group(),rotor=new T.Group(),ring=new T.Group(),tag=new T.Group()
   const local=uniform(0)
   const ray=vec4(reflectVector,0).mul(uniform(dash.matrixWorld)).xyz
@@ -139,7 +119,7 @@ export function ignition(dash,a,light,badge,bakelite,cube){
     return new T.Vector3(.0123*sin(a),.0123*(cos(a)-1),.00143*(i/53-.9))
   }))
   piece(ring,new T.TubeGeometry(wire,112,.000681,9),nickel,0,0,0)
-  leatherTag(tag,hide,nickel,brass,badge)
+  leatherTag(tag,hide,nickel,brass)
   const axis=new T.Vector3(0,0,1)
   function update(state){
     const ignition=state.intro?.ignition
