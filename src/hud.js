@@ -24,6 +24,7 @@ const colours=palette=>palette.map(({name,code,rgb,chip=rgb,wishes},i)=>`<button
   <i style="--swatch:#${chip.toString(16)}">${icon('check')}</i><span>${name}<small>${code}</small></span></button>`).join('')
 const volume=(name,label)=>`<label>${label}<input type="range" id="${name}" min="0" max="100" step="1" aria-label="${label} volume"></label>`
 const options=['low','medium','high'].map(n=>`<button type="button" data-quality="${n}">${n}</button>`).join('')
+const profileLink='href="https://x.com/NekDenis" target="_blank" rel="noopener noreferrer"'
 const qualityCaption={
   low:'Lower resolution to save power',
   medium:'Balanced resolution and shadows',
@@ -74,7 +75,7 @@ const template=`
   <aside id="follow" class="glass" aria-labelledby="follow-title" hidden>
     <h2 id="follow-title">Love the game?</h2>
     ${button('dismiss-follow','Dismiss follow suggestion','close')}
-    <a href="https://x.com/NekDenis" target="_blank" rel="noopener noreferrer" aria-label="Follow @NekDenis on X (opens in a new tab)">Follow @NekDenis on X ${icon('up')}</a>
+    <a ${profileLink} aria-label="Follow @NekDenis on X (opens in a new tab)">Follow @NekDenis on X ${icon('up')}</a>
   </aside>
   <div id="controls">
     <div id="stalks" role="group" aria-label="Steering column">
@@ -136,6 +137,7 @@ const template=`
         <div>This independent project has no affiliation, sponsorship, or business relationship with any vehicle manufacturer.</div>
       </details>
     </div>
+    <a id="subscribe" ${profileLink} title="Open @NekDenis on X in a new tab">Subscribe for updates ${icon('up')}</a>
     <div id="help" hidden>
       ${mobile?touchHelp:shortcutText+`
       <p>Five-speed manual</p>
@@ -349,7 +351,7 @@ export function hud(app,claimFollow){
       const trigger=help&&mobile?e.guide:e.settings
       trigger.setAttribute('aria-expanded','true')
       if(!help)offerFollow(true)
-      panel.scrollTop=0
+      panel.scrollTop=e.setup.scrollTop=0
     }else if(box===views)e.lens.setAttribute('aria-expanded','true')
     map.update(visible,false)
     wake()
