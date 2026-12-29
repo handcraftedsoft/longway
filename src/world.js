@@ -384,9 +384,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     })
     // A folded lamp is invisible during preflight, but a player can
     // flash it on the very first driving frame. Warm both lenses as
-    // part of the covered arrival on phones, without raising the lids.
+    // part of the covered arrival without raising the lids.
+    auto.popups?.traverse(o=>{if(o.isMesh)enqueue(o)})
     if(compact){
-      auto.popups?.traverse(o=>{if(o.isMesh)enqueue(o)})
       // Borrow the resident grid for the incoming terrain strips.
       const tile=Math.floor(s/TILE)
       const ground=corridor.get(tile)?.ground
