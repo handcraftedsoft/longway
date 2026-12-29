@@ -1,6 +1,6 @@
 import {band} from '../route.js'
 import {pattern as P} from './patterns.js'
-import {besideLane} from './kit.js'
+import {besideLane,dim} from './kit.js'
 
 const stone=0xcfc5b6,marble=0xeee2ce,iron=0x28302d,oxide=0x9a3b2e
 export const quayWidth=u=>5.2+(6.81+1.37*Math.sin(.036*u))*band(364,409,742,785,u)
@@ -108,36 +108,85 @@ function bench(m,p){
   m.box(0,.46,0,1.936,.081,.49,0x91664a,P.timber,1.24)
   for(const y of [.649,.844])m.box(0,y,-.184,1.935,.171,.052,0x99613e,P.timber,1.247)
 }
+function parasol(m,brand,canvas,spin){
+  m.box(0,1.471,0,.059,2.958,.059,iron,0,0,1,'ut')
+  const point=(a,r,h)=>[Math.sin(a)*r,h,Math.cos(a)*r]
+  // Slightly bowed canvas panels and a separate scalloped valance.
+  const segments=8,step=2*Math.PI/segments
+  for(let j=0;j<segments;j++){
+    const a=spin+step*j,b=a+step,mid=.5*(a+b)
+    const tint=j%2?brand:canvas
+    const edge=angle=>point(angle,1.471,2.218)
+    const A=edge(a),B=edge(b)
+    const draw=angle=>point(angle,1.471,2.096)
+    const peak=[0,2.945,0]
+    if(m.compact)m.face(A,B,peak,null,tint)
+    else {
+      const U=point(a,.657,2.723),V=point(b,.657,2.723)
+      m.face(A,B,V,U,tint)
+      m.face(U,V,peak,null,dim(tint,1.07))
+    }
+    const bow=point(mid,1.471*Math.cos(step*.5),2.021)
+    m.face(draw(a),draw(b),B,A,dim(tint,.94))
+    m.face(draw(a),bow,draw(b),null,dim(tint,.94))
+  }
+  m.frustum(0,2.903,0,.127,.127,.1,.531,brand,0,6)
+}
+function trattoria(m,brand,canvas,code){
+  const round=code%3===0
+  const n=round?10:4,rad=round?.508:.598
+  const corners=[]
+  for(let j=0;j<n;j++){
+    const angle=Math.PI*(.25+2*j/n)
+    const x=Math.cos(angle),z=Math.sin(angle)
+    corners.push([[x*rad,.782,z*rad],[x*(rad+.016),round?.656:.411,z*(rad+.016)]])
+  }
+  for(let j=0;j<n;j++){
+    const [A,B]=corners[j],[C,D]=corners[(j+1)%n]
+    m.face(A,[0,.782,0],C,null,canvas)
+    if(round)m.face(B,A,C,D,canvas)
+    else{
+      const middle=[(B[0]+D[0])*.5,.612,(B[2]+D[2])*.5]
+      m.face(A,middle,C,null,brand)
+      m.face(B,middle,A,null,dim(brand,.914))
+      m.face(middle,D,C,null,dim(brand,.747))
+    }
+  }
+  m.box(0,.019,0,.472,.043,.472,iron,0,0,1,'u')
+  for(const sign of [-1,1]){
+    const x=sign*(.646+.09*Math.sin(code+sign)),wood=0x9e653c
+    m.box(x,.43,0,.404,.041,.435,wood,P.timber)
+    for(const side of [-1,1]){
+      const z=side*.178
+      const a=x+sign*.177
+      m.face([a+.024,0,z],[a-.024,0,z],[a-.024+sign*.052,.861,z],[a+.024+sign*.052,.861,z],iron)
+      m.face([a,0,z+.016],[a,0,z-.016],[a+sign*.052,.861,z-.016],[a+sign*.052,.861,z+.016],iron)
+      m.box(x-.178*sign,.223,z,.037,.446,.038,iron,0,0,1,'ut')
+    }
+    const at=x+sign*.217
+    for(const y of [.706,.826])m.box(at,y,0,.037,.079,.419,wood,P.timber,0,1,'s')
+    // A porcelain cup on its saucer, espresso dark at the rim.
+    if(code%2===0||sign===1){
+      const c=.283*sign
+      m.frustum(c,.789,.134,.084,.084,.015,1,canvas,0,6)
+      m.frustum(c,.803,.134,.032,.032,.065,1.43,white,0,6)
+      m.face([c-.03,.864,.101],[c-.03,.864,.167],[c+.03,.864,.167],[c+.03,.864,.101],0x563021)
+      m.front(c,.804,.131,.14,.02,canvas)
+    }
+  }
+}
 function caffe(m,line){
-  const red=0xc23629,green=0x236654,canvas=0xfff0cb
-  for(const [u,brand] of [[448,green],[474,green],[527,red],[553,red],[634,0xdaa044],[693,green],[715,red]]){
-    for(let i=0;i<3;i++){
+  const red=0xb6302b,green=0x21594b,canvas=0xfff0d2
+  for(const [u,brand,count] of [[448,green,2],[474,green,3],[527,red,3],[553,red,2],
+    [634,0xdaa044,2],[693,green,2],[715,red,2]]){
+    for(let i=0;i<count;i++){
       const p=line.at(u+i*4.117)
       if(!m.owns(p.s))continue
-      m.origin(besideLane(p,7.58+.17*Math.sin(u+i),.16,i*.34))
+      m.origin(besideLane(p,7.58+.21*Math.sin(u+i),.16,i*.34+Math.sin(u*.76)*.54))
       m.layer='trim'
-      m.box(0,1.529,0,.068,3.078,.069,iron)
-      m.frustum(0,2.334,0,1.624,1.624,.719,.031,[canvas,brand],0,10,.362)
-      m.frustum(0,2.144,0,1.618,1.618,.194,1,[canvas,brand],0,10,.362)
-      m.box(0,3.057,0,.116,.17,.112,brand)
+      parasol(m,brand,canvas,i*.33)
       m.layer='detail'
-      m.box(0,.783,0,.965,.046,.965,canvas)
-      m.box(0,.651,0,.831,.28,.831,brand)
-      m.box(0,.298,0,.109,.614,.109,iron)
-      m.box(0,.019,0,.485,.036,.484,iron)
-      for(const sign of [-1,1]){
-        const x=.731*sign
-        m.box(x,.422,0,.452,.064,.437,0x7d4c31)
-        m.box(x+.197*sign,.686,0,.046,.447,.434,0x936238)
-        if(!m.compact)for(const k of [-1,1])for(const j of [-1,1])
-          m.box(x+k*.171,.208,j*.168,.042,.419,.042,iron,0,0,1,'ut')
-        else m.box(x,.22,0,.186,.44,.231,iron)
-      }
-      if(!m.compact){
-        m.box(.261,.887,.159,.137,.161,.146,0xb16e4b)
-        m.frustum(.261,.936,.159,.167,.171,.217,.169,green,P.leaves)
-        m.box(-.293,.837,.173,.107,.09,.103,white)
-      }
+      trattoria(m,brand,canvas,u+i)
     }
   }
   m.layer='structure'

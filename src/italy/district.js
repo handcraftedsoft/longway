@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {positionWorld,cameraPosition,output,attribute,varying,texture,mix,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
 import {air} from '../light.js'
+import {pattern as P} from './patterns.js'
 import {setBounds} from '../relief.js'
 
 // Signs, street furniture, houses and boats have the same surface
@@ -18,10 +19,15 @@ export function district(map,l){
   const address=cell.add(range.fract().mul(64/66).add(1/66)).div(divisor)
   const local=range.mul(64/66).div(divisor)
   const grain=texture(map,address).grad(dFdx(local),dFdy(local))
+  // The vine cell leaves white space between the hanging racemes.
+  // The crown cells use the opposite key, with deep gaps between
+  // sprays. Keep both in the opaque batch and the same RGB atlas.
+  const vine=slot.equal(P.glicine)
+  const leaf=slot.equal(P.leaves)
+  material.maskNode=vine.select(grain.g.lessThan(.562),leaf.select(grain.r.greaterThan(.046),true))
   material.colorNode=grain.rgb.mul(ink.rgb.pow(2.2))
   // Thin leaves transmit sky light even on the lee of an evergreen.
   // Keep the glancing specular term on the stonework and painted boats.
-  const leaf=slot.greaterThan(30.5)
   const scatter=material.colorNode.mul(vec3(.206,.237,.186))
   const surface=mix(output.rgb,output.rgb.min(material.colorNode.mul(2.45)).add(scatter),leaf.select(1,0))
   material.outputNode=vec4(air(surface,positionWorld,cameraPosition,l.dir,l.gold),output.a)

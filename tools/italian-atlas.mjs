@@ -15,7 +15,7 @@ const grey=n=>`rgb(${n},${n},${n})`
 const ground=c=>rect(-12,-12,280,280,c)
 const tiles=[]
 const set=(cell,content)=>tiles[cell]=content
-const windowGlass='<linearGradient id="pane" x1="0" y1="0" x2=".17" y2="1"><stop stop-color="#293435"/><stop offset=".28" stop-color="#535c59"/><stop offset=".3" stop-color="#343e3e"/><stop offset=".72" stop-color="#171d1e"/><stop offset="1" stop-color="#454640"/></linearGradient>'
+const windowGlass='<linearGradient id="pane" x1="0" y1="0" x2=".17" y2="1"><stop stop-color="#778587"/><stop offset=".31" stop-color="#565c59"/><stop offset=".42" stop-color="#222d31"/><stop offset=".64" stop-color="#101718"/><stop offset="1" stop-color="#424339"/></linearGradient>'
 const shadow='<linearGradient id="eaves" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#0b1115" stop-opacity=".73"/><stop offset=".5" stop-color="#1a1f20" stop-opacity=".15"/><stop offset="1" stop-opacity="0"/></linearGradient>'
 const terracotta='<linearGradient id="cotto"><stop stop-color="#60271d"/><stop offset=".16" stop-color="#a2492c"/><stop offset=".5" stop-color="#eaa477"/><stop offset=".95" stop-color="#ae4831"/></linearGradient>'
 const ivory='#ffefd1',timber='#593626',lime='#fffdf1',iron='#1f2524'
@@ -56,11 +56,15 @@ function shutter(x,y,w,h,tint){
     repeat(2,j=>rect(x+6,y+7+j*h*.48,w-13,h*.446,'#101714')+
     repeat(10,i=>rect(x+7,y+9+j*h*.48+i*(h*.044),w-15,h*.029,tint)))
 }
-set(P.shutter,shutter(0,0,256,256,'#d4d0c8'))
+set(P.shutter,shutter(0,0,256,256,'#fdf8ee')+repeat(2,i=>rect(2,27+193*i,39,7,'#434343')))
 function panes(x,y,w,h,tint,n=2,m=4){
   return rect(x-3,y-3,w+6,h+6,iron)+rect(x,y,w,h,tint)+repeat(n,i=>repeat(m,j=>{
     const a=x+4+i*(w-5)/n,b=y+4+j*(h-5)/m
-    return rect(a,b,(w-5)/n-3,(h-5)/m-3,'url(#pane)')+rect(a,b,1.5,(h-5)/m-3,'#827d69')
+    const u=(w-5)/n-3,v=(h-5)/m-3
+    const room=j===m-1&&i===n-1
+    return rect(a,b,u,v,'url(#pane)')+rect(a,b,1.5,v,'#827d69')+
+      '<g opacity="'+(.085+r(.3))+'">'+
+      path(`M${a+u} ${b} v${v} h${-u*.34} L${a} ${b+v*.12} V${b}Z`,room?'#714022':'#0c161c')+'</g>'
   }))
 }
 ;[P.olive,P.ocean,P.oxblood,P.hotel].forEach((idx,i)=>{
@@ -80,16 +84,12 @@ set(P.arcade,ground('#f0d8b5')+arch(10,5,236,272,'#987b61')+arch(16,12,224,254,i
 set(P.door,ground('#34261f')+repeat(2,i=>rect(3+i*127,3,123,250,timber)+repeat(3,j=>
   rect(12+127*i,12+j*80,105,69,'#895331')+rect(15+127*i,14+j*80,99,63,'#47271a')+
   rect(21+127*i,18+j*80,88,55,'#67391d'))+disc(111+i*32,144,5,'#d69d51'))+rect(0,0,256,126,'url(#eaves)'))
-set(P.balcony,ground(iron)+panes(7,5,242,235,'#b99f7a',4,3)+rect(0,0,256,140,'url(#eaves)')+
-  rect(0,142,256,8,iron)+repeat(19,i=>rect(4+i*14,144,4,112,iron)))
 set(P.arch,ground('#efdbb4')+arch(7,4,242,270,'#947d62')+arch(14,11,228,270,iron)+arch(24,25,208,270,'#090f13')+
   repeat(6,i=>rect(26,132+i*21,204,11,'#403329'))+rect(0,0,256,130,'url(#eaves)'))
 set(P.clock,ground('#bf9866')+disc(128,128,126,'#403c32')+disc(128,128,119,ivory)+
   repeat(60,i=>`<g transform="rotate(${i*6} 128 128)">${rect(126,10,3,i%5?6:12,iron)}</g>`)+
   repeat(12,i=>text(128+89*Math.sin((i+1)*Math.PI/6),136-89*Math.cos((i+1)*Math.PI/6),i+1,23,iron,'Georgia'))+
   path('M184 96L128 128L51 76','none',iron,6)+disc(128,128,8,timber))
-set(P.hangar,ground('#1a2d2a')+repeat(14,i=>rect(1+i*18.3,0,16,256,'#456151'))+
-  rect(0,64,256,10,iron)+rect(0,189,256,10,iron)+rect(124,0,8,256,iron)+rect(0,0,256,166,'url(#eaves)'))
 function shop(name,sub,bg,ink){
   return ground(bg)+rect(4,5,248,246,ink,14)+rect(6,10,244,236,bg,12)+
     '<g transform="scale(1 1.94)">'+text(128,49,sub,18,ink,'Georgia',500)+text(128,103,name,31,ink,'Georgia')+'</g>'
@@ -117,7 +117,54 @@ set(P.pole,ground('#ff6c11')+rect(0,32,256,22,iron)+rect(0,61,256,26,lime)+rect(
 set(P.trails,ground('#ede9da')+rect(0,10,47,236,'#ca2d1f')+rect(0,93,47,70,lime)+
   text(23,137,'42',22,iron)+text(150,103,'Le Torri',34,iron)+text(147,177,'Belvedere',30,iron))
 set(P.hairpin,ground(lime)+path('M128 14L245 238H11Z',lime,'#c92a17',18)+path('M163 210Q163 171 112 158Q79 148 121 102','none',iron,18))
-set(P.leaves,ground('#666254')+repeat(873,()=>disc(r(256),r(256),2+r(11),grey(66+r(189)))))
+// Quayside plane and cypress crowns are several intersecting masses.
+// Deliberately leave cool shadow between their lit sprays. Cluster the
+// leaves along shoots so the texture also reads at the lower mip levels.
+function leaflet(x,y,a,l,col){
+  const c=Math.cos(a)*l,s=Math.sin(a)*l
+  return path(`M${x} ${y} q${.33*c-.54*s} ${.33*s+.54*c} ${c} ${s} q${-.6*c+.31*s} ${-s*.6-.31*c} ${-c} ${-s}`,col)
+}
+function grove(){
+  let svg=ground('#10140f')
+  for(let i=0;i<156;i++){
+    const a=r(6.28),x=r(280)-12,y=r(280)-12
+    const g=58+r(103)
+    for(let j=0;j<17;j++){
+      const t=j/17,k=g+72*t+r(60)
+      const A=a+.49*t+(j%2?1:-1)*(.38+r(.96))
+      const color=`rgb(${k},${k*(.9+r(.16))},${k*(1.1-t*.39)})`
+      svg+=leaflet(x+Math.cos(a)*30*t,y+Math.sin(a)*30*t,A,4+r(14),color)
+    }
+  }
+  return svg
+}
+// Capitalise on the same plaster behind the vine. The lightest parts
+// of the cell pick up the tint of each individual wall in the shader.
+function pergola(){
+  let mass='',flowers=''
+  for(let i=0;i<77;i++){
+    const x=r(269)-7,y=7+r(33)+22*Math.sin(.032*x)
+    mass+=path(`M${x} -6 Q${x-39} ${y*.45} ${x} ${y}`,'none','#433d26',1+r(4))
+    for(let j=0;j<29;j++){
+      const a=r(6.28),d=r(29)
+      const col=['#293821','#506127','#829238','#202923','#818747','#424b22','#645e26'][r(7)|0]
+      mass+=leaflet(x+Math.cos(a)*d,y+Math.sin(a)*d,r(6.28),6+r(22),col)
+    }
+    if(r(1)>.52)continue
+    const len=47+r(126),sag=r(38)-19
+    for(let j=0;j<50;j++){
+      const t=j/50,dx=(r(2)-1)*(10-t*8),R=1+r(5)*(1-.71*t)
+      const face=['#5b4e71','#917ab5','#c4a7e5','#ad89c1','#786398','#dbbce8'][r(6)|0]
+      flowers+=disc(x+sag*t+dx,y+len*t+r(4),R,face)
+    }
+  }
+  return ground('#fffefa')+mass+flowers
+}
+set(P.leaves,grove())
+set(P.glicine,pergola())
+set(P.rose,ground('#fff5d8')+disc(128,128,126,'#b28361')+disc(128,128,117,ivory)+disc(128,128,104,iron)+
+  repeat(12,i=>`<g transform="rotate(${i*30} 128 128)">${disc(128,65,25,'#e8c498')+disc(128,65,19,'#394a49')+disc(128,65,11,'#233132')+rect(125,78,6,36,'#e7cba7')}</g>`)+
+  disc(128,128,22,ivory)+disc(128,128,16,'#233132'))
 const unit=192
 const cells=await Promise.all(tiles.map(async(svg,i)=>{
   const image=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="-4 -4 264 264"><defs>${windowGlass+shadow+terracotta}</defs>${svg}</svg>`)

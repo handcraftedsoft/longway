@@ -17,7 +17,7 @@ function roof(m,w,d,y,rise,tint,hip){
     if(hip>0)m.face([a*s,y,b],[a*s,y,-b],[ridge*s,top,0],null,tint,P.coppi,d/2.4,w/4)
     else m.face([(w/2)*s,y,d*.5],[(w/2)*s,y,-d*.5],[(w/2)*s,top,0],null,0xd8ba91,P.plaster,2,1)
   }
-  m.box(0,y-.08,0,a*2,.155,b*2,0x6a4b34,P.timber,2)
+  m.box(0,y-.08,0,a*2,.155,b*2,0x6a4b34,P.timber,2,1,'t')
   m.box(0,top,0,2*ridge,.093,.185,0xa66243,0,0,.8,'u')
 }
 
@@ -52,9 +52,25 @@ function balcony(m,x,y,z,w,flowers){
     }
   }
 }
+// An open persiana is two hinged leaves, a little proud of the wall.
+// Their shadows break up the rows of painted, more distant windows.
+function persiane(m,x,y,z,w,h,cell,f){
+  const col=cell===P.olive?0x3d5444:cell===P.oxblood?0x884733:0x445d67
+  const hinge=w*.236
+  const gap=Math.min(.62,w*.26)
+  for(const sign of [-1,1]){
+    const tip=hinge+gap*Math.cos(f)
+    const edge=x+hinge*sign,lip=x+sign*tip,k=z+gap*Math.sin(f)
+    const t=y+h*.5,b=y-h*.5
+    m.face([edge,b,z],[lip,b,k],[lip,t,k],[edge,t,z],col,P.shutter)
+    if(!m.compact)m.face([lip,b,k],[lip-.042*sign,b,k-.022],[lip-.042*sign,t,k-.022],[lip,t,k],dim(col,.84))
+  }
+}
 function villa(m,origin,opts){
   const {w,d,levels,color,tint,cell,bays,cellar,seed,near,cafe}=opts
   const H=levels*3.04+.361,r=rng(seed)
+  const variation=rng(seed+8117)
+  const flowering=cafe||variation()<.292
   const trim=dim(ivory,.91+r()*.09)
   const rise=1.29+r()*.749
   m.origin(origin)
@@ -65,8 +81,8 @@ function villa(m,origin,opts){
   for(let i=0;i<(near?2:1);i++){
     const x=(w*.321)*(i===0?-1:1)
     const z=(r()-.42)*d*.607
-    m.box(x,H+.832,z,.586,3.818,.523,i?trim:color,P.plaster,2)
-    m.box(x,H+2.54,z,.583,.312,.531,0x322520)
+    m.box(x,H+.832,z,.586,3.818,.523,i?trim:color,P.plaster,2,1,'ut')
+    m.box(x,H+2.54,z,.583,.312,.531,0x322520,0,0,1,'ut')
     m.box(x,H+2.857,z,.77,.195,.724,0xa15f44)
   }
   // Omit uphill window relief behind the next retaining wall. Give
@@ -81,6 +97,23 @@ function villa(m,origin,opts){
     const hasShop=cafe||r()>.31
     const wing=j!==0
     const style=Math.floor(r()*4)
+    if(near&&j===0&&flowering){
+      for(let k=0;k<n;k++){
+        // The vine grows along a wire above the shopfronts and
+        // trails down the piers, leaving the glass itself clear.
+        const x=(k-(n-1)/2)*pitch
+        const left=x-pitch*.5,right=x+pitch*.5
+        const drop=1.12+variation()*.449
+        m.face([left,3.8-drop,z+.188],[right,3.76-drop,z+.178],
+          [right,3.841,z+.06],[left,3.871,z+.072],white,P.glicine)
+        if(k>0&&variation()>.29){
+          const hang=1.572+variation()*1.038
+          const start=left+variation()*.17
+          m.face([start-.583,3.47-hang,z+.219],[start+.728,3.39-hang,z+.216],
+            [start+.441,3.585,z+.109],[start-.519,3.491,z+.088],0xdfd4e8,P.glicine)
+        }
+      }
+    }
     if(near&&j<3){
       for(const sign of [-1,1]){
         m.front(sign*(a*.5-.153),H/2,z+.018,.294,H,trim,P.plaster,.27,4)
@@ -104,11 +137,18 @@ function villa(m,origin,opts){
       const tall=y===1&&!wing&&style!==1
       const paneH=tall?2.186:1.583
       const cy=h+(tall?1.182:1.501)
-      if(show)m.front(x,cy,z+.021,w0+.119,paneH+.162,trim)
-      m.front(x,cy,z+.038,w0,paneH,white,cell)
+      const light=.641+.396*variation()
+      const relief=show&&cell!==P.hotel&&(j===0||!m.compact)&&variation()>.167
+      const width=relief?w0*.503:w0
+      if(show)m.front(x,cy,z+.021,width+.119,paneH+.162,trim)
+      m.front(x,cy,z+.038,width,paneH,dim(white,light),relief?P.hotel:cell)
       if(show){
+        if(relief){
+          const fold=variation()
+          persiane(m,x,cy,z+.064,w0,paneH,cell,fold>.875?2.17+fold*.58:.131+fold*.709)
+        }
         m.layer='trim'
-        m.box(x,cy-paneH/2-.054,z+.127,w0+.103,.09,.293,trim,0,0,.85,'b')
+        m.box(x,cy-paneH/2-.054,z+.127,width+.223,.101,.319,trim,0,0,.91,'b')
         if(tall&&col%2===style%2||y===2&&col===1&&j===0)balcony(m,x,cy-paneH*.5,z+.028,w0+.177,r()>.37)
         m.layer='structure'
       }
@@ -170,7 +210,13 @@ function chiesa(m,p){
     m.front(sign*5.459,2.34,9.646,1.891,3.423,white,P.door)
   }
   m.front(0,2.612,9.648,3.433,4.664,white,P.door)
-  m.front(0,7.706,9.647,2.87,2.87,white,P.arch)
+  m.front(0,7.706,9.647,2.87,2.87,white,P.rose)
+  for(const side of [-1,1]){
+    m.box(1.81*side,2.65,9.756,.231,4.691,.235,pietra)
+    m.beam([side*2.11,5.163,9.88],[0,5.914,9.88],.156,rose)
+    m.beam([side*2.21,5.317,9.83],[0,6.069,9.83],.212,ivory)
+  }
+  m.box(0,5.019,9.769,4.042,.301,.497,pietra)
   for(let i=0;i<4;i++)m.box(0,-.17*i+.194,10.276+i*.401,7.471,.284,.635,pietra,P.paving,2.11)
   m.box(0,14.85,9.746,.137,2.379,.112,iron)
   m.box(0,15.291,9.746,1.427,.117,.127,iron)

@@ -85,7 +85,7 @@ for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and p
     }
   }
   for(const key of ['structure','watercraft','trim'])assert.ok(seen.has(key))
-  for(const key of ['arrival','summit','cafe','porto','torri','clock','left','right'])
+  for(const key of ['arrival','summit','cafe','porto','torri','clock','left','right','shutter','rose','glicine','leaves'])
     assert.ok(cells.has(pattern[key]),key)
   assert.ok(Math.max(...cells)<32)
   const pinnacles=torri(compact)

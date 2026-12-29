@@ -50,23 +50,42 @@ function shrub(m,site,seed,height){
     m.spray(cos(a)*d,-h*.279,sin(a)*d,width*(.991+r()*.552),h,r(),.95)
   }
 }
+// Pollarded planes along the quay. Split the trunk low, then bend
+// each arm towards its own crown. Leave open sky between the elbows.
 function planeTree(m,p,seed){
-  const r=rng(seed)
-  const h=4.46+r()*1.46
+  const r=rng(seed),bark=0x91806a
+  const h=4.91+r()*2.07
   const col=laurel[Math.floor(r()*4)]
-  const w=1.578+r()*.413
+  const w=1.51+r()*.738, lean=(r()-.5)*.54, twist=r()*PI
+  const fork=1.714+r()*.708
   m.origin(p)
-  m.frustum(0,0,0,.229,.249,h*.612,.652,trunk,P.timber,8)
+  m.rings(3,7,P.timber,2,(t,a)=>{
+    const d=.122+.157*(1-t)**4+.037*t+r()*.026
+    return [lean*t+d*cos(a),fork*t,.189*t*t+d*sin(a),dim(bark,.67+.251*t+.28*r())]
+  })
   for(let i=0;i<5;i++){
-    const ang=i*2.341,x=cos(ang)*w*.611,z=sin(ang)*w*.611
-    m.beam([0,h*.443,0],[x,h*.826,z],.206,0x796248,P.timber)
-    foliage(m,r,col,x,h*(.572+.078*r()),z,h*(.32+.238*r()),w*.68,false,m.compact)
-    for(let j=0;j<(m.compact?6:11);j++){
-      const a=j*2.479,d=w*(.334+r()*.53),f=r()
-      m.spray(x+d*cos(a),h*(.43+.27*f),z+d*sin(a),w*(.67+r()*.62),h*(.27+r()*.29),r()*.421+.456,1.34)
+    const ang=twist+i*2.399,rad=w*(.48+r()*.535)
+    const dx=cos(ang)*rad,dz=sin(ang)*rad
+    const x=lean+dx,z=.189+dz
+    const y=fork+(h-fork)*(.378+.466*r())
+    const rise=.385+.343*r()
+    const elbow=[lean+.451*dx+.302*sin(ang),fork+(y-fork)*rise,.182+.386*dz-.21*cos(ang)]
+    const tip=[x,y,z]
+    m.beam([lean,fork-.117,.162],elbow,.118,bark,P.timber)
+    m.beam(elbow,tip,.088,bark,P.timber)
+    const size=w*(.53+r()*.254)
+    foliage(m,r,col,x,y-.481*size,z,1.842*size,size,false,m.compact)
+    if(!m.compact){
+      const twig=[x+cos(ang+1.3)*size*.855,y+.16*size,z+sin(ang+1.3)*size*.855]
+      m.beam(elbow,twig,.062,bark,P.timber)
+      foliage(m,r,col,twig[0],y-.26*size,twig[2],size*.986,size*.553,false,true)
+    }
+    for(let j=0;j<(m.compact?7:12);j++){
+      const a=j*2.479,d=size*(.478+r()*.52)
+      m.spray(x+d*cos(a),y+size*(r()-.741),z+d*sin(a),size*(.804+r()*.853),size*(.824+r()*.636),r()*.421+.456,1.154)
     }
   }
-  foliage(m,r,col,0,h*.813,0,h*.367,w*.794)
+  foliage(m,r,col,lean,h*.707,.19,h*.396,w*.774)
 }
 
 export function gardens(m,line,seat,tile){
