@@ -22,10 +22,13 @@ import {paintwork} from './paint.js'
 
 import {path,turnById} from './turnoffs.js'
 import {garageLink} from './garage.js'
+import {mobile} from './picture.js'
+import {parkedNotice,startingDrive,watchParkedDrive} from './mobile-tabs.js'
 
 export async function game(canvas,params,loading){
   const start=performance.now()
   const {prefs,quality,sound,trial}=loading
+  if(mobile)startingDrive(window)
   let presented=loading.presented
   const resumeCabin=loading.resume==='key'||loading.resume==='running'
   const view=resumeCabin?2:clamp(Math.floor(+params.get('view')||0),0,lenses.length-1)
@@ -682,6 +685,18 @@ export async function game(canvas,params,loading){
   }
   if(sound.ctx)sound.open()
   app.started=true
+  if(mobile)watchParkedDrive(window,world.signal,()=>{
+    if(stopped||busy||app.disconnected)return
+    const href=garageLink(location.href,carId,v,director.mode,app.quality,app.paused)
+    if(!href)return
+    // The foreground tab now owns saved preferences. Don't overwrite
+    // them when the suspended tab is eventually closed.
+    window.removeEventListener('pagehide',save)
+    app.disconnected=true
+    halt()
+    world.dispose()
+    parkedNotice(window,href)
+  })
   if(v.wishes)board().catch(fail)
   trial.running()
   openingUntil=performance.now()+1800

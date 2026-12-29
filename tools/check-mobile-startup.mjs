@@ -193,7 +193,14 @@ async function cold(mode){
           if(prior)m.gaps.push(now-prior)
           prior=now
           const work=render.apply(this,args)
-          work.then(()=>m.times.push(performance.now()-now),()=>{})
+          const {width,height,w,h,scale,draws,views,work:detail,water}=g.rt.profile
+          const {pipelines,live}=m
+          work.then(({cpu,gpu,frame})=>{
+            const elapsed=performance.now()-now
+            m.times.push(elapsed)
+            ;(m.samples??=[]).push({frame,start:now-m.started,elapsed,cpu,gpu,width,height,w,h,scale,
+              draws,views,detail,water,pipelines,live})
+          },()=>{})
           return work
         }
       }
@@ -309,6 +316,8 @@ async function cold(mode){
         marked:!!(history.state?.endlessRoadOpening||sessionStorage.endlessRoadOpening)}
     })
     console.log(mode,JSON.stringify(metrics))
+    const samples=await page.evaluate(()=>handoff.samples)
+    await writeFile(OUT+'/'+mode+'-frames.json',JSON.stringify(samples))
     if(mode==='full'){
       const film=await page.evaluate(()=>({titles:handoff.titles,estimates:handoff.estimates}))
       await writeFile(OUT+'/timeline.json',JSON.stringify(film,null,2))
