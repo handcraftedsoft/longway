@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
-import {uv} from 'three/tsl'
+import {uv,texture,positionGeometry,vec3,vec2} from 'three/tsl'
 import {piece,block,sweep,consolidate} from '../automobile.js'
-import {turned} from '../trim.js'
+import {turned,emboss} from '../trim.js'
 import {pivot,length,radius} from '../selector.js'
 import {hide} from './upholstery.js'
 
@@ -20,35 +20,48 @@ const {sin,cos,PI}=Math
 // An irregular set of folds under compression with a double return
 // below the retaining band. Last column is skylight inside each crease.
 const sections=[
-  [64,-1,0,.23],[63,1,0,.31],[59,3,.06,.45],[54,4,.21,.69],
-  [49,6,.55,.74],[46,9,.66,.93],[44,10,.69,.97],[42,10,.72,.81],
-  [37,8,.74,.28],[36,9.8,.84,.38],[40,14,.91,.61],[42,18,.98,.87],
-  [41,21,1,1],[38,24,1,1],[29,25,.91,.61],[25,25.5,.83,.49],
-  [24,27,.79,.56],[26,30,.72,.72],[29,34,.79,.92],[28,39,.71,1],
-  [24,43,.63,.81],[21,46,.56,.72],[19,52,.51,.89],[17,58,.46,.94],
-  [14.4,67,.32,.97],[12.4,74,.13,.96],[12,77,0,.85],[10,78,0,.46],
-  [10.4,80,0,.67],[11.5,81,0,.91],[11.5,84,0,.95],[10,86,0,1],[7,86,0,.88]
+  [63,.91,0,.19],[62,1.85,0,.27],[58,2.46,.03,.31],[56,2.67,.073,.34],
+  [53,2.85,.12,.53],[49,3,.22,.608],[46,3.2,.31,.333],[41,4,.23,.184],
+  [37,4.3,.26,.12],[35,5,.34,.091],[34.2,6,.64,.17],[35,7.4,.73,.3],
+  [37,8.1,.795,.42],[41,9.6,.85,.67],[43.5,11,.89,.89],[44.8,12.6,.91,1],
+  [44.9,14.8,.95,1],[44,17,.98,.964],[41,19,1,.947],[37,20.6,1,.89],
+  [32,21.2,1,.775],[29,21.7,1,.63],[27,22.6,1,.53],[26.4,23.8,1,.51],
+  [26.6,25,.978,.55],[28,27,.926,.68],[30,29,.891,.87],[31,31,.848,.96],
+  [30.5,34,.806,1],[28.4,37.2,.769,1],[25.4,41.5,.73,1],[23,45,.689,.92],
+  [21.5,50,.63,.97],[20.4,55,.536,1],[19.4,60,.437,1],[17.9,65.2,.344,.993],
+  [15.4,71,.265,.964],[13.2,75,.116,.937],[12.7,77,.05,.96],[11.9,78,0,.74],
+  [11.9,79,0,.593],[12.3,79.5,0,.89],[12.1,82,0,1],[11.65,84.2,0,1],
+  [10.3,85.6,0,.98],[8,86,0,.81],[7,85.6,0,.53]
 ]
 
-function folds(){
-  const n=64
+// Cut on the bias. The lower fold lies almost flat on the tunnel on
+// the driver's side. The next fold twists up to the collar on the right.
+// Pinch points stay in the same leather as the lever moves across gates.
+export function folds(){
+  const n=96
   const geo=new T.LatheGeometry(sections.map(([r,h])=>new T.Vector2(r*.001,h*.001)),n)
   const {position,uv}=geo.attributes
   const dart=[]
   for(let i=0;i<=n;i++){
     const a=i*2*PI/n
+    const flank=sin(a+.63)
     for(const [j,[r,h,w,value]] of sections.entries()){
       const k=i*sections.length+j
-      const b=a+.006*h+.25*sin(.095*h-1.7)
-      const crease=sin(5*b+1.17)+.71*sin(8*b-2.3)+.59*sin(3*b-.44)
-      const bias=sin(a+1.36)-.78*cos(3*a-.8)
-      const pleat=Math.pow(Math.max(0,sin(6*b-.87)),7)
-      const y=h+w*(3.9*bias+3.1*cos(2*a+h*.121)-2.24*pleat)
-      const rho=r+w*(3.5*crease-4.1*pleat)
-      const x=rho*sin(a)+w*3.5,z=rho*cos(a)-w*3.7
+      const b=a-.015*h+.15*sin(3*a+h*.063)
+      const twist=5.91*sin(a+.31)+3.1*sin(2*a-.47)+1.67*cos(3*a+.84)
+      const gathering=.58+.42*sin(3*b-.135*h)
+      const finger=cos(5*b-.36)+.43*sin(7*b+.38)
+      const pinch=Math.max(0,sin(4*b+2.76))**8
+      const lift=w*(twist*.81+4.02*cos(2*a-1.39+.051*h)-1.2*pinch)
+      const y=h+Math.max(lift,-Math.max(0,h-2.75)*.648)
+      const peak=2.7*sin(2*b+.6)+1.35*cos(3*b-.41)
+      const valance=gathering*(2.78*finger-6.51*pinch)
+      const sweep=sin(2*a-.04*h+.25)*sin(h*.098-.514)
+      const rho=r+w*(peak+valance+4.16*sweep)
+      const x=rho*sin(a)+w*(1.04-.053*h),z=rho*cos(a)+w*(flank*2.39-.75)
       position.setXYZ(k,x*.001,y*.001,z*.001)
-      uv.setXY(k,i/n,value*(1.-w*(.22*pleat-.056*crease)))
-      if(i===11&&j<27)dart.push([x*.00101,y*.001,z*.00101])
+      uv.setXY(k,i/n,value*(1.-w*(.32*pinch-.069*finger)))
+      if(i===24&&h<=78)dart.push([x*.001006,y*.001,z*.001006])
     }
   }
   geo.computeVertexNormals()
@@ -63,45 +76,64 @@ function folds(){
   return {geo,dart}
 }
 
-export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam}){
+export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam,lean}){
   const rim=new T.Group()
   rim.position.copy(base)
   rim.rotation.x=-PI*.5
   dash.add(rim)
-  turned(rim,cord,0,0,0,[[0,-2],[69,-2],[69,0],[67,1.5],[0,1.5]],64)
-  turned(rim,black,0,0,0,[[0,0],[64,0],[62,2],[0,2]],64)
-  turned(rim,metal,0,0,0,[[60,-3],[66,0],[67,2],[66,5],[65,6.1],
-    [61.7,6.1],[60.4,5],[59.5,2],[58,0]],80)
+  turned(rim,cord,0,0,0,[[0,-2],[69,-2],[69,-.2],[67,.42],[0,.42]],64)
+  turned(rim,black,0,0,0,[[0,-.4],[67.76,0],[67.5,.42],[62,.16],[0,.16]],64)
+  turned(rim,metal,0,0,0,[[59,-2],[64,-2],[66.85,.139],
+    [67.39,.63],[67.5,1.3],[67.11,1.76],[66.89,2.07],[66.82,6.47],[66.49,7.61],
+    [66.17,7.96],[65.64,8.21],[64.37,8.39],[62.51,8.37],[61.36,8.16],[60.84,7.77],
+    [60.42,7.25],[60.18,6.71],[60.05,4.87],[59.71,3.22],[59.12,1.45],[58,.22]],96)
   for(let i=0;i<6;i++){
     const x=.0634*sin(i*PI/3),y=.0634*cos(i*PI/3)
-    turned(rim,black,x,y,0,[[0,5],[2.25,6],[2.22,6.3],[0,6.3]],16)
-    turned(rim,metal,x,y,0,[[1.91,6.3],[1.79,6.64],[0,6.91]],16)
-    block(rim,black,x,y,.00684,.0031,.00045,.00024,.00012).rotation.z=i+.31
+    turned(rim,black,x,y,0,[[0,7],[2.45,8],[2.37,8.551],[0,8.551]],16)
+    turned(rim,metal,x,y,0,[[2.14,8.45],[1.89,8.81],[1.52,9.18],[0,9.31]],16)
+    block(rim,black,x,y,.009245,.0032,.00042,.00024,.00012).rotation.z=i+.31
   }
   const boot=new T.Group()
   boot.name='Shift gaiter'
   boot.matrixAutoUpdate=false
   const {geo,dart}=folds()
-  const leather=hide(a,light,0xc8894b,.565,1.26)
-  leather.colorNode=leather.colorNode.mul(uv().y)
-  leather.emissiveNode=leather.emissiveNode.mul(uv().y)
+  const leather=hide(a,light,0xdb9147,.406,1.692)
+  const openness=uv().y
+  const creases=openness.smoothstep(.43,.95)
+  const shine=light.polish(4.94,.021,.168)
+  leather.colorNode=leather.colorNode.mul(openness)
+  leather.emissiveNode=leather.emissiveNode.mul(openness).add(shine.mul(creases))
   piece(boot,geo,leather,0,0,0)
-  sweep(boot,cord,dart,.00061,36)
-  piece(boot,new T.TorusGeometry(.01047,.00068,6,36),seam,0,.0792,0).rotation.x=-PI*.5
-  const resin=new T.MeshStandardNodeMaterial({color:0x171310,roughness:.238})
-  resin.emissiveNode=light.polish(2.44,.023,.114)
+  sweep(boot,cord,dart,.000398,69)
+  piece(boot,new T.TorusGeometry(.01197,.00033,6,36),seam,0,.0792,0).rotation.x=-PI*.5
+  // The handle's top is stippled phenolic, the stem is polished
+  // smooth. positionGeometry lies in the handle frame after turning.
+  const resin=new T.MeshStandardNodeMaterial({metalness:.012})
+  const p=positionGeometry
+  const grain=texture(a['valdora-saddle'],vec2(p.x.add(p.z.mul(.56)),p.y).mul(5.43))
+  const cap=p.z.smoothstep(.0047,.0085)
+  const press=grain.r.sub(.5).mul(2.023).add(grain.b.sub(.5).mul(1.13)).mul(cap)
+  resin.colorNode=vec3(.009,.0071,.0067).mul(press.mul(2.11).add(1).add(cap.mul(.575)))
+  resin.normalNode=emboss(press.mul(.000286))
+  resin.roughnessNode=cap.mul(.336).add(.215).add(press.mul(.26))
+  resin.emissiveNode=light.polish(2.41,.036,.137).mul(cap.mul(-.59).add(.91)).mul(press.add(1))
   function handle(joint){
     const grip=new T.Group()
     grip.position.y=length
     grip.rotation.x=-PI*.5
     joint.add(grip)
     turned(grip,metal,0,0,0,[[8,-45],[10,-43],[11.7,-42],[12.8,-39],[12.7,-36],[0,-36]])
-    turned(grip,resin,0,0,0,[[0,-40],[10,-40],[13,-39],[14,-36],[17,-13],
-      [20,1],[25,9],[radius*1000,11],[27,14],[25,17],[23,18.5],[22,18.8],
-      [21,18.4],[20.5,18.7],[13,20],[0,20.8]],56)
+    turned(grip,resin,0,0,0,[[0,-40],[13.5,-40],[14.25,-39.6],[14.45,-38],
+      [15.69,-12],[16.5,.4],[17.1,3.1],[18.7,4.47],[23.6,5.95],[26.7,6.65],
+      [27.4,7.45],[radius*1000,8.95],[27.46,15.48],[27.21,17.56],[26.42,18.54],
+      [25.35,19.2],[23.6,19.5],[13.39,20.03],[0,20.3]],64)
     turned(grip,bakelite,0,0,0,[[12,-40],[13,-40],[13.1,-38.8],[11.9,-38.5]],32)
     consolidate(grip)
     return grip
   }
-  return {boot,handle,metal,sleeve:.238,pose:tip=>foldsMatrix(boot.matrix,tip)}
+  function pose(tip){
+    const m=foldsMatrix(boot.matrix,tip).elements
+    lean.set(m[4],m[6])
+  }
+  return {boot,handle,metal,sleeve:.238,pose}
 }

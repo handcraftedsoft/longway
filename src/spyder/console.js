@@ -3,17 +3,18 @@
 import * as T from 'three/webgpu'
 import {block,piece,sweep} from '../automobile.js'
 import {turned,artwork} from '../trim.js'
-import {radio} from '../fascia.js'
+import {threadLine} from './dashboard.js'
+import {receiver,spindle} from './receiver.js'
 
 const angle=-.286
 const seat=new T.Vector3(0,.613,-.266)
 const axis=new T.Vector3(1,0,0)
-export const tunerKnob=new T.Vector3(-.028,.001,.0235).applyAxisAngle(axis,angle).add(seat)
+export const tunerKnob=new T.Vector3(...spindle).applyAxisAngle(axis,angle).add(seat)
 const centre=.039
 
 function fan(parent,x,trim){
   const {bakelite,metal,pad,black}=trim
-  const y=.074,z=.0013
+  const y=.0755,z=.0013
   turned(parent,black,x,y,z,[[0,-15],[46,-13],[48,-3],[47,-1],[46,1],[0,1]])
   turned(parent,bakelite,x,y,z,[[35,1],[44,1],[46,3],[46,7],[44.2,9],[40.2,9],
     [39.1,8.4],[38.6,7],[37.4,7],[36.3,5],[36.3,-1]],64)
@@ -22,9 +23,9 @@ function fan(parent,x,trim){
   register.position.set(x,y,z)
   register.rotation.z=x>0?-.037:.019
   parent.add(register)
-  for(let i=-5;i<=5;i++){
-    const w=Math.sqrt(.0369**2-(i*.0064)**2)
-    block(register,bakelite,0,i*.0064,.0042,2*w,.00234,.0076,.00082).rotation.x=.32
+  for(let i=-4;i<=4;i++){
+    const w=Math.sqrt(.0369**2-(i*.00746)**2)
+    block(register,bakelite,0,i*.00746,.0042,2*w,.00247,.0089,.00079).rotation.x=.28
   }
   for(const side of [-1,1])block(register,black,side*.022,0,.0025,.0021,.057,.003,.00063)
   turned(parent,bakelite,x,y,z,[[0,4.7],[9.9,5],[9.7,10.4],[8.8,11.5],[0,11]],32)
@@ -76,7 +77,7 @@ function speaker(stack,side,trim,cloth){
 }
 
 export function consoleStack(dash,trim,light){
-  const {saddle,cord,metal,black,bakelite}=trim
+  const {saddle,cord,metal,black,seam}=trim
   const mesh=artwork(192,192,c=>{
     c.fillStyle='#101011';c.fillRect(0,0,192,192)
     for(let j=0;j<32;j++)for(let k=0;k<32;k++){
@@ -97,17 +98,13 @@ export function consoleStack(dash,trim,light){
     // Thin strips of bright metal along the folded edge of the leather.
     block(stack,saddle,x,.049,-.051,.029,.239,.126,.014)
     sweep(stack,metal,[[x,.122,.012],[x,.11,.012],[x,-.012,.012],[x,-.031,.005],[x,-.048,-.013]],.00247,18)
-    sweep(stack,cord,[[x+.0062*side,.131,.01],[x+.0062*side,.112,.01],[x+.0062*side,-.046,.009]],.00097,10)
+    sweep(stack,cord,[[x+.0072*side,.134,.0099],[x+.0072*side,.112,.01045],[x+.0072*side,-.049,.01045]],.00061,10)
+    threadLine(stack,seam,[x+.0049*side,.123,.01169],[x+.0049*side,-.043,.01169],.00408,.000317)
     speaker(stack,side,trim,cloth)
     fan(stack,centre+side*.064,trim)
   }
-  block(stack,cord,.045,.002,-.002,.204,.063,.008,.0041)
-  block(stack,metal,.045,.002,.0018,.195,.058,.006,.0024)
-  block(stack,bakelite,.045,.002,.005,.189,.053,.003,.002)
-  const receiver=new T.Group()
-  receiver.position.set(0,-.655,.294)
-  stack.add(receiver)
-  const needle=radio(receiver,trim,light,false)
+  block(stack,cord,.045,.0005,-.002,.201,.059,.0074,.0036)
+  const needle=receiver(stack,trim,light)
   // The tuning pointer is animated in the cabin's own frame, while
   // the radio and switches are consolidated with the fixed panel.
   dash.attach(needle)

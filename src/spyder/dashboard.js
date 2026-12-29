@@ -66,7 +66,8 @@ export function furniture(a,light,trim){
   alloy.emissiveNode=alloy.emissiveNode.mul(centre)
   alloy.roughnessNode=brushed.g.sub(.5).mul(.5).add(.338).clamp(.226,.5)
   recess(saddle)
-  return {...trim,metal:plated(light),saddle,upholstery,cord,pad,black,seam,alloy}
+  const lean=new T.Vector2()
+  return {...trim,metal:plated(light,lean),saddle,upholstery,cord,pad,black,seam,alloy,lean}
 }
 
 // One mesh per stitched run. The thread drops into the skin between
