@@ -6,7 +6,7 @@ export function imprint(stamps,width=SOIL_W,height=SOIL_H){
   const data=new Uint8Array(width*height*2)
   const sx=width/SPAN,sy=height/TILE
   for(let i=0;i<stamps.length;i+=4){
-    const u=SOIL_W*.5+stamps[i]*sx-.5
+    const u=width*.5+stamps[i]*sx-.5
     const v=stamps[i+1]*sy-.5
     const r=Math.min(4.3,stamps[i+2])
     const seed=stamps[i+3]

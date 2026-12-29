@@ -4,6 +4,7 @@ import {useWebGL,openWebGL} from '../src/render-path.js'
 import {browserAdvice,driveLink} from '../src/browser-help.js'
 import {corridor,glDimensions} from '../src/webgl/budget.js'
 import {LENGTH,TILE} from '../src/route.js'
+import {imprint,SPAN,SOIL_W,SOIL_H} from '../src/sod.js'
 
 test('WebGL2 is automatic when the API is absent and never competes with a working WebGPU canvas',()=>{
   assert.equal(useWebGL({}),true)
@@ -71,10 +72,23 @@ test('The WebGL terrain index joins each of the four edges to the corresponding 
   assert.equal(summitIndex(8,1,8),8)
 })
 
+test('Roadside contact shadows keep their position in both full and small terrain masks',()=>{
+  for(const [width,height] of [[128,256],[SOIL_W,SOIL_H]]){
+    const stamps=[-SPAN/4,TILE/4,1.5,1,SPAN/4,3*TILE/4,1.5,1]
+    const data=imprint(stamps,width,height)
+    const weight=(u,v)=>data[2*(v*height*width+u*width)]
+    assert.ok(weight(.25,.25)>200)
+    assert.ok(weight(.75,.75)>200)
+    assert.equal(weight(.5,.5),0)
+    assert.equal(weight(.75,.25),0)
+  }
+})
+
 test('The CPU survey produces transferable surfaces and bounded scenery without storage buffers',async()=>{
   const {scenery}=await import('../src/webgl/scenery.js')
   const tile=scenery(35)
   assert.equal(tile.sod.byteLength,128*256*2)
+  assert.ok(tile.sod.some(x=>x>0))
   assert.ok(tile.rail.length>=16)
   assert.equal(tile.rail.length%16,0)
   assert.ok(tile.rock.length<=512*16)
