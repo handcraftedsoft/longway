@@ -4,8 +4,8 @@
 import * as T from 'three/webgpu'
 import {texture,uniform} from 'three/tsl'
 import {makeBuffer} from './gpu.js'
-import {compactGraphics,picture} from './picture.js'
-import {weatherX,weatherZ,windX,windZ} from './clouds.js'
+import {compactGraphics,picture,cloudStrips} from './picture.js'
+import {weatherX,weatherZ,windX,windZ,weatherBias} from './clouds.js'
 
 const cells=`
 @group(0) @binding(0) var volume:texture_storage_3d<rgba8unorm,write>;
@@ -43,7 +43,7 @@ struct Dome { eye:vec4f, sun:vec4f, window:vec4u }
 @group(0) @binding(4) var<uniform> view:Dome;
 fn front(p:vec3f)->f32{
   let at=p.xz/32.4;
-  let low=textureSampleLevel(weather,periodic,at,5.71).rgb;
+  let low=textureSampleLevel(weather,periodic,at,5.71+${weatherBias('weather')}).rgb;
   let cover=dot(low,vec3f(.807,.344,.139));
   return saturate((cover-.649)*3.13);
 }
@@ -129,7 +129,7 @@ export function cumulus(renderer,density,quality){
   let width=resolution(quality),height=width*5/32
   // Hold the angular width computed per exposure at 128 columns
   // for the two larger live charts. Each strip is 16 workgroups.
-  let parts=film?1:Math.max(32,width/128)
+  let parts=film?1:cloudStrips(width)
   const volume=device.createTexture({label:'Clouds / folded cells',size:[N,N,N],dimension:'3d',
     format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING})
   const program=(code,entryPoint)=>device.createComputePipeline({label:'Weather / '+entryPoint,layout:'auto',
@@ -208,7 +208,7 @@ export function cumulus(renderer,density,quality){
     if(resolution(q)===width)return
     width=resolution(q)
     height=width*5/32
-    parts=Math.max(32,width/128)
+    parts=cloudStrips(width)
     const prev=samples.value
     prev.dispose()
     samples.value=allocate()

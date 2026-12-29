@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {touchDevice,picture} from '../src/picture.js'
+import {touchDevice,picture,cloudStrips} from '../src/picture.js'
 import {pixels,Adaptive} from '../src/cadence.js'
 import {highTrial,watchGraphics} from '../src/graphics.js'
 
@@ -27,7 +27,7 @@ test('All three mobile presets stay distinct and bounded at high DPR in both ori
       assert.ok(level.cube>cube&&level.cube<=256)
       assert.ok(level.sky>sky&&level.sky<=2304)
       // Each incremental cloud strip must contain whole 8x8 workgroups.
-      assert.equal(level.sky/Math.max(32,level.sky/128)%8,0)
+      assert.equal(level.sky/cloudStrips(level.sky)%8,0)
       assert.equal(level.sky*5/32%8,0)
       shown=area;drawn=samples
       sun=level.sun;cube=level.cube;sky=level.sky
@@ -35,6 +35,13 @@ test('All three mobile presets stay distinct and bounded at high DPR in both ori
   }
   assert.deepEqual(picture('film',true),picture('film',false))
   assert.equal(picture('high',false).shown,5200000)
+})
+
+test('Mobile Low resolves the cloud bank within the original per-strip cost',()=>{
+  const {sky}=picture('low',true)
+  assert.ok(sky>=1024)
+  assert.ok(sky*sky*5/32/cloudStrips(sky)<=768*120/32)
+  assert.ok(sky*sky*5/32*3*4<2*1024*1024)
 })
 
 test('Each preset gives the moving camera more samples even below the pixel cap',()=>{

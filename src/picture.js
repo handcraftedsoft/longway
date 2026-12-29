@@ -14,7 +14,7 @@ export const compactGraphics=mobile||new URLSearchParams(globalThis.location?.se
 // Limit both the display history and the primary colour, motion and depth
 // buffers. Still photographs use every display pixel even at reduced scale.
 const compact={
-  low:   {shown:360000, drawn:184000, sampling:.72,cube:128,sun:768,sky:768},
+  low:   {shown:360000, drawn:184000, sampling:.72,cube:128,sun:768,sky:1024},
   medium:{shown:900000, drawn:620000, sampling:.91,cube:192,sun:1536,sky:1536},
   high:  {shown:1440000,drawn:1060000,cube:256,sun:2048,sky:2304}
 }
@@ -23,6 +23,11 @@ const desktop={
   medium:{shown:3700000,drawn:2100000,sampling:.88,cube:384,sun:3072,sky:4096},
   high:  {shown:5200000,drawn:3700000,cube:512,sun:4096,sky:5120},
   film:  {cube:512,sun:4096,sky:6144}
+}
+// A strip must be a whole number of 8x8 workgroups. On Low, advance
+// 16 columns per exposure so the denser sky costs only 2560 rays.
+export function cloudStrips(width){
+  return width===1024?64:Math.max(32,width/128)
 }
 export function picture(quality,small=compactGraphics){
   return (small&&quality!=='film'?compact:desktop)[quality]
