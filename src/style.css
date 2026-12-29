@@ -119,6 +119,17 @@ nav button svg{width:24px;height:24px}
 #views>div,#quality-caption{color:var(--muted);font-size:12px;line-height:1.45;text-align:center;margin-top:8px}
 #views>div{border-top:1px solid var(--line);padding:9px 0 5px}
 #panel{top:calc(var(--top) + 59px);right:var(--edge);width:min(337px,100% - 24px);max-height:calc(100% - var(--top) - 81px);padding:16px 23px 14px}
+/* Only the settings list scrolls between the title and the updates link. */
+#panel:has(#setup:not([hidden])){display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+#setup{overflow:auto;scrollbar-width:thin;scroll-padding-block:6px;margin-inline:-23px;padding:0 23px 8px}
+#setup[hidden]+#subscribe{display:none}
+#subscribe{
+  display:flex;flex:none;align-items:center;justify-content:center;gap:7px;min-height:48px;
+  border-top:1px solid var(--line);color:var(--muted);font-size:13px;text-decoration:none;
+  touch-action:manipulation;outline-offset:-3px
+}
+#subscribe svg{width:15px;height:15px;transform:rotate(45deg)}
+#subscribe:is(:hover,:focus-visible,:active){color:var(--light)}
 #follow{padding:15px 16px 16px}
 #ui>#follow{top:calc(var(--top) + 60px);right:var(--edge);width:min(294px,100% - 2 * var(--edge))}
 #setup>#follow{
