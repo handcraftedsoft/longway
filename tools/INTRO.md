@@ -199,7 +199,9 @@ with `URL_BASE` set. Run it separately from other GPU benchmarks. Each case
 starts in a new iPhone-sized context with BC textures and GPU timestamps
 disabled. The playback cases share a 2.4 MB/s link and add 5 ms of work
 per animation callback. Set `ONLY=early,lens` to check the two Skip paths.
-The full run includes a page reload and a device loss at 100%. It records
+The lens check measures 18 seconds of driving, including acceleration.
+The full run interrupts the GPU at 99% and 100%. It also reloads the
+page at 100% with and without the previous history state. It records
 requested WebGPU allocation sizes, frame completion times and screenshots
 under `.cache/mobile-startup/`. These checks exercise WebKit on the host
 GPU. They cannot reproduce an iPhone's exact memory limit.

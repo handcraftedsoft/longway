@@ -56,6 +56,10 @@ export async function prepare(canvas,width,height,loading,quality='film'){
     if(loading?.onDeviceLost)watchGraphics(renderer,info=>{
       if(signal.aborted)return
       manager.abort()
+      // Firefox can stop painting and dispatching clicks while the
+      // canvas waits for a frame from the lost device. Release that
+      // surface before showing Resume, even if the driver has reset.
+      try{context.unconfigure()}catch{}
       loading.onDeviceLost(info)
     },device,loading.signal)
     renderer.setSize(width,height,false)

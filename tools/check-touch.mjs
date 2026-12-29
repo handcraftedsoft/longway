@@ -58,6 +58,14 @@ try{
     console.log(name,JSON.stringify(metrics))
     return metrics.width*metrics.height
   }
+  // The boot card hides the quality picker, and a fast connection can
+  // finish loading before it fades. Keep one cold transfer in flight
+  // until the player has actually selected High. Don't slow the retry.
+  const car=Promise.withResolvers()
+  await page.route(/\/models\/targa\.glb\b/,async route=>{
+    await car.promise
+    await route.continue()
+  },{times:1})
   try{
     await page.goto(URL_BASE,{waitUntil:'domcontentloaded'})
     assert.equal(await page.title(),'Endless Road — Southern Alps')
@@ -65,6 +73,7 @@ try{
     const format=page.locator('#screening .format select')
     assert.equal(await format.inputValue(),'low')
     await format.selectOption('high')
+    car.resolve()
     assert.equal(await page.locator('#picture select').inputValue(),'high')
     await page.locator('#intro-skip').waitFor({state:'visible',timeout:180000})
     await tap('#intro-skip')
@@ -183,7 +192,7 @@ try{
     console.log(name,errors,await page.locator('body').innerText({timeout:2500}).catch(()=>''))
     await shot('error').catch(()=>{})
     throw error
-  }
+  }finally{car.resolve()}
 }finally{
   await context?.close()
   await rm(profile,{recursive:true,force:true})

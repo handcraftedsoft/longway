@@ -35,6 +35,12 @@ try{
     })
     const get=GPU.prototype.requestAdapter,create=GPUAdapter.prototype.requestDevice
     const configure=GPUCanvasContext.prototype.configure
+    const release=GPUCanvasContext.prototype.unconfigure
+    GPUCanvasContext.prototype.unconfigure=function(){
+      const result=release.call(this)
+      if(this.canvas===document.querySelector('#road'))window.roadReleased=true
+      return result
+    }
     const selected=new WeakMap()
     window.attempts=[]
     GPU.prototype.requestAdapter=async function(options){
@@ -192,9 +198,14 @@ try{
   }
   const station=await page.evaluate(()=>{
     sessionStorage.unavailable='1'
+    window.roadReleased=false
     endlessRoad.rt.world.renderer.backend.device.destroy()
     return endlessRoad.drive.state.s
   })
+  // A visible dialog alone does not prove the browser can still paint
+  // or dispatch a pointer click after its WebGPU device has gone away.
+  await page.locator('#recover button').waitFor({state:'visible'})
+  assert.ok(await page.evaluate(()=>window.roadReleased),'Lost road surface is still configured')
   await page.locator('#recover button').click()
   await failure('Graphics unavailable',/adapter/i)
   assert.deepEqual(await page.evaluate(()=>attempts),['default','high-performance','low-power'])

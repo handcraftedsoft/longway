@@ -17,7 +17,8 @@ async function cold(mode){
   const page=await context.newPage()
   page.setDefaultTimeout(180000)
   const errors=[],pages=[],scripts=[],starts=[],marks=[],lake=[]
-  const recovery=['loss','reload'].includes(mode)
+  const preflight=mode==='preflight'
+  const recovery=preflight||['loss','reload','evict'].includes(mode)
   const shot=name=>page.screenshot({path:OUT+'/'+mode+'-'+name+'.jpg',quality:88,scale:'css'})
   page.on('request',r=>{
     if(r.isNavigationRequest())pages.push(r.url())
@@ -49,7 +50,7 @@ async function cold(mode){
       await route.fulfill({response,body})
     }catch{await route.abort().catch(()=>{})}
   })
-  await page.addInitScript(({step,gate})=>{
+  await page.addInitScript(({step,gate,preflight})=>{
     const m=window.handoff={gaps:[],times:[],pipelines:0,live:0,peak:0}
     addEventListener('click',e=>{
       if(e.target.closest?.('#intro-skip'))m.tap=performance.now()
@@ -116,6 +117,13 @@ async function cold(mode){
     addEventListener('DOMContentLoaded',()=>{
       const el=document.querySelector('#percent')
       new MutationObserver(()=>{
+        // At 99% the automatic graphics retry owns the navigation.
+        // Trigger at the DOM boundary, before the ready promise settles.
+        if(preflight&&el.textContent==='99%'&&!m.lost&&!new URLSearchParams(location.search).has('gpuRetry')){
+          m.lost=true
+          console.log('LOAD 99% loss')
+          m.lose()
+        }
         if(el.textContent==='100%')console.log('LOAD 100% '+Math.round(performance.now()))
       }).observe(el,{childList:true})
     })
@@ -143,27 +151,38 @@ async function cold(mode){
       requestAnimationFrame(frame)
     }
     requestAnimationFrame(frame)
-  },{step:+STEP,gate:mode==='lens'?(modern-2)*1000:0})
+  },{step:+STEP,gate:mode==='lens'?(modern-2)*1000:0,preflight})
   try{
     await page.goto(URL_BASE,{waitUntil:'domcontentloaded'})
-    await page.waitForFunction(t=>window.roadIntro?.ready&&roadIntro.time>=t||
-      document.querySelector('#recover').open||document.querySelector('#problem').textContent,
-      mode==='lens'?modern+.25:0)
-    assert.equal(await page.evaluate(()=>window.roadIntro?.ready),true)
-    assert.equal(await page.locator('#percent').textContent(),'100%')
-    assert.equal(starts.length,1)
-    assert.equal(pages.length,1)
-    console.log(mode,'ready',await page.evaluate(()=>[roadIntro.time,Math.round(handoff.peak/2**20)]),scripts[0])
-    if(recovery){
-      const next=page.waitForEvent('framenavigated',f=>f===page.mainFrame())
-      if(mode==='loss')await page.evaluate(()=>handoff.lose())
-      else await page.evaluate(()=>{
+    if(preflight){
+      await page.waitForURL(url=>url.searchParams.has('gpuRetry'),{waitUntil:'domcontentloaded'})
+      assert.equal(marks[0],'LOAD 99% loss')
+    }else{
+      await page.waitForFunction(t=>window.roadIntro?.ready&&roadIntro.time>=t||
+        document.querySelector('#recover').open||document.querySelector('#problem').textContent,
+        mode==='lens'?modern+.25:0)
+      assert.equal(await page.evaluate(()=>window.roadIntro?.ready),true)
+      assert.equal(await page.locator('#percent').textContent(),'100%')
+      assert.equal(starts.length,1)
+      assert.equal(pages.length,1)
+      console.log(mode,'ready',await page.evaluate(()=>[roadIntro.time,Math.round(handoff.peak/2**20)]),scripts[0])
+    }
+    if(mode==='loss'){
+      await page.evaluate(()=>handoff.lose())
+      await page.waitForURL(url=>url.searchParams.has('gpuRetry'),{waitUntil:'domcontentloaded'})
+    }
+    if(mode==='reload'||mode==='evict'){
+      await page.evaluate(evict=>{
         // A killed content process cannot send pagehide or device.lost.
+        // Some restores also discard the old history entry's state.
         addEventListener('pagehide',e=>e.stopImmediatePropagation(),true)
-        location.reload()
-      })
-      await next
-      await page.waitForLoadState('domcontentloaded')
+        if(evict)history.replaceState(null,'')
+      },mode==='evict')
+      // replaceState itself fires Playwright's framenavigated event.
+      // Wait for the new document, never the old film's DOM.
+      await page.reload({waitUntil:'domcontentloaded'})
+    }
+    if(recovery){
       assert.equal(await page.locator('#screening').count(),0)
       assert.ok(await page.locator('html').evaluate(el=>el.classList.contains('recovering')))
     }else if(mode!=='full'){
@@ -174,9 +193,9 @@ async function cold(mode){
       document.querySelector('#problem')?.textContent)
     assert.equal(await page.locator('#problem').textContent(),'')
     assert.ok(await page.evaluate(()=>window.endlessRoad?.started))
-    // Actual elapsed time for the first 6 s, including the first camera
-    // cuts and the start of asynchronous car / mirror preparation.
-    await page.waitForFunction(()=>performance.now()-handoff.started>=6000)
+    // The cold engine spends most of its first six seconds stationary.
+    // Follow the late Skip through acceleration and moving scenery too.
+    await page.waitForFunction(ms=>performance.now()-handoff.started>=ms,mode==='lens'?18000:6000)
     const metrics=await page.evaluate(()=>{
       const {gaps,times,peak,rewound,started,pipelines}=handoff
       const {quality,drive,rt}=endlessRoad
@@ -208,10 +227,15 @@ async function cold(mode){
       assert.ok(!busy,'Submitted speculative pipelines while driving frames were blocked')
       await page.waitForFunction(n=>handoff.times.length>n+12,metrics.frames)
     }
+    if(mode==='lens'){
+      assert.ok(metrics.skipMs!==null&&metrics.skipMs<4500,'Slow handoff from the lake')
+      assert.ok(metrics.station>40&&metrics.station<600,'Skip did not drive away in the starting valley')
+    }
     if(mode==='lens'||mode==='full')assert.ok(lake.length,'The live lake sequence was never loaded')
     assert.equal(starts.length,1,'Opening film started more than once')
     assert.equal(pages.length,recovery?2:1)
     assert.equal(marks.length,pages.length)
+    assert.match(marks.at(-1),/^LOAD 100% /)
     assert.equal(metrics.rewound,false)
     assert.equal(metrics.marked,false)
     assert.equal(metrics.quality,'low')
@@ -228,5 +252,5 @@ async function cold(mode){
 }
 try{
   console.log('WebKit',browser.version(),URL_BASE)
-  for(const mode of ONLY?.split(',')??['reload','loss','early','lens','full'])await cold(mode)
+  for(const mode of ONLY?.split(',')??['preflight','reload','evict','loss','early','lens','full'])await cold(mode)
 }finally{await browser.close()}
