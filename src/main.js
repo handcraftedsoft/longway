@@ -1,4 +1,5 @@
 import {loader} from './loader.js'
+import {showBrowserHelp,webGPUMissing} from './browser-help.js'
 import {GraphicsError,WebGPUUnavailable,graphicsFailure} from './graphics.js'
 import loadingCSS from './loading.css?inline'
 import filmCSS from './intro/screening.css?inline'
@@ -20,6 +21,9 @@ async function main(){
     const {realtime}=await import('./realtime.js')
     window.lab=await realtime(canvas,width,height,undefined,params.get('quality')||'high')
   }else{
+    // The film itself uses newer APIs and arms the tab recovery marker.
+    // Offer a way out before starting either on older browsers.
+    if(webGPUMissing(navigator))return showBrowserHelp()
     const loading=loader(params)
     if(loading.presented?.interrupted){
       loading.fail('Graphics interrupted','The browser closed the drive while resuming. Close other graphics-heavy tabs, then retry in Low quality.')
