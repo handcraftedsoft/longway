@@ -52,7 +52,7 @@ export function levels({p,idx,uv}){
   return layout
 }
 
-export function terrainLayer(mesh,buf){
+export function terrainLayer(mesh,buf,compact=false){
   const layout=levels(buf)
   const {lod,index}=layout
   const geo=mesh.geometry
@@ -60,7 +60,8 @@ export function terrainLayer(mesh,buf){
   // start from exactly the same read-only CPU topology.
   geo.userData.shadowIndices=index.subarray(0,lod[0].count)
   geo.userData.cells=buf.cells
-  geo.setIndex(new T.StorageBufferAttribute(layout.initial??=new Uint32Array(index),1))
+  const topology=compact?index:(layout.initial??=new Uint32Array(index))
+  geo.setIndex(new T.StorageBufferAttribute(topology,1))
   mesh.name='Valley floor'
   geo.userData.lod=lod
   if(!geo.boundingBox)geo.computeBoundingBox()

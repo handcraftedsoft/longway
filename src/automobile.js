@@ -1,4 +1,5 @@
 import {linkage} from './windscreen.js'
+import {compactGraphics} from './picture.js'
 import {lanePosition} from './turnoffs.js'
 import {wheelAngle} from './steering.js'
 import {stance,uprightHeight} from './stance.js'
@@ -44,9 +45,10 @@ export function block(g,m,x,y,z,w,h,d,r=.003){
 // The stamping is drawn in millimetres for a slightly rounded 14" plate.
 function numberPlate(){
   const canvas=document.createElement('canvas')
-  canvas.width=1424;canvas.height=488
+  const scale=compactGraphics?2:4
+  canvas.width=356*scale;canvas.height=122*scale
   const g=canvas.getContext('2d')
-  g.scale(4,4)
+  g.scale(scale,scale)
   const dies=[
     'M19 27 V96 H50',
     'M65 27 L72 96 H74 L88 54 L101 96 H104 L112 27',
@@ -76,7 +78,7 @@ function numberPlate(){
   const press=document.createElement('canvas')
   press.width=canvas.width;press.height=canvas.height
   const relief=press.getContext('2d')
-  relief.filter='blur(3px)'
+  relief.filter='blur('+scale*.75+'px)'
   relief.drawImage(canvas,0,0)
   return new T.MeshStandardMaterial({map,roughness:.462,metalness:.175,bumpMap:new T.CanvasTexture(press),bumpScale:.00167})
 }

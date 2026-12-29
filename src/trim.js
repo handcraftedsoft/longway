@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {vec2,vec3,wgslFn,normalViewGeometry,positionGeometry,positionView,texture,uniform} from 'three/tsl'
 import {piece} from './automobile.js'
+import {compactGraphics} from './picture.js'
 
 const relief=wgslFn(`
 fn impress(n:vec3f,p:vec3f,h:f32)->vec3f{
@@ -40,8 +41,11 @@ export function die(shape,depth=.002,bevel=.00035){
 }
 export function artwork(w,h,draw){
   const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
-  draw(canvas.getContext('2d'),w,h)
+  const scale=compactGraphics?.625:1
+  canvas.width=w*scale;canvas.height=h*scale
+  const ctx=canvas.getContext('2d')
+  ctx.scale(scale,scale)
+  draw(ctx,w,h)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=8

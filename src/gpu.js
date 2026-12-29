@@ -4,6 +4,40 @@ import * as T from 'three/webgpu'
 import {AttributeType} from 'three/src/renderers/common/Constants.js'
 import {GraphicsError,graphicsDetail} from './graphics.js'
 
+// A device loss reconstructs the world. These strips and surveys never
+// need a second upload on the same device. Keep the attribute type, item
+// count and bounds for Three's pipeline keys and culling, but release the
+// immutable RAM copy after the WebGPU backend has sent it. Local shadow
+// maps may ask for position and uv long after a tile was first displayed.
+const transferable=new WeakSet()
+export function staticVertices(geometry,shadows=false){
+  if(!shadows&&!geometry.boundingSphere)geometry.computeBoundingSphere()
+  for(const [name,a] of Object.entries(geometry.attributes)){
+    if(shadows&&(name==='position'||name==='uv'))continue
+    if(!a.isInterleavedBufferAttribute&&a.array.byteLength>=8192)transferable.add(a)
+  }
+}
+export function releaseUploads(backend){
+  const upload=backend.createAttribute
+  backend.createAttribute=function(a){
+    const result=upload.call(this,a)
+    if(transferable.delete(a))a.array=new a.array.constructor(0)
+    return result
+  }
+  // Three normally widens storage indices to u32. Our grid culler writes
+  // three packed words per quad on 16-bit tiles. Keep the native index
+  // format and the static LOD tail, including when warmup uploads first.
+  const index=backend.createIndexAttribute
+  backend.createIndexAttribute=function(a){
+    if(!a.isStorageBufferAttribute||!(a.array instanceof Uint16Array))return index.call(this,a)
+    const record=this.get(a)
+    if(record.buffer)return
+    record.buffer=this.device.createBuffer({label:'Terrain / paired indices',size:a.array.byteLength,
+      usage:GPUBufferUsage.INDEX|GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST})
+    this.device.queue.writeBuffer(record.buffer,0,a.array)
+  }
+}
+
 // On compact devices keep the WGSL until a pipeline actually needs a
 // module. Metal can free the compiler's copy as soon as the pipeline is
 // ready. Reuse it for other layouts while the weak reference is live.
@@ -196,6 +230,21 @@ export function compactUniformWrites(backend){
 export function gpuAttribute(renderer,attribute,kind='STORAGE'){
   renderer._attributes.update(attribute,AttributeType[kind])
   return renderer.backend.get(attribute).buffer
+}
+// The scatter passes produce their own instance data on the GPU. Match
+// r188's storage layout (including vec3 stride), without a second forest
+// of zeroes in WebContent or a large writeBuffer on every capacity change.
+// Keep the typed attribute so Three still infers its type and owns disposal.
+export function generatedInstances(renderer,count,components=4){
+  const stride=components===3?4:components
+  const a=new T.StorageInstancedBufferAttribute(0,stride)
+  a.count=count
+  const {backend}=renderer
+  backend.get(a).buffer=backend.device.createBuffer({
+    label:'Landscape / visible instances',size:count*stride*4,
+    usage:GPUBufferUsage.STORAGE|GPUBufferUsage.VERTEX
+  })
+  return a
 }
 // The mountain compute pass overwrites every index before drawing. The
 // default r188 upload would retain a 57 MiB zero-filled CPU copy and send

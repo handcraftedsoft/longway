@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,positionLocal,varying,uv,texture,vec2,vec3,cameraViewMatrix,wgslFn,uniform} from 'three/tsl'
-import {gpuAttribute,computeAsync,makeBuffer} from './gpu.js'
+import {gpuAttribute,computeAsync,makeBuffer,generatedInstances} from './gpu.js'
 import {dropsPass} from './droplets.js'
 import {cataracts,route} from './route.js'
 import {streams,impact,fallPoint} from './spill.js'
@@ -91,7 +91,7 @@ export async function sprayPool(renderer,scene,a,l,film) {
   const device=renderer.backend.device,count=4096
   const geo=new T.InstancedBufferGeometry()
   geo.copy(new T.PlaneGeometry(1,1))
-  const origin=new T.StorageInstancedBufferAttribute(count,4),body=new T.StorageInstancedBufferAttribute(count,4)
+  const origin=generatedInstances(renderer,count,4),body=generatedInstances(renderer,count,4)
   geo.setAttribute('droplet',origin);geo.setAttribute('spray',body)
   geo.instanceCount=count
   const data=new Float32Array(4+24*4)

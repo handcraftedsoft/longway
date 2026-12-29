@@ -4,7 +4,7 @@ import {compactGraphics,picture} from './picture.js'
 import {secondaryViews} from './develop.js'
 import {coachLight} from './coach-light.js'
 import {GraphicsError,graphicsDetail,watchGraphics,requestGraphicsDevice,fullTextureSlots} from './graphics.js'
-import {compactUniformWrites,reserveDetail,transientPrograms} from './gpu.js'
+import {compactUniformWrites,reserveDetail,transientPrograms,staticVertices,releaseUploads} from './gpu.js'
 import {retireMesh} from './warmup.js'
 import {deltaBlocks} from './floodplain.js'
 import {BLOCK} from './mountain-grid.js'
@@ -123,6 +123,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const views=secondaryViews(renderer,compact)
   if(compact){
     transientPrograms(renderer.backend,signal)
+    releaseUploads(renderer.backend)
     worker.postMessage({compact:true})
   }
   if(loading)for(const job of neighborhood(loading.start,true))request.prefetch(job)
@@ -173,9 +174,14 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const shapes=nature(a,light)
   if(a.sprays)Object.assign(shapes,Object.fromEntries(woodland(a,light)))
   const regions={}
+  // The original height samples are no longer used once the mountain
+  // and shrub grids have been built and the delta sent to the worker.
+  const installed=new Set()
+  if(compact)delete a.massif
   for(const [key,files] of Object.entries(regional)){
+    if(a[files[0]])installed.add(key)
     regions[key]=sharedLoad(async report=>{
-      if(a[files[0]])return
+      if(installed.has(key))return
       const maps=await library.load(files,report)
       try{
         signal.throwIfAborted()
@@ -189,13 +195,16 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
           Object.assign(shapes,trees)
         }
         if(key==='cirque')peaks.install({...a,...maps})
+        if(compact)delete maps.needles
         Object.assign(a,maps)
+        installed.add(key)
       }catch(error){
         releaseMaps(maps)
         throw error
       }
     })
   }
+  if(compact)delete a.needles
   let cascade
   const falls=sharedLoad(async()=>{
     const {waterfalls}=await import('./cascades.js')
@@ -204,7 +213,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   })
   function prerequisites(s,lead=0,report){
     const work=[]
-    for(const key of regionsAt(s,lead))if(!a[regional[key][0]])work.push(regions[key](report))
+    for(const key of regionsAt(s,lead))if(!installed.has(key))work.push(regions[key](report))
     if(!cascade&&nearFalls(s,lead))work.push(falls())
     return work
   }
@@ -286,7 +295,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // opens it only when it has entered the visible corridor.
     group.visible=false
     const material=mats[groundVariant(buf)]
-    const ground=terrainLayer(surface(buf.ground,material),buf.ground)
+    const ground=terrainLayer(surface(buf.ground,material),buf.ground,compact)
+    if(compact)staticVertices(ground.geometry,true)
     const road=surface(buf.road,mats.road)
     road.userData.damp=buf.road.state.some((v,i)=>i%4===0&&v>0)
     if(road.userData.damp)road.material=mats.damp

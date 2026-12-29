@@ -89,5 +89,5 @@ export function basinData(id,lap,compact=false) {
     tide[k*2]=shore[k];tide[k*2+1]=distances[k]
   }
   return {id,lap,cells:new Float32Array(cells),current,shore:tide,p:new Float32Array(positions),uv:new Float32Array(coords),
-    depth:new Float32Array(depth),index:new Uint32Array(index)}
+    depth:new Float32Array(depth),index:compact&&depth.length<=65535?new Uint16Array(index):new Uint32Array(index)}
 }

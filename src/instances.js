@@ -3,7 +3,7 @@
 // of matrices immediately before drawing. Nothing travels back to the CPU.
 import * as T from 'three/webgpu'
 import {compactGraphics} from './picture.js'
-import {countIndirect,gpuAttribute,indirect,makeBuffer} from './gpu.js'
+import {countIndirect,gpuAttribute,indirect,makeBuffer,generatedInstances} from './gpu.js'
 import {route,TILE} from './route.js'
 import {crownFade} from './scrub.js'
 import {pineReach} from './conifers.js'
@@ -131,8 +131,8 @@ function output(renderer,scene,o,capacity,original,sunLayout){
   mesh.receiveShadow=o.shadow
   mesh.userData.bakedOrigin=true
   mesh.userData.noSun=true
-  mesh.instanceMatrix=new T.StorageInstancedBufferAttribute(capacity,16)
-  const paint=new T.StorageInstancedBufferAttribute(capacity,3)
+  mesh.instanceMatrix=generatedInstances(renderer,capacity,16)
+  const paint=generatedInstances(renderer,capacity,3)
   if(o.tint)mesh.instanceColor=paint
   mesh.onAfterRender=countIndirect
   scene.add(mesh)

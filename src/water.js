@@ -1,6 +1,7 @@
 import {waves} from './waves.js'
 import {retireMesh} from './warmup.js'
 import {setBounds} from './relief.js'
+import {staticVertices} from './gpu.js'
 import * as T from 'three/webgpu'
 import {wgslFn,attribute,varying,texture,sampler,cubeTexture,uv,positionGeometry,positionLocal,positionWorld,cameraPosition,vec2,vec3,vec4,uniform} from 'three/tsl'
 import {LENGTH,mod,smooth,phaseRate,crossings} from './route.js'
@@ -380,6 +381,7 @@ function basin(data,mat){
   geo.setAttribute('flow',new T.BufferAttribute(data.current,4))
   geo.setAttribute('beach',new T.BufferAttribute(data.shore,2))
   geo.setAttribute('bed',new T.BufferAttribute(data.depth,1))
+  staticVertices(geo)
   geo.userData.cells=data.cells
   geo.setIndex(new T.StorageBufferAttribute(data.index,1))
   const w=new T.Mesh(geo,mat)

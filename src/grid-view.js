@@ -6,7 +6,8 @@ import {countIndirect,gpuAttribute,indirect,makeBuffer} from './gpu.js'
 
 const shader=/* wgsl */`
 struct Box{ centre:vec4f, span:vec4f }
-@group(0) @binding(0) var<uniform> planes:array<vec4f,6>;
+struct Clip{planes:array<vec4f,6>,pairs:vec4f}
+@group(0) @binding(0) var<uniform> view:Clip;
 @group(0) @binding(1) var<storage,read> boxes:array<Box>;
 @group(0) @binding(2) var<storage,read_write> index:array<u32>;
 @group(0) @binding(3) var<storage,read_write> args:array<atomic<u32>>;
@@ -21,7 +22,7 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) i:u3
   if(i==0u){
     var keep=true;
     for(var j=0u;j<6u;j++){
-      let p=planes[j];
+      let p=view.planes[j];
       if(dot(p.xyz,box.centre.xyz)+p.w+dot(abs(p.xyz),box.span.xyz)<0.){keep=false;}
     }
     cursor=0xffffffffu;
@@ -33,6 +34,15 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) i:u3
   let a=u32(box.centre.w)+i%nx+(i/nx)*stride;
   let b=a+stride;
   let dest=cursor+i*6u;
+  if(view.pairs.x>0.){
+    // Three words per quad. The cursor still counts individual indices
+    // for drawIndexedIndirect and no word is shared between invocations.
+    let word=dest/2u;
+    index[word]=a|((a+1u)<<16u);
+    index[word+1u]=b|(b<<16u);
+    index[word+2u]=(a+1u)|((b+1u)<<16u);
+    return;
+  }
   index[dest]=a; index[dest+1]=a+1u; index[dest+2]=b;
   index[dest+3]=b; index[dest+4]=a+1u; index[dest+5]=b+1u;
 }`
@@ -41,7 +51,7 @@ export function gridView(renderer){
   const {device}=renderer.backend
   const pipeline=device.createComputePipeline({label:'Land and water / index visible cells',layout:'auto',
     compute:{module:device.createShaderModule({code:shader}),entryPoint:'main'}})
-  const data=new Float32Array(24)
+  const data=new Float32Array(28)
   const direct=new Uint32Array([0,1,0,0,0])
   const input=new WeakMap()
   const pending=[]
@@ -49,7 +59,7 @@ export function gridView(renderer){
   function create(mesh){
     const geo=mesh.geometry
     const bounds=geo.userData.cells
-    const view=makeBuffer(device,96,GPUBufferUsage.UNIFORM)
+    const view=makeBuffer(device,data.byteLength,GPUBufferUsage.UNIFORM)
     const boxes=makeBuffer(device,bounds.byteLength)
     device.queue.writeBuffer(boxes,0,bounds)
     const args=indirect(renderer,geo,0,1)
@@ -63,7 +73,7 @@ export function gridView(renderer){
       // include the separate indirect command when disposing a geometry.
       renderer._attributes.delete(geo.indirect)
     })
-    const set={args,view,bind,groups:bounds.length/8}
+    const set={args,view,bind,groups:bounds.length/8,pairs:geo.index.array instanceof Uint16Array}
     input.set(mesh,set)
     return set
   }
@@ -86,6 +96,7 @@ export function gridView(renderer){
       p.normal.toArray(data,i*4)
       data[i*4+3]=p.constant+p.normal.z*dz
     }
+    data[24]=Number(set.pairs)
     device.queue.writeBuffer(view,0,data)
     pending.push(set)
   }

@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,positionWorld,positionLocal,uv,vec3,wgslFn,varying} from 'three/tsl'
-import {countIndirect,gpuAttribute,indirect,compute,makeBuffer} from './gpu.js'
+import {countIndirect,gpuAttribute,indirect,compute,makeBuffer,generatedInstances} from './gpu.js'
 import {PATCHES} from './sward-data.js'
 import {rng} from './route.js'
 
@@ -100,8 +100,8 @@ export function sward(renderer,scene,light,view){
   const geo=cushion(),size=3*PATCHES
   const {device}=renderer.backend
   const source=makeBuffer(device,16*(size+128))
-  const site=new T.StorageInstancedBufferAttribute(size,4)
-  const form=new T.StorageInstancedBufferAttribute(size,4)
+  const site=generatedInstances(renderer,size,4)
+  const form=generatedInstances(renderer,size,4)
   geo.setAttribute('site',site);geo.setAttribute('form',form)
   geo.instanceCount=size
   const args=indirect(renderer,geo,geo.index.count)

@@ -2,7 +2,7 @@ import {tuftShadow} from './tuft-shadow.js'
 import {sward} from './sward.js'
 import * as T from 'three/webgpu'
 import {attribute,positionWorld,positionLocal,cameraPosition,varying,uv,wgslFn,vec3} from 'three/tsl'
-import {countIndirect,gpuAttribute,indirect,compute,makeBuffer} from './gpu.js'
+import {countIndirect,gpuAttribute,indirect,compute,makeBuffer,generatedInstances} from './gpu.js'
 import {rng} from './route.js'
 import {plantPages,meadowCapacity,canopyCapacity} from './plant-pages.js'
 import {bladeMat,fescue} from './nature.js'
@@ -134,8 +134,8 @@ function plant(){
 export function grass(renderer,scene,l,a){
   const {device}=renderer.backend,max=meadowCapacity,capacity=max+canopyCapacity
   const geo=plant()
-  const site=new T.StorageInstancedBufferAttribute(max,4)
-  const spec=new T.StorageInstancedBufferAttribute(max,4)
+  const site=generatedInstances(renderer,max,4)
+  const spec=generatedInstances(renderer,max,4)
   geo.setAttribute('site',site);geo.setAttribute('form',spec)
   geo.instanceCount=max
   const args=indirect(renderer,geo,geo.index.count)
@@ -144,8 +144,8 @@ export function grass(renderer,scene,l,a){
   const cards=new T.InstancedBufferGeometry()
   cards.index=planes.index
   for(const name of ['position','normal','uv'])cards.setAttribute(name,planes.attributes[name])
-  const places=new T.StorageInstancedBufferAttribute(capacity,4)
-  const species=new T.StorageInstancedBufferAttribute(capacity,4)
+  const places=generatedInstances(renderer,capacity,4)
+  const species=generatedInstances(renderer,capacity,4)
   cards.setAttribute('place',places);cards.setAttribute('species',species)
   cards.instanceCount=capacity
   const distant=new T.Mesh(cards,bladeMat(a,l))
