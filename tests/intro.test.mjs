@@ -32,7 +32,7 @@ const pose=(t,aspect=16/9,state={})=>{
 }
 
 test('60 disk frames cut to the bare dot before the 1976 caption',()=>{
-  assert.equal(length*fps,1800)
+  assert.equal(length*fps,1368)
   assert.equal(boot*fps,60)
   assert.equal(disk(0).prompt,'A:\\>')
   assert.ok(disk(0).cursor&&!disk(.25).cursor&&disk(.5).cursor)
@@ -59,7 +59,7 @@ test('60 disk frames cut to the bare dot before the 1976 caption',()=>{
   assert.ok(prepareAt.polygons>eras[1].at&&prepareAt.polygons<eras[3].at)
 })
 
-test('Every historical and modern caption has a clear interval in the 75 second cut',()=>{
+test('Every historical and modern caption has a clear interval in the sub-minute master',()=>{
   assert.equal(eras.length,7)
   assert.equal(glass.length,5)
   assert.equal(caption(0).opacity,0)
@@ -75,7 +75,8 @@ test('Every historical and modern caption has a clear interval in the 75 second 
   }
   assert.equal(caption(pullback).opacity,0)
   assert.equal(caption(length).opacity,0)
-  assert.equal(length,75)
+  assert.ok(length<=60)
+  assert.equal(length-pullback,8.5)
   for(const {at} of [...captions,{at:pullback}])assert.ok(Number.isInteger(at*fps))
 })
 
@@ -217,8 +218,9 @@ test('A stalled display cannot consume an era or let the worker cut ahead of its
   for(const {title} of eras)assert.ok(durations.get(title)>=3,title)
   const waiting=playhead(length,100)
   assert.equal(advanceTitle(waiting,21,100,false,false),waiting)
-  assert.equal(advanceTitle(modern-.33,4,100,true,false),modern-.33)
-  assert.equal(projectionLimit(21.9,0,false),22)
+  assert.equal(advanceTitle(modern-.4,4,100,true,false),modern-.4)
+  assert.equal(projectionLimit(modern-.5,100,true,false),modern-.4)
+  assert.equal(projectionLimit(eras[2].at+2,0,false),eras[2].at+2.5)
 })
 
 test('A late caption message never unwinds the vector drawing or cuts the wireframe early',()=>{
@@ -236,14 +238,15 @@ test('A late caption message never unwinds the vector drawing or cuts the wirefr
 })
 
 test('Roadside motion continues at a download ceiling without skipping the shot on release',()=>{
-  const held={t:22,motion:23,at:1000,limit:22}
+  const cut=eras[2].at+2.5
+  const held={t:cut,motion:23,at:1000,limit:cut}
   const a=projectTitle(held,16000)
-  assert.equal(a.t,22)
+  assert.equal(a.t,cut)
   assert.equal(a.motion,38)
   const b=projectTitle({...held,motion:38,at:16000,limit:eras[3].at-.001},16040,a)
-  near(b.t,22.04)
-  const fresh=projectTitle({...held,t:18,motion:18,at:16000},16040,null)
-  near(fresh.t,18.04)
+  near(b.t,cut+.04)
+  const fresh=projectTitle({...held,t:cut-1,motion:18,at:16000},16040,null)
+  near(fresh.t,cut-1+.04)
 })
 
 test('The covered run into the live cut retires one frame at a time and stops on skip',async()=>{

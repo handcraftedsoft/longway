@@ -39,8 +39,7 @@ async function controls(){
       const r=e.querySelector(q).getBoundingClientRect()
       return [r.left,r.right,r.top,r.bottom]
     }
-    const saving=e.querySelector('#intro-skip').hidden
-    return [get('.supers'),get('.switches'),get(saving?'.transfer':'#intro-skip'),innerWidth,innerHeight]
+    return [get('.supers'),get('.switches'),get('.arrival'),innerWidth,innerHeight]
   })
   console.log('Bounds',w,h,title.map(Math.round),left.map(Math.round),right.map(Math.round))
   assert.ok(title[0]>=0&&title[1]<=w&&title[3]<left[2])

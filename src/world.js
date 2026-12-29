@@ -147,9 +147,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   if(a.sprays)Object.assign(shapes,Object.fromEntries(woodland(a,light)))
   const regions={}
   for(const [key,files] of Object.entries(regional)){
-    regions[key]=sharedLoad(async()=>{
+    regions[key]=sharedLoad(async report=>{
       if(a[files[0]])return
-      const maps=await library.load(files)
+      const maps=await library.load(files,report)
       try{
         signal.throwIfAborted()
         if(key==='pass'){
@@ -175,20 +175,23 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     signal.throwIfAborted()
     cascade=await waterfalls(scene,a,light,renderer,quality==='film')
   })
-  function prerequisites(s,lead=0){
+  function prerequisites(s,lead=0,report){
     const work=[]
-    for(const key of regionsAt(s,lead))if(!a[regional[key][0]])work.push(regions[key]())
+    for(const key of regionsAt(s,lead))if(!a[regional[key][0]])work.push(regions[key](report))
     if(!cascade&&nearFalls(s,lead))work.push(falls())
     return work
   }
   const requireRegion=s=>Promise.all(prerequisites(s))
-  function prefetch(s,lead){
+  function prefetch(s,lead,report){
     // A speculative failure will retry at the next tile. Only required
     // regions can surface a connection error to the driver.
-    Promise.all(prerequisites(s,lead)).catch(()=>{})
+    return Promise.all(prerequisites(s,lead,report)).catch(()=>{})
   }
-  async function refine(){
+  async function refine(priority){
     await new Promise(resolve=>setTimeout(resolve,2750))
+    // A full-size slopes layer alone can be larger than the entire lake
+    // survey. Give an active title transfer first use of a slow link.
+    await priority?.()
     for(const layer of surveyLayers){
       await new Promise(resolve=>setTimeout(resolve,320))
       if(signal.aborted)return

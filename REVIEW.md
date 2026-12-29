@@ -8,7 +8,7 @@ The road runs from a tussock valley to the coast. It is a fictional drive. The i
 
 [Eight eras of the same curve](film/evolution.jpg) · [Phone, key and windscreen](film/reveal.jpg) · [Six angles of the shell](film/studio.jpg)
 
-The opening sheets sample the 75-second cut at 24 fps, from the first disk read to the view through the windscreen. The six studio angles leave the driver, rack and luggage off to show the wings, roof, glass and engine lid. The [body study](tools/coachwork/README.md) records dimensions and comparisons against the photographs. To reproduce the opening, see [the film notes](tools/INTRO.md).
+The opening sheets sample the 57-second replay at 24 fps, from the first disk read to the view through the windscreen. The six studio angles leave the driver, rack and luggage off to show the wings, roof, glass and engine lid. The [body study](tools/coachwork/README.md) records dimensions and comparisons against the photographs. To reproduce the opening, see [the film notes](tools/INTRO.md).
 
 ## How to read the v1 comparisons
 

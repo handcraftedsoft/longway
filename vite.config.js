@@ -1,6 +1,6 @@
 import {defineConfig} from 'vite'
 import {createHash} from 'node:crypto'
-import {readdirSync,readFileSync} from 'node:fs'
+import {readdirSync,readFileSync,statSync} from 'node:fs'
 import sharp from 'sharp'
 import {gzipSync} from 'node:zlib'
 import {packPosts} from './src/elevation.js'
@@ -79,10 +79,12 @@ export default defineConfig(async({command,isPreview})=>{
     }
   }
   const cover=fingerprint(readFileSync('public/cover.webp'))
+  const artwork=readdirSync('src/intro').filter(file=>/\.(jpg|bin)$/.test(file))
+    .reduce((n,file)=>n+statSync('src/intro/'+file).size,0)
   return {
     server:{headers},
     preview:{headers},
-    define:{__LONGWAY_MEDIA__:JSON.stringify(media)},
+    define:{__LONGWAY_MEDIA__:JSON.stringify(media),__LONGWAY_TITLE_BYTES__:artwork},
     plugins:[{
       name:'versioned-media',
       buildStart(){

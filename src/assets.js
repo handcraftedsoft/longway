@@ -83,11 +83,10 @@ export async function assets({progress,film,compact,renderer,compression,manager
       return t
     }]
   }
-  async function batch(names,notify,upgrade=false){
+  async function batch(names,notify,upgrade=false,background=false){
     const maps={},jobs=new Map()
     const cancel=new AbortController()
     const signal=AbortSignal.any([lifetime,cancel.signal])
-    const background=streaming&&!notify
     const packing=compression&&names.some(name=>surfaceMaps.includes(name))
     let loaded=0,decoded=0,cached=0,next=0
     const queue=names.map(name=>{
@@ -104,7 +103,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
     })
     const total=queue.reduce((n,b)=>n+b.size,0)
     const count=names.length+jobs.size
-    const report=()=>notify?.({loaded,total,decoded,count,cached})
+    const report=()=>notify?.({loaded,total,decoded,count,cached,lakeBytes})
     const step=(n=1)=>{decoded+=n;report()}
     async function read(){
       while(next<queue.length){
@@ -147,6 +146,11 @@ export async function assets({progress,film,compact,renderer,compression,manager
   // The occlusion table is valid only at the full survey pitch.
   const opening=['massif',...models,...textures,...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
   if(!compact)opening.push('sight')
+  // The live title uses a second survey. Quote the size of the exact
+  // variant it will request without adding it to the first-frame meter.
+  const lakeBytes=early.includes('cirque')?0:regional.cirque.reduce((sum,name)=>
+    sum+mediaSize(source(name,false,true,lifetime)[0]),0)
   const maps=await batch(opening,progress)
-  return {maps,load:names=>batch(names),upgrade:streaming&&!compact?names=>batch(names,null,true):null}
+  return {maps,load:(names,notify)=>batch(names,notify,false,streaming),
+    upgrade:streaming&&!compact?names=>batch(names,null,true,true):null}
 }

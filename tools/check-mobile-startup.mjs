@@ -5,7 +5,7 @@ import {webkit,devices} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {muteSpeakers,watchGPU} from './browser-checks.mjs'
-import {modern} from '../src/intro/timeline.js'
+import {captions,modern} from '../src/intro/timeline.js'
 import {FPS} from '../src/cadence.js'
 
 const {URL_BASE='http://127.0.0.1:4192/',OUT='.cache/mobile-startup',ONLY,THROTTLE='2.4',STEP='5',WISHES}=process.env
@@ -53,8 +53,8 @@ async function cold(mode){
       await route.fulfill({response,body})
     }catch{await route.abort().catch(()=>{})}
   })
-  await page.addInitScript(({step,gate,preflight})=>{
-    const m=window.handoff={gaps:[],times:[],pipelines:0,live:0,peak:0}
+  await page.addInitScript(({step,gate,preflight,modern})=>{
+    const m=window.handoff={gaps:[],times:[],pipelines:0,live:0,peak:0,titles:[],estimates:[]}
     addEventListener('click',e=>{
       if(e.target.closest?.('#intro-skip'))m.tap=performance.now()
     },true)
@@ -134,8 +134,17 @@ async function cold(mode){
     function frame(){
       const intro=window.roadIntro,g=window.endlessRoad
       if(intro){
+        const now=performance.now()
         if(intro.time<last)m.rewound=true
         last=intro.time
+        if(intro.ready)m.readyAt??=now
+        if(intro.time>=modern)m.liveAt??=now
+        const title=document.querySelector('#screening .supers p')?.textContent
+        if(title&&title!==m.titles.at(-1))m.titles.push(title)
+        if(now>=(m.next??0)){
+          m.next=now+500
+          m.estimates.push([now,intro.remaining])
+        }
       }
       if(g?.started&&!m.started){
         m.started=performance.now()
@@ -154,7 +163,7 @@ async function cold(mode){
       requestAnimationFrame(frame)
     }
     requestAnimationFrame(frame)
-  },{step:+STEP,gate:mode==='lens'?(modern-2)*1000:0,preflight})
+  },{step:+STEP,gate:mode==='lens'?(modern-2)*1000:0,preflight,modern})
   try{
     await page.goto(URL_BASE,{waitUntil:'domcontentloaded'})
     if(preflight){
@@ -205,12 +214,22 @@ async function cold(mode){
       const {quality,drive,rt}=endlessRoad
       const p95=a=>a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1]
       return {quality,rewound:!!rewound,elapsed:performance.now()-started,frames:times.length,
+        driveAt:started,readyAt:handoff.readyAt,liveAt:handoff.liveAt,
         skipMs:handoff.tap===undefined?null:Math.round(started-handoff.tap),
         p95:p95(times),maxGap:Math.max(...gaps),peakMiB:Math.ceil(peak/2**20),pipelines,
         station:drive.state.s,slots:rt.world.renderer.backend.device.limits.maxSampledTexturesPerShaderStage,
         marked:!!(history.state?.endlessRoadOpening||sessionStorage.endlessRoadOpening)}
     })
     console.log(mode,JSON.stringify(metrics))
+    if(mode==='full'){
+      const film=await page.evaluate(()=>({titles:handoff.titles,estimates:handoff.estimates}))
+      await writeFile(OUT+'/timeline.json',JSON.stringify(film,null,2))
+      assert.deepEqual(film.titles,captions.map(c=>c.title))
+      assert.ok(metrics.readyAt<=metrics.liveAt&&metrics.liveAt<metrics.driveAt)
+      if(!+THROTTLE||+THROTTLE>=2.4)assert.ok(metrics.driveAt<=60000,'Opening exceeded one minute')
+      assert.ok(film.estimates.slice(-8).every(([ms,left])=>
+        left!=null&&Math.abs(ms+left*1000-metrics.driveAt)<1000),'Countdown out of sync with handoff')
+    }
     if(WISHES){
       assert.ok(await page.evaluate(()=>endlessRoad.rt.world.auto.companions?.root.visible&&endlessRoad.drive.state.wishTime>0))
       assert.equal(optional.filter(url=>url.includes('.glb')).length,2)

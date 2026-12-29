@@ -1,25 +1,27 @@
-// Seconds of foreground playback at 24 fps. The disk read occupies
-// frames 0–59 and cuts directly to the single point on frame 60.
+// Edit points in the 24 fps master. Only the historical pictures can
+// stretch. The disk, lens detents and cabin use real seconds.
 export const boot=2.5
 export const diskCue={enter:.75,read:1,ready:50/24}
 export const eras=[
   {at:boot,year:'1976', title:'White phosphor', ink:boot+1.4},
-  {at:9.5, year:'1984', title:'Eight-bit sprites'},
-  {at:17,  year:'1989', title:'Raster highways'},
-  {at:25,  year:'1992', title:'Flat polygons'},
-  {at:32.5,year:'1995', title:'Texture mapping'},
-  {at:40,  year:'2001', title:'Filtered textures'},
-  {at:48,  year:'2010', title:'Real-time lighting'}
+  {at:8.5,  year:'1984', title:'Eight-bit sprites'},
+  {at:13.75,year:'1989', title:'Raster highways'},
+  {at:19,   year:'1992', title:'Flat polygons'},
+  {at:24.25,year:'1995', title:'Texture mapping'},
+  {at:29.5, year:'2001', title:'Filtered textures'},
+  {at:34.75,year:'2010', title:'Real-time lighting'}
 ]
 export const glass=[
-  {at:56, title:'Physical materials'},
-  {at:58, title:'Glass & chrome'},
-  {at:60, title:'Alpine shadows'},
-  {at:62, title:'Haze & lake shimmer'},
-  {at:64, title:'Film colour'}
+  {at:40,    title:'Physical materials'},
+  {at:41.625,title:'Glass & chrome'},
+  {at:43.25, title:'Alpine shadows'},
+  {at:44.875,title:'Haze & lake shimmer'},
+  {at:46.5,  title:'Film colour'}
 ]
-export const modern=glass[0].at, pullback=66.5, length=75
-export const prepareAt={lake:eras[1].at+1.5,polygons:eras[2].at-3,live:eras[3].at+3,roll:modern-1.7}
+export const modern=glass[0].at, pullback=48.5, length=57
+// Resume 1x before the sound mixer's 170 ms lookahead can reach the first click.
+export const preroll=.4
+export const prepareAt={lake:eras[1].at,polygons:eras[1].at+1,live:eras[3].at,roll:modern-1.7}
 
 // The glove, gauges and key share an authored pose clock. Run the
 // gestures at double speed but give the engine its real compression
@@ -66,7 +68,8 @@ export function caption(t){
   const index=captions.findLastIndex(c=>t>=c.at)
   if(index<0)return {index,title:'',year:'',opacity:0}
   const card=captions[index],age=t-(card.ink??card.at)
-  const [fade,hold,end]=card.number?[.16,1.49,1.87]:[.38,3.53,4.04]
+  const [fade,hold,end]=card.number?[.1,1.44,1.57]:
+    index===0?[.28,4.27,4.54]:[.28,4.91,5.16]
   return {...card,index,opacity:ease(0,fade,age)*ease(end,hold,age)}
 }
 // The detent is the instant of maximum defocus. A small rebound of the
@@ -83,14 +86,16 @@ export function snap(t){
 // There is no timer that can unlock a skip or expose an unfinished frame.
 export function playhead(seconds,progress,warm=false){
   if(warm)return Math.min(seconds,modern)
-  const free=eras[2].at+5
-  return Math.min(seconds,free+limit(progress/100)*(modern-2.5-free))
+  // All bytes and decodes occupy the first half of the meter. A slow
+  // download may span almost all seven eras before setup starts.
+  const free=eras[2].at+2.5
+  return Math.min(seconds,free+limit((progress-2)/48)*(modern-2-free))
 }
 // The road keeps moving through a long browser stall. Only the document
 // can cut to a new era, since it also owns that era's title and sound.
-export function projectionLimit(t,progress,warm){
+export function projectionLimit(t,progress,warm,prepared){
   const next=eras[chapter(t)+1]?.at??modern
-  return Math.min(next-.001,playhead(modern,progress,warm))
+  return Math.min(next-.001,playhead(prepared?modern:modern-preroll,progress,warm))
 }
 // The worker keeps drawing through long main-thread tasks. On the next
 // message the caption clock may have advanced only maxStep. Keep the
@@ -100,17 +105,18 @@ export function projectionLimit(t,progress,warm){
 export function projectTitle(clock,now,previous){
   const dt=Math.max(0,(now-clock.at)*.001)
   const motion=Math.max(previous?.motion??0,clock.motion+dt)
-  let t=clock.t+dt
+  const rate=clock.rate??1
+  let t=clock.t+dt*rate
   if(previous&&chapter(previous.t)===chapter(clock.t))
-    t=Math.max(t,previous.t+(motion-previous.motion))
+    t=Math.max(t,previous.t+(motion-previous.motion)*rate)
   return {t:Math.min(t,clock.limit),motion}
 }
-export function advanceTitle(t,dt,progress,warm,prepared){
+export function advanceTitle(t,dt,progress,warm,prepared,rate=1){
   // The disk voice and the worker continue through first-load tasks.
   // Catch up with them, but never consume the first phosphor exposure.
   if(t<boot)return Math.min(boot,t+Math.max(0,dt))
-  const ceiling=prepared?modern:modern-.33
-  return Math.min(ceiling,playhead(t+limit(dt,0,maxStep),progress,warm))
+  const ceiling=prepared?modern:modern-preroll
+  return Math.max(t,Math.min(ceiling,playhead(t+limit(dt*rate,0,maxStep),progress,warm)))
 }
 export function wantsIntro(params,reduced=false){
   if(params.has('gpuRetry'))return false

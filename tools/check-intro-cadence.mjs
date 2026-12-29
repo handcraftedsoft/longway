@@ -27,7 +27,7 @@ try{
   await page.evaluate(async ([live,wire])=>{
     await roadIntro.seek(live)
     await roadIntro.seek(wire)
-  },[modern,eras[3].at+6])
+  },[modern,eras[3].at+3])
   const session=await page.context().newCDPSession(page)
   const timestamps=[]
   let previous

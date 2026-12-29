@@ -43,8 +43,34 @@ const dome=[
   [[1,0,0],[0,0,1],[0,1,0]],[[1,0,0],[0,0,-1],[0,-1,0]],
   [[1,0,0],[0,-1,0],[0,0,1]],[[-1,0,0],[0,-1,0],[0,0,-1]]
 ].map(q=>xyz(...q))
-export async function polygons(canvas,compact=false){
-  const load=url=>fetch(url).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+export async function polygons(canvas,compact=false,report){
+  // These files share the link with the main loader. Report their
+  // contribution to throughput, without making them a barrier to Skip.
+  let loaded=0,transferred=0,last=0
+  const load=url=>new Promise(resolve=>{
+    const xhr=new XMLHttpRequest()
+    xhr.open('GET',url)
+    xhr.responseType='arraybuffer'
+    let seen=0
+    function count(bytes,finished=false){
+      const now=performance.now()
+      const cached=finished&&!seen&&performance.getEntriesByName(url.href).at(-1)?.transferSize===0
+      loaded+=bytes-seen
+      if(!cached)transferred+=bytes-seen
+      seen=bytes
+      if(finished||now-last>=100){
+        report?.({loaded,transferred})
+        last=now
+      }
+    }
+    xhr.onprogress=e=>{if(e.loaded<e.total||!e.lengthComputable)count(e.loaded)}
+    xhr.onloadend=()=>{
+      const data=xhr.status===200?xhr.response:null
+      if(data)count(data.byteLength,true)
+      resolve(data)
+    }
+    xhr.send()
+  })
   // The first two generations of polygons have no network dependency.
   // A slow optional survey must never delay the wireframe flash.
   let data,terrain,packed=false,disposed=false

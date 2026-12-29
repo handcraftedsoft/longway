@@ -46,7 +46,7 @@ export function regionsAt(s,lead=0){
 // poison a later explicit visit.
 export function sharedLoad(load){
   let pending
-  return ()=>pending??=Promise.resolve().then(load).catch(error=>{
+  return (...args)=>pending??=Promise.resolve().then(()=>load(...args)).catch(error=>{
     pending=null
     throw error
   })

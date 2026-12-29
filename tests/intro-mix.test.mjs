@@ -73,7 +73,7 @@ test('Foreground stalls leave the disk voice on its original audio clock',async(
 
 test('Without the optional film loop, the arcade bed fades with the phone and clears the key sounds',async()=>{
   const {starts,levels,mix}=await cueSheet()
-  const times=[13,42,65,pullback+1,pullback+2]
+  const times=[13,glass[0].at,pullback-1,pullback+1,pullback+2]
   for(const t of times)mix(t)
   const [early,middle,late,away,gone]=times.map(t=>
     Math.max(...levels.filter(p=>p.at===63+t).map(p=>p.value)))
@@ -90,7 +90,7 @@ test('The phone uses the driving bank until the key takes over, with one starter
   assert.equal(loops[0].name,'flat-four')
   assert.equal(loops[0].offset,0)
   assert.ok(loops[0].when<63+24)
-  assert.ok(levels.some(p=>p.at===63+60&&p.value>0))
+  assert.ok(levels.some(p=>p.at===63+glass[2].at&&p.value>0))
   assert.ok(levels.filter(p=>p.at===63+pullback+2.5).every(p=>!p.value))
   const starters=starts.filter(v=>v.name==='turnover')
   assert.equal(starters.length,1)

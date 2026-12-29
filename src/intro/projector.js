@@ -6,12 +6,12 @@ import {boot,chapter,eras,prepareAt} from './timeline.js'
 
 const speed=18.36
 const travel=seconds=>Math.max(0,seconds-boot)*speed
-const loadScene=(solid,compact)=>import('./polygons.js').then(({polygons})=>polygons(solid,compact))
+const loadScene=(...args)=>import('./polygons.js').then(({polygons})=>polygons(...args))
 // The worker hands its canvas to the document at the end of a rendering
 // step. One more callback confirms the new surface has been submitted.
 const transfer=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
 
-export function projector(plot,solid,createScene=loadScene,compact=false){
+export function projector(plot,solid,createScene=loadScene,compact=false,report){
   // Leave the HTML prompt behind this transparent layer until 1976.
   // WebKit can present the transferred surface before its first pixels.
   // Every completed 2D frame paints its entire background.
@@ -22,7 +22,7 @@ export function projector(plot,solid,createScene=loadScene,compact=false){
   }
   function prepare(t){
     if(t>=prepareAt.polygons&&!glass&&solid){
-      glass=createScene(solid,compact).then(scene=>{
+      glass=createScene(solid,compact,report).then(scene=>{
         // Allocate and present the first wireframe behind the raster.
         // A newly mounted WebGL surface can otherwise flash a blank
         // backing store before the first draw reaches the compositor.
@@ -57,7 +57,8 @@ export function projector(plot,solid,createScene=loadScene,compact=false){
         plot.height=h
         draw=index<0?terminal:index===0?phosphor:raster(plot.width,h,index===1)
       }
-      draw(ctx,index===0?(t-boot)*2:t,motion)
+      // The vector plotter finishes the car before the sprite cut.
+      draw(ctx,index===0?14*(t-boot)/(eras[1].at-boot):t,motion)
     }
     current=index
     return index>=3&&solid?solid:plot

@@ -2,6 +2,7 @@
 // heavyweight road survey. Requires a local Vite development server.
 import {chromium} from 'playwright'
 import {mkdirSync,writeFileSync} from 'node:fs'
+import {boot,eras} from '../src/intro/timeline.js'
 const {URL_BASE='http://localhost:4178/',W=1280,H=Math.round(W*9/16),OUT='.cache/intro/epochs'}=process.env
 const times=process.argv.slice(2).map(Number)
 mkdirSync(OUT,{recursive:true})
@@ -24,7 +25,7 @@ try{
       return [painted.width,painted.height]
     }
   })
-  for(const t of times.length?times:[0,1.6,2.5,5,9,12,20,25.12,28,34,42,51]){
+  for(const t of times.length?times:[0,1.6,boot,5,8,10,16,eras[3].at+.125,21,26,32,37]){
     const dimensions=await page.evaluate(t=>advance(t),t)
     const path=OUT+'/'+t+'.png'
     const bytes=await page.screenshot()

@@ -7,18 +7,20 @@ driver at 6,532.78 m. The game never downloads a movie.
 
 ## The cut
 
+These times are for the 57-second replay and frame captures. The opening adjusts the early eras to the current load.
+
 | Seconds | Picture |
 | --- | --- |
 | 0–2.5 | Green DOS prompt, blinking cursor, disk seeks and a short ready beep |
-| 2.5–9.5 | A point blooms into white phosphor lines, roadside posts and the Targa outline |
-| 9.5–17 | Eight-bit sprites and a limited palette |
-| 17–25 | Sixteen-bit scanlines, layered peaks, lake and pines |
-| 25–32.5 | A wireframe sweep reveals the flat-shaded 3D car |
-| 32.5–40 | Vertex lighting, coarse UV interpolation, snapped geometry and unfiltered textures |
-| 40–48 | Smooth bodywork, filtered textures, cube reflections and distance fog |
-| 48–56 | Moving shadows, foliage, surface normals and a reflected lake |
-| 56, 58, 60, 62, 64 | Surface response, reflections, shadows, air and water, then film colour |
-| 66.5–75 | The phone pulls away, the left hand turns the key, the driver looks up and cruise begins |
+| 2.5–8.5 | A point blooms into white phosphor lines, roadside posts and the Targa outline |
+| 8.5–13.75 | Eight-bit sprites and a limited palette |
+| 13.75–19 | Sixteen-bit scanlines, layered peaks, lake and pines |
+| 19–24.25 | A wireframe sweep reveals the flat-shaded 3D car |
+| 24.25–29.5 | Vertex lighting, coarse UV interpolation, snapped geometry and unfiltered textures |
+| 29.5–34.75 | Smooth bodywork, filtered textures, cube reflections and distance fog |
+| 34.75–40 | Moving shadows, foliage, surface normals and a reflected lake |
+| 40, 41.625, 43.25, 44.875, 46.5 | Surface response, reflections, shadows, air and water, then film colour |
+| 48.5–57 | The phone pulls away, the left hand turns the key, the driver looks up and cruise begins |
 
 [`timeline.js`](../src/intro/timeline.js) owns captions, focus pulls, cue
 times and the 24 fps grid. Edit times there. There are seven historic
@@ -38,8 +40,18 @@ chase lens for the historic road and the live shot.
 
 The game prepares its normal renderer and route in parallel. The loading
 meter unlocks Skip after the selected first view has actually rendered.
-Slow loading can hold the edit while roadside objects keep moving. Only
-the document clock can cut to the next era. If world assembly stalls
+The percentage counts the work needed for that first view. The visible
+countdown follows [the film clock](../src/intro/pace.js) through the first
+driving frame. The two differ because a player can skip the rest of the film.
+
+The loader samples delivered bytes across concurrent requests, excludes
+cache hits and accounts for the artwork fetched by the animation worker.
+The last preflight at the selected quality supplies a starting estimate.
+As terrain and shader batches finish, measured progress replaces that
+estimate. The clock also budgets for the lake survey and cockpit passes.
+The timer reads “Estimating…” until it has a measurement. It returns to
+that state during a stall while road motion continues.
+Only the document clock can cut to the next era. If world assembly stalls
 that clock, the worker advances the current drawing independently. A
 late clock update cannot unwind the drawing or shorten the next caption.
 The worker schedules a drawing every 1/24 second. With sound enabled,
@@ -77,11 +89,11 @@ or losing access to the extra storage uses a live second lens instead.
 Skip cancels remaining preparation. A replay leaves the current Drive
 object and its station untouched.
 
-The lake survey is requested at 11 seconds and camera preparation
-starts at 28 seconds, subject to drive readiness. On phones both wait at
+The lake survey is requested at the 1984 cut and camera preparation
+starts at the 1992 cut, subject to drive readiness. On phones both wait at
 least 1.8 seconds after readiness to keep an immediate Skip responsive.
 The title worker releases its GL context on Skip or the first live cut.
-At 54.3 seconds the live renderer draws five frames behind the HD scene and
+At 38.3 seconds on the master clock the live renderer draws five frames behind the HD scene and
 holds the first modern view for the cut. Each draw completes before the
 next starts. Two slow samples can reduce render scale in time for the
 first click. A single cold draw leaves the selected quality alone.
@@ -165,15 +177,17 @@ node tools/coachwork/touring.mjs  # touring.bin from the packed Targa
 ## Inspecting the film
 
 With `npm run dev` running, use `?rehearse` to hold the opening.
-`await roadIntro.seek(25.125)` shows the wireframe. Wait until
-`roadIntro.ready` is true for times from 56 seconds onward.
+`await roadIntro.seek(19.125)` shows the wireframe. Wait until
+`roadIntro.ready` is true for times from 40 seconds onward.
 `roadIntro.play()` resumes. Add `&preroll` to test the phone strip.
 A normal launch has no seek control.
 
 ```sh
 node --test tests/intro*.test.mjs
-node tools/study-epochs.mjs 0 1.6 2.5 9 12 20 25.125 28 34 42 51
+node tools/study-epochs.mjs 0 1.6 2.5 5 8 10 16 19.125 21 26 32 37
 node tools/check-leader.mjs        # production preview on port 4192
+node tools/check-intro-pacing.mjs  # shared Chrome link at 300, 64 and 4 Mbps
+PROFILES=recover,drop,dip,blocked node tools/check-intro-pacing.mjs
 node tools/check-intro-stream.mjs  # same preview, slow first load and warm replay
 node tools/check-intro-cadence.mjs # same preview, composited motion in each historical era
 node tools/check-intro-cadence.mjs --sound
@@ -183,7 +197,7 @@ node tools/check-intro.mjs --watch
 node tools/check-intro.mjs --trace
 W=390 H=844 TOUCH=1 QUALITY=low node tools/check-intro.mjs --preroll
 WEBKIT=1 W=390 H=844 TOUCH=1 QUALITY=low node tools/check-intro.mjs --preroll
-TIMES='57 67 74' node tools/check-intro.mjs --preroll --stress
+TIMES='41 49 56' node tools/check-intro.mjs --preroll --stress
 W=1920 node tools/check-intro.mjs --pace
 W=1920 node tools/check-intro.mjs --pace --silent
 ```
@@ -194,11 +208,20 @@ production build. The stream check holds back the Targa, rotates a narrow
 touchscreen during the first cut and checks for repeat downloads on reload.
 The WebKit command needs Playwright WebKit with WebGPU.
 
+The pacing check opens a cold Chrome profile for each network speed.
+It measures wall time from navigation until the first driving frame and
+records Skip availability, every readable title and the visible countdown.
+`PROFILES=drop,dip,recover` changes the bandwidth in flight. `PROFILES=blocked`
+withholds the lake survey and compares road pixels while the edit waits.
+Use `PHONE=1` for the portrait touch profile and `SHOTS=1` to save stills.
+The default output folder is `.cache/intro/pace/`.
+
 Run `node tools/check-mobile-startup.mjs` against a production preview
 with `URL_BASE` set. Run it separately from other GPU benchmarks. Each case
 starts in a new iPhone-sized context with BC textures and GPU timestamps
 disabled. The playback cases share a 2.4 MB/s link and add 5 ms of work
 per animation callback. Set `ONLY=early,lens` to check the two Skip paths.
+`ONLY=full THROTTLE=8` checks a 64 Mbps link and the full set of captions.
 The lens check measures 18 seconds of driving, including acceleration.
 The full run interrupts the GPU at 99% and 100%. It also reloads the
 page at 100% with and without the previous history state. It records
@@ -230,15 +253,15 @@ the final handoff. Use `--silent` to exercise the clock without sound.
 a simulated phone cache failure, an interrupted restore and sound on return.
 
 With Chrome, FFmpeg and the development server, `node tools/intro-reel.mjs`
-records 1,800 exposures at 1080p and the same effects mix from an offline
+records 1,368 exposures at 1080p and the same effects mix from an offline
 audio context. It retains the DOM captions and focus pulls, hides the
 controls and uses the live second lens. It can take longer than playback.
 The MP4 has chapter marks for the disk prompt, seven eras, five lens
-changes and four cockpit beats. Use `FIRST=56 node tools/intro-reel.mjs --encode`
-for a 19-second cut from existing frames. Each encode writes the same
+changes and four cockpit beats. Use `FIRST=40 node tools/intro-reel.mjs --encode`
+for a 17-second cut from existing frames. Each encode writes the same
 `.cache/intro/film/Endless Road.mp4`, so move it before making another cut.
 Use `--resume` after interruption or
-`FIRST=66.5 node tools/intro-reel.mjs --pictures` followed by
+`FIRST=48.5 node tools/intro-reel.mjs --pictures` followed by
 `node tools/intro-reel.mjs --encode` to replace the last shot.
 
 For a portrait cut, `W` and `H` set the CSS viewport. `DPR` controls
@@ -246,7 +269,7 @@ the scale of the recorded frames. Keep the portrait frames separate.
 Use `--preroll` to exercise the real-time phone cache.
 
 ```sh
-OUT=.cache/intro/portrait W=390 H=844 DPR=2 TOUCH=1 QUALITY=low FIRST=56 node tools/intro-reel.mjs --preroll
+OUT=.cache/intro/portrait W=390 H=844 DPR=2 TOUCH=1 QUALITY=low FIRST=40 node tools/intro-reel.mjs --preroll
 ```
 
 Generate contact sheets after capturing the reel and the [unloaded

@@ -23,11 +23,13 @@ export class Estimate {
     this.progress=0
   }
   setPrior(previous){
-    this.prior=Number.isFinite(previous)&&previous>0&&previous<300?previous:8
+    // Fresh profiles now prepare one camera. A measured visit at this
+    // quality takes precedence over the initial allowance.
+    this.prior=Number.isFinite(previous)&&previous>0&&previous<300?previous:3.5
   }
-  download({loaded,total,cached},now){
+  download({loaded,total,cached},now,parallel=0){
     this.bytesLeft=total-loaded
-    const bytes=loaded-cached
+    const bytes=loaded-cached+parallel
     if(!bytes||bytes===this.lastBytes)return
     this.lastBytes=bytes
     // Waiting for the first packet (or for a connection to recover)
@@ -35,15 +37,33 @@ export class Estimate {
     if(this.sampleAt===undefined||now-this.lastByteAt>7){
       this.sampleAt=now
       this.sampleBytes=bytes
-      this.rate=this.seconds=undefined
+      this.rate=this.seconds=this.window=undefined
     }
     this.lastByteAt=now
     const elapsed=now-this.sampleAt
     if(elapsed>=1&&bytes>this.sampleBytes){
-      const rate=(bytes-this.sampleBytes)/elapsed
-      this.rate=this.rate?mix(this.rate,rate,.25):rate
+      const received=bytes-this.sampleBytes
+      const rate=received/elapsed,prior=this.window
+      // A link change can flush several queued responses at once. If
+      // two subsequent windows agree on a very different speed, measure
+      // across that pair instead of waiting for the burst to decay.
+      const shifted=rate<this.rate*.5||rate>this.rate*2
+      if(shifted&&prior&&Math.abs(rate-prior.rate)<rate*.35)
+        this.rate=(received+prior.received)/(elapsed+prior.elapsed)
+      else this.rate=this.rate?mix(this.rate,rate,1-Math.exp(-elapsed/2)):rate
+      this.window={rate,received,elapsed}
       this.sampleAt=now
       this.sampleBytes=bytes
+    }
+  }
+  compile(loaded,total,now){
+    if(!total)return
+    this.shaders??={start:now,first:loaded}
+    const s=this.shaders
+    const done=loaded-s.first
+    if(done>0&&now>s.start){
+      s.remaining=(now-s.start)*(total-loaded)/done
+      s.weight=clamp(done/Math.max(4,total*.25))
     }
   }
   measure(progress,now){
@@ -58,6 +78,7 @@ export class Estimate {
     }
   }
   remaining(now){
+    if(this.progress>=100)return 0
     const stale=now-(this.lastChange??this.began??now)
     if(stale>7)return null
     let target
@@ -71,17 +92,26 @@ export class Estimate {
       const pace=elapsed/Math.max(.1,fraction)
       const duration=mix(this.prior,pace,clamp((fraction-.1)*2.5))
       target=duration*(1-fraction)
+      // Once a representative batch has finished compiling, use the
+      // measured cost of the outstanding objects plus the final draw.
+      if(this.shaders?.weight&&this.progress<98)
+        target=mix(target,this.shaders.remaining+duration*.09,this.shaders.weight)
+      target=Math.max(.2,target)
     }
     // Smooth a predicted finish time, not a countdown detached from work.
     const dt=now-(this.updated??now)
     this.updated=now
+    // Throughput already averages a full sampling window. When most of
+    // the wait disappears, retire the old estimate before the film has
+    // to rush through the last few cards. Keep small variations damped.
+    const recovered=target<this.seconds*.6
+    const response=this.warmAt!==undefined ? .5 : recovered ? .65 : 1.65
     this.seconds=this.seconds===undefined?target:
-      mix(Math.max(0,this.seconds-dt),target,1-Math.exp(-dt/1.65))
+      mix(Math.max(.2,this.seconds-dt),target,1-Math.exp(-dt/response))
     return this.seconds
   }
-  label(now){
+  label(now,seconds=this.remaining(now)){
     if(this.progress>=100)return 'Ready'
-    const seconds=this.remaining(now)
     if(seconds===null){
       if(now-(this.lastChange??this.began)>7)return Math.floor(now-this.began)+'s elapsed'
       return 'Estimating…'

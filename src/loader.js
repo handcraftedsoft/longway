@@ -69,11 +69,11 @@ export function loader(params){
   const start=clamp(+params.get('s')||0,0,LENGTH*10)
   const sound=new Sound()
   for(const k of ['gain','nature','level'])if(typeof prefs[k]==='number')sound[k]=clamp(prefs[k])
-  let intro,releaseRadio
+  let intro,releaseRadio,artwork=0
   const opening=!recovering&&wantsIntro(params,matchMedia('(prefers-reduced-motion: reduce)').matches)
   const presented=opening||recovering?guardOpening():undefined
   if(opening){
-    intro=screening({prefs,sound,params,quality,select})
+    intro=screening({prefs,sound,params,quality,select,traffic:bytes=>{artwork=bytes}})
   }else{
     const cover=get('#cover')
     cover.src=cover.dataset.src
@@ -91,7 +91,12 @@ export function loader(params){
   },{signal})
   // Coalesce bursts of byte and material callbacks. Flush any final
   // sample on the clock even if there is a long wait for the next one.
-  let pending,preparedAt
+  let pending,preparedAt,lakeBytes
+  function predict(time){
+    const seconds=estimate.remaining(time)
+    text(eta,estimate.label(time,seconds))
+    intro?.estimate(seconds,estimate.rate,lakeBytes)
+  }
   function paint(time,label,note){
     pending=null
     lastPaint=time;lastStage=label
@@ -101,14 +106,14 @@ export function loader(params){
     text(percent,n+'%')
     text(status,n+'%  /  '+label)
     text(detail,note)
-    text(eta,estimate.label(time))
+    predict(time)
     intro?.progress(estimate.progress,label)
   }
   const tick=setInterval(()=>{
     if(document.hidden)return
     sound.advanceRadio()
     if(pending)paint(now(),...pending)
-    else text(eta,estimate.label(now()))
+    else if(preparedAt===undefined)predict(now())
   },500)
   function show(value,label,note=''){
     if(signal.aborted)return
@@ -119,7 +124,8 @@ export function loader(params){
   }
   function download(data){
     const {loaded,total,decoded,count,cached}=data
-    estimate.download(data,now())
+    lakeBytes=data.lakeBytes
+    estimate.download(data,now(),artwork)
     const mb=n=>(n/1e6).toFixed(1)
     if(loaded<total){
       const verb=loaded>cached?'Downloading':'Loading'
@@ -149,6 +155,7 @@ export function loader(params){
   function view(s,shot){
     const place=chapters[chapterAt(s)].name
     return (phase,n,total)=>{
+      if(phase==='shaders')estimate.compile(n,total,now())
       const unit=phase==='chunks'?' sections':' objects'
       const count=total?'  ·  '+n+' / '+total+unit:''
       show(viewProgress(shot.cockpit,phase,n,total),work[phase],place+count)

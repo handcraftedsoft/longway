@@ -138,7 +138,7 @@ export function take(rt,{size,restore,start,arrive}){
       return {...frame,scale}
     }finally{retire()}
   }
-  async function prepare(keepGoing,cancelled=()=>false,interval=()=>0,leaving){
+  async function prepare(keepGoing,cancelled=()=>false,interval=()=>0,leaving,progress=()=>{}){
     // A slow lake download must not hold Skip hostage. No camera,
     // streaming corridor or live render targets have moved yet.
     try{
@@ -152,20 +152,26 @@ export function take(rt,{size,restore,start,arrive}){
       return false
     }
     if(cancelled())return
+    progress(0)
     await rt.suspend()
     await rt.streaming
     if(cancelled())return
     moved=true
     await rt.stream(station)
     if(cancelled())return
+    progress(.36)
     resize()
     const pose=initial(station)
     await compileView(world.renderer,async()=>{
       // Share the cold cabin pass with the title. Use the same single
       // probe bounce and separate mirror submissions as preflight.
-      const report=compactGraphics?(phase,n)=>n===undefined&&new Promise(resolve=>setTimeout(resolve,8)):false
+      const report=compactGraphics?(phase,n,total)=>{
+        if(phase==='shaders'&&total)progress(.45+.18*n/total)
+        if(n===undefined)return new Promise(resolve=>setTimeout(resolve,8))
+      }:false
       await rt.render(pose,{cockpit:true},1/24,true,true,1,0,report)
       if(cancelled())return
+      progress(.65)
       handset.draw(rt,chase(station,pullback),shot(aspect()),aspect(),1/24)
       for(const pose of [2.3,3.41,5.9,8.5]){
         if(cancelled())return
@@ -176,6 +182,7 @@ export function take(rt,{size,restore,start,arrive}){
       await rt.render(chase(station,modern),shot(aspect()),1/24,true,!compactGraphics)
     })
     if(cancelled())return
+    progress(.9)
     const lock=cabin(station,pullback+cabinSeconds(5.1))
     lock.cockpit=true
     reveal(lock,5.1,aspect())
@@ -212,5 +219,5 @@ export function take(rt,{size,restore,start,arrive}){
       await arrive()
     }
   }
-  return {prefetch:()=>world.prefetch(station),prepare,roll,paint,finish,profile,release}
+  return {prefetch:report=>world.prefetch(station,0,report),prepare,roll,paint,finish,profile,release}
 }

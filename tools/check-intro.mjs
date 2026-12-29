@@ -3,7 +3,7 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {chromium,webkit} from 'playwright'
 import sharp from 'sharp'
 import {muteSpeakers,watchGPU} from './browser-checks.mjs'
-import {boot,length,modern,pullback,cabinSeconds,crank,contacts,glass,caption,captions,fps} from '../src/intro/timeline.js'
+import {boot,length,modern,pullback,cabinSeconds,crank,contacts,eras,glass,caption,captions,fps} from '../src/intro/timeline.js'
 import {warm} from '../src/gearbox.js'
 import {parked} from '../src/intro/take.js'
 
@@ -17,8 +17,9 @@ const silent=process.argv.includes('--silent')
 if(stress&&!preroll)throw Error('--stress needs --preroll')
 const cabin=pose=>pullback+cabinSeconds(pose)
 const times=TIMES?TIMES.trim().split(/\s+/).map(Number):[
-  0,.5,1.6,2.25,boot,5,9,11,19,25.12,27,34,42,50,
-  ...glass.map(({at})=>at+.75),67,67.5,68.125,69.5,70.125,71.5,73,74.75]
+  0,.5,1.6,2.25,boot,5,eras[1].at-.4,
+  ...eras.slice(1).flatMap(({at},i)=>i===2?[at+.125,at+2]:[at+2]),
+  ...glass.map(({at})=>at+.75),...[.5,1,1.625,3,3.625,5,6.5,8.25].map(t=>pullback+t)]
 assert.ok(times.every(t=>t>=0&&t<=length),'An inspection time is outside the film')
 mkdirSync(OUT,{recursive:true})
 const browser=WEBKIT?await webkit.launch():await chromium.launch({channel:'chrome',args:['--mute-audio']})
@@ -86,8 +87,8 @@ if(natural||pace)await page.addInitScript(({trace,modern})=>{
         const title=card.querySelector('p').textContent
         if(+card.style.opacity>.9){
           let span=data.titles.at(-1)
-          if(span?.title!==title)data.titles.push(span={title,start:reel.time})
-          span.end=reel.time
+          if(span?.title!==title)data.titles.push(span={title,start:t/1000})
+          span.end=t/1000
         }
       }
       if(reel.ready)data.ready||=t
@@ -192,7 +193,7 @@ try{
       const {titles,gaps,audio}=report
       const duration=(end-first)/1000
       console.log('Foreground playback',duration.toFixed(3),'s')
-      assert.ok(duration>=length-.3&&duration<=length+3,'Unexpected wall time '+duration)
+      assert.ok(duration>=boot+7*3+length-modern&&end<=60000,'Unexpected wall time '+duration)
       if(!silent){
         const read=audio.filter(a=>a.seconds===boot)
         assert.equal(read.length,1,'Expected one boot sound')

@@ -3,7 +3,7 @@ import {compactGraphics as compact} from '../picture.js'
 
 // Own the transferable surfaces. The WebGPU canvas always stays on the
 // document thread and remains the first canvas in the DOM.
-export function titleReel(root,sound){
+export function titleReel(root,sound,artwork){
   let plot=root.querySelector('.plot'),solid=root.querySelector('.solid')
   let worker,local,closed=false,latest,serial=0
   const waiting=new Map()
@@ -25,6 +25,7 @@ export function titleReel(root,sound){
   }
   function notify(event){
     if(closed)return
+    if(event.type==='artwork')return artwork?.(event)
     if(event.type==='fallback'){
       console.warn('Intro running in raster mode.',event.message)
       return

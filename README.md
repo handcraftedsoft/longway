@@ -14,11 +14,13 @@ Endless Road is a fan-made, non-commercial tribute to nature and classic Porsche
 
 Use a browser with WebGPU and hardware acceleration. Desktop Chrome is recommended. Phones and tablets start on Low unless you have saved a preference or set one in the URL.
 
-The 75-second opening film begins at a green disk prompt. After 2.5 seconds, a single white point becomes a road. Watch the same lakeside bend evolve through eight eras of racing graphics while the Alps load. Tap **Sound on/off** or press **M** if the browser needs a gesture to play sound.
+The opening film begins at a green disk prompt. After 2.5 seconds, a single white point becomes a road. Watch the same lakeside bend evolve through eight eras of racing graphics while the Alps load. Tap **Sound on/off** or press **M** if the browser needs a gesture to play sound.
+
+The film takes under a minute on a normal connection. Fast loads shorten the early scenes. On a slow connection the road keeps moving and the eras last longer. The percentage tracks the first playable view. The countdown estimates the time until the film hands you the wheel, including the lens changes and the ignition sequence.
 
 As soon as the car and road are ready, choose **Skip intro** or press Space, Enter or Escape. Watching through the end starts you in the driver's seat beside Lake Pūkaki. Skipping takes you to the start of the trip in Tasman Valley.
 
-Use **Replay intro** in Settings or press **I** during a drive. The car waits at the same position, with the same camera and pause state, until you skip or finish the film. A direct link to a camera or location and the system's reduced-motion setting open the illustrated route notes instead. You can also set `?intro=0` or `?intro=1` explicitly.
+Use **Replay intro** in Settings or press **I** during a drive to watch the full 57-second cut. The car waits at the same position, with the same camera and pause state, until you skip or finish the film. A direct link to a camera or location and the system's reduced-motion setting open the illustrated route notes instead. You can also set `?intro=0` or `?intro=1` explicitly.
 
 The radio plays when you enter the drive if sound is enabled. Tap the song to pause or use the next-track button to change it. During the route notes, tap **Listen while loading** to start the radio early. You can also tune by tapping either end of the radio scale in Driver view.
 
@@ -132,6 +134,8 @@ URL_BASE=http://127.0.0.1:4192/ WEBKIT=1 PHONE=1 OUT=.cache/startup-mobile node 
 URL_BASE=http://127.0.0.1:4192/ node tools/check-streaming.mjs
 URL_BASE=http://127.0.0.1:4192/ WEBKIT=1 PHONE=1 node tools/check-streaming.mjs
 node tools/check-loader.mjs
+node tools/check-intro-pacing.mjs   # cold Chrome at 300, 64 and 4 Mbps
+PROFILES=recover,drop node tools/check-intro-pacing.mjs # change bandwidth during the transfer
 URL_BASE=http://127.0.0.1:4192/ node tools/check-intro.mjs --watch
 ONLY=mobile THROTTLE=3 node tools/check-loader.mjs  # 3 MB/s with 70 ms delay
 WEBKIT=1 node tools/check-loader.mjs  # optional, requires Playwright WebKit with WebGPU

@@ -49,7 +49,7 @@ function times(list,caption=''){
 const epoch=eras.map(e=>e.at+1.75)
 const lens=glass.map(g=>g.at+.83)
 await sheet('evolution','One bend through eight eras',736,414,[
-  times([1.7,boot+.25,boot+6],'From the disk prompt to white phosphor'),
+  times([1.7,boot+.25,eras[1].at-.25],'From the disk prompt to white phosphor'),
   times([epoch[1],epoch[2],eras[3].at+.125],'Sprites, raster hills and the first wireframe'),
   times(epoch.slice(3,6),'Facets, texture mapping and filtering'),
   times([epoch[6],lens[0],lens[1]],'Lighting, materials and reflections'),

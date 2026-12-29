@@ -6,7 +6,7 @@ import {wakeClock} from './clock.js'
 // browser without transferable canvases. Use the document's time origin
 // to keep moving while the main thread is assembling terrain batches.
 export function animator({plot,solid,compact},notify){
-  let display=projector(plot,solid,undefined,compact)
+  let display=projector(plot,solid,undefined,compact,data=>notify({type:'artwork',...data}))
   let clock,exposure,due=0,frame,version=null,tail,width,height,stopped=false
   const elapsed=()=>performance.timeOrigin+performance.now()
   const cadence=wakeClock(pulse)

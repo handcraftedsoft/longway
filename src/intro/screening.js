@@ -4,6 +4,7 @@ import {titleReel} from './title-reel.js'
 import {wakeClock} from './clock.js'
 import {audioClock} from '../audio-clock.js'
 import {soundtrack} from './sound.js'
+import {IntroPace} from './pace.js'
 import {boot,caption,chapter,modern,pullback,length,prepareAt,advanceTitle,projectionLimit,limit,snap,liveFrame,nextExposure,fps,maxStep} from './timeline.js'
 
 const template=`
@@ -19,14 +20,17 @@ const template=`
       <button type="button" id="intro-audio" aria-pressed="false"></button>
       <label class="format">${icon('settings')}<span></span></label>
     </div>
-    <div class="transfer">
-      <div><span>Loading the Alps</span><b>0%</b></div>
-      <progress max="100" value="0" aria-label="Preparing the drive"></progress>
+    <div class="arrival">
+      <span class="eta" role="timer" aria-label="Time left in the intro"></span>
+      <div class="transfer">
+        <div><span>Loading the Alps</span><b>0%</b></div>
+        <progress max="100" value="0" aria-label="Preparing the drive"></progress>
+      </div>
+      <button type="button" id="intro-skip" aria-label="Skip intro" title="Skip intro (Space)" hidden>Skip intro ${icon('next')}</button>
     </div>
-    <button type="button" id="intro-skip" aria-label="Skip intro" title="Skip intro (Space)" hidden>Skip intro ${icon('next')}</button>
   </div>`
 
-export function screening({prefs,sound,params,quality,select}){
+export function screening({prefs,sound,params,quality,select,traffic}){
   const root=document.createElement('section')
   root.id='screening'
   root.setAttribute('aria-label','Endless Road opening film')
@@ -36,17 +40,24 @@ export function screening({prefs,sound,params,quality,select}){
   const get=q=>root.querySelector(q)
   const card=get('.supers'),format=get('.format')
   const skip=get('#intro-skip'),audio=get('#intro-audio'),meter=get('progress')
+  const eta=get('.eta')
+  // Settings replay and the capture tools use the complete master.
+  const pace=select&&!params.has('rehearse')?new IntroPace(compactGraphics?1.8:0):null
+  eta.hidden=!pace
   const abort=new AbortController(),{signal}=abort
   const done=Promise.withResolvers()
   const measure=params.has('rehearse')||params.has('introStats')
   let clock=0,motion=0,progress=0,prior,raf,synced=-1,serial=-1
   let scene,preparing,prepared=false,ready=false,leaving=false,closed=false
-  let prefetched=false,prepareAfter=0
+  let survey,prepareAfter=0
   const exit=Promise.withResolvers()
   const inFlight=new Set()
   let painted=-Infinity,shown=false,paused=params.has('rehearse'),resized=true
   let wakeAt=0,completed=-Infinity,timer,deadline=Infinity
-  const reel=titleReel(root,sound)
+  const reel=titleReel(root,sound,({loaded,transferred})=>{
+    pace?.artwork(loaded)
+    traffic?.(transferred)
+  })
   let listening=false,lastBeat=-Infinity
   const wakeDue=()=>{if(performance.now()>=deadline-.8)pulse()}
   const cadence=wakeClock(wakeDue)
@@ -108,6 +119,11 @@ export function screening({prefs,sound,params,quality,select}){
       get('.supers p').textContent=c.title
     }
     card.style.opacity=c.opacity
+    if(pace){
+      const left=pace.remaining
+      const line=left==null?'Estimating…':'~'+Math.max(1,Math.round(left))+'s left'
+      if(eta.textContent!==line)eta.textContent=line
+    }
     root.classList.toggle('boot',t<boot)
     root.classList.toggle('visible',t>boot+.95)
     root.classList.toggle('quiet',ready&&performance.now()>wakeAt)
@@ -131,11 +147,11 @@ export function screening({prefs,sound,params,quality,select}){
     if(shown||(!force&&now-synced<276&&!resized&&clock<modern))return
     synced=now
     const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt((compactGraphics?540000:2304000)/Math.max(1,innerWidth*innerHeight)))
-    const hidden=document.hidden||clock>=modern||
-      (compactGraphics&&!paused&&ready&&!prepared&&clock>=modern-.33)
+    const hidden=document.hidden||clock>=modern
     const painted=reel.sync({t:Math.min(clock,modern),motion,width:Math.max(1,Math.round(innerWidth*ratio)),
       height:Math.max(1,Math.round(innerHeight*ratio)),at:performance.timeOrigin+now,
-      limit:projectionLimit(clock,progress,ready),hold:hidden||paused,hidden},wait&&!hidden)
+      limit:projectionLimit(clock,progress,ready,prepared),rate:pace?.rate??1,
+      hold:hidden||paused,hidden},wait&&!hidden)
     resized=false
     return painted
   }
@@ -191,9 +207,11 @@ export function screening({prefs,sound,params,quality,select}){
       // Even on a late download, avoid submitting the entire phone film
       // back-to-back on the same device that's presenting the title.
       const interval=()=>params.has('rehearse')?0:clock<modern-15?100:compactGraphics?50:0
+      pace?.preparing()
       prepared=false
       const work=roll?scene.roll(cancelled):
-        scene.prepare(()=>preload&&!cancelled()&&clock<modern-1.5,cancelled,interval,exit.promise)
+        scene.prepare(()=>preload&&!cancelled()&&clock<modern-1.5,cancelled,interval,exit.promise,
+          fraction=>pace?.camera(fraction))
       preparing=work.then(result=>{
         if(result===false){
           preparing=null
@@ -240,14 +258,15 @@ export function screening({prefs,sound,params,quality,select}){
     if(!retired&&time-prior<3&&time<deadline-.6)return
     const dt=prior===undefined?0:Math.max(0,(time-prior)*.001)
     prior=time
+    const rate=pace?.step(clock,dt,prepared)??1
     if(clock<modern){
       motion+=dt
       const last=clock
-      clock=advanceTitle(clock,dt,progress,ready,prepared)
+      clock=advanceTitle(clock,dt,progress,ready,prepared,rate)
       const mayPrepare=ready&&time>=prepareAfter
-      if(mayPrepare&&clock>=prepareAt.lake&&!prefetched){
-        prefetched=true
-        scene.prefetch()
+      if(mayPrepare&&clock>=prepareAt.lake&&!survey){
+        const request=scene.prefetch(data=>pace?.survey(data))
+        survey=Promise.race([request,exit.promise])
       }
       if(mayPrepare&&clock>=prepareAt.live&&!preparing)prime().catch(error)
       // Bring the main camera up to speed while the HD era is visible.
@@ -312,12 +331,14 @@ export function screening({prefs,sound,params,quality,select}){
     e.preventDefault()
   })
   const api={close,progress:update,
+    estimate:(seconds,bandwidth,bytes)=>pace?.estimate(seconds,bandwidth,bytes),
     run(live){
       scene=live
       // A cold phone may already be in the HD era when Skip appears.
       // Give it a chance to leave before requesting a second corridor
       // and the waterfall geometry, which can otherwise outlive Skip.
       if(compactGraphics&&!params.has('rehearse'))prepareAfter=performance.now()+1800
+      pace?.ready()
       ready=true
       get('.transfer').hidden=true
       skip.hidden=false
@@ -328,6 +349,8 @@ export function screening({prefs,sound,params,quality,select}){
       return done.promise
     },
     get time(){return clock},get frame(){return completed},get ready(){return ready},
+    get survey(){return survey},
+    get remaining(){return pace?pace.remaining:length-clock},
     get duration(){return length},skip:()=>depart(false)}
   // Explicit frame inspection for the capture tools. A normal visit has
   // no scrub clock and cannot force an early handoff.
