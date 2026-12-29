@@ -4,12 +4,12 @@ import assert from 'node:assert/strict'
 import {chromium,webkit,devices} from 'playwright'
 import {mkdir} from 'node:fs/promises'
 import {muteSpeakers,watchGPU} from './browser-checks.mjs'
-const {WEBKIT,TOUCH,URL_BASE='http://localhost:4493/',CAR='targa',OUT='.cache/contact'}=process.env
+const {WEBKIT,TOUCH,QUALITY='low',W,CLOSEUPS,URL_BASE='http://localhost:4493/',CAR='targa',OUT='.cache/contact'}=process.env
 await mkdir(OUT,{recursive:true})
 const browser=await (WEBKIT?webkit.launch():chromium.launch({channel:'chrome',args:['--mute-audio']}))
 try{
   const p=await browser.newPage(TOUCH?{...devices['iPhone 13'],viewport:{width:844,height:390}}:
-    {viewport:{width:1496,height:846}})
+    {viewport:W?{width:+W,height:Math.round(W*9/16)}:{width:1496,height:846}})
   const errors=[]
   await watchGPU(p)
   await muteSpeakers(p,true)
@@ -17,13 +17,34 @@ try{
   p.on('console',m=>{if(m.type()==='error'||/unavailable|WebGPU error|uncaptured|skipping optional/i.test(m.text()))errors.push(m.text())})
   p.on('response',r=>{if(r.status()>=400)errors.push(r.url()+' '+r.status())})
   const shot=name=>p.screenshot({path:OUT+'/'+name+'.jpg',scale:'css',quality:95})
-  p.setDefaultTimeout(28000)
+  p.setDefaultTimeout(42000)
+  const inspect=async plan=>{
+    // Pause the actual drive and use the game's still exposures to check
+    // both contact patches from outside the usual camera envelope.
+    await p.evaluate(()=>{
+      const game=endlessRoad
+      game.pause(true)
+      game.action('KeyH')
+      const original=game.director.frame
+      window.restoreView=()=>{game.director.frame=original;game.pause(false)}
+      game.director.frame=function(...args){
+        const f=original.apply(this,args)
+        return window.closeup?{...f,shot:window.closeup,cut:true}:f
+      }
+    })
+    for(const [name,back,side,height,fov,target] of plan){
+      await p.evaluate(shot=>{window.closeup=shot;endlessRoad.redraw()},{back,side,height,fov,target})
+      await p.waitForFunction(()=>endlessRoad.settled)
+      await shot(name)
+    }
+    await p.evaluate(()=>window.restoreView())
+  }
   const stats=()=>p.evaluate(()=>{
     const {drive,rt}=endlessRoad,v=drive.state,q=rt.world.auto.traces
     return [v.s,v.offset,v.speed,v.brake,q?.count,q?.skids,v.screen.snow].map(x=>+x?.toFixed(3))
   })
   try{
-    await p.goto(URL_BASE+'?s=810&quality=low&view=1&car='+CAR)
+    await p.goto(URL_BASE+'?s=810&quality='+QUALITY+'&view=1&car='+CAR+(CLOSEUPS?'&intro=0&clean':''))
     await p.waitForFunction(()=>window.endlessRoad?.started,null,{timeout:120000})
     const [ready,cold]=await p.evaluate(()=>[!!endlessRoad.rt.world.auto.traces,endlessRoad.rt.profile.cold])
     assert.equal(ready,cold,'Only slow compilers need the weather batch before driving')
@@ -33,6 +54,10 @@ try{
     await p.waitForFunction(()=>endlessRoad.rt.world.auto.traces?.count>=9)
     console.log('loose',await stats())
     await shot('verge')
+    if(CLOSEUPS){
+      await inspect([['loose',5.6,2.1,1.44,39,[.61,.39,1.8]]])
+      await p.keyboard.down('ArrowRight')
+    }
     await p.waitForFunction(()=>endlessRoad.drive.state.s>1059)
     await p.keyboard.up('ArrowRight')
     await p.waitForFunction(()=>endlessRoad.drive.state.offset<1.936)
@@ -44,6 +69,12 @@ try{
     assert.ok((await stats())[5]>20)
     await shot('marks')
     await p.keyboard.up('ArrowDown')
+    if(CLOSEUPS)await inspect([
+      ['seal',5,1.07,1.25,35,[.48,.112,2.65]],
+      ['trail',8.62,-.35,4.8,46,[0,0,5.]],
+      ['approach',17.6,2.18,1.21,42,[0,.34,6.2]],
+      ['tread',4.1,1.4,.56,27,[.671,.154,1.385]]
+    ])
     await p.evaluate(()=>endlessRoad.seek(14050))
     await p.waitForFunction(()=>endlessRoad.drive.state.screen.snow>.94)
     assert.equal((await stats())[5],0)

@@ -163,3 +163,58 @@ test('Wet flakes sit on both bonnet profiles, settle on the road and stay still 
   assert.ok(bonnet(true,.02,-1.32).h-bonnet(true,.35,-1.32).h>.05)
   assert.ok(bonnet(false,.05,-1.32).h>bonnet(false,.05,-1.56).h+.05)
 })
+
+test('A locked tyre leaves a continuous tapered print into the contact patch, even across a hairpin apex',()=>{
+  const limits=weatherBudget('high')
+  for(const chassis of [undefined,gt])for(const apex of [0,479,877,1872,2267]){
+    const d=new Drive(apex?13390:2868,chassis)
+    if(apex)d.place('pass',apex-4)
+    const g=new Quads(limits),tracks=new Tracks(limits)
+    for(let i=0;i<100&&d.state.speed;i++)motion(d,g,tracks,{brake:1})
+    assert.equal(d.state.speed,0)
+    assert.ok(tracks.n>10)
+    assert.equal(g.submit(),(tracks.n-1)*2)
+    const {rearTrack,wheelbase}=chassis??dimensions,car=rig(d.state,d.road).car
+    const data=g.data
+    for(const [side,name] of ['left','right'].entries()){
+      const contact=tracks.contacts[tracks.n-1][name]
+      const spot=new Vector3((side-.5)*rearTrack,0,wheelbase*.5).applyQuaternion(car.quaternion).add(car.position)
+      assert.ok(Math.hypot(contact.x-spot.x,contact.z-spot.z+d.state.origin)<.116,apex)
+      assert.ok(Math.abs(contact.a-(d.state.offset+(side-.5)*rearTrack))<.188)
+      for(let j=36*side;j<g.used;j+=72){
+        assert.ok(data[j+22]>data[j+4])
+        assert.ok(Math.abs(data[j+26]-data[j+8])<1.7,'no wrap through the paving texture')
+        if(j<72)continue
+        assert.deepEqual(data.slice(j-72+18,j-72+27),data.slice(j+9,j+18))
+        assert.deepEqual(data.slice(j-72+27,j-72+36),data.slice(j,j+9))
+      }
+    }
+  }
+})
+
+test('Projected grit shadows and the sub-frame dust trail stay in their particle pool',()=>{
+  const sun=new Vector3(-.52,.39,-.75)
+  for(const quality of ['low','medium','high','film']){
+    const limits=weatherBudget(quality),g=new Quads(limits),tracks=new Tracks(limits)
+    const d=new Drive(956),v=d.state
+    let shadows=0,dust=0
+    for(let j=0;j<207;j++){
+      const dt=j%7===2?.122:1/24
+      d.tick(dt,{steering:1,throttle:.58})
+      const r=d.road,auto=rig(v,r)
+      g.begin(limits,v.origin)
+      tracks.update(v,r,auto,v.time,dt,g,sun)
+      assert.ok(g.submit()<=limits.particles)
+      for(let i=0;i<g.used;i+=36){
+        const m=g.data[i+5]
+        if(m>=5)shadows++
+        if(m>=1&&m<2){
+          assert.ok(g.data[i+8]>.05)
+          dust++
+        }
+      }
+    }
+    assert.ok(dust>200)
+    assert.equal(shadows>0,limits.particles>=80)
+  }
+})

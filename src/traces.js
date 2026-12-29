@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraWorldMatrix,positionLocal,texture,varying,vec3,vec4,wgslFn} from 'three/tsl'
+import {attribute,cameraWorldMatrix,positionLocal,texture,varying,vec2,vec3,vec4,wgslFn} from 'three/tsl'
+import {sealMap} from './paving-uv.js'
 import {compactGraphics} from './picture.js'
 import {flurry} from './weather.js'
 import {Tracks} from './tyre-trails.js'
 import {flurryField} from './flurry.js'
 
-// One small transparent batch, using the existing cloud noise. No
+// One transparent batch, using the existing noise and seal maps. No
 // render target, scene copy, new texture or physics per object. Limits
 // bound both the number of live particles and bytes uploaded per draw.
 const limits=[
@@ -19,29 +20,48 @@ export const weatherBudget=(quality,compact=compactGraphics)=>limits[
   quality==='film'?4:(compact?0:1)+(quality==='high'?2:quality==='medium'?1:0)]
 export const capacity=b=>b.flakes*25+b.hood+2*b.marks+b.particles
 const finish=wgslFn(`
-fn roadParticles(card:vec4f,cloud:vec3f,shade:f32,gold:f32)->vec4f{
+fn roadParticles(card:vec4f,cloud:vec3f,seal:vec3f,altitude:f32,shade:f32,gold:f32)->vec4f{
   let uv=card.xy;
   let seed=fract(card.z);
   let noise=cloud.g-.5;
   let day=vec3f(1.,.987-.243*gold,1.057-.513*gold)*(1.-.881*shade);
+  let blur=fwidth(uv.x);
   if(card.z<1.){
-    // Rubber worked into rough chips, with three narrow rain channels.
-    let x=uv.x+noise*.061;
-    let rut=1.-smoothstep(.77,.989,abs(x)+noise*.28);
-    let rib=abs(fract(1.83*x+.5)-.5);
-    let fine=1.-.37*(1.-smoothstep(.018,.105,rib));
-    return vec4f(.009,.008,.008,card.w*rut*fine*(.903+.26*noise));
+    // The tops of the actual chips in the road take the most rubber.
+    // Four pressure bands separated by three rain grooves. Their
+    // subpixel coverage converges to a solid, lighter print at distance.
+    let facets=clamp((seal.r-.494)*7.+(seal.g-seal.b)*.61,-.72,.74);
+    let x=uv.x+noise*.034+facets*.035;
+    let load=clamp(.83+facets*.37+.28*noise+.076*(cloud.b-.5),.19,.995);
+    let start=smoothstep(.0,.26,uv.y+facets*.094);
+    let edge=abs(x)+.052*noise-.089*facets;
+    let rut=1.-smoothstep(.829,.999,edge);
+    let rib=abs(fract(2.141*x+.5)-.5);
+    let gap=1.-smoothstep(.058,.139,rib);
+    let rubber=mix(1.-gap*.872,.838,smoothstep(.061,.337,blur));
+    return vec4f(.003,.0026,.0022,rut*load*rubber*start*card.w);
   }
   let r2=dot(uv,uv);
   if(card.z<2.){
-    let drift=max(0.,1.-r2+.612*noise);
-    let soft=drift*drift*(1.-smoothstep(.676,1.,r2));
-    let tint=mix(vec3f(.227,.193,.144),vec3f(.533,.481,.373),.5+noise);
-    return vec4f(tint*day*(1.+.35*uv.y),soft*card.w);
+    let turbulence=.866*noise+.583*(cloud.b-.49)+.28*(cloud.r-.56);
+    let shell=dot(uv,uv)+turbulence*.52+.217*uv.x*uv.y;
+    let drift=1.-smoothstep(.077,.997,shell);
+    let lobe=clamp(.51+.532*uv.y+.247*uv.x+.73*turbulence,0.,1.);
+    let tint=mix(vec3f(.153,.129,.081),vec3f(.716,.607,.438),lobe);
+    let soft=drift*(1.-smoothstep(.61,1.,r2))*(.887+.616*turbulence);
+    return vec4f(tint*day,soft*card.w*smoothstep(.029,.163,altitude));
   }
   if(card.z<3.){
-    let edge=abs(uv.x*(1.2-seed*.26)-uv.y*.37)+abs(uv.y*.893+uv.x*seed*.64);
-    return vec4f(day*(.087+.355*seed)*(.97+.52*uv.x),card.w*(1.-smoothstep(.72,1.03,edge)));
+    let a=seed*5.87;
+    let t=vec2f(cos(a),sin(a));
+    let p=vec2f(dot(t,uv),dot(t,vec2f(-uv.y,uv.x)));
+    let edge=abs(p.x*(1.2-seed*.26)-p.y*.27)+abs(p.y*.873+p.x*seed*.54);
+    let lit=smoothstep(.113,.261,uv.y+p.x*.476);
+    let gravel=day*(.032+.142*seed)*(.57+1.58*lit);
+    return vec4f(gravel,card.w*(1.-smoothstep(.72,1.03,edge)));
+  }
+  if(card.z>=5.){
+    return vec4f(.024,.023,.033,(1.-smoothstep(.03,1.,r2+.29*noise))*card.w);
   }
   let brightness=day*vec3f(1.406,1.52,1.61);
   let crystal=1.-smoothstep(.047,.93,r2+.388*noise);
@@ -60,11 +80,14 @@ function material({assets,light}){
   const m=new T.MeshBasicNodeMaterial({side:T.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:false})
   const card=attribute('traces','vec4')
   const plane=attribute('span','vec2')
-  const upright=cameraWorldMatrix.mul(vec4(card.xy.mul(plane),0,0)).xyz
-  m.positionNode=positionLocal.add(upright)
+  const dust=card.z.greaterThanEqual(1).and(card.z.lessThan(2))
+  const height=dust.select(plane.x.mul(card.z.fract().mul(.224).add(.682)),plane.y)
+  const upright=cameraWorldMatrix.mul(vec4(card.xy.mul(vec2(plane.x,height)),0,0)).xyz
+  m.positionNode=positionLocal.add(card.z.lessThan(1).select(vec3(0),upright))
   const st=varying(card)
   const grain=texture(assets.clouds,st.xy.mul(.128).add(st.z.fract())).rgb
-  const rgba=finish(st,grain,light.shade,light.gold)
+  const seal=texture(assets.seal??assets.clouds,sealMap(varying(plane))).bias(-1.2).rgb
+  const rgba=finish(st,grain,seal,varying(upright.y.add(plane.y)),light.shade,light.gold)
   m.colorNode=vec3(rgba.rgb)
   m.opacityNode=rgba.a.clamp()
   return m
@@ -118,16 +141,23 @@ export class Quads {
     this.point(x+r.x+b.x,y+r.y+b.y,z+r.z+b.z,1,1,m,a)
     this.point(x-r.x+b.x,y-r.y+b.y,z-r.z+b.z,-1,1,m,a)
   }
-  ribbon(from,to,w,a){
-    const x=to.x-from.x,z=to.z-from.z
-    const len=Math.max(.05,Math.hypot(x,z))
-    const dx=w*z/len,dz=-w*x/len
-    // Absolute texture coordinates make the speckle stick to the seal.
-    const start=(from.x-from.z)*1.78,end=(to.x-to.z)*1.78
-    this.point(from.x-dx,from.y,from.z-dz,-1,start,0,a)
-    this.point(from.x+dx,from.y,from.z+dz,1,start,0,a)
-    this.point(to.x+dx,to.y,to.z+dz,1,end,0,a)
-    this.point(to.x-dx,to.y,to.z-dz,-1,end,0,a)
+  shadow(x,y,z,s,grade,alpha){
+    const dy=s*grade
+    this.point(x-s,y+dy,z-s,-1,-1,5,alpha)
+    this.point(x+s,y+dy,z-s,1,-1,5,alpha)
+    this.point(x+s,y-dy,z+s,1,1,5,alpha)
+    this.point(x-s,y-dy,z+s,-1,1,5,alpha)
+  }
+  shoulder(p,shift,x,m,a){
+    // Reuse the two billboard span channels for the matching road UV.
+    this.point(p.x+p.nx*shift,p.y+p.bank*shift,p.z+p.nz*shift,
+      x,p.d,m,a,p.a+p.da*shift,p.u+p.du*shift)
+  }
+  ribbon(from,to,w,a,b,m){
+    this.shoulder(from,-w,-1,m,a)
+    this.shoulder(from,w,1,m,a)
+    this.shoulder(to,w,1,m,b)
+    this.shoulder(to,-w,-1,m,b)
   }
   submit(){
     if(this.used>this.data.length)throw new RangeError('Overfilled weather batch')
@@ -169,7 +199,7 @@ export function traces(world,quality){
     g.begin(budget,v.origin)
     const fall=v.screen?.snow??flurry(r)
     if(!v.intro){
-      tracks.update(v,r,world.auto,time,dt>0&&dt<.55?dt:0,g)
+      tracks.update(v,r,world.auto,time,dt>0&&dt<.55?dt:0,g,world.light.dir?.value)
       flurryField(v,r,world.auto,time,fall,g)
     }
     obj.visible=g.submit()>0

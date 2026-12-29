@@ -1,3 +1,4 @@
+import {stoneMap,chipMap,sealMap} from './paving-uv.js'
 import {alluvium,riverbed} from './shingle.js'
 import {setBounds} from './relief.js'
 import {phaseRate,mod,TILE,LENGTH,forestCover,snowCover} from './route.js'
@@ -419,13 +420,12 @@ export function surfaceMaterials(a,l,cube,limited=false) {
   const v=uv()
   const weather=varying(attribute('state','vec4'))
   const macro=texture(a.clouds,v.mul(vec2(.051,.01875))).rgb
-  const stoneUV=vec2(v.x.mul(.232).add(v.y.mul(101/2880)),v.y.mul(605/2880).sub(v.x.mul(.092))).add(macro.xy.mul(.009))
+  const stoneUV=stoneMap(v).add(macro.xy.mul(.009))
   const gran=texture(a.asphalt,stoneUV).bias(l.sampleBias.sub(.84)).rgb
-  const scale=vec2(v.x.mul(.548).add(v.y.mul(490/2880)),v.y.mul(1495/2880).sub(v.x.mul(.22)))
+  const scale=chipMap(v)
   const tar=texture(a.chip,scale).bias(l.sampleBias.sub(.97)).rgb
   const grit=texture(a.scree,v.mul(1783/2880)).bias(l.sampleBias.sub(.35)).rgb
-  // Leave an integral number of aggregate repeats at every UV reset.
-  const sealUV=vec2(v.x.mul(1549/2880).add(v.y.mul(171/2880)),v.y.mul(1549/2880).sub(v.x.mul(171/2880)))
+  const sealUV=sealMap(v)
   const seal=texture(a.seal,sealUV).bias(l.sampleBias.sub(1.48).add(l.sealBlur)).rgb
   const pageUV=vec2(v.x.mul(.125).add(.5),v.y.div(144))
   const wear=texture(a.wear,pageUV).bias(l.sampleBias.sub(.51))

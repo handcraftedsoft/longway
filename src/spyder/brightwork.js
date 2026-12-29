@@ -1,3 +1,4 @@
+import {stoneMap,chipMap} from '../paving-uv.js'
 import {wgslFn,float,vec2,vec3,vec4,output,texture,reflectVector,positionWorld,materialMetalness,normalWorld} from 'three/tsl'
 
 // Diamond grille woven from two sloping sets of fine painted wires.
@@ -32,8 +33,8 @@ function stones(ray,p,light,assets,roadBasis,bias){
   const descent=ray.dot(up).negate()
   const hit=positionWorld.xz.sub(light.axle.xz).add(ray.xz.mul(p.y.div(descent.max(.048))))
   const v=roadBasis.mul(vec3(hit,1)).xy
-  const scale=vec2(v.x.mul(.548).add(v.y.mul(490/2880)),v.y.mul(1495/2880).sub(v.x.mul(.22)))
-  const grain=vec2(v.x.mul(.232).add(v.y.mul(101/2880)),v.y.mul(605/2880).sub(v.x.mul(.092)))
+  const scale=chipMap(v)
+  const grain=stoneMap(v)
   const chip=texture(assets.chip,scale).bias(bias).r.sub(.252)
   const bed=texture(assets.asphalt,grain).bias(bias+.31).r.sub(.357)
   return chip.add(bed.mul(.79)).mul(descent.smoothstep(.084,.362))
