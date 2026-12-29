@@ -6,6 +6,7 @@ import {countIndirect,gpuAttribute,indirect,makeBuffer} from './gpu.js'
 import {route,TILE} from './route.js'
 import {crownFade} from './scrub.js'
 import {pineReach} from './conifers.js'
+import {retireMesh} from './warmup.js'
 
 const scatter=(lod,trees)=>`
 struct View {
@@ -141,10 +142,12 @@ function output(renderer,scene,o,capacity,original,sunLayout){
   function dispose(){
     mesh.removeFromParent()
     // The base shape remains shared. Drop this batch's private streams.
-    geometry.attributes={};geometry.index=null
-    renderer._attributes.delete(geometry.indirect)
-    geometry.dispose();mesh.dispose()
-    if(!mesh.instanceColor)paint.dispose()
+    retireMesh(mesh,()=>{
+      geometry.attributes={};geometry.index=null
+      renderer._attributes.delete(geometry.indirect)
+      geometry.dispose();mesh.dispose()
+      if(!mesh.instanceColor)paint.dispose()
+    })
   }
   return {mesh,geometry,depth,args,streams:[args,pose,hue],dispose}
 }
@@ -231,6 +234,38 @@ export function populations(renderer,scene,sun,registry,cards){
   const pipelines=[0,1,2].map(lod=>device.createComputePipeline({label:'Pass / cull objects',layout:'auto',
     compute:{module:device.createShaderModule({code:scatter(lod>0,lod===2)}),entryPoint:'main'}}))
   const groups=new Map(),active=[],shadow=[]
+  const replaced=[]
+  let submitted=0
+  function reserve(bucket,count,first=count){
+    const n=count/stride
+    const capacity=2**Math.ceil(Math.log2(Math.max(1024,n*1.6,first/stride*6)))
+    if(bucket.pool){
+      // Growing an instance buffer does not change its shader. r188
+      // drops the pipeline if its last mesh is disposed before the
+      // replacement draws. Hide the old batch immediately, retaining
+      // its records through the next main and reflected exposures.
+      for(const {mesh} of bucket.pool.levels)mesh.removeFromParent()
+      replaced.push(bucket.pool)
+      submitted=0
+    }
+    bucket.pool=batch(renderer,scene,bucket.shape,capacity,views,pipelines,sun.layout,cards)
+  }
+  // Props in a newly delivered leading tile will be visible in the
+  // next few seconds. Allocate their real instanced buffers now, while
+  // the indirect counts are zero, for the correct vertex layout.
+  function prepare(items,enqueue,unseenOnly=false){
+    for(const {bucket,values} of items){
+      if(!bucket.pool){
+        reserve(bucket,values.length)
+        for(const {mesh} of bucket.pool.levels)mesh.visible=false
+      }
+      for(const {mesh} of bucket.pool.levels){
+        if(unseenOnly&&mesh.visible)continue
+        enqueue(mesh,true,true,bucket.shape.material)
+        if(bucket.shape.sliced)enqueue(mesh,false,true,bucket.shape.sliced)
+      }
+    }
+  }
   function collect({id,placements}){
     const records=[]
     const lakeside=route((id+.5)*TILE).lake>.15
@@ -253,6 +288,11 @@ export function populations(renderer,scene,sun,registry,cards){
     return records
   }
   function update(corridor,origin,s){
+    if(submitted===3){
+      for(const pool of replaced)pool.dispose()
+      replaced.length=0
+      submitted=0
+    }
     active.length=0
     shadow.length=0
     for(const b of groups.values())b.members.length=0
@@ -279,12 +319,8 @@ export function populations(renderer,scene,sun,registry,cards){
         if(bucket.pool)for(const {mesh} of bucket.pool.levels)mesh.visible=false
         continue
       }
-      const n=list.reduce((sum,item)=>sum+item.values.length,0)/stride
-      if(!bucket.pool||bucket.pool.capacity<n){
-        bucket.pool?.dispose()
-        const capacity=2**Math.ceil(Math.log2(Math.max(1024,n*1.6,list[0].values.length/stride*6)))
-        bucket.pool=batch(renderer,scene,bucket.shape,capacity,views,pipelines,sun.layout,cards)
-      }
+      const count=list.reduce((sum,item)=>sum+item.values.length,0)
+      if(!bucket.pool||bucket.pool.capacity*stride<count)reserve(bucket,count,list[0].values.length)
       const pool=bucket.pool
       pool.upload(list,origin+'/'+list.map(item=>item.key??item.id).join(','))
       active.push(pool)
@@ -316,6 +352,7 @@ export function populations(renderer,scene,sun,registry,cards){
     projection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
     frustum.setFromProjectionMatrix(projection,T.WebGPUCoordinateSystem,true)
     const reflected=target?.isCubeRenderTarget||target?.isPlanar
+    if(replaced.length)submitted|=reflected?2:1
     // The oblique near plane in the water reflection can cut through
     // a closed rock and expose its rear facets below the waterline.
     for(const {shape,levels} of active)if(shape.sliced){
@@ -349,5 +386,5 @@ export function populations(renderer,scene,sun,registry,cards){
     }
     return draws
   }
-  return {collect,update,camera,light,draw,active}
+  return {collect,update,camera,light,draw,prepare,active}
 }

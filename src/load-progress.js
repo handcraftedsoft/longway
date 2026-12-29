@@ -1,17 +1,14 @@
 import {clamp,mix} from './math.js'
 
-// Milestones are completed work, never a timer. The first view builds most
-// shared materials. The first cabin also has two sets of mirror pipelines.
-// Roughly a third of warmup is spent preparing surfaces and the scene
-// before even the first view. Give the last two percent to the opening.
-const views=[68,82,87,94,96,98]
+// Only the requested view gates the drive. A Driver start has two
+// additional reflection passes. Optional work never moves the meter.
 const outside={chunks:0,probe:.06,shaders:.36,frame:.94}
 const inside={chunks:0,probe:.04,rear:.14,wing:.43,shaders:.64,frame:.94}
-export function viewProgress(index,cockpit,phase,loaded=0,total=0){
+export function viewProgress(cockpit,phase,loaded=0,total=0){
   const steps=cockpit?inside:outside
   const next=Object.values(steps).find(value=>value>steps[phase])??1
   const fraction=mix(steps[phase],next,total?clamp(loaded/total):0)
-  return mix(views[index],views[index+1],fraction)
+  return mix(68,98,fraction)
 }
 
 export function downloadProgress({loaded,total,decoded,count}){
@@ -26,7 +23,7 @@ export class Estimate {
     this.progress=0
   }
   setPrior(previous){
-    this.prior=Number.isFinite(previous)&&previous>0&&previous<300?previous:30
+    this.prior=Number.isFinite(previous)&&previous>0&&previous<300?previous:8
   }
   download({loaded,total,cached},now){
     this.bytesLeft=total-loaded

@@ -26,11 +26,11 @@ try{
         return submit.call(this,commands)
       }
       if(scenario==='pipeline'){
-        // Allow all five hidden views to finish. Reject a real render
-        // pipeline first requested by the opening view on Glacier Pass.
+        // Reject a real pipeline needed by the opening view on Glacier Pass.
         const create=GPUDevice.prototype.createRenderPipelineAsync
         GPUDevice.prototype.createRenderPipelineAsync=function(descriptor){
-          if(!checked.injected&&parseInt(document.querySelector('#loadstatus').textContent)>=90){
+          if(!checked.injected&&descriptor.label?.startsWith('renderPipeline_')&&
+            parseInt(document.querySelector('#loadstatus').textContent)>=68){
             checked.injected=true
             return Promise.reject(new Error('Simulated pipeline failure'))
           }
@@ -39,7 +39,7 @@ try{
       }
     },failure)
     if(failure==='survey'){
-      await page.route(/\/terrain\/massif\.bin(?:\?|$)/,async route=>{
+      await page.route(/\/terrain\/packed\/massif\.bin(?:\?|$)/,async route=>{
         // Let uploads start, then interrupt the delta survey.
         await page.waitForFunction(()=>checked.submitted>=10,null,{polling:40})
         await route.fulfill({status:503,contentType:'text/plain',body:'Simulated survey outage'})
@@ -49,7 +49,10 @@ try{
     await page.goto(URL_BASE+'?s='+station+'&view=2&quality=high',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.ready!=null)
     const result=await page.evaluate(async()=>{
-      try{await window.ready}catch{checked.failed=true}
+      // Handled startup failures resolve the boot promise after
+      // installing the retry UI. Observe that actual transition.
+      await window.ready
+      checked.failed=!!document.querySelector('#loader.failed #retry:not([hidden])')
       // Wait beyond the normal cover removal deadline. Late arrivals
       // must not paint over the error or keep using the GPU.
       await new Promise(resolve=>setTimeout(resolve,1350))

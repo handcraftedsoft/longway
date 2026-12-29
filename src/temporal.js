@@ -2,7 +2,6 @@ import {contactPass} from './contact.js'
 import {targetLifetime} from './gpu.js'
 import {mobile} from './picture.js'
 import {fineExposure} from './fine-exposure.js'
-import {dropsPass} from './droplets.js'
 import {rollingRadius} from './stance.js'
 import {mirrorPlane} from './rearview.js'
 import {exposure,pupilSample} from './optics.js'
@@ -459,7 +458,7 @@ function primary(w,h) {
   film.textures[1].name='path'
   return film
 }
-export function temporal(renderer,width,height,auto,motionData,mist){
+export function temporal(renderer,width,height,auto,motionData,world){
   const {device}=renderer.backend
   const {targets}=motionData
   const previous=[frameBuffer(renderer,width,height),frameBuffer(renderer,width,height)]
@@ -480,7 +479,6 @@ export function temporal(renderer,width,height,auto,motionData,mist){
   const view=t=>renderer.backend.get(t).texture.createView({mipLevelCount:1})
   const output=view(display),prior=new T.Matrix4()
   let originOfView=0
-  const rain=dropsPass(device,mist)
   const {mirror,image,left,roundImage}=auto.dash
   renderer.initRenderTarget(image)
   renderer.initRenderTarget(roundImage)
@@ -520,7 +518,7 @@ export function temporal(renderer,width,height,auto,motionData,mist){
     renderer.setMRT(motionData.channels)
     renderer.setRenderTarget(current)
     try{
-      await targets.compile(current,()=>renderer.compileAsync(scene,camera,null,e=>report(e.loaded/e.total)))
+      await targets.compile(current,()=>renderer.compileAsync(scene,camera,null,e=>report(e.loaded,e.total)))
     }finally{
       renderer.setMRT(null)
       renderer.setRenderTarget(null)
@@ -540,11 +538,12 @@ export function temporal(renderer,width,height,auto,motionData,mist){
     else camera.setViewOffset(w,h,jx,jy,w,h)
     renderer.setMRT(motionData.channels)
     renderer.setRenderTarget(current)
-    const droplets=mist.active&&!still&&strength>0
-    mist.separate.value=+droplets
+    const {mist}=world
+    const droplets=mist?.active&&!still&&strength>0
+    if(droplets)mist.separate.value=1
     renderer.render(scene,camera)
     targets.submitted(current)
-    mist.separate.value=0
+    if(droplets)mist.separate.value=0
     renderer.setMRT(null)
     renderer.setRenderTarget(null)
     camera.clearViewOffset()
@@ -584,7 +583,7 @@ export function temporal(renderer,width,height,auto,motionData,mist){
     }
     if(droplets){
       const seconds=exposure*strength
-      rain.draw({encoder,z:current.sceneDepth,display:output,previous:reset?transform:prior,
+      mist.rain.draw({encoder,z:current.sceneDepth,display:output,previous:reset?transform:prior,
         matrix:transform,delta:reset?0:originOfView-origin,width,height,
         focal:camera.projectionMatrix.elements[5]*.5*height,jx,jy,
         seconds,rate:reset?0:seconds/Math.max(dt,.012)})
@@ -606,7 +605,7 @@ export function temporal(renderer,width,height,auto,motionData,mist){
     for(const t of [...previous,display])t.dispose()
     arcade?.dispose()
     contact.dispose();stock.dispose();lens.destroy()
-    marks.destroy();rain.dispose()
+    marks.destroy()
   }
   // Discard one covered frame before repeating a full cut. Keep the same
   // subpixel position, contact sampling, grain and history destination.

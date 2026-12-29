@@ -8,13 +8,15 @@ import {sealFilter,optics,shadowTravel} from './optics.js'
 import {sunSample} from './develop.js'
 import {pixels} from './cadence.js'
 import {TILE} from './route.js'
+import {warmup} from './warmup.js'
+import {vehicleView} from './director.js'
 
 const faces=[5,0,4,1,2,3]
 export function dimensions(quality){
   return pixels(Math.max(1,innerWidth),Math.max(1,innerHeight),devicePixelRatio||1,quality)
 }
-export async function realtime(canvas,width,height,loading,quality='high',stations=[]){
-  const world=await prepare(canvas,width,height,loading,quality,stations)
+export async function realtime(canvas,width,height,loading,quality='high'){
+  const world=await prepare(canvas,width,height,loading,quality)
   try{
     await loading?.stage('camera')
     if(loading){
@@ -42,7 +44,7 @@ function createView(world,width,height){
   // Three keys render contexts on MRT identity. Keep this node (and
   // thus every mesh binding) across display and dynamic size changes.
   const history=motion(world.auto.car)
-  let temporalPass=temporal(renderer,width,height,world.auto,history,world.mist),previousTile=-Infinity,frame=0
+  let temporalPass=temporal(renderer,width,height,world.auto,history,world),previousTile=-Infinity,frame=0
   const profile={cpu:0,ms:0,draws:0,width,height,w:width,h:height,paving:0,frame:0,scale:1}
   let streaming=null,fault=null
   function resize(w,h){
@@ -50,7 +52,7 @@ function createView(world,width,height){
     temporalPass.dispose()
     renderer.setSize(w,h,false)
     camera.aspect=w/h
-    temporalPass=temporal(renderer,w,h,world.auto,history,world.mist)
+    temporalPass=temporal(renderer,w,h,world.auto,history,world)
     Object.assign(profile,{width:w,height:h,w,h,scale:1})
   }
   function scale(factor=1){
@@ -59,9 +61,10 @@ function createView(world,width,height){
     temporalPass.size(w,h)
     Object.assign(profile,{scale:factor,w,h})
   }
-  async function stream(s,brief=false,progress){
+  async function stream(s,arrival=true,progress){
     previousTile=Math.floor(s/TILE)
-    return await world.stream(s,brief,progress)
+    await world.stream(s,arrival,progress)
+    if(!arrival&&travelling)world.prepareAhead(s,preparation)
   }
   // Hidden views need every pipeline, including mirrors and the probe.
   // Leave view-dependent texture synthesis and the second reflection
@@ -73,24 +76,56 @@ function createView(world,width,height){
   }
   // The driving lens writes velocity. Reflections use a single colour
   // attachment. Compile the two variants in turn on the approach.
-  async function prepareVisitor(group){
+  async function prepareVisitor(group,mode=3){
     const {mirror}=world.reflection
     const target=temporalPass.image
-    await history.targets.compile(target,()=>compileVisitor(renderer,group,scene,camera,target,history.channels))
-    await compileVisitor(renderer,group,scene,mirror.view,mirror.image)
+    if(mode&1)await history.targets.compile(target,()=>compileVisitor(renderer,group,scene,camera,target,history.channels))
+    if(mode&2)await compileVisitor(renderer,group,scene,mirror.view,mirror.image)
+  }
+  let travelling=false
+  let lastExposure=0
+  const preparation=warmup(prepareVisitor,world.signal,e=>{fault=e},()=>
+    performance.now()-lastExposure>145||Math.max(profile.cpu,profile.gpu??profile.ms)<34)
+  function resume(s){
+    if(travelling)return
+    travelling=true
+    // The first cinematic cut, the mirrors and the next roadside
+    // batches can compile behind the early eras or during the drive.
+    world.prepareAhead(s,preparation,true)
+    preparation.resume()
+  }
+  function suspend(){
+    travelling=false
+    return preparation.suspend()
+  }
+  const preparedViews=new Set()
+  function waitForCamera(shot){
+    return !preparedViews.has(vehicleView(shot))&&preparation.expedite()
+  }
+  function preset(quality){
+    const changed=world.preset(quality)
+    if(!changed?.size)return
+    preparedViews.clear()
+    preparation.invalidate(world.scene,changed)
   }
   async function render(v,shot,dt=1/24,cut=false,refresh=false,shutter=1,pending=0,preflight=false,still){
     const start=performance.now()
+    lastExposure=start
     const tile=Math.floor(v.s/TILE)
     if(fault)throw fault
     if(previousTile!==tile){
-      streaming=stream(v.s)
+      streaming=stream(v.s,false)
       streaming.catch(e=>{fault=e})
     }
     const stop=timer()
     renderer.updateFrame(dt)
     renderer.info.reset()
     v.cockpit=!!shot.cockpit
+    if(!v.intro){
+      const view=vehicleView(shot)
+      preparedViews.add(view)
+      if(view==='exterior')preparedViews.add('bonnet')
+    }
     // A paused exposure uses one fixed set of reflections and its own
     // sample count. Leave the moving view's budget and cadence intact.
     const plan=still?
@@ -148,7 +183,7 @@ function createView(world,width,height){
     const cropped=shell.primary(camera,shot)
     try{
       if(preflight){
-        await temporalPass.compile(scene,camera,t=>preflight('shaders',t,1))
+        await temporalPass.compile(scene,camera,(n,total)=>preflight('shaders',n,total))
         await preflight('frame')
       }
       temporalPass.draw(scene,camera,dt,cut,shutter,v.speed,v.origin,optics(shot,camera.aspect),still,v.retro)
@@ -174,5 +209,5 @@ function createView(world,width,height){
     if(index===1)scale(1)
     return render(v,shot,1/24,index===1,index===1,0,0,false,{index,count})
   }
-  return {world,budget,stream,preflight,prepareVisitor,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
+  return {world,budget,stream,preflight,prepareVisitor:preparation.visitor,preparation,waitForCamera,preset,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
 }

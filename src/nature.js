@@ -116,10 +116,13 @@ export function instances(parent,geo,mat,count,shadows=true){
 }
 export function nature(a,l){
   const brush=thicket(a,l)
-  const canopy=firMaterial(a,l)
   const registry={scrub:{geometry:brush.geo,proxy:brush.proxy,material:brush.mat,range:'detail',shadow:true}}
   Object.assign(registry,harakeke(l))
-  registry.windfall={geometry:windfall(),material:canopy,range:'detail',shadow:true}
-  for(let i=0;i<4;i++)registry['pine'+i]={...fir(i),material:canopy,range:'canopy',shadow:true}
   return registry
+}
+
+export function* woodland(a,l){
+  const canopy=firMaterial(a,l)
+  yield ['windfall',{geometry:windfall(),material:canopy,range:'detail',shadow:true}]
+  for(let i=0;i<4;i++)yield ['pine'+i,{...fir(i),material:canopy,range:'canopy',shadow:true}]
 }

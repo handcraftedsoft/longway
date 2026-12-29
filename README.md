@@ -83,7 +83,11 @@ The URL accepts `s` in metres, `view` from 0 to 6 in camera order, and `quality=
 
 ## Startup and repeat visits
 
-The first half of the loading meter tracks the scene files by byte count and completed decodes. Music loads independently. During the second half the renderer prepares textures, builds the scene, streams terrain and warms the reflection probes, mirrors and shaders for five views. The meter reaches 100% after the opening frame finishes. The route notes' time estimate combines observed transfer speed with the last warmup duration for the selected preset, then adjusts to the current pace. Long stretches without progress show elapsed time instead.
+The first half of the loading meter follows the bytes and decodes needed for the selected stretch of road. Music loads independently. The second half covers scene assembly, the opening camera, reflections and the first rendered frame. A Driver start includes both mirrors. If a Cinema cut or a new landmark is seconds away, the loader also prepares that transition. **Skip intro** becomes available when the drive is playable.
+
+At the opening, the terrain worker builds 16 road sections and the nearby coastline. The survey posts use lossless delta encoding. Desktop starts with the same compact mountain maps as mobile and replaces them a layer at a time during the film or drive. A worker decodes the larger images in strips. The renderer keeps each compact layer until all levels of its replacement are available. On a failed download it keeps the working map. If the GPU runs short of memory it stops the optional upgrades.
+
+As you travel, the game requests upcoming terrain, forest, tunnels and waterfalls ahead of their visibility limits. It prepares new shaders in small batches for the main view and reflections. During an early switch to Driver view the current camera continues to follow the car until the cockpit is ready. The film and chapter jumps share the same regional downloads. Skipping the film can leave a pending lake download in the background. A failed jump keeps the current road playable.
 
 Production builds fingerprint each file in `public/{terrain,models,textures,sound}`, the smaller mobile variants and the cover. Vercel serves these files and Vite's hashed bundles with one year of immutable caching. The HTML revalidates on each visit. The game also keeps successfully decoded media in Cache Storage and drops obsolete versions. If storage is unavailable it falls back to HTTP caching. No service worker intercepts navigation or scripts. A repeat visit still prepares the GPU and terrain.
 
@@ -106,6 +110,11 @@ Run `npm test` for the deterministic tests. The browser checks need the developm
 ```sh
 # Against a production build on a separate preview port, run in two terminals
 npx vite preview --host 127.0.0.1 --port 4192 --strictPort
+URL_BASE=http://127.0.0.1:4192/ node tools/startup.mjs
+URL_BASE=http://127.0.0.1:4192/ MBPS=64 LATENCY=45 OUT=.cache/startup-network node tools/startup.mjs
+URL_BASE=http://127.0.0.1:4192/ WEBKIT=1 PHONE=1 OUT=.cache/startup-mobile node tools/startup.mjs
+URL_BASE=http://127.0.0.1:4192/ node tools/check-streaming.mjs
+URL_BASE=http://127.0.0.1:4192/ WEBKIT=1 PHONE=1 node tools/check-streaming.mjs
 node tools/check-loader.mjs
 URL_BASE=http://127.0.0.1:4192/ node tools/check-intro.mjs --watch
 ONLY=mobile THROTTLE=3 node tools/check-loader.mjs  # 3 MB/s with 70 ms delay
@@ -167,9 +176,11 @@ node tools/cadence-report.mjs inlet
 
 The film command updates the JPEG gallery in [film/](film/). The PNGs, timings and local comparisons go under `.cache/`. The game runs independently of the study photos and terrain generation tools. To reproduce the review movie, install FFmpeg and run `npm run reel` with the development server running.
 
-During loading the game packs textures as they arrive, prepares five camera views and checks the selected opening shot. The readiness check resizes the window with a shader still compiling. The load error check simulates a missing height survey and a failed shader in an isolated browser. Both errors should leave the cover in place with a message and stop the workers.
+The startup benchmark opens a fresh browser profile per run. It records time from navigation to 100% readiness, scene media bytes, terrain jobs, render and compute pipeline requests, and frame gaps after an immediate skip. Set `N` for the number of runs and `DRIVE` for the seconds to observe after each start. `MBPS` uses Chrome network emulation in megabits per second. `PHONE=1` uses a touch viewport on the host GPU.
 
-For a full lap, start the performance check at `s=0` with `N=1830` and a fresh name. The report counts distinct WebGPU canvas textures acquired over elapsed time. It also reports overwritten textures, timing percentiles, changes of sampling width, the minimum length of continuous road ahead and radio tracks used during the test. Physical display timings depend on the compositor and monitor.
+The streaming check holds a lake download during Skip, blocks a required forest asset on a direct link and holds a shader during a camera switch. It also interrupts the film and chapter jumps, and simulates a failed detail upgrade on desktop. The readiness check resizes the window while a required shader compiles. The load error check simulates a missing height survey and a failed shader. Both errors should leave the cover in place with a message and stop the workers.
+
+For a full lap use `N=1870 NAME=lap AUDIO=1 PIPELINES=1 QUERY='s=0&rolling&quality=high' node tools/performance.mjs`. The trace records where the browser requested each pipeline after startup, whether the request was asynchronous, and any long main-thread tasks. Run `node tools/cadence-report.mjs lap` for timing percentiles, distinct WebGPU canvas textures per second, overwrites, changes of sampling width, the minimum continuous road ahead and the radio tracks used. Physical display timings depend on the compositor and monitor.
 
 With sound enabled, the game can also use audio device callbacks to wake the frame timer between browser updates. This is optional and does not change the mix, vehicle speed or shutter timing. The browser check runs with speaker output muted and exercises both this path and its fallback.
 

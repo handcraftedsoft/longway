@@ -3,6 +3,20 @@
 import * as T from 'three/webgpu'
 import {AttributeType} from 'three/src/renderers/common/Constants.js'
 
+// Extra terrain detail is optional. Scope only synchronous allocations,
+// never a frame, a worker message or a download. Other device errors keep
+// their normal recovery path. Inspect the result *before* writing pixels.
+export async function reserveDetail(device,allocate){
+  device.pushErrorScope('out-of-memory')
+  let failure
+  try{allocate()}finally{failure=await device.popErrorScope()}
+  if(failure){
+    const error=new Error(failure.message||'Insufficient graphics memory for the full survey')
+    error.name='GPUOutOfMemoryError'
+    throw error
+  }
+}
+
 // Keep the cube faces, mirrors and optional lake view in the same async
 // pipeline queue as compileAsync's main view. They have their own targets,
 // depth state and clipping planes. r188 skips draws with unfinished
@@ -77,9 +91,10 @@ export function targetLifetime(){
 // before yielding so the driver can draw while compilation continues.
 export function compileVisitor(renderer,group,scene,camera,target,channels=null){
   const previous=renderer.getRenderTarget(),mrt=renderer.getMRT()
-  const culled=[]
+  const culled=[],meshes=new Set()
   try{
     group.traverse(node=>{
+      if(node.isMesh)meshes.add(node)
       if(node.frustumCulled){
         culled.push(node)
         node.frustumCulled=false
@@ -87,7 +102,15 @@ export function compileVisitor(renderer,group,scene,camera,target,channels=null)
     })
     renderer.setMRT(channels)
     renderer.setRenderTarget(target)
-    return renderer.compileAsync(group,camera,scene)
+    return renderer.compileAsync(group,camera,scene).then(()=>{
+      // r188 logs a rejected GPU pipeline and fulfils compileAsync.
+      // Inspect just this detached list without intercepting any of
+      // the live view's pipeline calls while the camera is moving.
+      for(const item of renderer._objects?._renderObjects??[]){
+        if(meshes.has(item.object)&&item.pipeline&&renderer.backend.get(item.pipeline).error)
+          throw new Error('Could not compile '+item.material.type)
+      }
+    })
   }finally{
     renderer.setMRT(mrt)
     renderer.setRenderTarget(previous)
@@ -151,9 +174,22 @@ export function indirect(renderer,geometry,indexCount,instanceCount=0){
   geometry.setIndirect(info)
   return gpuAttribute(renderer,info,'INDIRECT')
 }
-export function compute(device,label,code,buffers){
+function computeDescriptor(device,label,code){
   const module=device.createShaderModule({label,code})
-  const pipeline=device.createComputePipeline({label,layout:'auto',compute:{module,entryPoint:'main'}})
+  return {label,layout:'auto',compute:{module,entryPoint:'main'}}
+}
+export function computeKernel(device,label,code){
+  const pipeline=device.createComputePipeline(computeDescriptor(device,label,code))
+  return buffers=>bindCompute(device,label,pipeline,buffers)
+}
+export function compute(device,label,code,buffers){
+  return computeKernel(device,label,code)(buffers)
+}
+export async function computeAsync(device,label,code,buffers){
+  const pipeline=await device.createComputePipelineAsync(computeDescriptor(device,label,code))
+  return bindCompute(device,label,pipeline,buffers)
+}
+function bindCompute(device,label,pipeline,buffers){
   const group=device.createBindGroup({label,layout:pipeline.getBindGroupLayout(0),
     entries:buffers.map((buffer,binding)=>({binding,resource:{buffer}}))})
   return function run(enc,count,numY=1,numZ=1){

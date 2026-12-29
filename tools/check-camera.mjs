@@ -34,6 +34,7 @@ try{
   }
   const roof=async open=>{
     await click('#top')
+    await page.waitForFunction(open=>endlessRoad.drive.state.open===open,open)
     await frames(3)
     assert.deepEqual(await page.evaluate(()=>{
       const {deck,rack,bags,panel}=endlessRoad.rt.world.auto

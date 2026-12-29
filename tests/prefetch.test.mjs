@@ -34,18 +34,20 @@ test('An early generation failure reaches the loader even if a tile was prefetch
   await assert.rejects(load(6),/terrain data/)
 })
 
-test('Warmup spans three tiles and normal driving uses sixteen on every lap',()=>{
+test('The first view keeps its full corridor and only the water in reach before the next tile',()=>{
   for(const s of [-184,0,17712,2*LENGTH+8]){
     const centre=Math.floor(s/TILE)
-    for(const brief of [true,false]){
-      const jobs=neighborhood(s,brief)
+    for(const arrival of [true,false]){
+      const jobs=neighborhood(s,arrival)
       const terrain=jobs.filter(Number.isInteger)
-      assert.equal(terrain[0],centre-(brief?1:4))
-      assert.equal(terrain.at(-1),centre+(brief?1:11))
-      assert.equal(terrain.length,brief?3:16)
+      assert.equal(terrain[0],centre-4)
+      assert.equal(terrain.at(-1),centre+11)
+      assert.equal(terrain.length,16)
     }
   }
   for(const lap of [-2,0,1,14]){
+    assert.deepEqual(neighborhood(lap*LENGTH,true).filter(j=>j.key).map(j=>j.key),['water1/'+(lap-1)])
+    assert.deepEqual(neighborhood(lap*LENGTH+6340,true).filter(j=>j.key).map(j=>j.key),['water0/'+lap])
     const jobs=neighborhood(lap*LENGTH)
     assert.ok(jobs.some(job=>job.water===1&&job.lap===lap-1))
     assert.ok(jobs.some(job=>job.water===0&&job.lap===lap))

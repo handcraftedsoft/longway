@@ -41,6 +41,8 @@ export function screening({prefs,sound,params,quality,select}){
   const measure=params.has('rehearse')||params.has('introStats')
   let clock=0,motion=0,progress=0,prior,raf,synced=-1,serial=-1
   let scene,preparing,prepared=false,ready=false,leaving=false,closed=false
+  let prefetched=false
+  const exit=Promise.withResolvers()
   const inFlight=new Set()
   let painted=-Infinity,shown=false,paused=params.has('rehearse'),resized=true
   let wakeAt=0,completed=-Infinity,timer,deadline=Infinity
@@ -134,6 +136,7 @@ export function screening({prefs,sound,params,quality,select}){
   function close(){
     if(closed)return
     closed=true
+    exit.resolve()
     cadence(false)
     cancelAnimationFrame(raf)
     clearTimeout(timer)
@@ -157,6 +160,7 @@ export function screening({prefs,sound,params,quality,select}){
   async function depart(played){
     if(!ready||leaving||closed)return
     leaving=true
+    exit.resolve()
     cadence(false)
     cancelAnimationFrame(raf)
     clearTimeout(timer)
@@ -179,8 +183,13 @@ export function screening({prefs,sound,params,quality,select}){
       const interval=()=>params.has('rehearse')||clock>modern-15?0:100
       prepared=false
       const work=roll?scene.roll(cancelled):
-        scene.prepare(()=>preload&&!cancelled()&&clock<modern-1.5,cancelled,interval)
-      preparing=work.then(()=>{
+        scene.prepare(()=>preload&&!cancelled()&&clock<modern-1.5,cancelled,interval,exit.promise)
+      preparing=work.then(result=>{
+        if(result===false){
+          preparing=null
+          depart(false)
+          return
+        }
         prepared=true
         completed=painted=modern
       })
@@ -229,6 +238,10 @@ export function screening({prefs,sound,params,quality,select}){
       motion+=dt
       const last=clock
       clock=advanceTitle(clock,dt,progress,ready,prepared)
+      if(ready&&clock>=18&&!prefetched){
+        prefetched=true
+        scene.prefetch()
+      }
       if(ready&&clock>=55&&!preparing)prime().catch(error)
       // A fast load can leave the main canvas idle behind the historic
       // drive for nearly a minute. Bring it up to speed under cover.
@@ -311,6 +324,7 @@ export function screening({prefs,sound,params,quality,select}){
       if(t>=modern){
         if(!ready)throw Error('Wait for the graphics preflight before seeking into the car.')
         await prime()
+        if(closed||leaving)return clock
         await expose(t,!step||t<=painted||t-painted>.1,true)
       }else if(prepared)painted=completed=-Infinity
       clock=motion=t

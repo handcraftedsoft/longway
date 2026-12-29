@@ -72,11 +72,11 @@ fn trail(st:vec2f,q:f32)->f32{
 }
 `
 
-export function dropsPass(device,{count,points}){
+export async function dropsPass(device,{count,points}){
   const module=device.createShaderModule({label:'Waterfall / exposure',code:streaks})
   const params=makeBuffer(device,40*4,GPUBufferUsage.UNIFORM)
   const data=new Float32Array(40)
-  const pipe=device.createRenderPipeline({
+  const pipe=await device.createRenderPipelineAsync({
     label:'Waterfall / exposure',layout:'auto',
     vertex:{module,entryPoint:'project'},
     primitive:{topology:'triangle-strip'},

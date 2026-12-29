@@ -128,9 +128,10 @@ for(const mobile of WEBKIT?[true]:[false,true]){
       await writeFile(OUT+'/'+name+'-trace.json',JSON.stringify(trace))
       assert.ok(trace.every((row,i)=>!i||row[1]>=trace[i-1][1]))
       assert.equal(trace.at(-1)[1],100)
-      for(const phase of ['WebGPU','terrain & 912','Streaming','reflection probes','shaders','mirror','warmup','first frame']){
+      for(const phase of ['WebGPU','terrain & 912','Streaming','reflection probes','shaders','warmup','first frame']){
         assert.ok(trace.some(row=>row[2].includes(phase)),'Missing phase '+phase)
       }
+      assert.ok(!trace.some(row=>row[2].includes('mirror')),'Exterior launch warmed the cabin')
       assert.ok(trace.some(row=>row[4].startsWith('~')))
       assert.ok(trace.some(row=>row[4]==='Almost ready'))
       await shot('driving')
@@ -144,6 +145,7 @@ for(const mobile of WEBKIT?[true]:[false,true]){
         await tap('#sound')
       }else await page.keyboard.press('m')
       await page.waitForFunction(()=>!longway.sound.enabled&&longway.sound.ctx.state==='suspended')
+      await page.evaluate(()=>longway.detail)
       const cold=requests.length
       if(!mobile){
         // Disable the normal HTTP cache so only Cache Storage can
@@ -166,6 +168,7 @@ for(const mobile of WEBKIT?[true]:[false,true]){
         await page.waitForFunction(()=>songs[0]?.context.state==='running')
         await pauseRadio()
         await ready()
+        await page.evaluate(()=>longway.detail)
         assert.equal(await page.evaluate(()=>longway.sound.enabled),false)
         assert.equal(await page.evaluate(async()=>!!await caches.match('/terrain/obsolete.bin?v=1')),false)
         assert.deepEqual(requests,[])

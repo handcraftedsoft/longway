@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mount,stations,bay,lining} from '../src/bays.js'
 import {portals} from '../src/portals.js'
+import {boreRoof} from '../src/bore-roof.js'
 import * as T from 'three/webgpu'
 import {uniform} from 'three/tsl'
 import {LENGTH,route,tunnels,originAt} from '../src/route.js'
@@ -40,11 +41,13 @@ test('The direct light is extinguished when the active pair of lamps changes',()
 test('Both arches and every fixture leave the road and chase camera clear',()=>{
   const scene=new T.Scene()
   const t=new T.Texture(),v=uniform(new T.Vector4())
-  const update=portals(scene,{shale:t,asphalt:t,clouds:t},
+  const {update,install}=portals(scene,{shale:t,asphalt:t,clouds:t},
     {lamps:uniform(1),axle:v.xyz,axes:v.xy,grade:v.xy,fixture:v,lining:v},
     {ground:new T.MeshBasicNodeMaterial()})
   const matrix=new T.Matrix4(),triangle=new T.Triangle()
+  assert.equal(scene.children.length,0)
   for(const [i,[from,to]] of tunnels.entries()){
+    install({bore:i,roof:boreRoof(from,to)})
     update(from,0)
     const group=scene.children[i]
     assert.ok(group.visible)

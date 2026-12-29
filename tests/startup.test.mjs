@@ -188,3 +188,31 @@ test('A visitor compiles off camera and restores the renderer before the GPU rep
   assert.throws(()=>compileVisitor(renderer,group,scene,camera,mirror),/Interrupted compile/)
   restored()
 })
+
+test('Detached camera compilation catches a cached shader rejection even if Three resolves',async()=>{
+  const mesh={isMesh:true},group={traverse:fn=>fn(mesh)}
+  const renderer={
+    getRenderTarget(){},getMRT(){},setMRT(){},setRenderTarget(){},
+    async compileAsync(){},
+    backend:{get:object=>object},
+    _objects:{_renderObjects:new Set([{object:{},pipeline:{error:true}}])}
+  }
+  await compileVisitor(renderer,group,{}, {}, {})
+  renderer._objects._renderObjects.add({object:mesh,pipeline:{error:true},material:{type:'Windscreen'}})
+  await assert.rejects(compileVisitor(renderer,group,{}, {}, {}),/Could not compile Windscreen/)
+})
+
+test('A failed optional allocation releases the GPU error scope before awaiting any response',async()=>{
+  const {reserveDetail}=await import('../src/gpu.js')
+  const gate=Promise.withResolvers(),order=[]
+  const device={
+    pushErrorScope(kind){order.push(kind)},
+    popErrorScope(){order.push('pop');return gate.promise}
+  }
+  const attempt=reserveDetail(device,()=>order.push('allocate'))
+  assert.deepEqual(order,['out-of-memory','allocate','pop'])
+  gate.resolve({message:'No space'})
+  await assert.rejects(attempt,{name:'GPUOutOfMemoryError',message:'No space'})
+  await assert.rejects(reserveDetail(device,()=>{throw Error('Dropped device')}),/Dropped device/)
+  assert.equal(order.at(-1),'pop')
+})

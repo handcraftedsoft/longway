@@ -2,14 +2,14 @@ import {alluvium,riverbed} from './shingle.js'
 import {planes} from './materials.js'
 import {attribute,positionLocal,vec3,sampler} from 'three/tsl'
 import {marineVeil} from './marine.js'
-import {countIndirect,gpuAttribute,compute,makeBuffer,indirect,generatedIndex} from './gpu.js'
-import {mobile} from './picture.js'
+import {countIndirect,gpuAttribute,computeKernel,makeBuffer,indirect,generatedIndex} from './gpu.js'
 import * as T from 'three/webgpu'
 import {texture,positionWorld,positionGeometry,cameraPosition,vec2,varying,wgslFn} from 'three/tsl'
 import {air,clearAir} from './light.js'
 import {limestone} from './limestone.js'
 import {moraineShrubs,postShadows} from './cushions.js'
 import {LENGTH,smooth} from './route.js'
+import {cirqueStart,cirqueVisible} from './route-assets.js'
 import {mountainGrid,U,V,sightlines,ridgeLines,deltaRanges} from './mountain-grid.js'
 const veil=wgslFn(marineVeil)
 // Interpolate premultiplied atmospheric light, without the sky shader's
@@ -465,6 +465,7 @@ export function massif(scene,assets,l,renderer){
   const gradient=texture(assets.slopes,coord).bias(l.sampleBias.sub(.72))
   const horizon=texture(assets.horizon,coord)
   const satellite=texture(assets.ice,coord).bias(l.sampleBias.sub(.7))
+  const deposit=texture(assets.deposition,coord).bias(l.sampleBias.sub(.5))
   const valley=vec2(x.add(2048).div(4096),s.add(384).div(6144)).clamp(.001,.999)
   // Remove the half-texel offset of the 7.03 x 5.27 m slope map.
   const right=vec2(x.sub(707.515625),s.sub(5682.63671875)).div(4096).clamp(.001,.999)
@@ -487,20 +488,43 @@ export function massif(scene,assets,l,renderer){
   mat.colorNode=shade(positionWorld,cameraPosition,l.dir,l.sunColor.mul(l.direct(positionWorld)),l.gold,l.chart,
     relief,mask,horizon.r,
     tri(assets.shale,126/LENGTH),tri(assets.rock,90/LENGTH),
-    tri(assets['rock-n'],90/LENGTH,true),broad,tri(assets['shale-n'],126/LENGTH,true),glen,grain,texture(assets.deposition,coord).bias(l.sampleBias.sub(.5)).rgb,packed?survey.rga:survey.rgb,
+    tri(assets['rock-n'],90/LENGTH,true),broad,tri(assets['shale-n'],126/LENGTH,true),glen,grain,deposit.rgb,packed?survey.rga:survey.rgb,
     tri(assets.scree,429/LENGTH),tri(assets.pasture,282/LENGTH),
     tri(assets.talus,145/LENGTH),tri(assets.talus,63/LENGTH),
     packed?wash.rga:wash.rgb,
     bed.bars,bed.channels,bed.broad,bed.braid,scrub.shade,l.aerial)
-  const main=compact(scene,renderer,assets.massif,mat,l,false,assets.sight,scrub.field)
-  const peaks=compact(scene,renderer,assets.needles,limestone(assets,l),l,true)
-  main.parts=[main.mesh,peaks.mesh]
+  const cull=computeKernel(renderer.backend.device,'Massif / cluster culling',cullShader)
+  const main=compact(scene,renderer,assets.massif,mat,l,cull,false,assets.sight,scrub.field)
+  // All levels have identical coordinates and formats. Rebind only the
+  // sampled textures, leaving the material and every pipeline intact.
+  const layers={slopes:gradient,horizon,ice:satellite,channels:wash,firn:survey,deposition:deposit}
+  main.upgrade=maps=>{
+    for(const [name,map] of Object.entries(maps)){
+      const prior=assets[name]
+      layers[name].value=assets[name]=map
+      prior.dispose()
+    }
+  }
+  let peaks
+  main.parts=[main.mesh]
+  main.install=maps=>{
+    if(peaks)return
+    peaks=compact(scene,renderer,maps.needles,limestone(maps,l),l,cull,true)
+    peaks.mesh.visible=false
+    main.parts.push(peaks.mesh)
+  }
+  if(assets.needles)main.install(assets)
+  main.prepare=(s,enqueue)=>{
+    scrub.prepare(s,enqueue)
+    if(peaks&&cirqueVisible(s,1500))enqueue(peaks.mesh,cirqueStart-s)
+  }
   const clip=main.cull
   main.cull=(camera,target,encoder)=>{
     clip(camera,target,encoder)
     const station=l.chart.value-l.axle.value.z
     scrub.cull(station,main.frustum)
-    peaks.mesh.visible=station>3950&&station<27100
+    if(!peaks)return
+    peaks.mesh.visible=cirqueVisible(station)
     if(peaks.mesh.visible)peaks.cull(camera,target,encoder)
   }
   return main
@@ -626,7 +650,7 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
     index[dst+3u]=c;index[dst+4u]=select(b,a,ridge);index[dst+5u]=d;
   }
 }`
-function compact(scene,renderer,heights,mat,l,detail=false,table,field){
+function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field){
   const device=renderer.backend.device
   const {clusters,xyz,uvs,centres,boxes}=mountainGrid(heights,detail)
   const geo=new T.BufferGeometry()
@@ -635,7 +659,7 @@ function compact(scene,renderer,heights,mat,l,detail=false,table,field){
   else geo.setAttribute('crownShade',new T.BufferAttribute(postShadows(field,{xyz,boxes}),1))
   geo.setAttribute('sector',new T.BufferAttribute(centres,1))
   const count=clusters*U*V*6
-  const idx=mobile?generatedIndex(renderer,count):new T.StorageBufferAttribute(count,1,Uint32Array)
+  const idx=generatedIndex(renderer,count)
   geo.setIndex(idx)
   const args=indirect(renderer,geo,0,1)
   const posts=detail?null:deltaRanges(heights,boxes)
@@ -650,7 +674,7 @@ function compact(scene,renderer,heights,mat,l,detail=false,table,field){
   if(!detail)device.queue.writeBuffer(splits,0,ridgeLines(heights))
   const params=new Float32Array(40)
   const view=makeBuffer(device,params.byteLength,GPUBufferUsage.UNIFORM)
-  const run=compute(device,'Massif / cluster culling',cullShader,[view,ranges,gpuAttribute(renderer,idx,'INDEX'),args,masks,splits,minmax])
+  const run=kernel([view,ranges,gpuAttribute(renderer,idx,'INDEX'),args,masks,splits,minmax])
   // Change the copy of an entire patch at once, beyond full extinction.
   const centre=attribute('sector','float')
   const z=positionLocal.z.add(l.chart).sub(centre.add(l.chart).sub(l.axle.z).div(LENGTH).add(.5).floor().mul(LENGTH))

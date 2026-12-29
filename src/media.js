@@ -65,7 +65,9 @@ export async function media(path,decode,progress,signal){
           return await decode(blob)
         }
       }
-    }catch{
+    }catch(error){
+      signal?.throwIfAborted()
+      if(error?.name==='GPUOutOfMemoryError')throw error
       // Even a full-length entry may be corrupt. Try a fresh copy once.
       progress?.(0)
       await cache.delete(url(path)).catch(()=>{})

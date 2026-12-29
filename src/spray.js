@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {attribute,positionLocal,varying,uv,texture,vec2,vec3,cameraViewMatrix,wgslFn,uniform} from 'three/tsl'
-import {gpuAttribute,compute,makeBuffer} from './gpu.js'
+import {gpuAttribute,computeAsync,makeBuffer} from './gpu.js'
+import {dropsPass} from './droplets.js'
 import {cataracts,route} from './route.js'
 import {streams,impact,fallPoint} from './spill.js'
 
@@ -86,7 +87,7 @@ fn sprayPoint(p:vec3f,site:vec4f,v:mat4x4f,elongate:f32)->vec3f{
   let up=vec3f(v[0].y,v[1].y,v[2].y);
   return site.xyz+(right*p.x+up*p.y*elongate)*site.w;
 }`)
-export function sprayPool(renderer,scene,a,l) {
+export async function sprayPool(renderer,scene,a,l,film) {
   const device=renderer.backend.device,count=4096
   const geo=new T.InstancedBufferGeometry()
   geo.copy(new T.PlaneGeometry(1,1))
@@ -96,7 +97,10 @@ export function sprayPool(renderer,scene,a,l) {
   const data=new Float32Array(4+24*4)
   const buf=makeBuffer(device,data.byteLength,GPUBufferUsage.UNIFORM)
   const particles=[gpuAttribute(renderer,origin),gpuAttribute(renderer,body),makeBuffer(device,count*16)]
-  const run=compute(device,'Falls / plume',spray,[buf,...particles])
+  const [run,rain]=await Promise.all([
+    computeAsync(device,'Falls / plume',spray,[buf,...particles]),
+    !film&&dropsPass(device,{count,points:particles})
+  ])
   const m=new T.MeshBasicNodeMaterial({transparent:true,fog:false,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})
   const locus=attribute('droplet','vec4'),fibre=attribute('spray','vec4'),wave=varying(fibre)
   // The mist stays in the colour pass. Resolve fast beads separately
@@ -111,6 +115,7 @@ export function sprayPool(renderer,scene,a,l) {
   m.colorNode=vec3(.997,1.044,1.118).mul(tex.g.mul(.549).add(.77))
   m.opacityNode=wave.z.mul(fall).mul(tex.r.mul(1.62).add(.23))
   const plume=new T.Mesh(geo,m)
+  plume.visible=false
   plume.frustumCulled=false;plume.userData.noSun=true;plume.userData.bakedOrigin=true
   plume.renderOrder=13
   scene.add(plume)
@@ -136,5 +141,5 @@ export function sprayPool(renderer,scene,a,l) {
     run(enc,count/128)
     device.queue.submit([enc.finish()])
   }
-  return {update,separate,count,points:particles,plume,get active(){return plume.visible}}
+  return {update,separate,count,rain,plume,get active(){return plume.visible}}
 }

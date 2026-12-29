@@ -1,9 +1,11 @@
 import {waves} from './waves.js'
+import {retireMesh} from './warmup.js'
 import {setBounds} from './relief.js'
 import * as T from 'three/webgpu'
 import {wgslFn,attribute,varying,texture,sampler,cubeTexture,uv,positionGeometry,positionLocal,positionWorld,cameraPosition,vec2,vec3,vec4,uniform} from 'three/tsl'
 import {LENGTH,mod,smooth,phaseRate,crossings} from './route.js'
 import {lakes} from './basin.js'
+import {waterReach} from './route-assets.js'
 import {air,clearAir,seaLine} from './light.js'
 import {horizontalMirror} from './mirror.js'
 
@@ -463,8 +465,10 @@ export function water(scene,a,l,cube,renderer,rich){
     const old=patches.get(data.id)
     if(old){
       old.removeFromParent()
-      old.dispose()
-      old.geometry.dispose()
+      retireMesh(old,()=>{
+        old.dispose()
+        old.geometry.dispose()
+      })
     }
     const mesh=basin(data,mat)
     mesh.visible=false
@@ -487,7 +491,7 @@ export function water(scene,a,l,cube,renderer,rich){
       // In Portrait the last whitecaps are still visible across the
       // valley. Keep drawing until the next ridge screens the inlet.
       const exposed=id!==1||(s-shift>19300&&s-shift<32960)
-      w.visible=dist<1840&&exposed
+      w.visible=dist<waterReach&&exposed
       if(exposed&&dist<closest&&(id<2||dist<112)){closest=dist;level=h}
     }
     if(level!==undefined)swell.update(l.t.value)

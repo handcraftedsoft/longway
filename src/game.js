@@ -1,5 +1,5 @@
-import {Drive,initial} from './drive.js'
-import {Director,lenses,opening} from './director.js'
+import {Drive} from './drive.js'
+import {Director,lenses} from './director.js'
 import {Cadence,Adaptive,ExposureQueue} from './cadence.js'
 import {hud} from './hud.js'
 import {valid} from './loader.js'
@@ -35,16 +35,13 @@ export async function game(canvas,params,loading){
   const ui=hud(app)
   if(params.has('debug'))ui.debug()
   function save(){
-    try{localStorage.setItem('longway.prefs',JSON.stringify({color:v.color,open:v.open,quality:loading?.quality??app.quality,
+    try{localStorage.setItem('longway.prefs',JSON.stringify({color:v.color,open:app.requestedRoof??v.open,quality:loading?.quality??app.quality,
       encounters:v.visits?.enabled??prefs.encounters,
       gain:sound.gain,nature:sound.nature,level:sound.level,shake:v.shake,muted:sound.ctx?!sound.enabled:prefs.muted}))}catch{}
   }
   window.addEventListener('pagehide',save)
   const dims=dimensions(quality)
   const adaptive=new Adaptive(dims.scale)
-  const locations=[
-    [24286,opening],[17712,opening,true],[12053,{cockpit:true}],[6949,opening],[2715,{cockpit:true},true]]
-  const stations=[...locations.map(([s])=>s),v.s]
   let controls,ticker,timer,resizeTimer,stopped=false,repeat
   function halt(){
     stopped=true
@@ -77,10 +74,11 @@ export async function game(canvas,params,loading){
     offerRestart(v.s,detail)
   }
   loading.onDeviceLost=disconnect
-  const rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality,stations)
+  const rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
   const {world,profile}=rt
   const sounds=foley(sound)
-  let dirty=true,busy=false,wanted,priorCruise=true
+  let dirty=true,busy=false,wanted,priorCruise=true,refining=false
+  let jump,redirect
   let stillView=null,renderingStill=null,epoch=0,unseen=0
   async function nextPaint(){
     await new Promise(resolve=>requestAnimationFrame(resolve))
@@ -149,7 +147,10 @@ export async function game(canvas,params,loading){
     const active=director.active(v)
     const label=lenses[director.mode]
     ui.notice(active===director.mode?label:label+' on cruise','camera')
-    redraw()
+    // Director.set schedules a cut. A moving camera can stay on the
+    // previous pose while shaders finish, without blocking the clock.
+    if(app.paused)redraw()
+    else ui.update()
   }
   function pause(on=!app.paused){
     if(on===app.paused)return
@@ -191,13 +192,32 @@ export async function game(canvas,params,loading){
     if(app.paused)return stillFrame(shot)
     return rt.render(v,shot,1/24,true,true)
   }
+  async function coverCut(){
+    const next=director.imminent(v,profile.width/profile.height)
+    if(next)await compileView(world.renderer,()=>rt.render({...v},next,1/24,true,true,1,0,()=>{}))
+  }
+  async function coveredArrival(shot){
+    await coverCut()
+    const created=await compileView(world.renderer,()=>arrive(shot))
+    if(created){
+      rt.temporal.discard()
+      await arrive(shot)
+    }
+    await rt.preparation.arrival(world,v.s)
+  }
   Object.defineProperty(app,'settled',{get(){
-    return app.paused&&!busy&&!dirty&&!!stillView&&stillView.index===stillView.count
+    return app.paused&&!busy&&!dirty&&!refining&&app.requestedRoof===undefined&&!!stillView&&stillView.index===stillView.count
   }})
-  async function seek(s){
+  function seek(s){
     if(!app.started||!Number.isFinite(s))return
     wanted=Math.max(0,s)
-    if(busy)return
+    if(busy){
+      redirect?.resolve()
+      return jump
+    }
+    return jump=relocate()
+  }
+  async function relocate(){
     busy=true
     disarm()
     epoch++
@@ -207,23 +227,41 @@ export async function game(canvas,params,loading){
     sounds.stop()
     sound.pause(true)
     controls.clear()
+    let unavailable=false
     try{
+      await rt.suspend()
       while(wanted!==undefined){
         const pos=wanted
         wanted=undefined
         await renderingStill
         await rt.streaming
+        if(wanted!==undefined)continue
+        // Keep the current stretch intact until we can build the new
+        // one. A later request can supersede a slow fetch. The shared
+        // download stays available for other destinations.
+        redirect=Promise.withResolvers()
+        try{
+          await Promise.race([world.requireRegion(pos),redirect.promise])
+        }catch(error){
+          if(world.signal.aborted||error.name==='GPUOutOfMemoryError')throw error
+          if(wanted!==undefined)continue
+          console.warn('Keeping the current stretch of road',error)
+          unavailable=true
+          break
+        }finally{redirect=null}
+        if(wanted!==undefined)continue
         await rt.stream(pos)
         if(stopped)return
         drive.seek(pos)
         director.reset()
         const {shot}=director.frame(v,0,profile.width/profile.height)
-        await arrive(shot)
+        await coveredArrival(shot)
         if(stopped)return
       }
       priorCruise=v.cruise
+      rt.resume(v.s)
       ui.wake();ui.update()
-      ui.notice(chapters[chapterAt(v.s)].name,'pin')
+      ui.notice(unavailable?'Couldn’t load that section. Try again.':chapters[chapterAt(v.s)].name,'pin')
       canvas.classList.remove('changing')
       cadence.reset()
       busy=false
@@ -269,7 +307,13 @@ export async function game(canvas,params,loading){
         v.visits.toggle(v.s)
         sounds.stop();redraw();break
       case 'KeyH':ui.toggleLock();return true
-      case 'KeyG':v.open=!v.open;ui.notice(v.open?'Roof open':'Roof closed','roof');redraw();break
+      case 'KeyG':
+        app.requestedRoof=!(app.requestedRoof??v.open)
+        ui.notice(app.requestedRoof?'Roof open':'Roof closed','roof')
+        if(app.requestedRoof===v.open)app.requestedRoof=undefined
+        else rt.preparation.expedite()
+        save()
+        break
       case 'KeyF':
         if(document.fullscreenElement)document.exitFullscreen()
         else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>ui.notice('Full screen unavailable'))
@@ -324,7 +368,7 @@ export async function game(canvas,params,loading){
     }
     dt+=unseen
     unseen=0
-    const {shot,cut}=director.frame(v,dt,profile.width/profile.height)
+    const {shot,cut}=director.frame(v,dt,profile.width/profile.height,rt.waitForCamera)
     const reset=cut||dirty
     const version=epoch
     dirty=false
@@ -361,19 +405,27 @@ export async function game(canvas,params,loading){
   function frame(t){
     try{
       if(!stopped&&!busy&&!document.hidden){
+        // A user may change camera or roof in the first seconds of
+        // compilation. Do not show an incomplete new view mid-batch.
+        if((dirty||pendingPicture)&&rt.preparation.active)return
         if(pendingPicture){
           if(queue.length||renderingStill)return
           pendingPicture=false
-          world.preset(app.quality)
+          rt.preset(app.quality)
           adjust()
           cadence.reset()
           trial.running()
         }
+        if(app.requestedRoof!==undefined&&!rt.preparation.expedite()){
+          v.open=app.requestedRoof
+          app.requestedRoof=undefined
+          dirty=true
+        }
         const sample=controls.read()
         if(!app.paused)cadence.step(t,drive,sample,draw)
         else if(!renderingStill&&!queue.length){
-          const shot=dirty?director.frame(v,0,profile.width/profile.height).shot:null
-          stillFrame(shot)?.catch(fail)
+          const next=dirty?director.frame(v,0,profile.width/profile.height,rt.waitForCamera):null
+          if(!next?.pending)stillFrame(next?.shot)?.catch(fail)
         }
       }
     }catch(e){fail(e)}
@@ -382,11 +434,12 @@ export async function game(canvas,params,loading){
   function movie(first){
     const size=()=>dimensions(app.quality)
     async function restore(){
+      await rt.suspend()
       adjust()
       await rt.stream(v.s)
       director.reset()
       const {shot}=director.frame(v,0,profile.width/profile.height)
-      await arrive(shot)
+      await coveredArrival(shot)
     }
     async function start(s,time){
       if(!params.has('s'))drive.seek(s)
@@ -419,6 +472,7 @@ export async function game(canvas,params,loading){
     sounds.stop()
     repeat=screening({prefs:{muted:!sound.enabled},sound,params,quality:app.quality})
     try{
+      await rt.suspend()
       await renderingStill
       await world.renderer.backend.device.queue.onSubmittedWorkDone()
       if(stopped)return
@@ -447,13 +501,15 @@ export async function game(canvas,params,loading){
       repeat.close()
       repeat=null
       busy=false
-      if(app.started)timekeeper()
+      if(app.started){
+        rt.resume(v.s)
+        timekeeper()
+      }
     }
   }
 
-  // Compile the actual passes, including the material variants which are
-  // only visible from a mirror, on a bridge or in a gallery. No shader
-  // stubs or later swaps on the first trip across a biome boundary.
+  // A skip must land on a fully drawn frame at the requested station.
+  // Warm that same corridor, with its real roof, camera and reflections.
   function pictureChanged(){
     const {width,height}=dimensions(loading.quality)
     return app.quality!==loading.quality||width!==profile.width||height!==profile.height
@@ -462,31 +518,24 @@ export async function game(canvas,params,loading){
     // A selector or rotation can change mid-compile. Resize only between
     // complete views, when no pipeline is using the previous targets.
     app.quality=loading.quality
-    world.preset(app.quality)
+    rt.preset(app.quality)
     adjust()
   }
   const {device}=world.renderer.backend
   const onError=event=>fail(new Error(event.error.message))
   device.addEventListener('uncapturederror',onError)
   try{
-    for(const [i,[s,shot,open=false]] of locations.entries()){
-      await nextPaint()
-      if(startupError)throw startupError
-      if(!i||pictureChanged())applyPicture()
-      await rt.preflight({...initial(s),open},shot,loading.view(i,s,shot))
-    }
-    await loading.stage('opening')
-    await rt.stream(v.s,false,loading.opening)
+    await nextPaint()
+    applyPicture()
+    const first=director.frame(v,0,profile.width/profile.height).shot
+    await rt.preflight({...v},first,loading.view(v.s,first))
+    if(startupError)throw startupError
     await loading.stage('first')
     do{
       applyPicture()
       const {shot}=director.frame(v,0,profile.width/profile.height)
-      const created=await compileView(world.renderer,()=>arrive(shot))
+      await coveredArrival(shot)
       if(startupError)throw startupError
-      if(created){
-        rt.temporal.discard()
-        await arrive(shot)
-      }
       if(!app.paused)await rt.render(v,shot)
       await nextPaint()
       if(startupError)throw startupError
@@ -500,6 +549,16 @@ export async function game(canvas,params,loading){
   preflight=false
   app.loadingMs=performance.now()-start
   loading.stage('ready')
+  rt.resume(v.s)
+  // A parked photograph gets a new accumulation once the final levels
+  // land. Input and the first usable image never wait for the survey.
+  if(world.refine){
+    refining=true
+    app.detail=world.refine().finally(()=>{
+      refining=false
+      if(app.paused)dirty=true
+    })
+  }
   let watched=false
   if(loading.intro){
     trial.running()
@@ -514,6 +573,7 @@ export async function game(canvas,params,loading){
   ticker=new Worker(new URL('./ticker.worker.js',import.meta.url),{type:'module'})
   loading.dismiss()
   loading=null
+  rt.resume(v.s)
   v.visits=new Visits(v.s,prefs.encounters!==false,cast(world,rt.prepareVisitor))
   controls=input(canvas,action,ui.gesture,director.look)
   function tune(){

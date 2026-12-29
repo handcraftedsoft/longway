@@ -2,6 +2,8 @@ import {defineConfig} from 'vite'
 import {createHash} from 'node:crypto'
 import {readdirSync,readFileSync} from 'node:fs'
 import sharp from 'sharp'
+import {gzipSync} from 'node:zlib'
+import {packPosts} from './src/elevation.js'
 
 // Isolate the local, entirely self-hosted game for the dedicated high-
 // resolution simulation clock. Static hosts can also use timer mode.
@@ -19,15 +21,19 @@ function fingerprint(data){
 // preserves the atlas layout and keeps compression blocks aligned.
 async function compactImage(path,bytes){
   const image=sharp(bytes)
-  const {width,height}=await image.metadata()
+  const {width,height,channels}=await image.metadata()
   const limit=path.startsWith('terrain/')?1536:1024
   let divisor=1
   while(Math.max(width,height)/divisor>limit)divisor*=2
   if(divisor===1)return
   image.resize(width/divisor,height/divisor)
-  // Several maps pack independent masks into the colour channels.
-  if(path.endsWith('.jpg'))return image.jpeg({quality:94,chromaSubsampling:'4:4:4'}).toBuffer()
-  return image.webp({lossless:true,effort:2}).toBuffer()
+  // Preserve independent channels (normal maps and masks) at full
+  // chroma resolution. Alpha-tested foliage needs its exact edges.
+  if(channels===3&&path.startsWith('textures/')){
+    return [path.replace(/\.webp$/,'.jpg'),await image.jpeg({quality:96,chromaSubsampling:'4:4:4'}).toBuffer()]
+  }
+  if(path.endsWith('.jpg'))return [path,await image.jpeg({quality:94,chromaSubsampling:'4:4:4'}).toBuffer()]
+  return [path,await image.webp({lossless:true,effort:2}).toBuffer()]
 }
 export default defineConfig(async({command,isPreview})=>{
   if(isPreview)return {
@@ -49,12 +55,21 @@ export default defineConfig(async({command,isPreview})=>{
       if(name.startsWith('.'))continue
       const path=folder+'/'+name,data=readFileSync('public/'+path)
       media[path]=fingerprint(data)
+      if(path==='terrain/massif.bin'||path==='terrain/needles.bin'){
+        const posts=new Uint16Array(data.buffer,data.byteOffset,data.byteLength/2)
+        const packed=gzipSync(packPosts(posts,name==='massif.bin'?1:3))
+        const variant='terrain/packed/'+name
+        variants.set(variant,packed)
+        media[variant]=fingerprint(packed)
+        continue
+      }
       if(!/\.(jpg|webp)$/.test(path))continue
       const small=await compactImage(path,data)
       if(!small)continue
-      const variant=folder+'/mobile/'+name
-      variants.set(variant,small)
-      media[variant]=fingerprint(small)
+      const [file,bytes]=small
+      const variant=file.replace('/','/mobile/')
+      variants.set(variant,bytes)
+      media[variant]=fingerprint(bytes)
       media[path].compact=variant
     }
   }
@@ -74,7 +89,7 @@ export default defineConfig(async({command,isPreview})=>{
         server.middlewares.use((req,res,next)=>{
           const path=req.url.slice(1).split('?')[0]
           if(!variants.has(path))return next()
-          res.setHeader('Content-Type',path.endsWith('.jpg')?'image/jpeg':'image/webp')
+          res.setHeader('Content-Type',path.endsWith('.bin')?'application/octet-stream':path.endsWith('.jpg')?'image/jpeg':'image/webp')
           res.setHeader('Cache-Control','no-cache')
           res.end(variants.get(path))
         })

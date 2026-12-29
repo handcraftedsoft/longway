@@ -7,6 +7,8 @@ import {highCrowns} from './plant-pages.js'
 import {basinData} from './basin.js'
 import {swardData} from './sward-data.js'
 import {atDelta,deltaSurface} from './floodplain.js'
+import {boreRoof} from './bore-roof.js'
+import {tunnels} from './route.js'
 const waiting=[]
 let delta
 self.onmessage=({data})=>{
@@ -16,13 +18,18 @@ self.onmessage=({data})=>{
     waiting.length=0
     return
   }
+  if(data.bore!==undefined){
+    const roof=boreRoof(...tunnels[data.bore])
+    self.postMessage({...data,roof},Object.values(roof).map(a=>a.buffer))
+    return
+  }
   if(typeof data!=='number'){
     const result=basinData(data.water,data.lap)
     result.bounds=extent(result.p)
     self.postMessage({...result,key:data.key},[result.cells.buffer,result.p.buffer,result.uv.buffer,result.depth.buffer,result.index.buffer,result.current.buffer,result.shore.buffer,result.bounds.buffer])
     return
   }
-  // A warmup may ask for these eight tiles before the survey decodes.
+  // The starting corridor can arrive before the survey decodes.
   if(!delta&&atDelta(data)){waiting.push(data);return}
   prepare(data)
 }

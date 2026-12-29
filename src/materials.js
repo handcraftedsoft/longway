@@ -485,7 +485,14 @@ export function surfaceMaterials(a,l,cube) {
       lowland?float(20000):station,lowland?vec3(0):braid,open&&!lowland?crown.rgb:vec3(.344,.433,.384))
     return mat
   }
-  return {road,damp,ground:terrain(false,true),wood:terrain(false,false,true),coast:terrain(true,false,true),open:terrain(true,false)}
+  // Terrain variants use separate node graphs. Delay construction
+  // until their tiles arrive with the matching textures.
+  let ground,wood,coast,plain
+  return {road,damp,
+    get ground(){return ground??=terrain(false,true)},
+    get wood(){return wood??=terrain(false,false,true)},
+    get coast(){return coast??=terrain(true,false,true)},
+    get open(){return plain??=terrain(true,false)}}
 }
 
 export function surface(buf,mat){

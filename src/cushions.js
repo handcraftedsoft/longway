@@ -206,10 +206,13 @@ function thicket(scene,a,l,field,center,label){
   mesh.renderOrder=9
   mesh.userData.noSun=mesh.userData.bakedOrigin=true
   scene.add(mesh)
-  const weight=distance.smoothstep(1770,3190).oneMinus()
-  return {weight,field,cull(station,frustum){
+  const reach=3190
+  const weight=distance.smoothstep(1770,reach).oneMinus()
+  return {mesh,weight,field,prepare(s,queue){
+    if(Math.abs(s-center)<reach+510)queue(mesh,center-reach-s)
+  },cull(station,frustum){
     box.copy(surveyBox).translate(point.set(0,0,l.chart.value))
-    mesh.visible=Math.abs(station-center)<3190&&frustum.intersectsBox(box)
+    mesh.visible=Math.abs(station-center)<reach&&frustum.intersectsBox(box)
   }}
 }
 export function moraineShrubs(scene,a,l){
@@ -217,7 +220,10 @@ export function moraineShrubs(scene,a,l){
   const river=thicket(scene,a,l,riverScrub(a.massif),3420,'Hebe along the river')
   const along=l.chart.sub(positionWorld.z)
   const shade=attribute('crownShade','float').mul(along.lessThan(5400).select(river.weight,lake.weight))
-  return {shade,field:[lake.field,river.field],cull(station,frustum){
+  return {shade,field:[lake.field,river.field],prepare(s,enqueue){
+    river.prepare(s,enqueue)
+    lake.prepare(s,enqueue)
+  },cull(station,frustum){
     lake.cull(station,frustum)
     river.cull(station,frustum)
   }}

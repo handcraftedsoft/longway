@@ -2,6 +2,7 @@
 // Unlike a paused still, this can skip an entire reflection cycle.
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {watchGPU} from './browser-checks.mjs'
 import {pixels} from '../src/cadence.js'
 
 const {W=1920,URL_BASE='http://localhost:4178/'}=process.env
@@ -9,6 +10,7 @@ const width=Number(W),height=Math.round(width*9/16)
 const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
 try{
   const page=await browser.newPage({viewport:{width:width-32,height:height-18}})
+  await watchGPU(page)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -18,7 +20,7 @@ try{
   // until a resize has crossed the usual resize debounce boundary.
   await page.addInitScript(()=>{
     const gate=Promise.withResolvers()
-    const startup=window.startup={waiting:false,release:gate.resolve,pending:0,steps:[]}
+    const startup=window.startup={waiting:false,release:gate.resolve,pending:0,steps:[],labels:[]}
     const proto=GPUDevice.prototype,create=proto.createRenderPipelineAsync
     proto.createRenderPipelineAsync=async function(descriptor){
       startup.pending++
@@ -35,6 +37,8 @@ try{
       new MutationObserver(()=>{
         const p=parseInt(meter.textContent)
         if(Number.isFinite(p))startup.steps.push(p)
+        startup.labels.push(meter.textContent)
+        if(p===100)startup.needed=startup.pending
       }).observe(meter,{childList:true})
     })
   })
@@ -60,10 +64,12 @@ try{
   assert.ok(hidden,'Displayed a frame while a pipeline was pending')
   await page.evaluate(()=>window.ready)
   await page.waitForFunction(()=>!document.querySelector('#loader'))
-  const {steps,pending,w,h}=await page.evaluate(()=>({
-    steps:startup.steps,pending:startup.pending,w:longway.rt.profile.width,h:longway.rt.profile.height
+  const {steps,labels,pending,w,h}=await page.evaluate(()=>({
+    steps:startup.steps,labels:startup.labels,pending:startup.needed,w:longway.rt.profile.width,h:longway.rt.profile.height
   }))
   assert.equal(pending,0)
+  assert.ok(labels.some(label=>label.includes('rear-view mirror')))
+  assert.ok(labels.some(label=>label.includes('wing mirror')))
   assert.equal(steps.at(-1),100)
   assert.ok(steps.every((step,i)=>i===0||step>=steps[i-1]),'Load progress moved backwards')
   const expected=pixels(width,height,1,'high')

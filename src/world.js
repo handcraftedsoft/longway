@@ -1,14 +1,14 @@
 import {gridView} from './grid-view.js'
 import {mobile,picture} from './picture.js'
 import {watchGraphics,requestGraphicsDevice} from './graphics.js'
-import {compactUniformWrites} from './gpu.js'
+import {compactUniformWrites,reserveDetail} from './gpu.js'
+import {retireMesh} from './warmup.js'
 import {deltaBlocks} from './floodplain.js'
 import {BLOCK} from './mountain-grid.js'
 import {neighborhood,requests} from './requests.js'
 import {terrainLayer,groundView,stageTerrain} from './relief.js'
 import {shade} from './shade.js'
 import {probes} from './probes.js'
-import {waterfalls} from './cascades.js'
 import {portals} from './portals.js'
 import {grass} from './grass.js'
 import {populations} from './instances.js'
@@ -16,19 +16,20 @@ import {pavement} from './pavement.js'
 import {radiance} from './irradiance.js'
 import {sunMaps} from './sun.js'
 import * as T from 'three/webgpu'
-import { assets } from './assets.js'
+import {assets,releaseMaps} from './assets.js'
+import {regional,regionsAt,sharedLoad,surveyLayers,nearFalls,waterReach,terrainReach,imminent} from './route-assets.js'
 import { lighting } from './light.js'
 import { massif } from './massif.js'
 import { outcrops,simplifierReady } from './outcrops.js'
-import { nature } from './nature.js'
+import { nature,woodland } from './nature.js'
 import { automobile } from './automobile.js'
 import { probeHeight } from './finish.js'
 import { surface,surfaceMaterials,groundVariant } from './materials.js'
 import { water } from './water.js'
 import { roadside } from './highway.js'
-import { frame,TILE,originAt } from './route.js'
+import { frame,TILE,originAt,mod,LENGTH } from './route.js'
 
-export async function prepare(canvas,width,height,loading,quality='film',stations=[]){
+export async function prepare(canvas,width,height,loading,quality='film'){
   loading?.stage('webgpu')
   const device=await requestGraphicsDevice(navigator.gpu,loading?.recovering)
   const manager=new T.LoadingManager()
@@ -62,7 +63,7 @@ export async function prepare(canvas,width,height,loading,quality='film',station
     await renderer.init()
     signal.throwIfAborted()
     worker=new Worker(new URL('./tiles.worker.js',import.meta.url),{type:'module'})
-    const world=await assemble(renderer,worker,manager,width,height,loading,quality,stations)
+    const world=await assemble(renderer,worker,manager,width,height,loading,quality)
     world.dispose=dispose
     return world
   }catch(error){
@@ -70,40 +71,38 @@ export async function prepare(canvas,width,height,loading,quality='film',station
     throw error
   }
 }
-async function assemble(renderer,worker,manager,width,height,loading,quality,stations){
+async function assemble(renderer,worker,manager,width,height,loading,quality){
   const request=requests(worker,buf=>{
-    if(buf.key!==undefined)reflection.install(buf)
-    else addTile(buf)
+    if(buf.bore!==undefined){
+      if(!a['powder-n'])return regions.pass().then(()=>cuttings.install(buf))
+      return cuttings.install(buf)
+    }
+    if(buf.key!==undefined)return reflection.install(buf)
+    // At a lap seam a trailing tile can straddle the last stand.
+    if(!shapes.pine0&&(buf.snowy||Object.keys(buf.placements).some(k=>k.startsWith('pine')||k==='windfall')))
+      return regions.pass().then(()=>addTile(buf))
+    addTile(buf)
   })
   const {signal}=manager.abortController
   const stop=()=>request.stop('The graphics device disconnected.')
   if(loading?.onDeviceLost)signal.addEventListener('abort',stop,{once:true})
   else renderer.backend.device.lost.then(stop)
-  // Avoid parking every warmup's geometry in memory during decoding on
-  // a phone. Prepare one view ahead, then the full opening corridor.
+  // Generate just the opening corridor while its media are in flight.
   const compact=(mobile||loading?.recovering)&&quality!=='film'
-  let upcoming=0
-  function prefetch(needed){
-    if(upcoming>=stations.length)return
-    const s=stations[upcoming++]
-    for(const job of neighborhood(s,upcoming<stations.length)){
-      if(!needed||needed(job))request.prefetch(job)
-    }
-  }
-  if(compact)prefetch()
-  else while(upcoming<stations.length)prefetch()
+  if(loading)for(const job of neighborhood(loading.start,true))request.prefetch(job)
   const compression=!new URLSearchParams(location.search).has('rawRoad')
   function onSurvey(data){
     if(!data.length||data.length%BLOCK)throw new Error('Incomplete terrain survey.')
     const delta=deltaBlocks(data)
     worker.postMessage({delta},[delta.buffer])
   }
-  const ready=assets({progress:loading?.download,film:quality==='film',compact,
-    rendererReady:compression?Promise.resolve(renderer):null,manager,onSurvey})
-  const [a]=await Promise.all([ready,simplifierReady]).catch(error=>{
+  const ready=assets({progress:loading?.download,film:quality==='film',compact,start:loading?.start,
+    renderer,compression,manager,onSurvey})
+  const [library]=await Promise.all([ready,simplifierReady]).catch(error=>{
     request.stop(error.message)
     throw error
   })
+  const a=library.maps
   compactUniformWrites(renderer.backend)
   await loading?.stage('landscape')
   quality=loading?.quality||quality
@@ -125,11 +124,77 @@ async function assemble(renderer,worker,manager,width,height,loading,quality,sta
   await loading?.stage('road')
   const mats=surfaceMaterials(a,light,cube.texture)
   const shapes=nature(a,light)
+  if(a.sprays)Object.assign(shapes,Object.fromEntries(woodland(a,light)))
+  const regions={}
+  for(const [key,files] of Object.entries(regional)){
+    regions[key]=sharedLoad(async()=>{
+      if(a[files[0]])return
+      const maps=await library.load(files)
+      try{
+        signal.throwIfAborted()
+        if(key==='pass'){
+          const trees={}
+          for(const [name,tree] of woodland(maps,light)){
+            trees[name]=tree
+            await new Promise(resolve=>setTimeout(resolve,32))
+            signal.throwIfAborted()
+          }
+          Object.assign(shapes,trees)
+        }
+        if(key==='cirque')peaks.install({...a,...maps})
+        Object.assign(a,maps)
+      }catch(error){
+        releaseMaps(maps)
+        throw error
+      }
+    })
+  }
+  let cascade
+  const falls=sharedLoad(async()=>{
+    const {waterfalls}=await import('./cascades.js')
+    signal.throwIfAborted()
+    cascade=await waterfalls(scene,a,light,renderer,quality==='film')
+  })
+  function prerequisites(s,lead=0){
+    const work=[]
+    for(const key of regionsAt(s,lead))if(!a[regional[key][0]])work.push(regions[key]())
+    if(!cascade&&nearFalls(s,lead))work.push(falls())
+    return work
+  }
+  const requireRegion=s=>Promise.all(prerequisites(s))
+  function prefetch(s,lead){
+    // A speculative failure will retry at the next tile. Only required
+    // regions can surface a connection error to the driver.
+    Promise.all(prerequisites(s,lead)).catch(()=>{})
+  }
+  async function refine(){
+    await new Promise(resolve=>setTimeout(resolve,2750))
+    for(const layer of surveyLayers){
+      await new Promise(resolve=>setTimeout(resolve,320))
+      if(signal.aborted)return
+      let maps
+      try{
+        maps=await library.upgrade(layer)
+        signal.throwIfAborted()
+        await reserveDetail(renderer.backend.device,()=>{
+          for(const map of Object.values(maps))renderer.initTexture(map)
+        })
+        await renderer.backend.device.queue.onSubmittedWorkDone()
+        signal.throwIfAborted()
+        peaks.upgrade(maps)
+      }catch(error){
+        if(maps)releaseMaps(maps)
+        if(signal.aborted)return
+        console.warn('Keeping reduced terrain detail for '+layer.join(', '),error)
+        if(error.name==='GPUOutOfMemoryError')return
+      }
+    }
+  }
   await loading?.yieldForInput()
   Object.assign(shapes,outcrops(a,light))
   await loading?.yieldForInput()
   Object.assign(shapes,roadside(a,light))
-  const cuttings=portals(scene,a,light,mats),cascade=waterfalls(scene,a,light,renderer)
+  const cuttings=portals(scene,a,light,mats)
   const reflection=water(scene,a,light,cube.texture,renderer,quality==='film')
   await loading?.stage('car')
   const auto=automobile(scene,a,cube.texture,light)
@@ -160,6 +225,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality,sta
   }
   function addTile(buf){
     const group=new T.Group()
+    // The next world update places the tile relative to the car and
+    // opens it only when it has entered the visible corridor.
+    group.visible=false
     const material=mats[groundVariant(buf)]
     const ground=terrainLayer(surface(buf.ground,material),buf.ground)
     const road=surface(buf.road,mats.road)
@@ -171,11 +239,15 @@ async function assemble(renderer,worker,manager,width,height,loading,quality,sta
     corridor.set(buf.id,{group,ground,road,items,grass:buf.grass,tussocks:buf.tussocks,sward:buf.sward,
       shrubs:buf.shrubs,highCrowns:buf.highCrowns,conifers:buf.conifers,points:buf.points,sod:buf.sod})
   }
-  const missing=job=>typeof job==='number'?!corridor.has(job):!reflection.has(job.water,job.lap)
-  function stream(s,brief=false,progress) {
+  function missing(job){
+    if(typeof job==='number')return !corridor.has(job)
+    if(job.bore!==undefined)return !cuttings.has(job.bore)
+    return !reflection.has(job.water,job.lap)
+  }
+  function stream(s,arrival=true,progress) {
     const id=Math.floor(s/TILE)
-    const pending=[]
-    for(const job of neighborhood(s,brief)){
+    const pending=prerequisites(s)
+    for(const job of neighborhood(s,arrival)){
       if(missing(job))pending.push(request(job))
     }
     for(const [key,{group}] of corridor){
@@ -185,17 +257,60 @@ async function assemble(renderer,worker,manager,width,height,loading,quality,sta
           // r188 caches each mesh in RenderObjects, even after removal
           // from the scene. Release those references and the separate
           // geometry buffers. Ground and road materials stay shared.
-          m.dispose()
-          if(m.isMesh&&!m.userData.shared)m.geometry.dispose()
+          if(!m.isMesh)return m.dispose()
+          retireMesh(m,()=>{
+            m.dispose()
+            if(!m.userData.shared)m.geometry.dispose()
+          })
         })
         corridor.delete(key)
       }
     }
-    if(brief)prefetch(missing)
     if(!progress)return Promise.all(pending)
     let done=0
     progress(0,pending.length)
     return Promise.all(pending.map(job=>job.then(()=>progress(++done,pending.length))))
+  }
+  function landmarks(s,visit){
+    const station=mod(s,LENGTH)
+    peaks.prepare(station,visit)
+    cuttings.prepare(station,visit)
+    cascade?.prepare(station,visit)
+    for(const w of reflection.group.children){
+      const {middle,half,lap}=w.userData
+      visit(w,middle+lap*LENGTH-half-waterReach-s)
+    }
+  }
+  function approach(s,enqueue){
+    landmarks(s,(mesh,distance)=>{if(imminent(distance))enqueue(mesh)})
+    for(const [id,{ground,road,items}] of corridor){
+      if(!imminent((id+.5)*TILE-s-terrainReach))continue
+      enqueue(ground)
+      enqueue(road)
+      if(road.userData.damp)enqueue(road,false,true,mats.road)
+      props.prepare(items,enqueue,true)
+    }
+  }
+  const representatives=new Map()
+  function prepareAhead(s,{enqueue,leading,vehicle},departing=false){
+    prefetch(s,1550)
+    landmarks(s,(mesh,distance)=>distance>=0?leading(mesh):enqueue(mesh))
+    if(departing)vehicle(auto)
+    // Three uploads every vertex attribute of a compile target, even
+    // with a cached pipeline. Keep one resident tile per material and
+    // leave the other leading tiles to stageTerrain's paced uploads.
+    for(const [material,mesh] of representatives)if(!mesh.parent?.parent)representatives.delete(material)
+    for(const [id,{ground,road,items}] of corridor){
+      if((id+.5)*TILE-s>=terrainReach)props.prepare(items,leading,true)
+      props.prepare(items,enqueue)
+      if(!representatives.has(ground.material))representatives.set(ground.material,ground)
+      if(!representatives.has(mats.road))representatives.set(mats.road,road)
+      if(road.userData.damp&&!representatives.has(mats.damp))representatives.set(mats.damp,road)
+    }
+    for(const [material,mesh] of representatives){
+      const queue=mesh.parent.visible?enqueue:leading
+      queue(mesh,true,true,material)
+    }
   }
   function update(state,time,jitter,arrival){
     const preflight=arrival==='preflight'
@@ -219,13 +334,13 @@ async function assemble(renderer,worker,manager,width,height,loading,quality,sta
     meadow.roots(s,corridor,live&&(complete?'complete':true))
     crowns(s,corridor)
     reflection.update(s,origin)
-    cuttings(s,origin)
-    cascade.update(s,time,origin)
+    cuttings.update(s,origin)
+    cascade?.update(s,time,origin)
     for(const [id,{group,ground}] of corridor){
       ground.visible=true
       const dist=(id+.5)*TILE-s
       group.position.z=origin-id*TILE
-      group.visible=dist> -630&&dist<1900
+      group.visible=dist> -630&&dist<terrainReach
     }
     props.update(corridor,origin,s)
     if(live&&offset>=82){
@@ -253,6 +368,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality,sta
     const edge=cubeSize(q)
     cube.setSize(edge,edge)
     refreshCube=true
+    return changed
   }
   function positionProbe(){
     probe.position.copy(auto.car.position)
@@ -290,6 +406,6 @@ async function assemble(renderer,worker,manager,width,height,loading,quality,sta
     bounce.project(face<0)
     probing(false)
   }
-  return {preset,scene,props,camera,renderer,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,stream,update,peaks,corridor,assets:a,
-    mist:cascade.mist,get needsProbe(){return refreshCube}}
+  return {preset,scene,props,camera,renderer,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,stream,update,peaks,corridor,assets:a,prepareAhead,signal,
+    refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
 }

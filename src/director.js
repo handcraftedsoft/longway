@@ -5,6 +5,7 @@ export const lenses=['Cinema','Chase','Driver','Bonnet','Touring','Portrait','Dr
 export const opening={back:9.13,height:1.59,side:2.34,aim:.874,tilt:-.024,fov:31}
 const chase={back:8.65,height:1.97,side:.7,aim:.371,tilt:.036,fov:36.5}
 const driver={cockpit:true}
+export const vehicleView=shot=>shot.cockpit?'driver':shot.forward?'bonnet':'exterior'
 // The last head movement and the Driver camera use the same eye. In
 // portrait, centre the tachometer unless the car has a moving selector.
 // Fit the whole gate once, without following individual hand movements.
@@ -161,7 +162,20 @@ export class Director {
     while(this.active(v,i)!==i)
     return i
   }
-  frame(v,dt,aspect=16/9){
+  // A link can open a few metres before a scheduled Cinema cut. In
+  // that case background preparation has no runway. Only a change
+  // between the bonnet, exterior and cabin needs another set of draws.
+  imminent(v,aspect){
+    if(this.active(v)||!this.take)return
+    const [index,current]=this.take
+    const boundary=reel[index+1]?.[0]??LENGTH
+    const distance=boundary-mod(v.s,LENGTH)
+    if(distance>180)return
+    const s=Math.floor(v.s/LENGTH)*LENGTH+boundary
+    const {shot}=new Director().frame({...v,s},0,aspect)
+    if(vehicleView(shot)!==vehicleView(current))return shot
+  }
+  frame(v,dt,aspect=16/9,waitForCamera){
     const r=frame(v.s)
     // A stopped Cinema camera normally rests in Chase. Keep that rig
     // until the departing bird has cleared the luggage, including when
@@ -174,6 +188,14 @@ export class Director {
     else if(!this.take||!(this.look.held||this.look.yaw||this.look.pitch))this.take=cinema(v,r)
     const [id,shot]=active===6?[lenses[active],flight(v,r,aspect)]:
       active?[active===this.mode?lenses[active]:'Hands',{...fixed[active]}]:[this.take[0],{...this.take[1]}]
+    // Preserve the last relative camera pose during a cold cockpit
+    // switch. The car continues moving, and the latest selection wins.
+    // Consume the cut only when both mirrors and the main view are ready.
+    if(this.lastShot&&vehicleView(shot)!==vehicleView(this.lastShot)&&waitForCamera?.(shot)){
+      v.cockpit=!!this.lastShot.cockpit
+      return {shot:this.lastShot,cut:false,id:this.previous,pending:true}
+    }
+    this.lastShot=shot
     const cut=this.previous!==id
     this.previous=id
     if(cut){

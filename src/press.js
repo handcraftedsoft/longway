@@ -2,6 +2,7 @@
 // scratchpad: each mip is immediately copied into a sampleable compressed
 // texture, then the next mip reuses the same memory.
 import * as T from 'three/webgpu'
+import {reserveDetail} from './gpu.js'
 
 const blocks=`
 @group(0) @binding(0) var src:texture_2d<f32>;
@@ -219,31 +220,28 @@ export const surfaceMaps=[...detail,'horizon','slopes',...survey]
 // original promise. A browser can discard speculative decodes under memory
 // pressure, in which case initTexture will do the normal synchronous upload.
 export async function* surfaceSequence(jobs){
-  const hint=name=>jobs.get(name).then(map=>map.image.decode?.()).catch(()=>{})
+  const hint=name=>jobs.get(name)?.then(map=>map.image.decode?.()).catch(()=>{})
+  const layers=survey.filter(name=>jobs.has(name))
   const first=hint('slopes')
-  for(const name of detail)yield await jobs.get(name)
+  for(const name of detail)if(jobs.has(name))yield await jobs.get(name)
   await first
-  const slopes=await jobs.get('slopes')
   await hint('horizon')
-  let pending=hint(survey[0])
+  let pending=hint(layers[0])
   // The green channel of horizon comes from the blue channel of slopes.
   // Keep the source alive until both textures have been packed.
-  yield await jobs.get('horizon')
-  yield slopes
-  for(const [i,name] of survey.entries()){
+  if(jobs.has('horizon'))yield await jobs.get('horizon')
+  if(jobs.has('slopes'))yield await jobs.get('slopes')
+  for(const [i,name] of layers.entries()){
     await pending
-    if(i+1<survey.length)pending=hint(survey[i+1])
+    if(i+1<layers.length)pending=hint(layers[i+1])
     yield await jobs.get(name)
   }
 }
 
-export async function pressSurfaces(renderer,jobs,step,signal){
-  signal?.throwIfAborted()
-  const {device}=renderer.backend
-  if(!device.features.has('texture-compression-bc')){
-    step(surfaceMaps.length)
-    return
-  }
+// All regions and progressive levels share the device's four encoders.
+const presses=new WeakMap()
+function surfacePress(device){
+  if(presses.has(device))return presses.get(device)
   const code=blocks+`
 @compute @workgroup_size(8,8)
 fn aggregate(@builtin(global_invocation_id) id:vec3u){
@@ -294,19 +292,26 @@ fn masks(@builtin(global_invocation_id) id:vec3u){
   const module=device.createShaderModule({label:'Film / surfaces',code})
   const pipe=entryPoint=>device.createComputePipeline({layout:'auto',compute:{module,entryPoint}})
   const colour=pipe('aggregate'),relief=pipe('mineral'),masks=pipe('masks'),occlusion=pipe('occlusion')
+  const press={colour,relief,masks,occlusion}
+  presses.set(device,press)
+  return press
+}
+
+export async function pressSurfaces(renderer,jobs,step,signal,background=false){
+  signal?.throwIfAborted()
+  const {device}=renderer.backend
+  if(!device.features.has('texture-compression-bc')){
+    step(surfaceMaps.filter(name=>jobs.has(name)).length)
+    return
+  }
+  const {colour,relief,masks,occlusion}=surfacePress(device)
   const result={}
   let buffer,tick=performance.now()
-  function pack(map,topo){
+  async function pack(map,topo){
     const {name,image:{width,height}}=map
     // The next source can still be in flight. Grow the staging buffer
     // only when necessary, including WebGPU's 256-byte row padding.
     const bytes=Math.ceil(width/64)*256*(height/4)
-    if(!buffer||buffer.size<bytes){
-      buffer?.destroy()
-      buffer=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC})
-    }
-    renderer.initTexture(map)
-    const source=renderer.backend.get(map).texture
     const normal=name.endsWith('-n')||['slopes','horizon','gorge','talus'].includes(name)
     const pipeline=name==='horizon'?occlusion:['ice','firn','channels'].includes(name)?masks:normal?relief:colour
     const mips=[]
@@ -318,7 +323,19 @@ fn masks(@builtin(global_invocation_id) id:vec3u){
     compressed.wrapS=compressed.wrapT=T.RepeatWrapping
     compressed.minFilter=T.LinearMipmapLinearFilter
     compressed.anisotropy=map.anisotropy
-    renderer.initTexture(compressed)
+    result[name]=compressed
+    function allocate(){
+      if(!buffer||buffer.size<bytes){
+        buffer?.destroy()
+        buffer=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC})
+      }
+      renderer.initTexture(map)
+      renderer.initTexture(compressed)
+    }
+    if(background)await reserveDetail(device,allocate)
+    else allocate()
+    signal?.throwIfAborted()
+    const source=renderer.backend.get(map).texture
     const texture=renderer.backend.get(compressed).texture
     const enc=device.createCommandEncoder({label:'Film / surfaces'})
     for(const [i,size] of mips.entries()){
@@ -333,7 +350,6 @@ fn masks(@builtin(global_invocation_id) id:vec3u){
       enc.copyBufferToTexture({buffer,bytesPerRow:Math.ceil(size.width/64)*256},{texture,mipLevel:i},size)
     }
     device.queue.submit([enc.finish()])
-    result[name]=compressed
     map.dispose()
     map.image.close?.()
     map.image=null
@@ -345,17 +361,22 @@ fn masks(@builtin(global_invocation_id) id:vec3u){
       if(map.name==='horizon'){
         const slopes=await jobs.get('slopes')
         signal?.throwIfAborted()
-        renderer.initTexture(slopes)
+        if(background)await reserveDetail(device,()=>renderer.initTexture(slopes))
+        else renderer.initTexture(slopes)
         topo=renderer.backend.get(slopes).texture
       }
-      pack(map,topo)
+      await pack(map,topo)
       step()
-      if(performance.now()-tick>=65){
+      if(background)await device.queue.onSubmittedWorkDone()
+      else if(performance.now()-tick>=65){
         await new Promise(resolve=>setTimeout(resolve,0))
         tick=performance.now()
       }
     }
     return result
+  }catch(error){
+    for(const map of Object.values(result))map.dispose()
+    throw error
   }finally{
     buffer?.destroy()
   }

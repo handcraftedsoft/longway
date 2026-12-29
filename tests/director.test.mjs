@@ -144,3 +144,72 @@ test('Moving parallel to the car keeps tyres, bumper ends and both cases in shot
   }
   assert.ok(count>30000)
 })
+
+test('Only an imminent automatic change of vehicle visibility needs a second lens on arrival',()=>{
+  for(const [s,kind] of [[0,'none'],[431,'driver'],[718,'outside'],[720,'none'],[1024,'none'],[1625,'outside'],[LENGTH-1,'outside']]){
+    const d=new Director(),v=initial(s)
+    const current=d.frame(v,0).id
+    const shot=d.imminent(v,16/9)
+    assert.equal(!shot?'none':shot.cockpit?'driver':'outside',kind,s+' m')
+    assert.equal(d.previous,current)
+    assert.equal(v.s,s)
+    assert.equal(d.frame(v,1/24).cut,false)
+    d.set(1)
+    d.frame(v,0)
+    assert.equal(d.imminent(v),undefined)
+  }
+})
+
+test('A cold Driver cut keeps the current pose and exterior mix until both mirrors are prepared',()=>{
+  const d=new Director(1),v=initial(0)
+  const chase=d.frame(v,0)
+  d.set(2)
+  for(const dt of [0,1/24,1/24]){
+    v.s+=dt*18
+    const waiting=d.frame(v,dt,16/9,()=>true)
+    assert.ok(waiting.pending)
+    assert.equal(waiting.shot,chase.shot)
+    assert.equal(waiting.cut,false)
+    assert.equal(v.cockpit,false)
+  }
+  const driver=d.frame(v,1/24,16/9,()=>false)
+  assert.ok(driver.cut&&driver.shot.cockpit&&v.cockpit)
+  assert.equal(d.frame(v,1/24).cut,false)
+})
+
+test('Re-selecting an available view takes effect immediately and cancels the previous request',()=>{
+  const d=new Director(1),v=initial(720)
+  d.frame(v,0)
+  d.set(2)
+  assert.ok(d.frame(v,0,16/9,()=>true).pending)
+  d.set(6)
+  const latest=d.frame(v,0,16/9,()=>true)
+  assert.ok(latest.cut&&latest.shot.drone&&!latest.pending)
+  const after=d.frame(v,1/24,16/9,()=>false)
+  assert.ok(after.shot.drone&&!after.cut&&!v.cockpit)
+})
+
+test('An initial Bonnet shot does not imply that the whole exterior was in the render list',()=>{
+  const d=new Director(3),v=initial(0)
+  const hood=d.frame(v,0)
+  d.set(1)
+  const held=d.frame(v,1/24,16/9,shot=>!shot.cockpit&&!shot.forward)
+  assert.ok(held.pending&&held.shot.forward)
+  assert.equal(held.shot,hood.shot)
+  const exterior=d.frame(v,1/24,16/9,()=>false)
+  assert.ok(exterior.cut&&!exterior.shot.forward&&!exterior.shot.cockpit)
+})
+
+test('A late Cinema cut holds only the transition that needs a new camera pass',()=>{
+  const d=new Director(),v=initial(431)
+  d.frame(v,0)
+  v.s=433
+  assert.ok(d.frame(v,1/24,16/9,()=>true).pending)
+  assert.ok(d.frame(v,1/24,16/9,()=>false).cut)
+  assert.ok(v.cockpit)
+  v.s=721
+  assert.ok(d.frame(v,1/24,16/9,()=>true).pending)
+  assert.ok(v.cockpit)
+  assert.ok(d.frame(v,1/24,16/9,()=>false).cut)
+  assert.equal(v.cockpit,false)
+})

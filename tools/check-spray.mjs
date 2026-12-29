@@ -27,7 +27,7 @@ try{
       usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT})
     const readback=device.createBuffer({size:height*bytesPerRow,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST})
     const z=depth.createView(),display=result.createView()
-    const streak=dropsPass(device,{count:1,points})
+    const streak=await dropsPass(device,{count:1,points})
     const pose=(x=0,z=0)=>({toArray(out,off=0){
       out.set([1,0,0,0,0,1,0,0,z,0,1,0,x,0,0,1],off)
     }})

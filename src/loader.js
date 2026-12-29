@@ -10,14 +10,12 @@ import {highTrial} from './graphics.js'
 
 const stages={
   webgpu:[1,'Initializing WebGPU'],
-  surfaces:[50,'Preparing terrain textures'],
-  landscape:[59,'Raising the mountains'],
-  lighting:[61,'Setting the valley light'],
+  landscape:[51,'Raising the mountains'],
+  lighting:[57,'Setting the valley light'],
   road:[62,'Building the road'],
   car:[65,'Assembling the 912 Targa'],
   plants:[66,'Planting the roadside'],
   camera:[67,'Setting up the camera'],
-  opening:[98,'Streaming the opening road'],
   first:[99,'Preparing the first frame'],
   ready:[100,'Ready to drive']
 }
@@ -48,7 +46,8 @@ export function loader(params){
   const selected=trial.interrupted||recovering?'low':params.get('quality')||prefs.quality
   let quality=valid(selected)?selected:mobile?'low':'high'
   if(recovering)select.disabled=true
-  const historyKey=()=>'longway.warmup.'+quality
+  // Timings from the former five-view preflight are not comparable.
+  const historyKey=()=>'longway.opening.'+quality
   function previous(){
     try{return Number(localStorage.getItem(historyKey()))}catch{return 0}
   }
@@ -143,22 +142,14 @@ export function loader(params){
     show(...stages[name])
     if(name!=='webgpu'&&name!=='ready')return yieldForInput()
   }
-  function surfaces(n,total){
-    signal.throwIfAborted()
-    show(50+9*n/total,stages.surfaces[1],n+' / '+total+' textures')
-    return yieldForInput()
-  }
-  function view(i,s,shot){
+  function view(s,shot){
     const place=chapters[chapterAt(s)].name
     return (phase,n,total)=>{
       const unit=phase==='chunks'?' sections':' objects'
       const count=total?'  ·  '+n+' / '+total+unit:''
-      show(viewProgress(i,shot.cockpit,phase,n,total),work[phase],place+'  ·  View '+(i+1)+' of 5'+count)
+      show(viewProgress(shot.cockpit,phase,n,total),work[phase],place+count)
       if(n===undefined)return yieldForInput()
     }
-  }
-  function opening(n,total){
-    show(98+(total?n/total:0),stages.opening[1],n+' / '+total+' sections')
   }
   function stop(){
     clearInterval(tick)
@@ -203,5 +194,5 @@ export function loader(params){
       location.replace(retry)
     }else root.remove()
   }
-  return {start,sound,prefs,trial,signal,intro,recovering,get quality(){return quality},download,stage,surfaces,view,opening,yieldForInput,dismiss,fail,abort}
+  return {start,sound,prefs,trial,signal,intro,recovering,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,abort}
 }

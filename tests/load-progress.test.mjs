@@ -11,18 +11,17 @@ test('The halfway mark needs every byte and every decode',()=>{
 })
 
 test('Terrain, probes, mirrors, main pipelines and warmup frames share one monotone scale',()=>{
-  let previous=67
-  for(const i of [0,1,2,3,4]){
-    const cabin=i===2||i===4
+  for(const cabin of [false,true]){
+    let previous=67
     for(const phase of ['chunks','probe',...cabin?['rear','wing']:[],'shaders','frame']){
       for(const n of [0,1,4]){
-        const value=viewProgress(i,cabin,phase,n,4)
+        const value=viewProgress(cabin,phase,n,4)
         assert.ok(value>=previous&&value<=98)
         previous=value
       }
     }
+    assert.equal(previous,98)
   }
-  assert.equal(previous,98)
 })
 
 test('Cached bytes count toward completion without inflating throughput',()=>{

@@ -342,7 +342,8 @@ export function hud(app){
       speed.textContent=String(Math.round(v.speed*3.6))
       e.played.style.width=d/LENGTH*100+'%'
     }
-    const id=[app.paused,app.quality,director.mode,v.open,v.cruise,v.assistance,v.color,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,
+    const openRoof=app.requestedRoof??v.open
+    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.color,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,
       sound.enabled,sound.radio,sound.title,!!document.fullscreenElement].join('/')
     if(id===displayed)return
     displayed=id
@@ -357,7 +358,7 @@ export function hud(app){
     const view=director.active(v)
     lens.textContent=lenses[view]
     e.centre.textContent=app.paused?(mobile?'Reselect to centre':'Esc to centre'):'Release to centre'
-    e.top.setAttribute('aria-checked',v.open)
+    e.top.setAttribute('aria-checked',openRoof)
     e.visitors.setAttribute('aria-checked',v.visits?.enabled!==false)
     select('[data-colour]','colour',v.color)
     for(const b of views.querySelectorAll('[data-view]')){

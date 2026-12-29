@@ -136,7 +136,21 @@ export function take(rt,{size,restore,start,arrive}){
       return {...frame,scale}
     }finally{retire()}
   }
-  async function prepare(keepGoing,cancelled=()=>false,interval=()=>0){
+  async function prepare(keepGoing,cancelled=()=>false,interval=()=>0,leaving){
+    // A slow lake download must not hold Skip hostage. No camera,
+    // streaming corridor or live render targets have moved yet.
+    try{
+      const region=world.requireRegion(station)
+      await (leaving?Promise.race([region,leaving]):region)
+    }catch(error){
+      if(world.signal.aborted||error.name==='GPUOutOfMemoryError')throw error
+      // The player's starting corridor is still intact. A missing lake
+      // survey can be retried when the drive approaches it.
+      console.warn('Skipping the film lake scene',error)
+      return false
+    }
+    if(cancelled())return
+    await rt.suspend()
     await rt.streaming
     if(cancelled())return
     moved=true
@@ -193,5 +207,5 @@ export function take(rt,{size,restore,start,arrive}){
       await arrive()
     }
   }
-  return {prepare,roll,paint,finish,profile,release}
+  return {prefetch:()=>world.prefetch(station),prepare,roll,paint,finish,profile,release}
 }

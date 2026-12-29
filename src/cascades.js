@@ -3,6 +3,7 @@ import {texture,attribute,varying,normalWorld,cameraPosition,positionLocal,posit
 import {route,cataracts,LENGTH} from './route.js'
 import {air} from './light.js'
 import {sprayPool} from './spray.js'
+import {waterfallReach} from './route-assets.js'
 import {streams,fallPoint,waterLevel,impact} from './spill.js'
 
 function strip(){
@@ -143,7 +144,8 @@ fn whitewater(st:vec2f,p:vec3f,eye:vec3f,geom:vec4f,a:vec3f,b:vec3f,c:vec3f,lace
   return aerial(radiance,p,eye,sun,gold);
 }`,[air])
 
-export function waterfalls(scene,a,l,renderer){
+export async function waterfalls(scene,a,l,renderer,film){
+  const mist=await sprayPool(renderer,scene,a,l,film)
   const material=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,fog:false})
   const trajectory=attribute('chute','vec4')
   material.positionNode=veer(positionLocal,trajectory,uv().y,l.t)
@@ -172,23 +174,34 @@ export function waterfalls(scene,a,l,renderer){
   const sheets=cataracts.map(c=>{
     const water=new T.Mesh(chute(c),material)
     const bed=new T.Mesh(plunge(c),pool)
+    water.visible=bed.visible=false
     bed.userData.noSun=water.userData.noSun=true
     water.renderOrder=12
     scene.add(water,bed)
     return {water,bed}
   })
-  const mist=sprayPool(renderer,scene,a,l)
+  const poolReach=393,mistReach=421
   function update(s,time,origin){
     let site,z
     cataracts.forEach((c,i)=>{
       const {water,bed}=sheets[i]
       const at=c.s+Math.round((s-c.s)/LENGTH)*LENGTH
       bed.position.z=water.position.z=origin+c.s-at
-      water.visible=Math.abs(s-at)<1120
-      bed.visible=Math.abs(s-at)<393
-      if(Math.abs(s-at)<421){site=c;z=origin-at}
+      water.visible=Math.abs(s-at)<waterfallReach
+      bed.visible=Math.abs(s-at)<poolReach
+      if(Math.abs(s-at)<mistReach){site=c;z=origin-at}
     })
     mist.update(site,z,time)
   }
-  return {update,mist}
+  function prepare(s,enqueue){
+    for(const [i,{water,bed}] of sheets.entries()){
+      const d=cataracts[i].s-s
+      if(Math.abs(d)<1650){
+        enqueue(water,d-waterfallReach)
+        enqueue(bed,d-poolReach)
+        enqueue(mist.plume,d-mistReach)
+      }
+    }
+  }
+  return {update,mist,prepare}
 }

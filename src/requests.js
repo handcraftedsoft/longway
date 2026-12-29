@@ -1,18 +1,30 @@
 import {lakes} from './basin.js'
-import {LENGTH,TILE} from './route.js'
+import {LENGTH,TILE,tunnels} from './route.js'
+import {waterReach} from './route-assets.js'
+
+export const portalReach=1670
 
 // Plan from the same list for prefetch and for actual installation.
 // The coast crosses station zero. Choose by basin centre, not car lap.
-export function neighborhood(s,brief=false){
+export function neighborhood(s,arrival=false){
   const jobs=[]
   for(const [water,[from,to]] of lakes.entries()){
     const middle=(from+to)*.5
     const lap=Math.round((s-middle)/LENGTH)
-    if(Math.abs(s-middle-lap*LENGTH)-(to-from)*.5>3850)continue
+    // The portrait lens can see water up to 1840 m away. Allow a
+    // complete tile before regular streaming takes over, including
+    // the previous lap's coastline behind a stationary start.
+    const reach=arrival?waterReach+TILE:3850
+    if(Math.abs(s-middle-lap*LENGTH)-(to-from)*.5>reach)continue
     jobs.push({water,lap,key:'water'+water+'/'+lap})
   }
   const id=Math.floor(s/TILE)
-  for(let i=id-(brief?1:4);i<=id+(brief?1:11);i++)jobs.push(i)
+  for(let i=id-4;i<=id+11;i++)jobs.push(i)
+  for(const [bore,[from,to]] of tunnels.entries()){
+    const delta=s-(from+to)/2
+    const distance=Math.abs(delta-Math.round(delta/LENGTH)*LENGTH)
+    if(distance<portalReach+(arrival?TILE:940))jobs.push({bore,key:'bore'+bore})
+  }
   return jobs
 }
 
@@ -32,11 +44,19 @@ export function requests(worker,install){
   worker.onerror=e=>stop(e.message)
   worker.onmessageerror=()=>stop('Could not read the terrain data.')
   function finish(key,job,data){
-    pending.delete(key)
-    try{
-      install(data)
+    function complete(){
+      pending.delete(key)
       job.resolve()
-    }catch(err){job.reject(err)}
+    }
+    function fail(err){
+      pending.delete(key)
+      job.reject(err)
+    }
+    try{
+      const result=install(data)
+      if(result?.then)result.then(complete,fail)
+      else complete()
+    }catch(err){fail(err)}
   }
   worker.onmessage=({data})=>{
     const key=data.key??data.id,job=pending.get(key)
@@ -62,9 +82,8 @@ export function requests(worker,install){
   }
   const request=data=>enqueue(data,true)
   request.stop=stop
-  // Only the transferable arrays are prefetched. Installing future
-  // meshes here would evict them on the next warmup jump. stop() keeps
-  // early failures for the first call that needs the result.
+  // Stage only transferables until the scene and its materials exist.
+  // stop() keeps early failures for the first consumer.
   request.prefetch=data=>{enqueue(data,false).catch(()=>{})}
   return request
 }
