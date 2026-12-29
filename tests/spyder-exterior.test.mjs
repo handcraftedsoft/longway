@@ -83,3 +83,33 @@ test('The raised lamps clear the wings and the two exhaust outlets end below the
   assert.ok(outlets.max.z<bounds('shell_chrome').max.z)
   assert.ok(outlets.max.z>2.411&&size(outlets).x>.10)
 })
+
+test('The stem meets the back of the cabin mirror without piercing the glass',()=>{
+  const stem=vertices('shell_rim').map(v=>v.p).filter(p=>Math.abs(p.x)<.014&&p.y>1.04&&p.y<1.09)
+  assert.ok(stem.length>10)
+  const pane=new Box3().setFromPoints(vertices('mirrorGlass_mirror').map(v=>v.p).filter(p=>p.y>1))
+  assert.ok(pane.min.z>.091&&pane.max.z<.098)
+  assert.ok(stem.every(p=>p.z<pane.min.z-.01))
+})
+
+test('All four brake and signal chambers clear the raised centre reflectors',()=>{
+  for(const name of ['shell_amber','shell_ruby']){
+    const mesh=node(name).getMesh().listPrimitives()[0]
+    const normal=mesh.getAttribute('NORMAL')
+    const visibility=mesh.getAttribute('COLOR_0')
+    const corners=[[],[]]
+    for(const [i,{p}] of vertices(name).entries()){
+      if(p.z<2.414||Math.abs(p.y-.578)<.002||normal.getElement(i,[])[2]<.99)continue
+      // A corner tucked under the reflector darkens the entire face
+      // because the baked aperture interpolates across this pane.
+      assert.ok(visibility.getElement(i,[])[2]>.75)
+      corners[+(p.x>0)].push(p)
+    }
+    for(const pane of corners){
+      assert.equal(pane.length,4)
+      const b=new Box3().setFromPoints(pane)
+      assert.ok(size(b).x>.17&&size(b).y>.039)
+      assert.ok(pane.every(p=>Math.abs(p.x)-.083*(p.y-.578)>.512))
+    }
+  }
+})

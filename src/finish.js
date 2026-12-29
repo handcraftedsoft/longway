@@ -300,6 +300,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const fleck=texture(a.clouds,local.xy.add(local.zz.mul(vec2(.312,.475))).mul(.26))
   const grain=texture(a['rock-n'],local.yz.add(local.xz.mul(.727)).mul(3.21))
   const body=uniform(bodyMatrix)
+  const roadBasis=coach?uniform(new T.Matrix3()):null
   const relative=varying(bodyFrame(positionWorld,body))
   const low=relative.y
   const visibility=mix(vis.g,vis.r,normalWorld.y.mul(.5).add(.5)).mul(.721).add(vis.b.mul(.279))
@@ -330,7 +331,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   shell.clearcoatNode=light.specular.mul(.98)
   shell.clearcoatRoughnessNode=grain.r.mul(.055).add(.079).add(dirt.mul(.68))
   if(coach)coach.lacquer({shell,paint,occlusion,reflection,varnish,coatMip,returnLight,
-    low,dirt,fresnel,altitude:normalWorld.y,flake:grain.r,light})
+    low,dirt,fresnel,altitude:normalWorld.y,flake:grain.r,light,assets:a,roadBasis,relative})
   mat.ivory=shell
   const metal=(name,c,m,r,env=0,detail=false,specular=1)=>{
     const base={metalness:m,roughness:r,side:T.DoubleSide}
@@ -367,7 +368,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   oak.colorNode=mix(vec3(.092,.027,.011),vec3(.289,.131,.059),cut)
   oak.emissiveNode=reflection(3.4).mul(.028)
   const plating=metal('chrome',0xaea9a6,.97,.117,.84)
-  if(coach)coach.chromium(plating,relative,body,light,a,reflection,polish,occlusion)
+  if(coach)coach.chromium(plating,relative,body,light,a,reflection,polish,occlusion,roadBasis)
   metal('mirror',0xdadada,.98,.059,.9)
   metal('grilleSilver',0x988f84,.78,.22,.36)
   metal('disc',0x504943,.53,.641,.065,true)
@@ -522,6 +523,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     if(name!=='prism')f.receiverNode=float(name==='amber'?.625:.5)
     const color=uniform(new T.Color(hex))
     const cover=coach?coach.cover(name,relative,uv()):uv()
+    if(coach)f.outputNode=coach.tailGlass(name,cover,relative,occlusion)
     const u=cover.x,h=cover.y
     const edge=u.min(u.oneMinus()).min(h.min(h.oneMinus())).smoothstep(.022,.144)
     const facets=ribs(cover.mul(vec2(cols,name==='reflector'?13:23)))
@@ -588,5 +590,5 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     shell.receiverNode.value=paint.ink??.75
     lowered.value=wishes?1:0
   }
-  return {mat,ivory,braking,beam,indicator,inside,livery,rain}
+  return {mat,ivory,braking,beam,indicator,inside,livery,rain,roadBasis}
 }

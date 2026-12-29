@@ -359,6 +359,13 @@ export function automobile(scene,a,cube,light,views,coach) {
     light.axle.value.copy(car.position)
     light.axes.value.set(Math.cos(car.rotation.y),Math.sin(car.rotation.y))
     light.grade.value.set(Math.cos(plane.pitch+nod),Math.sin(plane.pitch+nod))
+    // Transform a reflection's intersection with the local road plane
+    // into the same transverse and longitudinal UVs as its pavement.
+    // The through road is sampled in X and Z, the spurs in arc length.
+    if(finish.roadBasis){
+      const x=r.nx??1,t=r.ns??0
+      finish.roadBasis.value.set(x,plane.dx-t,offset,-t,-x,(r.branch?r.u:r.s)%2880,0,0,1)
+    }
     finish.livery(state)
     wipers(state.screen?.angle||0)
     finish.rain(state,r)

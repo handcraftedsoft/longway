@@ -1,4 +1,4 @@
-import {wgslFn,vec2,vec4,output,texture,reflectVector,positionWorld} from 'three/tsl'
+import {wgslFn,float,vec2,vec3,vec4,output,texture,reflectVector,positionWorld} from 'three/tsl'
 
 // Diamond grille woven from two sloping sets of fine painted wires.
 // Fade to their integrated coverage before the projected pitch drops
@@ -24,11 +24,26 @@ export function wireScreen(material,relative){
   material.outputNode=vec4(weave(relative,output.rgb),output.a)
 }
 
+// Only the low, downward-facing reflections resolve individual chips.
+// The cube carries the markings, cast shadows, horizon and sky. Restore
+// the missing high frequencies directly in the struck road's UV frame.
+function stones(ray,p,light,assets,roadBasis,bias){
+  const up=vec3(light.axes.y.mul(light.grade.y),light.grade.x,light.axes.x.mul(light.grade.y))
+  const descent=ray.dot(up).negate()
+  const hit=positionWorld.xz.sub(light.axle.xz).add(ray.xz.mul(p.y.div(descent.max(.048))))
+  const v=roadBasis.mul(vec3(hit,1)).xy
+  const scale=vec2(v.x.mul(.548).add(v.y.mul(490/2880)),v.y.mul(1495/2880).sub(v.x.mul(.22)))
+  const grain=vec2(v.x.mul(.232).add(v.y.mul(101/2880)),v.y.mul(605/2880).sub(v.x.mul(.092)))
+  const chip=texture(assets.chip,scale).bias(bias).r.sub(.252)
+  const bed=texture(assets.asphalt,grain).bias(bias+.31).r.sub(.357)
+  return chip.add(bed.mul(.79)).mul(descent.smoothstep(.084,.362))
+}
+
 // Fine metallic flakes in the ground coat. The clear layer reflects
 // broad sky and a narrower projected stripe of road. Use the pressed
 // panel's normal to separate the shoulder from the undercut sill.
 export function lacquer({shell,paint,occlusion,reflection,varnish,coatMip,returnLight,
-  low,dirt,fresnel,altitude,flake,light}){
+  low,dirt,fresnel,altitude,flake,light,assets,roadBasis,relative}){
   const lift=altitude.mul(.521).add(.835).clamp(.236,1.16)
   const recess=low.smoothstep(.152,.55).mul(.672).add(.328)
   const daylight=low.smoothstep(.247,.741)
@@ -36,7 +51,9 @@ export function lacquer({shell,paint,occlusion,reflection,varnish,coatMip,return
   const b=occlusion.mul(lift).mul(recess).mul(speckle)
   shell.colorNode=paint.mul(b)
   const strength=fresnel.mul(.689).add(returnLight)
-  const clear=reflection(coatMip.max(.36),varnish)
+  const grade=stones(reflectVector,relative,light,assets,roadBasis,-1.312)
+  const local=grade.mul(5.86).clamp(-.81,1.372)
+  const clear=reflection(coatMip.max(.36),varnish).mul(local.add(1))
   const base=reflection(3.1).mul(.011).mul(altitude.mul(.39).add(.685))
   const response=daylight.mul(.491).add(.509).mul(occlusion).mul(dirt.oneMinus())
   shell.emissiveNode=clear.mul(strength).add(base).mul(response)
@@ -48,14 +65,15 @@ export function lacquer({shell,paint,occlusion,reflection,varnish,coatMip,return
 // of the rounded box's UV range. Project over each physical chamber so
 // the optical ridges and the image of the filament reach the rolled edge.
 export function cover(name,p,original){
-  const x=p.x.abs(),q=vec2(x,p.y)
+  const x=p.x.abs()
+  const q=vec2(x.sub(p.z.greaterThan(2.32).select(p.y.sub(.578).mul(.083),0)),p.y)
   const project=(cx,cy,w,h)=>q.sub(vec2(cx,cy)).div(vec2(w,h)).add(.5).clamp()
-  if(name==='ruby')return project(.594,.604,.199,.047)
-  if(name==='reflector')return project(.489,.578,.044,.082)
+  if(name==='ruby')return project(.604,.603,.183,.05)
+  if(name==='reflector')return project(.489,.578,.045,.082)
   const rear=p.z.greaterThan(0)
   const st=name==='amber'?
-    rear.select(project(.594,.553,.199,.049),project(.570,.417,.088,.042)):
-    rear.select(project(.421,.578,.086,.097),project(.490,.417,.061,.042))
+    rear.select(project(.604,.553,.183,.05),project(.570,.417,.088,.042)):
+    rear.select(project(.421,.578,.087,.099),project(.490,.417,.061,.042))
   return x.lessThan(.299).or(x.greaterThan(.709)).select(original,st)
 }
 
@@ -64,7 +82,7 @@ export function cover(name,p,original){
 // the shadow cast by the overhang. Project those intersections into
 // road space. A ray behind a pipe lip stays in the shaded cavity.
 const surround=wgslFn(`
-fn localChrome(p:vec3f,ray:vec3f,m:mat4x4f,env:vec3f,grit:f32)->vec3f{
+fn localChrome(p:vec3f,ray:vec3f,m:mat4x4f,env:vec3f,grit:f32,ao:f32,raw:vec3f)->vec3f{
   let d=(vec4f(ray,0.)*m).xyz;
   let road=p+max(0.,p.y/max(.001,-d.y))*d;
   let a=abs(road.xz);
@@ -73,8 +91,9 @@ fn localChrome(p:vec3f,ray:vec3f,m:mat4x4f,env:vec3f,grit:f32)->vec3f{
   let shade=wx*wz;
   let ground=smoothstep(.098,.444,-d.y);
   let under=1.-smoothstep(.237,.784,p.y);
-  let back=smoothstep(2.17,2.376,p.z);
-  let region=back*(1.-smoothstep(.045,.08,abs(p.y-.421)));
+  let back=smoothstep(1.836,2.038,p.z);
+  let region=back*(1.-smoothstep(.048,.064,abs(p.y-.451)));
+  let spokes=step(.547,abs(p.x))*(1.-smoothstep(.194,.208,length(vec2f(p.y-.341,abs(p.z)-1.275))));
   // Two narrow returns under the deck and a rolled rubber seal.
   let dark=d.y-.785*d.z;
   let lip=smoothstep(.117,.223,dark)*(1.-smoothstep(.376,.782,dark));
@@ -82,20 +101,77 @@ fn localChrome(p:vec3f,ray:vec3f,m:mat4x4f,env:vec3f,grit:f32)->vec3f{
   let bend=smoothstep(.143,.761,-d.y);
   let darkness=max(max(.883*lip,.973*inward),.697*bend);
   let inset=1.-region*darkness;
-  let reflection=env*inset*(1.-shade*.937*under)*max(.241,1.+(grit-.252)*4.6*ground);
+  let aggregate=clamp(1.+grit*7.4*ground,.142,2.61);
+  let reflection=env*inset*(1.-shade*.926*under*(1.-.56*spokes))*aggregate;
   let tone=dot(reflection,vec3f(.23,.632,.138));
   let plated=mix(reflection,vec3f(tone),.245);
   let curve=mix(.461,1.137,smoothstep(.013,.297,tone));
-  return plated*curve*max(.173,1.-.57*ground*region);
+  let shine=mix(ao,mix(.61,1.,ao),spokes);
+  let normal=raw+plated*curve*shine*(.654+.589*spokes);
+  // On the rear blade a large part of the image is the nearby road.
+  // Its underside turns back towards the dark foot of the valance.
+  let direct=mix(1.,.133,smoothstep(.01,.335,ground));
+  let near=plated*(.774+.189*ground)*mix(.49,1.,ao)+raw*direct;
+  // The heat-stained tips sit below the reflected shadow of the boot.
+  let pipe=back*(1.-smoothstep(.278,.304,p.y));
+  let blocked=smoothstep(-.41,.231,d.y)*(1.-smoothstep(2.265,2.459,p.z));
+  let tint=vec3f(.174,.14,.106)*(1.-.93*blocked);
+  let exhaust=tint*normal+(.0025+.003*aggregate)*ao;
+  return mix(mix(normal,near,region),exhaust,pipe);
 }`)
 
-export function chromium(m,p,frame,light,assets,reflect,polish,ao){
+export function chromium(m,p,frame,light,assets,reflect,polish,ao,roadBasis){
   const r=reflectVector
-  const descent=r.y.negate().max(.032)
-  const impact=positionWorld.xz.add(r.xz.mul(p.y.div(descent)))
-    .sub(vec2(0,light.wave))
-  const texel=texture(assets.chip,impact.mul(.625)).bias(-.96).r
+  const texel=stones(r,p,light,assets,roadBasis,-1.88)
   const image=reflect(polish.mul(.58).max(.266))
-  m.emissiveNode=surround(p,r,frame,image,texel).mul(ao).mul(.654)
+  m.emissiveNode=null
+  m.outputNode=vec4(surround(p,r,frame,image,texel,ao,output.rgb),output.a)
   m.roughness=.098
+}
+
+// Dyed, pressed lenses over the silvered lamp bowls. The centre insert
+// has retroreflecting corner cubes. Keep only the small surface glints
+// white, and let the existing illuminated filament pass through the dye.
+const lenti=wgslFn(`
+fn lenti(st:vec2f,p:vec3f,ao:f32,glass:f32,lit:vec3f)->vec3f{
+  let x=abs(p.x);
+  let mm=vec2f(x-.083*(p.y-.578),p.y)*1000.;
+  let chamber=vec2f(mm.x-596.,(st.y-.5)*50.);
+  let cell=vec2f(mm.x+mm.y,mm.x-mm.y)/4.8;
+  let diam=fract(cell)-.5;
+  let lod=length(fwidth(cell));
+  let atten=1.-smoothstep(.38,1.32,lod);
+  let radius=length(chamber);
+  let dark=smoothstep(.11,.39,max(abs(diam.x),abs(diam.y)));
+  let star=1.-smoothstep(.012,.21,length(diam-vec2f(.17,-.19)));
+  let returnLight=.813+(.193*sign(diam.x+diam.y)-.332*dark+.872*star)*atten;
+  let seat=1.-smoothstep(17.,22.,radius);
+  let fresnel=sin(radius*4.5)*(1.-smoothstep(.29,1.514,fwidth(radius)));
+  let cut=sin(mm.x*2.74)*(.5+.5*sin(mm.x*1.04));
+  let band=1.-smoothstep(.45,1.31,abs(abs(mm.y-578.)-38.5));
+  let bite=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
+  let border=1.-smoothstep(.013,.062,bite);
+  let detail=(.264*seat*fresnel+.328*cut*(1.-seat))*atten;
+  let glow=.13+.87*ao;
+  let glint=smoothstep(.432,1.75,max(lit.g,lit.b));
+  let highlight=lit*(glint*.175+band*.66+border*.131);
+  var transmitted=lit;
+  if(glass<1.5){
+    let pigment=vec3f(.033,.00011,.00031)*(.85+detail+.48*seat);
+    transmitted=lit*vec3f(.474,.013,.009)+pigment*glow+highlight*.52;
+  }else if(glass<2.5){
+    let pigment=vec3f(.128,.009,.0002)*(1.08-.826*st.y+detail+.24*seat+.674*band);
+    transmitted=lit*vec3f(.873,.148,.006)+pigment*glow+highlight*.49;
+  }else if(glass<3.5){
+    let base=vec3f(.161,.0002,.0021)*(.62+.38*ao);
+    transmitted=(base+lit*vec3f(.21,.019,.016))*returnLight+highlight*.42;
+  }else{
+    transmitted=(sqrt(max(vec3f(.0),lit*.131))+lit*.162)*vec3f(1.,.987,.936)+highlight*.533;
+  }
+  return select(lit,transmitted,p.z>2.32 && x>.33);
+}`)
+
+export function tailGlass(name,st,p,ao){
+  const kind={ruby:1,amber:2,reflector:3,prism:4}[name]
+  return vec4(lenti(st,p,ao,float(kind),output.rgb),output.a)
 }

@@ -7,7 +7,7 @@ import {gaiter} from './spyder/gaiter.js'
 import {instruments} from './spyder/instruments.js'
 import {walnut} from './spyder/upholstery.js'
 import {dashboard,furniture} from './spyder/dashboard.js'
-export {wireScreen,lacquer,cover,chromium} from './spyder/brightwork.js'
+export {wireScreen,lacquer,cover,tailGlass,chromium} from './spyder/brightwork.js'
 export {aperture,dress,laminate} from './spyder/upholstery.js'
 import chassis from './valdora.json' with {type:'json'}
 import {piece,consolidate} from './automobile.js'

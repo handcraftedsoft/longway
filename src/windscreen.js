@@ -21,7 +21,7 @@ function surface(d,x,v,p){
   const spy=d===roadster
   const low=spy?831-19*r:911-48*r,high=spy?1149-11*q-20*w:1285-31*q-41*w
   const foot=spy?-465+175*q+157*h:-661+73*q+180*h
-  const cap=spy?142+96*q+22*h:-119+35*q+23*h
+  const cap=spy?142+40*q+22*h:-119+35*q+23*h
   return p.set(x*d.half,(low+(high-low)*v+(spy?6:9)*v*(1-v))*.001,
     (foot+(cap-foot)*v-(spy?15:13)*v*(1-v))*.001)
 }

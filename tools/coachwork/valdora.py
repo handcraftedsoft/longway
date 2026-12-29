@@ -19,17 +19,23 @@ stations=[
  (-975,814,878,639,204),(-655,833,888,642,201),(-451,834,894,641,200),
  (-245,829,895,639,199),(0,817,895,637,199),(390,812,889,639,199),
  (751,814,880,644,201),(920,834,875,649,204),(1260,862,865,658,209),
- (1530,853,850,656,217),(1850,817,826,642,227),(2120,789,789,625,245),
- (2315,765,762,613,284),(2373,756,745,612,312),(2405,743,709,611,338)]
+ (1530,853,850,656,217),(1850,817,826,642,242),(2120,789,789,625,281),
+ (2315,765,762,613,341),(2373,756,745,612,379),(2405,743,709,611,404)]
 tops,width,belt,floor=[spline(*[(p[0],p[i]) for p in stations],monotone=True) for i in range(1,5)]
 def dz(x,z):
     return z+sm(-1780,-2195,z)*49*(x/800)**2-sm(1980,2405,z)*27*(x/800)**2
 def wheel_well(z):
     # A nearly circular pressed edge with a drawn-out tail at the sill.
     d=abs(abs(z)-axle)
-    q=sm(410,376,d)
+    # Behind the nose the rolled hem rounds the forward opening and
+    # picks up the undertray, well ahead of the rubber tread.
+    reach=410+68*sm(-1600,-1660,z)+21*sm(1600,1660,z)
+    q=sm(reach,376,d)
     r=np.sqrt(np.maximum(0,390**2-np.minimum(d,386)**2))
-    return lerp(floor(z),hub+r+sm(0,900,z)*10,q)
+    # The rear eyebrow covers a little more of the tread than the
+    # steering arch. Keep the full fore-and-aft clearance at the sill.
+    rise=r*(.99-.036*sm(0,900,z))
+    return lerp(floor(z),hub+rise,q)
 def crown(x,z):
     t=abs(x/width(z))
     flare=sm(620,1050,abs(z))*sm(2000,1610,abs(z))
@@ -108,12 +114,12 @@ def rollOver(s,z,t):
     u=t[...,None]
     return (1-u)**3*p+3*u*(1-u)**2*first+3*u*u*(1-u)*second+u**3*last
 
-def pressing(z,wing):
+def pressing(z,wing,rings):
     # Close the whole perimeter, including the return underneath. Use
     # the *same* terminal section as the wing itself: an independent
     # flat valance leaves slivers of daylight under the two corners.
     end=np.sign(z)
-    grid=span(0,.849,37)
+    grid=span(0,.849,28)
     row=np.vstack([skin(width(z)*grid[:-1],z),wing])
     middle=np.array([-1,1,1])
     top=np.vstack([row[:0:-1]*middle,row])
@@ -136,13 +142,27 @@ def pressing(z,wing):
     t=np.r_[.0,.012,span(.042,1,17)][:,None]
     y=lerp(b,floor(z),t)
     xx=u*flank(y,z)
-    setback=(1.-u**4)*t**3*(31 if z<0 else 83)
+    if z>0:
+        # A single drawn pressing from the boot seam to the spare-wheel
+        # pan. Reuse the quarter's exact stations, even at the two lower
+        # corners. A second overlapping hem here casts a black crescent.
+        setback=(1.-u**4)*t**3*26
+        return_face=vec(xx,y,dz(xx,z)-setback)
+        run=rings[(rings>1727)&(rings<z)][::-1,None]
+        across=u*flank(floor(run),run)
+        flat=(1.-u**6)*(1.-exp(-(z-run)/92.))
+        drop=flat*(floor(run)-226)*.784
+        wrap=(1.-u**4)*(1.-sm(0,183.,z-run))*26
+        pan=vec(across,floor(run)-drop,dz(across,run)-wrap)
+        patch('ivory',np.concatenate([return_face,pan]),True)
+        return
+    setback=(1.-u**4)*t**3*31
     patch('ivory',vec(xx,y,dz(xx,z)-end*setback),[0,0,end])
     run=z-end*np.r_[0,13,33,58,94,132,189,238,336,406][:,None]
     across=u*flank(floor(run),run)
     flat=(1.-u**4)*sm(.0,107.,abs(run-z))
-    drop=flat*(floor(run)-(191 if z<0 else 236))*.84
-    back=(1.-u**4)*(1.-sm(0,144.,abs(run-z)))*(31 if z<0 else 83)
+    drop=flat*(floor(run)-191)*.84
+    back=(1.-u**4)*(1.-sm(0,144.,abs(run-z)))*31
     patch('ivory',vec(across,floor(run)-drop,dz(across,run)-end*back),[0,-1,0])
 
 def paintwork():
@@ -185,15 +205,15 @@ def paintwork():
             arch=sm(590,437,abs(abs(z)-axle))
             side[:,:,0]+=s*sm(.72,1.,f)*sm(0,82,h-floor(z[:,None]))*5.5*arch[:,None]
             section=np.concatenate([flat,roll.swapaxes(0,1),side],axis=1)
-            if s>0 and lo==-2195:ends[lo]=section[0,:20]
-            if s>0 and hi==2405:ends[hi]=section[-1,:20]
+            if s>0 and lo==-2195:ends[lo]=(section[0,:20],z)
+            if s>0 and hi==2405:ends[hi]=(section[-1,:20],z)
             patch('ivory',section,[s,1,0],shorter=True)
-            lip=side[:,-1,:]
+            lip=side[z<=1737,-1,:]
             fold=lip-[s*7,3.4,0]
             patch('ivory',np.stack([lip,fold,fold-[s*11,-3.,0]]),[-s,-1,0])
             lining=fold-[s*3.5,0,0]
             # There is a painted return where a wheel liner ends.
-            depth=5+266*sm(587,411,abs(abs(z)-axle))
+            depth=5+266*sm(587,411,abs(abs(z[z<=1737])-axle))
             inside=lining-vec(s*depth,4,0)
             patch('rubber',np.stack([lining,inside]),[0,-1,0])
             # Keep a fixed-width turned face at the steep ends, where any
@@ -206,27 +226,32 @@ def paintwork():
                 patch('ivory',np.stack([top,top-[s*23,3.5,0],inner]),[0,1,0])
                 tube('chrome',top-[s*5,1,0],4.5,9)
                 tube('rubber',top-[s*14,1,0],6,9)
-    for z,wing in ends.items():pressing(z,wing)
+    for z,(wing,rings) in ends.items():pressing(z,wing,rings)
     box('black',[0,191,36],[1070,55,3380],24)
     for s in (-1,1):
         box('black',[s*581,249,-4],[263,84,1850],23)
         for m in [-axle,axle]:
             g=np.linspace(0,pi,55)
             a=vec(s*550,hub+419*sin(g),m+421*cos(g))
-            patch('black',np.stack([a,a+[s*252,0,0]]),[0,-1,0])
+            # At either end of the car the metal pulls inward enough
+            # to expose a straight liner. Cut it to the actual pressing.
+            outer=vec(s*np.minimum(802,flank(a[:,1],a[:,2])-8),a[:,1],a[:,2])
+            patch('black',np.stack([a,outer]),[0,-1,0])
             patch('rubber',np.stack([a,vec(s*550,273,m+421*cos(g))]),[s,0,0])
 
 def trim():
     for s in (-1,1):
         # Rocker, door gaps and recessed chrome handle.
         z=span(-850,846,63)
-        for y,k,r,m in [(232,0,8,'black'),(235,8,4.1,'chrome'),(221,1,3,'rim')]:
-            tube(m,sidept(s,y,z,k),r,9)
-        z=span(-295,811,72)
-        tube('shut',sidept(s,249,z,1),2.1,7)
-        for z0,rake in [(-300,52),(810,24)]:
-            h=span(251,638,36)
-            z=z0+rake*sm(300,633,h)
+        for y,k,r,m in [(265,0,9,'black'),(272,6,6.1,'chrome'),(279,4,3.8,'rim')]:
+            tube(m,sidept(s,y,z,k),r,10)
+        zs,y=np.meshgrid(z,span(208,264,6))
+        patch('rubber',sidept(s,y,zs,1.44),[s,0,0])
+        z=span(-296,719,72)
+        tube('shut',sidept(s,287,z,1),2.1,7)
+        for z0,rake in [(-300,52),(719,115)]:
+            h=span(288,638,36)
+            z=z0+rake*sm(258,636,h)
             tube('shut',sidept(s,h,z,1.4),2.,8)
             z=z[-1]
             x=width(z)
@@ -269,9 +294,16 @@ def trim():
         tube('shut',lid(s*591,span(crown(591,2405),682,11)),2.36,7,up=[1,0,0])
         tube('shut',lid(spanX,682)+[0,0,1.3],4.26,8)
         tube('ivory',lid(spanX,689)+[0,0,2.2],3.81,8)
-        # Side repeater at the tip of the wing.
-        roll('rim',[s*802,583,-1895],[s,0,0],[(12,-4),(14,3),(13,8),(1,9)],18)
-        bead('amber',[s*811,583,-1895],None,[8,9.6,14.5],n=14)
+        # Slim wing repeater in a rubber gasket. Form each rim against
+        # the compound curve so that neither end disappears into the bow.
+        for mat,w,h,stand in [('rubber',104,32,4),('rim',99,28,8),('amber',89,21,13)]:
+            along,tall=rounded(w,h,7).T
+            z=-1895+along
+            y=558+tall+.141*along
+            ring=np.stack([sidept(s,y,z,stand-6),sidept(s,y,z,stand),
+                sidept(s,y-.157*tall,z-.051*along,stand+1.34),
+                sidept(s,558+.092*along,z-.187*along,stand+1.71)])
+            patch(mat,ring,[s,0,0])
     # Intake lip and recessed mouth.
     x=span(-151,151,42)
     lip=skin(x,-1437,0)
@@ -405,31 +437,68 @@ def lights():
         box('prism',[s*490,417,z-18],[61,42,11],5)
         for x in [461,611]:
             roll('rim',[s*x,418,z-24],[0,0,-1],[(3.,0),(2.6,1),(0,2)],10)
+        start={key:len(group) for key,group in pool.items()}
         def edge(x,z=0):return 2413-28*(x/800)**2+z
-        for w,h,r,t,m in [(346,129,17,1,'rubber'),(330,116,16,5,'chrome'),(318,106,12,9,'black')]:
+        for w,h,r,t,m in [(346,129,22,1,'rubber'),(337,121,20,5,'rim'),(328,112,16,9,'rubber')]:
             x,y=rounded(w,h,r).T
             tube(m,vec(s*(x+530),578+y,edge(x+530,t)),5.1,9,up=[0,0,1])
         box('black',[s*530,578,2397],[330,110,29],13)
-        for x,w,h,y,m in [(421,86,97,578,'prism'),(489,44,82,578,'reflector'),
-                            (594,199,47,604,'ruby'),(594,199,49,553,'amber')]:
-            # The thin chromium surround and the hammered-glass retro-
-            # reflector divide the two chambers from the reversing light.
-            box(m,[s*x,y,edge(x,13)],[w,h,25],8)
-        for x in [465,514]:
-            box('chrome',[s*x,578,edge(x,26)],[4,92,3],1)
-        box('ruby',[s*588,578,edge(588,15)],[211,4,21],1)
-        a,b=rounded(51,89,5).T
-        tube('rim',vec(s*(a+489),b+578,edge(a+489,26)),1.8,6,up=[0,0,1])
-        for x in [361,704]:
-            roll('rim',[s*x,578,edge(x,14)],[0,0,1],[(3.,0),(2.7,1),(0,2)],11)
+        # The flat amber and crimson panes start outside the raised
+        # centre reflector. Never interpolate a recessed corner's baked
+        # occlusion over the entire lens. Match the optical ribs in JS.
+        box('prism',[s*421,578,edge(421,14)],[87,99,25],6)
+        box('reflector',[s*489,578,edge(489,23)],[45,82,23],5.4,n=3)
+        for x in [464,514]:
+            box('rim',[s*x,578,edge(x,23)],[3,94,3],1)
+        a,b=rounded(49,85,6).T
+        tube('rim',vec(s*(a+489),b+578,edge(a+489,30)),1.57,7,up=[0,0,1])
+        # Follow the bow of the lid with both chambers. Their moulded
+        # lips meet along a shallow red seam instead of a black mullion.
+        for y,h,m in [(603,50,'ruby'),(553,50,'amber')]:
+            angle=s*.0524
+            base=np.array([[cos(angle),0,-sin(angle)],[0,1,0],[sin(angle),0,cos(angle)]])
+            box(m,[s*604,y,edge(604,14)],[183,h,25],4.1,basis=base,n=3)
+        tube('ruby',vec(s*span(515,693,25),578,edge(span(515,693,25),24.62)),1.91,7)
+        # Four small slotted screws seat directly in the pressed glass.
+        for x in [420,665]:
+            for y in [535,621]:
+                z=edge(x,26.3)
+                roll('rim',[s*x,y,z],[0,0,1],[(3.8,-.9),(3.2,1.3),(1.4,1.65),(0,1.7)],12)
+                tube('black',np.array([[s*x-2,y-1,z+1.68],[s*x+2,y+1,z+1.68]]),.41,5)
+        # The assembly leans outboard at the top, following the end
+        # pressing. Shear the rolled lips, fasteners and chambers as
+        # one assembly. Apply the inverse transpose to their normals.
+        for key,group in pool.items():
+            for p,n,_,__ in group[start.get(key,0):]:
+                p[:,0]+=s*.083*(p[:,1]-578.)
+                n[:,1]-=s*.083*n[:,0]
+                n[:]=unit(n)
     for s in [-1,1]:
         box('rim',[s*169,665,2412],[20,30,22],7)
         box('prism',[s*166,654,2422],[13,12,6],1.8)
-    # Twin outlets sit under the bumper with a rolled, thin inner lip.
-    for x in [-537,-475]:
-        roll('chrome',[x,214,2100],[0,0,1],[(25,-175),(26,184),(29,223),(29,354),(28.6,358),(26,358),(25.6,356)],36)
-        roll('black',[x,214,2100],[0,0,1],[(25.7,356.7),(25,303),(0,300)],36)
-    box('disc',[-507,226,1987],[197,121,412],55,n=3)
+    # The slash-cut ends have concentric turned lips. Only the last
+    # section of pipe is polished. The silencer hangs below the skirt.
+    for x in [-569,-507]:
+        bend=curve((x+138,222,2035),(x+104,223,2095),
+                   (x+16,226,2142),(x,228,2182),(x,230,2202),n=21)
+        tube('disc',bend,25.6,25,up=[0,1,0])
+        for material,profile in [
+            ('chrome',[(26,82),(28,86),(28,213),(28,343),(27.5,345),(25.9,345),(25.6,344)]),
+            ('black',[(25.6,344),(25,307),(24,267),(0,256)])]:
+            radius,z=np.array(profile).T
+            angle=span(0,2*pi,37)[:,None]
+            y=radius*sin(angle)
+            slope=.51*y+.439*radius*cos(angle)
+            tip=vec(x+radius*cos(angle),221+.083*z+y,2100+z+slope*sm(271,344,z))
+            patch(material,tip.swapaxes(0,1))
+    # Oval, drawn steel silencer with narrow folded seams at both ends.
+    # The outlet elbows emerge through the end cap and kick outboard.
+    r,z=np.array([(0,-119),(87,-119),(95,-115),(99,-108),(99,107),
+                  (96,113),(90,117),(73,119),(47,120),(0,120)]).T[:,:,None]
+    a=span(0,2*pi,45)
+    patch('disc',vec(-400+r*cos(a),222+r*.616*sin(a),1943+z))
+    for z in [1832,2054]:
+        tube('steel',vec(-400+98.2*cos(a),222+60.8*sin(a),z),2.66,7,up=[0,0,1])
 
 
 def spokes():
@@ -489,7 +558,7 @@ def screen(u,v):
     low=831-19*u**4
     high=1149-11*u*u-20*u**8
     return vec(u*lerp(770,614,v),lerp(low,high,v)+6*v*(1.-v),
-               lerp(-465+175*u*u+157*u**6,142+96*u*u+22*u**6,v)-15*v*(1-v))
+               lerp(-465+175*u*u+157*u**6,142+40*u*u+22*u**6,v)-15*v*(1-v))
 
 def scuttle():
     u,v=np.meshgrid(span(-1,1,70),span(n=26))
@@ -513,7 +582,7 @@ def scuttle():
         patch('ivory',np.stack([skin(x,z),skin(x*.965,z)]),[0,1,0])
         # Tiny quarter windows and their channels.
         path=screen(s,span(n=32))
-        q=vec(s*lerp(759,716,span(n=32)),814,span(-133,273,32))
+        q=vec(s*lerp(759,716,span(n=32)),814,span(-133,218,32))
         t=span(.001,1.,10)[:,None,None]
         patch('windows',lerp(path[None],q[None],t),[s,0,0])
         tube('chrome',np.stack([path[-1],q[-1]]),6,9)
@@ -531,7 +600,12 @@ def scuttle():
     tube('chrome',curve([-847,787,-197],[-880,804,-208],base,n=12),9.6,10)
     roll('chrome',base,axis,[(1,-41),(27,-37),(49,-21),(52,-2),(51,9),(49.2,10),(48,3)],42)
     roll('mirror',base,axis,[(49,7.7),(0,7.7)],42,'mirrorGlass')
-    tube('rim',curve([0,1140,140],[0,1101,128],[0,1060,88],n=12),4.4,8)
+    # The stem terminates in the ball socket on the *back* of the
+    # glass. This clears both the working tilted mirror and its shell.
+    tube('rim',curve([0,1140,140],[0,1116,105],[0,1095,71],
+                     [0,1075,53],[0,1066,62],n=19),4.31,10)
+    bead('black',[0,1066,63],None,[7.8,7.8,7.8],n=14)
+    roll('rim',[0,1066,69],[0,0,1],[(6,-4),(9,-2),(9,1),(12,6),(13,9)],18)
     box('leather',[0,1062,84],[197,56,18],8,'mirrorGlass')
     box('mirror',[0,1062,94],[189,49,2],.9,'mirrorGlass')
 def cabin():
