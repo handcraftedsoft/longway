@@ -59,7 +59,7 @@ export function removeFixedStick(original){
   }
 }
 
-export function shifter(body,original,bakelite,light){
+export function shifter(body,original,bakelite,light,spec){
   removeFixedStick(original)
   const joint=new T.Group()
   joint.name='Gear lever'
@@ -92,7 +92,7 @@ export function shifter(body,original,bakelite,light){
     points.setZ(i,Math.sqrt((radius+.00017)**2-r*r))
   }
   cap.computeVertexNormals()
-  piece(ball,cap,knobTex('R24135',gloss),0,0,0).rotation.set(-.98,-.36,0,'YXZ')
+  piece(ball,cap,knobTex(spec?.gates??'R24135',gloss),0,0,0).rotation.set(-.98,-.36,0,'YXZ')
   const up=new T.Vector3(0,1,0),tip=new T.Vector3()
   return {ball,joint,update(v){
     joint.quaternion.setFromUnitVectors(up,knobPosition(v,tip).sub(pivot).normalize())

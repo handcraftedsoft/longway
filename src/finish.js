@@ -313,7 +313,7 @@ fn metalMip(ray:vec3f,edge:f32)->f32{
   let cone=max(length(dpdx(ray)),length(dpdy(ray)));
   return clamp(log2(max(1.,cone*edge*.24)),0.,3.4);
 }`)
-export function finishes(a,cube,light,bodyMatrix){
+export function finishes(a,cube,light,bodyMatrix,spec){
   const inside=uniform(0),ivory=uniform(new T.Color(swatches[0].rgb)),braking=uniform(0),beam=uniform(0)
   const mat={}
   const vis=varying(attribute('color','vec4'))
@@ -340,7 +340,7 @@ export function finishes(a,cube,light,bodyMatrix){
   const varnish=reflectVector.add(vec3(grain.xy.sub(.5),0).mul(.017)).normalize()
   const topLight=normalWorld.y.mul(.38).add(.904).clamp(.51,1.06)
   const paint=mix(ivory,vec3(.202,.145,.105),dirt)
-  const shellAO=lampContact(relative,occlusion)
+  const shellAO=spec?occlusion:lampContact(relative,occlusion)
   shell.colorNode=paint.mul(shellAO).mul(topLight)
   // Opaque materials can share the unused 0…1 range of the motion
   // receiver channel. Keep the original sprite's ivory and tail lamps
@@ -411,6 +411,15 @@ export function finishes(a,cube,light,bodyMatrix){
   const bridge=relative.z.greaterThan(1.44).select(uv().y,0.)
   const blades=grille.mul(relative.x.abs().smoothstep(.401,.418).oneMinus())
   mat.grilleSilver.outputNode=vec4(mix(output.rgb,oxidised,blades).mul(bridge.mul(-.71).add(1)),output.a)
+  if(spec){
+    // Rolled saddle leather with a darker welt around each bolster.
+    const hide=texture(a.hide,vec2(local.x.add(local.z.mul(.71)),local.y.sub(local.z.mul(.583))).mul(6.13))
+    const tan=metal('tan',0xbf8051,.017,.56,.012)
+    tan.colorNode=tan.colorNode.mul(hide.r.add(hide.g).sub(1).mul(.93).add(1))
+    tan.roughnessNode=hide.g.mul(.37).add(.36)
+    metal('welt',0x8f512a,.025,.41,.021,true)
+    mat.grille.outputNode=mat.grilleSilver.outputNode=null
+  }
   metal('shut',0x070708,.04,.84)
   metal('leather',0x1b1816,.02,.57,0,true)
   metal('hide',0x262323,.01,.65,0,true)
@@ -459,7 +468,7 @@ export function finishes(a,cube,light,bodyMatrix){
   // quarterlight and the wraparound rear screen in the shared glass mesh.
   const lowered=uniform(0)
   const divider=relative.y.sub(.863).mul(.110/.346).sub(.095)
-  glass.maskNode=lowered.lessThan(.5).or(relative.x.lessThan(.5))
+  if(!spec)glass.maskNode=lowered.lessThan(.5).or(relative.x.lessThan(.5))
     .or(relative.z.lessThan(divider)).or(relative.z.greaterThan(.67))
   // Colours here are radiance at the outer surface. Transmission is controlled
   // by coverage, so the interior and opposite panes remain visible.
@@ -472,7 +481,7 @@ export function finishes(a,cube,light,bodyMatrix){
   const smear=texture(a.clouds,pupil.mul(vec2(3.14,2.8))).r
   const faint=innerGlass(relative,normalWorld,reflectVector,body,pupil,smear).mul(inside)
   const coverage=bead.r.mul(.87).add(dust).mul(inside).add(faint.y.mul(.137)).add(faint.z)
-  const trace=demister(uv(),relative.z)
+  const trace=spec?float(0):demister(uv(),relative.z)
   glass.opacityNode=mix(f0.add(trans).add(coverage),1,trace).clamp(0,.989)
   // Both halves of the curved rear screen start at u=0. The middle
   // joint is continuous glass. Keep the edge tint at the seals only.
@@ -579,10 +588,10 @@ export function finishes(a,cube,light,bodyMatrix){
     f.emissiveNode=f.emissiveNode.add(inside)
   }
   function livery({color,wishes}){
-    const paint=swatches[available(color,wishes)?color:0]
+    const paint=(spec?.palette??swatches)[available(color,wishes)?color:0]
     ivory.value.set(paint.rgb)
-    shell.metalness=paint.wishes?0:.018
-    returnLight.value=paint.wishes?.041:.079
+    shell.metalness=paint.wishes?0:(paint.metal??.018)
+    returnLight.value=paint.wishes?.041:paint.metal?.135:.079
     shell.receiverNode.value=paint.ink??.75
     lowered.value=wishes?1:0
   }

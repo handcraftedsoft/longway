@@ -1,5 +1,5 @@
-import {wheelAngle,wheelbase} from './steering.js'
-import {stance,hub,tread,uprightHeight,frontTrack,rearTrack,rollingRadius} from './stance.js'
+import {wheelAngle} from './steering.js'
+import {stance,uprightHeight} from './stance.js'
 import dimensions from './coachwork.json' with {type:'json'}
 import {claret,honey,ties,strap,edging} from './luggage.js'
 import {beltHoles,buckleHeight,belting} from './belt.js'
@@ -274,13 +274,15 @@ function luggage(body,a,{rail:trim,brass,oak},cube){
   consolidate(bags)
   return {rack,bags}
 }
-export function automobile(scene,a,cube,light,views) {
+export function automobile(scene,a,cube,light,views,coach) {
+  const spec=coach?.spec??dimensions
+  const {hub,tread,frontTrack,rearTrack,rollingRadius,wheelbase}=spec
   const car=new T.Group(),body=new T.Group()
   scene.add(car)
   car.add(body)
-  const finish=finishes(a,cube,light,body.matrixWorld)
+  const finish=finishes(a,cube,light,body.matrixWorld,coach?.spec)
   const {mat,ivory,braking,beam}=finish
-  const original=a.targa
+  const original=coach?a.valdora:a.targa
   body.add(original)
   const wheels=[]
   original.traverse(o=>{
@@ -309,26 +311,40 @@ export function automobile(scene,a,cube,light,views) {
   }
   // Black enamel plate with a fine pressed surround.
   const plate=numberPlate()
-  for(const [z,y] of [[2.024,.456],[-1.988,.256]]){
+  const plates=coach?[[2.427,.555],[-2.196,.325]]:[[2.024,.456],[-1.988,.256]]
+  for(const [z,y] of plates){
     block(body,mat.rail,0,y,z,.361,.127,.012,.005)
     const mesh=piece(body,new T.PlaneGeometry(.356,.122),plate,0,y,z+.0068*Math.sign(z))
     if(z<0)mesh.rotation.y=PI
   }
   const panel=original.getObjectByName('panel')
-  const {rack,bags}=luggage(body,a,mat,cube)
-  const deck=deckCarrier(mat,a.hide)
-  deck.visible=false
-  body.add(deck)
-  const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias,views)
-  const occupant=driver(a,body,original,cube)
+  let rack,bags,deck,cell=body,passenger=body
+  if(coach){
+    cell=new T.Group()
+    cell.position.fromArray(spec.cell)
+    passenger=new T.Group()
+    passenger.position.copy(cell.position)
+    passenger.position.x*=-1
+    body.add(cell,passenger)
+  }else{
+    const cargo=luggage(body,a,mat,cube)
+    rack=cargo.rack
+    bags=cargo.bags
+    deck=deckCarrier(mat,a.hide)
+    deck.visible=false
+    body.add(deck)
+  }
+  const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias,views,coach,cell)
+  coach?.fitDriver(a.coat.getObjectByName('Coat'))
+  const occupant=driver(a,cell,original,cube)
   // One membership list for both motion vectors and the car's shadow.
   // The optional passengers can join after the driving view is compiled.
   const coachwork=new WeakSet()
   car.traverse(o=>coachwork.add(o))
   const contact=new T.Vector3()
-  return {car,body,dash,occupant,coachwork,paintColor:ivory,wheels,bags,rack,deck,panel,update(state,r){
+  return {car,body,passenger,cell,dash,occupant,coachwork,rollingRadius,paintColor:ivory,wheels,bags,rack,deck,panel,update(state,r){
     const {s,offset=0,steer=0,roll=0,bob=0,nod=0}=state
-    const plane=stance(r,offset,steer)
+    const plane=stance(r,offset,steer,spec)
     car.position.set(r.x+offset,plane.base,(state.origin||0)-s)
     car.rotation.set(plane.pitch,plane.yaw,plane.bank,'YXZ')
     body.position.y=bob
@@ -337,8 +353,12 @@ export function automobile(scene,a,cube,light,views) {
     light.axes.value.set(Math.cos(car.rotation.y),Math.sin(car.rotation.y))
     light.grade.value.set(Math.cos(plane.pitch+nod),Math.sin(plane.pitch+nod))
     finish.livery(state)
-    panel.visible=rack.visible=bags.visible=!state.open
-    deck.visible=!!state.open
+    if(panel){
+      panel.visible=rack.visible=bags.visible=!state.open
+      deck.visible=!!state.open
+      bags.rotation.x=Math.sin(s*1.47)*.001
+      bags.position.y=Math.sin(s*1.61)*.0012
+    }
     dash.update(state)
     occupant.update(state)
     this.companions?.update(state)
@@ -346,13 +366,11 @@ export function automobile(scene,a,cube,light,views) {
     const flash=state.visits?.beam||0
     beam.value=Math.max(state.lamps??r.lamps,flash)
     light.lamps.value=Math.max(beam.value,flash*2.8)
-    bags.rotation.x=Math.sin(s*1.47)*.001
-    bags.position.y=Math.sin(s*1.61)*.0012
     for(const {pivot,steering,front} of wheels){
       const {x,z}=steering.position
       contact.set(x,hub-tread,z).applyEuler(car.rotation)
-      steering.position.y=uprightHeight(plane,contact)
-      steering.rotation.y=front?wheelAngle(state.wheel||0,steering.position.x):0
+      steering.position.y=uprightHeight(plane,contact,spec)
+      steering.rotation.y=front?wheelAngle(state.wheel||0,steering.position.x,spec):0
       pivot.rotation.x=-(state.travel??s)/rollingRadius
     }
   }}

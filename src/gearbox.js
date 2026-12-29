@@ -7,7 +7,13 @@ export const inputTeeth=[0,11,18,23,26,29]
 const pinion=[0,34,32,28,25,23]
 export const ratios=inputTeeth.map((teeth,i)=>teeth?pinion[i]/teeth:0)
 const rpmPerMetre=60*29/(6*2*Math.PI*rollingRadius)
-export const shaftRPM=(gear,speed)=>speed*ratios[gear]*rpmPerMetre
+// The roadster's tooth counts, final drive and wheel radius travel with
+// the selected vehicle. No second drivetrain or audio graph at startup.
+export function shaftRPM(gear,speed,spec){
+  if(!spec)return speed*ratios[gear]*rpmPerMetre
+  const [crown,pinion]=spec.finalDrive
+  return speed*spec.ratios[gear]*60*crown/(pinion*2*Math.PI*spec.rollingRadius)
+}
 
 // One clock for the clutch, lever, audio transients and both camera rigs.
 // Phase 1 is at rest with both hands back on the rim. Gear 0 is neutral.
@@ -16,15 +22,15 @@ export const rail=[0,-1,0,0,1,1]
 export const warm=4.6
 export const idle=900,redline=5800,speedLimit=27.75
 
-export function drivetrain(speed,gear=4){
-  return {gear,rpm:Math.max(idle,shaftRPM(gear,speed)),ignition:warm,
+export function drivetrain(speed,gear=4,spec){
+  return {gear,rpm:Math.max(spec?.idle??idle,shaftRPM(gear,speed,spec)),ignition:warm,
     shift:1,shiftId:0,shiftFrom:gear,shiftTo:gear,shiftDuration:1,shiftRPM:0,
     clutch:+!!gear,pedal:0,throwout:0,load:.14,overrun:0,blip:0,
     shake:1,mount:0,tremor:0,kick:0,recoil:0,recoilRate:0,surge:0}
 }
 
 export function ignition(v){
-  Object.assign(v,drivetrain(0,0),{shake:v.shake,shiftId:v.shiftId+1,
+  Object.assign(v,drivetrain(0,0,v.chassis),{shake:v.shake,shiftId:v.shiftId+1,
     ignition:0,speed:0,rpm:0,load:0,accel:0})
 }
 
@@ -34,13 +40,13 @@ export function select(v,to){
   // Leave room for acceleration during the reach and for a downhill
   // coast across neutral. A safe ratio now can overspeed at the bite.
   const reserve=to<v.gear?.72+.31*Math.max(0,v.accel):.3
-  if(shaftRPM(to,v.speed+reserve)>redline-100)return false
+  if(shaftRPM(to,v.speed+reserve,v.chassis)>(v.chassis?.redline??redline)-100)return false
   v.shift=0
   v.shiftId++
   v.shiftFrom=v.gear
   v.shiftTo=to
   v.shiftRPM=v.rpm
-  v.shiftDuration=to===1&&v.gear===0?1.12:to<v.gear?1.04:.96
+  v.shiftDuration=(to===1&&v.gear===0?1.12:to<v.gear?1.04:.96)*(v.chassis?.94:1)
   return true
 }
 
@@ -49,7 +55,7 @@ export function nextGear(v,step){
   if(!v.gear&&step===1){
     // Neutral on a descent can carry the car beyond first gear.
     let to=1
-    while(to<5&&shaftRPM(to,v.speed+.3)>redline-100)to++
+    while(to<5&&shaftRPM(to,v.speed+.3,v.chassis)>(v.chassis?.redline??redline)-100)to++
     return to
   }
   return v.gear+step
@@ -57,15 +63,15 @@ export function nextGear(v,step){
 
 const upshift=[0,3150,3260,3110,2810,Infinity],downshift=[0,0,1350,1670,1820,2110]
 function assisted(v,grade,power){
-  const n=v.gear,rpm=shaftRPM(n,v.speed)
+  const n=v.gear,rpm=shaftRPM(n,v.speed,v.chassis)
   if(v.speed<2&&n!==1)return select(v,1)
   if(!n)return select(v,v.speed>14?4:v.speed>8?3:v.speed>4?2:1)
   const braking=v.brake>.15
   // Shift earlier on a light pedal. Leave a wide dead band after a
   // change, particularly where the road turns downhill over a crest.
   const hill=clamp((grade-.018)/.066)
-  const up=upshift[n]+power*795+hill*(n>=3?1260:670)
-  const down=downshift[n]+hill*(n===4?1120:870)+(braking?460:0)
+  const up=(v.chassis?.up[n]??upshift[n])+power*795+hill*(n>=3?1260:670)
+  const down=(v.chassis?.down[n]??downshift[n])+hill*(v.chassis?510:n===4?1120:870)+(braking?460:0)
   if(!braking&&rpm>up)select(v,n+1)
   else if(n>1&&rpm<down)select(v,n-1)
 }
@@ -79,7 +85,8 @@ function coldRPM(t){
 
 const pull=[0,4.22,3.43,2.8,2.43,1.99]
 export function transmission(v,dt,demand,resistance,grade,clutch){
-  const {speed,throttle}=v
+  const {speed,throttle,chassis}=v
+  const idleRPM=chassis?.idle??idle,limit=chassis?.redline??redline
   v.ignition=Math.min(warm,v.ignition+dt)
   v.pedal=relax(v.pedal,clamp(clutch),28,dt)
   const running=v.ignition>=warm
@@ -88,8 +95,9 @@ export function transmission(v,dt,demand,resistance,grade,clutch){
   const shifting=v.shift<1
   const p=v.shift=Math.min(1,v.shift+dt/v.shiftDuration)
   if(shifting&&p>=gate.out)v.gear=p<gate.in?0:v.shiftTo
-  const n=v.gear,shaft=shaftRPM(n,speed)
-  const torque=pull[n]*(.7+.3*smooth(700,2950,shaft)-.18*smooth(3900,redline,shaft))
+  const n=v.gear,shaft=shaftRPM(n,speed,chassis)
+  const torque=chassis?chassis.pull[n]*(.78+.22*smooth(680,3500,shaft)-.15*smooth(4400,limit,shaft)):
+    pull[n]*(.7+.3*smooth(700,2950,shaft)-.18*smooth(3900,redline,shaft))
   const sustain=n?clamp(resistance/torque):0
   const driver=mix(throttle,Math.min(sustain,throttle),smooth(speedLimit-1,speedLimit,speed))
   const gas=v.cruise?(n?clamp((demand+resistance)/torque):0):driver
@@ -104,24 +112,24 @@ export function transmission(v,dt,demand,resistance,grade,clutch){
   // clutch kick. No duplicate jolt on shifting with the pedal held down.
   if(n&&running)v.recoilRate+=(was-v.throwout)*(was<v.throwout?25:52)*
     (.42+.58*smooth(750,3600,shaft))*(.61+.39*gas)
-  const limiter=1-smooth(redline-225,redline,shaft)
+  const limiter=1-smooth(limit-225,limit,shaft)
   const opening=gas*(1-cut)*limiter
-  const target=shaftRPM(v.shiftTo,speed)
+  const target=shaftRPM(v.shiftTo,speed,chassis)
   const down=v.shiftTo&&(v.shiftTo<v.shiftFrom||!v.shiftFrom&&target>v.shiftRPM+90)
   const match=down?clamp((target-v.shiftRPM+220)/1700):0
   v.blip=match*band(.315,.46,.49,.63,p)
   const drift=10*Math.sin(v.time*4.28)+7*Math.sin(v.time*7.71)
-  const launch=idle+drift+gas*725
-  const free=v.assistance&&!n?launch:idle+drift+throttle*(redline-idle)
+  const launch=idleRPM+drift+gas*(chassis?590:725)
+  const free=v.assistance&&!n?launch:idleRPM+drift+throttle*(limit-idleRPM)
   let rpm=mix(free,Math.max(launch,shaft),n?1-v.pedal:0)
   if(shifting){
     const fall=smooth(.226,.65,p)
-    const drop=mix(v.shiftRPM,Math.max(idle,target-65),fall)
-    const blip=mix(v.shiftRPM,Math.max(idle,target+match*260),smooth(.336,.55,p))
+    const drop=mix(v.shiftRPM,Math.max(idleRPM,target-65),fall)
+    const blip=mix(v.shiftRPM,Math.max(idleRPM,target+match*260),smooth(.336,.55,p))
     rpm=mix(rpm,down?blip:drop,band(.19,.32,.625,.79,p))
   }
-  if(!running)rpm=mix(coldRPM(v.ignition),rpm,smooth(3.7,warm,v.ignition))
-  v.rpm=relax(v.rpm,clamp(rpm,0,redline),shifting?37:n&&v.pedal<.05?29:7.2,dt)
+  if(!running)rpm=mix(coldRPM(v.ignition)*(chassis?.877:1),rpm,smooth(3.7,warm,v.ignition))
+  v.rpm=relax(v.rpm,clamp(rpm,0,limit),shifting?37:n&&v.pedal<.05?29:7.2,dt)
   const lift=smooth(1170,2350,v.rpm)*(1-smooth(.015,.135,gas))*v.clutch
   v.overrun=relax(v.overrun,lift,lift>v.overrun?10:18,dt)
   const load=Math.max(opening*(.44+.56*v.clutch),.82*v.blip)
@@ -131,19 +139,19 @@ export function transmission(v,dt,demand,resistance,grade,clutch){
   // the hill can still pull the car while the lever is between gates.
   const drive=running?gas*limiter*torque*v.clutch:0
   const coast=v.cruise?Math.min(0,demand+resistance):
-    -lift*(.22+.24*ratios[n])-smooth(redline-100,redline,shaft)*v.clutch
+    -lift*(.22+.24*(chassis?.ratios??ratios)[n])-smooth(limit-100,limit,shaft)*v.clutch
   return drive+coast-resistance-(v.cruise?0:5.7*v.brake)
 }
 
 // The body responds to the beating of the rubber mounts, below the film
 // Nyquist limit. Sampling the actual firing rate at 24 Hz aliases badly.
 export function mounts(v,dt){
-  const rev=clamp(v.rpm/redline)
-  v.mount=(v.mount+dt*(6.35+3.6*rev)*2*Math.PI)%(2*Math.PI)
+  const rev=clamp(v.rpm/(v.chassis?.redline??redline))
+  v.mount=(v.mount+dt*(v.chassis?7.66+2.6*rev:6.35+3.6*rev)*2*Math.PI)%(2*Math.PI)
   const low=1-smooth(950,1730,v.rpm)
   const catchKick=band(.59,.78,.85,1.32,v.ignition)
   const strength=(.23+.56*low+.56*rev+.39*v.load+1.43*catchKick)*smooth(30,300,v.rpm)
-  v.tremor=v.shake*strength*(.68*Math.sin(v.mount)+.32*Math.sin(v.time*31.7))
+  v.tremor=v.shake*(v.chassis?.72:1)*strength*(.68*Math.sin(v.mount)+.32*Math.sin(v.time*31.7))
   v.recoilRate-=(36*36*v.recoil+25*v.recoilRate)*dt
   v.recoil+=v.recoilRate*dt
   v.kick=v.shake*v.recoil

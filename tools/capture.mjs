@@ -10,7 +10,7 @@ try{
  const errors=[]
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());if(m.type()!=='debug')console.log(m.type(),m.text().slice(0,2000))})
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
- await page.goto((process.env.URL_BASE||'http://localhost:4178/')+'?film&w='+width+'&h='+height)
+ await page.goto((process.env.URL_BASE||'http://localhost:4178/')+'?film&car='+(process.env.CAR||'targa')+'&w='+width+'&h='+height)
  await page.waitForFunction(()=>window.ready!==undefined,null,{timeout:30000})
  await page.evaluate(()=>window.ready)
  if(errors.length)throw new Error(errors[0])

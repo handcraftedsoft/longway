@@ -194,7 +194,7 @@ def quarterlight(s):
     bead('rim',latch+stem[-1],None,[5.,6.3,5.2],n=11)
     bead('steel',latch+[-s*15.,0.,.0],None,[9.,11.4,11.4],n=15,m=11)
 
-def wiper(f):
+def wiper(f,front=front,deck=deck):
     # A spring arm and articulated bows hold the wiping rubber against
     # the compound curve of the screen. Trace each contact on the glass,
     # then offset along its own normal rather than a single world axis.

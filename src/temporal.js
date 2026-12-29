@@ -550,7 +550,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     contact.create(current).draw(camera,frame)
     setup(current)
     values.set([jx,jy,camera.near,camera.far,+reset,exposure/Math.max(.012,dt),frame%16,strength])
-    values[8]=strength*speed*exposure/rollingRadius
+    values[8]=strength*speed*exposure/(auto.rollingRadius??rollingRadius)
     values[9]=focus?.distance||0
     values[10]=(focus?.spread||0)*width
     values[11]=Math.max(.63,w/width)

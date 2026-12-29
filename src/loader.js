@@ -8,12 +8,14 @@ import {Estimate,downloadProgress,viewProgress} from './load-progress.js'
 import {mobile} from './picture.js'
 import {GraphicsError,graphicsDetail,guardOpening,highTrial,lowRetryURL,previousGraphicsFailure,restartGraphics} from './graphics.js'
 
+import {chooseCar} from './garage.js'
+
 const stages={
   webgpu:[1,'Initializing WebGPU'],
   landscape:[51,'Raising the mountains'],
   lighting:[57,'Setting the valley light'],
   road:[62,'Building the road'],
-  car:[65,'Assembling the 912 Targa'],
+  car:[65,'Assembling the car'],
   plants:[66,'Planting the roadside'],
   camera:[67,'Setting up the camera'],
   first:[99,'Preparing the first frame'],
@@ -41,6 +43,7 @@ export function loader(params){
   const percent=get('#percent'),line=get('#loadingline'),select=get('#picture select')
   const events=new AbortController(),{signal}=events
   const prefs=memory()
+  const car=chooseCar(params,prefs)
   const trial=highTrial()
   // A retry can carry the preference that failed. Older links use 1.
   const recovering=document.documentElement.classList.contains('recovering')&&(params.get('gpuRetry')||'1')
@@ -68,6 +71,7 @@ export function loader(params){
   },{signal})
   const start=clamp(+params.get('s')||0,0,LENGTH*10)
   const sound=new Sound()
+  sound.car=car.id
   for(const k of ['gain','nature','level'])if(typeof prefs[k]==='number')sound[k]=clamp(prefs[k])
   let intro,releaseRadio,artwork=0
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -132,7 +136,7 @@ export function loader(params){
     if(loaded<total){
       const verb=loaded>cached?'Downloading':'Loading'
       const saved=cached?'  ·  '+mb(cached)+' MB cached':''
-      show(downloadProgress(data),verb+' terrain & 912 Targa',mb(loaded)+' / '+mb(total)+' MB'+saved)
+      show(downloadProgress(data),verb+' terrain & '+car.label,mb(loaded)+' / '+mb(total)+' MB'+saved)
     }else show(downloadProgress(data),'Decoding textures & models',decoded+' / '+count+' files')
   }
   // Yield between expensive synchronous batches, not on every byte, tile
@@ -151,7 +155,8 @@ export function loader(params){
     signal.throwIfAborted()
     if(name==='ready')preparedAt=now()
     if(name==='webgpu'&&recovering)return show(1,'Retrying graphics in Low quality')
-    show(...stages[name])
+    if(name==='car')show(stages.car[0],'Assembling the '+car.label)
+    else show(...stages[name])
     if(name!=='webgpu'&&name!=='ready')return yieldForInput()
   }
   function view(s,shot){
@@ -227,5 +232,5 @@ export function loader(params){
     if(error instanceof GraphicsError)fail('Graphics unavailable',reason)
     else fail('Graphics interrupted','Graphics setup stopped in Low quality. '+reason)
   }
-  return {start,sound,prefs,trial,signal,intro,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
+  return {start,sound,car,prefs,trial,signal,intro,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
 }

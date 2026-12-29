@@ -117,14 +117,14 @@ export class Sound {
   // The phone, loading radio and drive share one decode. Failure before
   // the car starts is nonfatal. Opening the drive retries that bank.
   preloadEngine(){
-    return this.samples??=readEngine(this.ctx).catch(()=>null)
+    return this.samples??=readEngine(this.ctx,this.car).catch(()=>null)
   }
   open(context){
     this.openRadio(context)
     if(this.ready)return this.ready
     this.env??=scenery(this.ctx,this.master,this.nature)
     const samples=this.samples
-    this.samples=samples?samples.then(b=>b||readEngine(this.ctx)):readEngine(this.ctx)
+    this.samples=samples?samples.then(b=>b||readEngine(this.ctx,this.car)):readEngine(this.ctx,this.car)
     this.ready=this.samples.then(b=>this.env.start(b)).catch(e=>{
       // Keep the radio and wind alive. A new sound-on gesture can
       // retry just the failed bank without spawning another mix.

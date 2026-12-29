@@ -127,7 +127,7 @@ export class Visits {
     if(v.s>=(this.lap+1)*LENGTH)this.reset(v.s)
     this.beam=band(0,.048,.334,.445,v.time-this.flashed)
     if(!this.enabled)return Infinity
-    const still=v.open&&v.speed<.027&&throttle<=.002&&!r.tunnel
+    const still=v.open&&!v.chassis&&v.speed<.027&&throttle<=.002&&!r.tunnel
     if(still&&!this.kea){
       this.parked+=dt
       if(this.parked>12&&this.ready('kea')&&this.parked>=touchdown-arrival){

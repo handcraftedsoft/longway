@@ -16,10 +16,10 @@ export function dashboardTap({camera,auto},{currentTarget,clientX,clientY,shiftK
     if(d<best){choice=key;best=d}
   }
   hit(auto.dash.mount,'KeyB',0,0,.049,.065)
-  hit(auto.body,'KeyL',-.631,.667,-.266,.033)
-  hit(auto.body,'KeyJ',-.028,.656,-.271,.029)
-  hit(auto.body,'tuneBack',.024,.662,-.277,.032)
-  hit(auto.body,shiftKey?'tuneBack':'KeyN',.081,.662,-.277,.035)
-  hit(auto.body,'KeyN',.120,.656,-.271,.031)
+  hit(auto.cell??auto.body,'KeyL',-.631,.667,-.266,.033)
+  hit(auto.cell??auto.body,'KeyJ',-.028,.656,-.271,.029)
+  hit(auto.cell??auto.body,'tuneBack',.024,.662,-.277,.032)
+  hit(auto.cell??auto.body,shiftKey?'tuneBack':'KeyN',.081,.662,-.277,.035)
+  hit(auto.cell??auto.body,'KeyN',.120,.656,-.271,.031)
   return choice
 }

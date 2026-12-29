@@ -29,6 +29,8 @@ for(const {mat,group,vertices:v,indices:i} of JSON.parse(fs.readFileSync(root+'m
 }
 await MeshoptEncoder.ready
 await doc.transform(meshopt({encoder:MeshoptEncoder,level:'medium',quantizePosition:16,quantizeNormal:14,quantizeTexcoord:16}))
-const out='public/models/targa.glb'
+const model=process.argv[2]??'targa'
+if(!['targa','valdora'].includes(model))throw new Error('Unknown vehicle')
+const out='public/models/'+model+'.glb'
 await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder}).write(out,doc)
 console.log(out,Math.round(fs.statSync(out).size/1024)+' KiB')

@@ -11,7 +11,7 @@ from embreex import rtcore_scene
 from embreex.mesh_construction import TriangleMesh
 from coach import ROOT,cache
 
-def integrate(meshes):
+def integrate(meshes,output='contact'):
     scene=rtcore_scene.EmbreeScene()
     handles=[]
     for group,mat,p,n,uv,idx in meshes:
@@ -50,5 +50,5 @@ def integrate(meshes):
     # Blue is diffuse micro-occlusion independent of the normal.
     vis=np.divide(energy,weights,out=np.ones_like(energy),where=weights>1e-6)
     color=np.uint8(np.round(np.clip(np.c_[vis,np.ones(len(p))],0,1)*255))
-    Image.fromarray(np.uint8(np.clip(gaussian_filter(contact.reshape(h,w),1.09),0,1)*255)).save(ROOT/'public/textures/contact.webp',lossless=True)
+    Image.fromarray(np.uint8(np.clip(gaussian_filter(contact.reshape(h,w),1.09),0,1)*255)).save(ROOT/'public/textures'/f'{output}.webp',lossless=True)
     return np.split(color,np.cumsum([len(m[2]) for m in meshes])[:-1])

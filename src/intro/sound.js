@@ -99,12 +99,14 @@ export function soundtrack(sound,signal,update){
       return {freq:osc.frequency,volume:fader.gain}
     })
     session={c,cut,synth}
-    const clips=['detents','turnover'].map(name=>
+    const clips=(sound.car==='spyder'?['detents']:['detents','turnover']).map(name=>
       sound.decode(name).then(buffer=>{if(!signal.aborted)session[name]=buffer}).catch(sound.error))
     // Reuse the loop boundaries already cut for the car. Only the phone
     // voice is connected here, before the live engine takes over.
     if(sound.preloadEngine)clips.push(sound.preloadEngine().then(bank=>{
-      if(!signal.aborted)session.boxer=bank?.cruise
+      if(signal.aborted)return
+      session.boxer=bank?.cruise
+      if(sound.car==='spyder')session.turnover=bank?.starter
     }).catch(sound.error))
     return session.ready=Promise.all(clips)
   }
@@ -230,9 +232,9 @@ export function soundtrack(sound,signal,update){
       scheduledThrough=horizon
     }
     const turn=t-pullback-crank
-    if(turnover&&!foley&&turn>=-.04&&turn<7.26){
+    if(turnover&&!foley&&turn>=-.04&&turn<(turnover.duration??7.56)-.024){
       const skip=Math.max(0,turn)
-      foley=sample(turnover,bus,skip,7.56-skip,.82,1,-turn,at)
+      foley=sample(turnover,bus,skip,(turnover.duration??7.56)-skip,sound.car==='spyder'?.57:.82,1,-turn,at)
     }
   }
   function suspend(hidden){

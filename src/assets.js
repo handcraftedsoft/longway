@@ -8,7 +8,10 @@ import {regional,regionsAt,surveyMaps} from './route-assets.js'
 import {uploadSurvey} from './survey-upload.js'
 import {unpackPosts} from './elevation.js'
 
-const models=['targa','coat','portrait','honey','claret','gravel','basalt','granite']
+export function openingModels(spyder){
+  const body=spyder?['valdora']:['targa','honey','claret']
+  return [...body,'coat','portrait','gravel','basalt','granite']
+}
 const textures=['chip','chip-n','seal','foam','powder','scree','scree-n','talus','beds','splits','asphalt','asphalt-n','grass','meadow','pasture','rock','rock-n','ground','shale','shale-n','hide','flora','scrub','contact','clouds','cirrus']
 const terrain=[...surveyMaps,'bars','soundings','karst','gorge']
 const inflate=blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -30,7 +33,8 @@ export function releaseBitmap(map){
   map.onUpdate=null
 }
 
-export async function assets({progress,film,compact,renderer,compression,manager,onSurvey,start}){
+export async function assets({progress,film,compact,renderer,compression,manager,onSurvey,start,spyder=false}){
+  const models=openingModels(spyder)
   const {signal:lifetime}=manager.abortController
   const loader=new T.TextureLoader(manager),gltf=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
   const streaming=start!==undefined
@@ -71,7 +75,8 @@ export async function assets({progress,film,compact,renderer,compression,manager
       return [compact?compactPath(file):file,async blob=>(await gltf.parseAsync(await blob.arrayBuffer(),'')).scene]
     }
     const relief=terrain.includes(name)
-    const path=(relief?'terrain/':'textures/')+name+(relief&&name!=='horizon'&&name!=='soundings'?'.jpg':'.webp')
+    const asset=spyder&&name==='contact'?'valdora-contact':name
+    const path=(relief?'terrain/':'textures/')+asset+(relief&&name!=='horizon'&&name!=='soundings'?'.jpg':'.webp')
     const file=compact?compactPath(path):streaming&&!upgrade?previewPath(path):path
     return [file,async blob=>{
       const t=background&&relief&&strips?await terrainTexture(blob,name,signal):

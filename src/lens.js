@@ -11,8 +11,8 @@ export function frameCar(camera,state,shot={}){
   camera.near=state.cockpit?.026:.059
   if(shot.forward){
     camera.fov=shot.fov
-    camera.position.set(shot.side,shot.height+(state.bob||0)*.69,shot.back)
-    const plane=stance(r,offset,state.steer)
+    camera.position.set(shot.side,shot.height+(state.bob||0)*.69+(state.chassis?.cell[1]??0),shot.back)
+    const plane=stance(r,offset,state.steer,state.chassis)
     camera.rotation.set(plane.pitch+(state.nod||0)*.73,plane.yaw,plane.bank+.48*(state.roll||0),'YXZ')
     camera.position.applyEuler(camera.rotation)
     camera.position.x+=r.x+offset;camera.position.y+=plane.base;camera.position.z+=(state.origin||0)-s
@@ -27,7 +27,8 @@ export function frameCar(camera,state,shot={}){
     const bob=state.bob||0,roll=state.roll||0,nod=state.nod||0
     camera.fov=fov
     camera.position.set(side,height+bob,back)
-    const plane=stance(r,offset,state.steer)
+    if(state.chassis)camera.position.add(arm.fromArray(state.chassis.cell))
+    const plane=stance(r,offset,state.steer,state.chassis)
     camera.rotation.set(plane.pitch+nod,plane.yaw,plane.bank+roll,'YXZ')
     camera.position.applyEuler(camera.rotation)
     camera.position.x+=r.x+offset;camera.position.y+=plane.base;camera.position.z+=(state.origin||0)-s
@@ -45,7 +46,7 @@ export function frameCar(camera,state,shot={}){
   if(shot.target)focus.fromArray(shot.target)
   else focus.set(aim,shot.focusY??height-tilt*back,0)
   if(shot.rack){
-    const plane=stance(r,offset,state.steer)
+    const plane=stance(r,offset,state.steer,state.chassis)
     grade.set(plane.pitch,state.steer,plane.bank,'YXZ')
     const tip=(x,y,z)=>{
       perch.set(x,y,z).applyEuler(grade)

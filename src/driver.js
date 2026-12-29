@@ -164,7 +164,7 @@ export function driver(a,body,original,cube){
   })()
   coat.lastPoseNode=arm(vec4(fingers(lastFlex),1),weight,...previous)
   const rest=positionGeometry.mul(local.w).add(local.xyz)
-  coat.maskNode=inside.lessThan(.5).or(varying(weight.xyz.dot(vec3(1))).greaterThan(.19)).or(varying(rest.y).lessThan(.916))
+  coat.maskNode=inside.lessThan(.5).or(varying(weight.xyz.dot(vec3(1))).greaterThan(.19)).or(varying(rest.y).lessThan(.866))
   const [left,right]=jacket.userData.arms.map(sleeveFrame)
   const sleeve=varying(weight.w.lessThan(.5).select(left.mul(vec4(rest,1)),right.mul(vec4(rest,1))).xyz)
   const point=varying(rest)
@@ -204,10 +204,13 @@ export function driver(a,body,original,cube){
   })
   shades(top,cube)
   const shaft=new T.Group(),wheel=original.getObjectByName('steering')
-  shaft.position.copy(hub)
-  original.add(shaft)
-  wheel.position.sub(hub)
-  shaft.add(wheel)
+  // The open roadster uses the working wheel at every distance.
+  if(wheel){
+    shaft.position.copy(hub)
+    original.add(shaft)
+    wheel.position.sub(hub)
+    shaft.add(wheel)
+  }
   function savePose(){
     lastFlex.value.copy(flex.value)
     for(let i=0;i<pose.length;i++)previous[i].value.copy(pose[i])
@@ -215,7 +218,7 @@ export function driver(a,body,original,cube){
   return {look,jacket,passenger,savePose,reaching:false,update(v){
     const wheel=v.wheel||0
     this.reaching=v.cockpit&&v.shift<1
-    turn(pose,shaft.quaternion,wheel,v.cockpit,v)
+    turn(pose,shaft.quaternion,wheel,v.cockpit||!!v.chassis,v)
     const left=v.intro?.leftHand
     if(left){
       hold(pose,left,wheel)

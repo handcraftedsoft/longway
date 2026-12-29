@@ -124,7 +124,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     const delta=deltaBlocks(data)
     worker.postMessage({delta},[delta.buffer])
   }
-  const ready=assets({progress:loading?.download,film:quality==='film',compact,start:loading?.start,
+  const coach=loading?.coach??(!loading&&new URLSearchParams(location.search).get('car')==='spyder'?await import('./spyder.js'):null)
+  const ready=assets({spyder:!!coach,progress:loading?.download,film:quality==='film',compact,start:loading?.start,
     renderer,compression,manager,onSurvey})
   const [library]=await Promise.all([ready,simplifierReady]).catch(error=>{
     request.stop(error.message)
@@ -238,7 +239,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const cuttings=portals(scene,a,light,mats)
   const reflection=water(scene,a,light,cube.texture,renderer,quality==='film',views)
   await loading?.stage('car')
-  const auto=automobile(scene,a,cube.texture,light,views)
+  const auto=automobile(scene,a,cube.texture,light,views,coach)
   if(compact)coachLight(auto.car,light,renderer.library)
   await loading?.stage('plants')
   const meadow=grass(renderer,scene,light,a)
@@ -366,6 +367,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   function update(state,time,jitter,arrival){
     const preflight=arrival==='preflight'
     const s=state.s,r=frame(s),origin=originAt(s)
+    if(coach){state.chassis=coach.spec;state.open=true}
     state.origin=origin
     light.origin.value=origin
     if(!preflight)pavementCache.update(s)

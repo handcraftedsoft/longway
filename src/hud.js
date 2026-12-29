@@ -1,5 +1,6 @@
 import {chapters,chapterAt,LENGTH,clamp,mod} from './route.js'
 import {lenses} from './director.js'
+import {garage} from './garage.js'
 import {swatches,available} from './paint.js'
 import {icon} from './icons.js'
 import {mobile} from './picture.js'
@@ -17,7 +18,7 @@ const shortcutText=shortcutList.map(([title,...keys])=>`<div><span>${title}</spa
 const button=(id,label,symbol,body='',extra='')=>`<button type="button" id="${id}" aria-label="${label}" title="${label}" ${extra}>${icon(symbol)}${body}</button>`
 const railStops=chapters.map((chapter,i)=>`<button type="button" aria-label="Travel to ${chapter.name}" data-chapter="${i}" style="left:${chapter.start*100/LENGTH}%"><span>${chapter.name}</span></button>`).join('')
 const views=lenses.map((lens,i)=>`<button type="button" data-view="${i}">${lens}<small hidden></small>${icon('check')}</button>`).join('')
-const colours=swatches.map(({name,code,rgb,chip=rgb,wishes},i)=>`<button type="button" data-colour="${i}" aria-label="${name}, paint code ${code}"${wishes?' class="special" hidden':''}>
+const colours=palette=>palette.map(({name,code,rgb,chip=rgb,wishes},i)=>`<button type="button" data-colour="${i}" aria-label="${name}, paint code ${code}"${wishes?' class="special" hidden':''}>
   <i style="--swatch:#${chip.toString(16)}">${icon('check')}</i><span>${name}<small>${code}</small></span></button>`).join('')
 const volume=(name,label)=>`<label>${label}<input type="range" id="${name}" min="0" max="100" step="1" aria-label="${label} volume"></label>`
 const options=['low','medium','high'].map(n=>`<button type="button" data-quality="${n}">${n}</button>`).join('')
@@ -101,8 +102,9 @@ const template=`
       <button id="visitors" type="button" role="switch" aria-checked="true">Roadside encounters<span class="toggle"></span></button>
       <button id="wishes" type="button" role="switch" aria-checked="false">Denis's Daughter's Wishes<span class="toggle"></span></button>
       <hr>
-      <p>1969 912-style Targa</p>
-      <div class="swatches">${colours}</div>
+      <p>Garage <small>1969</small></p>
+      <div class="presets garage" role="group" aria-label="Change car">${garage.map(({id,label,engine})=>`<button type="button" data-car="${id}">${label}<small>${engine}</small></button>`).join('')}</div>
+      <div class="swatches"></div>
       <button id="top" type="button" role="switch" aria-checked="false">Open roof<span class="toggle"></span></button>
       <label>Vibration<input type="range" id="shake" min="0" max="100" step="1" aria-label="Chassis vibration"></label>
       <hr>
@@ -152,6 +154,13 @@ export function hud(app){
   const {drive,director,sound}=app
   const bar=document.createElement('div'),note=document.createElement('div'),debug=document.createElement('output')
   bar.id='ui';bar.innerHTML=template
+  const car=drive.state.chassis
+  bar.querySelector('.swatches').innerHTML=colours(car?.palette??swatches)
+  bar.querySelector('#top').hidden=!!car
+  for(const b of bar.querySelectorAll('[data-car]')){
+    b.setAttribute('aria-pressed',b.dataset.car===(car?'spyder':'targa'))
+    b.onclick=()=>app.action('garage',b.dataset.car)
+  }
   debug.id='performance';debug.hidden=true
   note.id='notice';note.setAttribute('role','status')
   // The loader covers the buttons, but keyboard focus would otherwise

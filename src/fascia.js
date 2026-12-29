@@ -34,7 +34,7 @@ function dial(light){
   return glass
 }
 
-function radio(dash,{metal,satin,bakelite,pad,diamond},light){
+export function radio(dash,{metal,satin,bakelite,pad,diamond},light){
   const x=.046
   // Return the chrome edge around the dial and its push-button well.
   block(dash,bakelite,x,.655,-.291,.112,.054,.009,.004)

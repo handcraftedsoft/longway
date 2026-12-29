@@ -103,6 +103,10 @@ export function switches(dash,a,light,metal,bakelite){
   }
   turned(dash,bakelite,-.624,.744,-.32,[[0,0],[6.5,1],[6,29],[12,32],[13.2,34],[13,36],[11.8,37],[0,37]])
   sign(-.624,.744,-.2825,.0115,2)
+  column(dash,metal,bakelite,rubber)
+}
+
+export function column(dash,metal,bakelite,rubber){
   // Column tube, tapered steering boss and turn signal lever.
   const stem=new T.Group()
   stem.position.set(-.322,.774,-.174)

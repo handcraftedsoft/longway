@@ -122,7 +122,7 @@ def check_faces(group,mat,p,n,faces):
     # a fan instead of a strip with alternating empty triangles.
     return faces[np.linalg.norm(normal,axis=1)>1.e-7]
 
-def finish():
+def finish(model='targa',contact='contact'):
     meshes=[]
     for (group,mat),items in pool.items():
         ps,ns,uvs,idx=zip(*items)
@@ -137,11 +137,11 @@ def finish():
     if '--quick' in sys.argv:colors=[np.full((len(m[2]),4),255,'u1') for m in meshes]
     else:
         from visibility import integrate
-        colors=integrate(meshes)
+        colors=integrate(meshes,contact)
     desc=[]
     with open(cache/'vertices.bin','wb') as f:
         for (group,mat,p,n,t,indices),color in zip(meshes,colors):
             desc.append(dict(group=group,mat=mat,vertices=len(p),indices=indices.size))
             for array in [p,n,t,color,indices]:f.write(array.tobytes())
     (cache/'meshes.json').write_text(json.dumps(desc))
-    subprocess.run(['node',str(Path(__file__).with_name('pack.mjs'))],cwd=ROOT,check=True)
+    subprocess.run(['node',str(Path(__file__).with_name('pack.mjs')),model],cwd=ROOT,check=True)

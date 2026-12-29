@@ -44,6 +44,10 @@ GetOutlines.com drawings 28372 and 28234. The original source links
 are preserved in the design notes at
 https://github.com/handcraftedsoft/longway/blob/6caa06fe41c0566e5f1620894e070d5993186152/public/CREDITS.txt#L43-L44
 
+The unmarked Valdora Spyder was modelled from scratch using lofted
+transverse sections, with individual wire spokes, saddle upholstery
+and an instrument panel built for the open cockpit.
+
 The two cases use Creative Commons Attribution 4.0 models from
 Sketchfab via Objaverse. They were cleaned, resized, compressed,
 relit and mounted with new hardware, straps and stitching.
@@ -101,6 +105,8 @@ for the drive.
 Endless Road's original radio, engine, gearbox and tyre sounds,
 along with the starter, key and lens clicks, were generated with Sound.
 Web Audio mixes them with arcade engine, wind and water synthesis.
+The open GT pairs new Sound engine takes with a model of two
+cross-plane exhaust banks, gear engagement and a ring-gear starter.
 The mix follows engine speed, throttle, clutch and camera position.
 
 Three.js and meshoptimizer are distributed under the MIT license.

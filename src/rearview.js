@@ -8,12 +8,14 @@ import dimensions from './coachwork.json' with {type:'json'}
 export const rear={eye:[-.014,1.179,-.153],aim:[-.015,1.161,.832],fov:12.7,w:619,h:170,near:.067}
 // Aim the shared glass normal along the bisector between the driver's
 // eye and the road behind the door. Move the live reflection out of the cup.
-const {cup,axis}=dimensions.wingMirror
-const normal=new T.Vector3(...axis).normalize()
-const face=new T.Vector3(...cup).addScaledVector(normal,.009)
-const eye=face.clone().add(new T.Vector3(-.014,.005,.051))
-const aim=eye.clone().add(new T.Vector3(-.233,-.088,1.396))
-export const wing={face,normal,eye:eye.toArray(),aim:aim.toArray(),fov:29,w:220,h:220,near:.037}
+export function outsideMirror({cup,axis}){
+  const normal=new T.Vector3(...axis).normalize()
+  const face=new T.Vector3(...cup).addScaledVector(normal,.009)
+  const eye=face.clone().add(new T.Vector3(-.014,.005,.051))
+  const aim=eye.clone().add(new T.Vector3(-.233,-.088,1.396))
+  return {face,normal,eye:eye.toArray(),aim:aim.toArray(),fov:29,w:220,h:220,near:.037}
+}
+export const wing=outsideMirror(dimensions.wingMirror)
 
 // Invert just the plane z=0, mapping clip XY back to centred local
 // texture coordinates. This also works for the angled circular glass.
@@ -69,10 +71,11 @@ function forward(eye,tilt,fov){
   return new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
 }
 
-export function sightlines(original,bags){
+export function sightlines(original,bags,centre=rear,side=wing,cell=[0,0,0]){
   const body=original.parent
-  const lenses=[frustum(rear),frustum(wing),
-    forward([-.322,1.126,.257],-.26,81),forward([-.22,1.153,-.674],.066,64)]
+  const [dx,dy,dz]=cell
+  const lenses=[frustum(centre),frustum(side),
+    forward([-.322+dx,1.126+dy,.257+dz],-.26,81),forward([-.22,1.153+dy,-.674],.066,64)]
   const rig=new T.Matrix4(),clip=new T.Frustum()
   const batches=[]
   const limits=new T.Box3(),box=new T.Box3(),corner=new T.Vector3()

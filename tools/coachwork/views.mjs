@@ -87,7 +87,7 @@ try{
     scene.environmentIntensity=.66
     scene.environmentRotation.y=.45
     const palette={
-      ivory:[0xe5dfd3,.285,.06],steel:[0xa9a7a0,.36,.76],
+      tan:[0xa25e32,.49],welt:[0x8c4a24,.51],ivory:[0xe5dfd3,.285,.06],steel:[0xa9a7a0,.36,.76],
       rubber:[0x191818,.67],wood:[0x83442c,.39],shut:[0x291c14,.65],
       rim:[0xc6c1b6,.26,.82],chrome:[0xe3e1df,.142,1],mirror:[0xffffff,.08,1],
       grilleSilver:[0xb9b5ac,.28,.91],enamel:[0x181818,.35,.22],
@@ -137,7 +137,8 @@ try{
         cam.up.fromArray(up)
         cam.lookAt(...aim)
       }
-      scene.getObjectByName('panel').visible=!open
+      const roof=scene.getObjectByName('panel')
+      if(roof)roof.visible=!open
       renderer.setSize(w*2,h*2,false)
       renderer.render(scene,cam)
       return renderer.domElement.toDataURL().split(',')[1]

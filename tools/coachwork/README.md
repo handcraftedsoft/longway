@@ -129,3 +129,17 @@ end view. The windscreen appears forward on the 911 E checks.
 Lens, ride height, trim and the choice of visible edge affect these
 values. Use the photographs to judge shape and the packed geometry
 tests to check dimensions and clearance.
+
+## Open gran turismo
+
+Run `python tools/coachwork/valdora.py` with the same environment to build
+the unmarked open body and the underfloor occlusion texture. Dimensions in
+`src/valdora.json` are in metres, between the axle midpoints. The skin
+functions in the generator work in millimetres. The reference lengths and
+ratios come from the [period owner's manual, pages 27 and 40](https://lapreclassics.com/wp-content/uploads/2018/07/MUM_Am115Am115-49Ghibli.pdf#page=27).
+The [1969 studio series](https://www.gallery-aaldering.com/maserati-ghibli-4-7-spyder-the-original-straight-from-the-factory-1969/)
+guided the shut lines, the transition into the rear deck and the leather
+fascia. These are proportion studies. There is no external model or
+photographic texture in the vehicle. Use `CAR=spyder` with `tools/capture.mjs`
+to shoot the same witness frames as the Targa, and run
+`node tools/check-garage.mjs` against the built app to exercise both cabins.

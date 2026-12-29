@@ -66,7 +66,7 @@ export default defineConfig(async({command,isPreview})=>{
         media[variant]=fingerprint(packed)
         continue
       }
-      const model=folder==='models'&&name!=='targa.glb'&&name.endsWith('.glb')
+      const model=folder==='models'&&!['targa.glb','valdora.glb'].includes(name)&&name.endsWith('.glb')
       if(!model&&!/\.(jpg|webp)$/.test(path))continue
       // Desktop streams the full survey over a medium-detail first
       // exposure. Keep the smaller, permanent phone atlas independent.

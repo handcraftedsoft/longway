@@ -20,13 +20,16 @@ import {cast} from './encounters/cast.js'
 import {foley} from './encounters/foley.js'
 import {paintwork} from './paint.js'
 
+import {garageLink} from './garage.js'
+
 export async function game(canvas,params,loading){
   const start=performance.now()
   const {prefs,quality,sound,trial}=loading
   let presented=loading.presented
   const resumeCabin=loading.resume==='key'||loading.resume==='running'
   const view=resumeCabin?2:clamp(Math.floor(+params.get('view')||0),0,lenses.length-1)
-  const drive=new Drive(loading.start)
+  if(loading.car.id==='spyder')loading.coach=await import('./spyder.js')
+  const drive=new Drive(loading.start,loading.coach?.spec)
   const v=drive.state
   // Single entry point for a stationary start. Cuts into the route and
   // chapter seeks are already moving and must never replay the starter.
@@ -36,12 +39,14 @@ export async function game(canvas,params,loading){
   const director=new Director(view)
   const cadence=new Cadence()
   const paint=paintwork(v,prefs,window)
-  v.open=!!prefs.open
+  v.open=!!v.chassis||!!prefs.open
+  let carId=loading.car.id
   const app={started:false,paused:params.has('paused'),drive,director,sound,quality,action,redraw,camera,preset,seek,cadence}
   const ui=hud(app)
   if(params.has('debug'))ui.debug()
   function save(){
-    try{localStorage.setItem('longway.prefs',JSON.stringify({...paint.prefs(),open:app.requestedRoof??v.open,quality:loading?.quality??app.quality,
+    try{localStorage.setItem('longway.prefs',JSON.stringify({...paint.prefs(),car:carId,
+      open:v.chassis?!!prefs.open:(app.requestedRoof??v.open),quality:loading?.quality??app.quality,
       encounters:v.visits?.enabled??prefs.encounters,
       gain:sound.gain,nature:sound.nature,level:sound.level,shake:v.shake,muted:sound.ctx?!sound.enabled:prefs.muted}))}catch{}
   }
@@ -163,7 +168,7 @@ export async function game(canvas,params,loading){
     try{
       const {passengers,puppyVoice}=await import('./wishes/passengers.js')
       if(signal.aborted)return
-      const crew=passengers(auto.body,world.light,auto.coachwork,signal)
+      const crew=passengers(auto.passenger,world.light,auto.coachwork,signal)
       if(await crew.prepare(rt.prepareVisitor)){
         auto.companions=crew
         sound.bark=puppyVoice(sound)
@@ -359,7 +364,18 @@ export async function game(canvas,params,loading){
         redraw();break
       case 'paint':paint.choose(ev);redraw();break
       case 'KeyH':ui.toggleLock();return true
+      case 'garage':{
+        if(stopped||busy||ev===carId)return
+        const href=garageLink(location.href,ev,v,director.mode,app.quality,app.paused)
+        if(!href)return
+        carId=ev
+        save()
+        halt()
+        location.replace(href)
+        return true
+      }
       case 'KeyG':
+        if(v.chassis)return
         app.requestedRoof=!(app.requestedRoof??v.open)
         ui.notice(app.requestedRoof?'Roof open':'Roof closed','roof')
         if(app.requestedRoof===v.open)app.requestedRoof=undefined

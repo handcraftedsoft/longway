@@ -9,13 +9,13 @@ export const STEP=1/240, IDLE_RETURN=2.75
 export const handsOff=Object.freeze({steering:0,throttle:0,brake:0})
 const {abs,sin,cos,max,min}=Math
 
-export function initial(s=0) {
+export function initial(s=0,chassis) {
   const road=frame(s)
   const speed=CRUISE/cos(road.yaw)
-  return {s,travel:s,time:s/CRUISE,speed,...drivetrain(speed),
+  return {s,travel:s,time:s/CRUISE,speed,chassis,...drivetrain(speed,4,chassis),
     offset:LANE,steer:0,steering:0,wheel:0,brake:0,throttle:0,
     roll:0,bob:0,nod:0,accel:0,cruise:true,assistance:true,handsFree:IDLE_RETURN,
-    open:false,color:0,wishes:false,wishTime:0,cockpit:false}
+    open:!!chassis,color:0,wishes:false,wishTime:0,cockpit:false}
 }
 
 function damp(spring,target,freq,decay,dt) {
@@ -26,8 +26,8 @@ function damp(spring,target,freq,decay,dt) {
 const suspension=()=>({x:0,v:0})
 
 export class Drive {
-  constructor(s=0) {
-    this.state=initial(s)
+  constructor(s=0,chassis) {
+    this.state=initial(s,chassis)
     this.seek(s)
   }
   seek(s) {
@@ -35,10 +35,10 @@ export class Drive {
     // A cut can land during the neutral traverse. Complete the requested
     // change so the car won't be stranded between two slots.
     const gear=shift<1?shiftTo:this.state.gear
-    Object.assign(this.state,initial(s),{color,open,wishes,wishTime,cockpit,shake,shiftId})
+    Object.assign(this.state,initial(s,this.state.chassis),{color,open,wishes,wishTime,cockpit,shake,shiftId})
     if(!assistance){
       this.pilot(false)
-      Object.assign(this.state,drivetrain(speed,gear),{speed,rpm,shake,shiftId})
+      Object.assign(this.state,drivetrain(speed,gear,this.state.chassis),{speed,rpm,shake,shiftId})
     }
     this.heave=suspension()
     this.bank=suspension()
@@ -74,6 +74,7 @@ export class Drive {
   }
   step({steering=0,brake=0,throttle=0,clutch=0}){
     const dt=STEP,v=this.state,road=this.road
+    const base=v.chassis?.wheelbase??wheelbase,ratio=v.chassis?.steeringRatio??steeringRatio
     const held=abs(steering)>.002||throttle>.002||brake>.002||clutch>.002
     if(held){
       v.cruise=false
@@ -116,8 +117,8 @@ export class Drive {
     // including the time the steering wheel takes to cross centre.
     const toward=Math.sign(rate)
     const outward=max(0,-v.steer*toward)
-    const recovery=((1-cos(outward))/curvature(gripLimit)+
-      sin(outward)*(v.speed*.125-wheelbase*.44))/width
+    const recovery=((1-cos(outward))/curvature(gripLimit,v.chassis)+
+      sin(outward)*(v.speed*.125-base*.44))/width
     const lead=max(0,recovery,.146*this.lat*toward)
     const left=v.visits?.left??-2.4
     const boundary=toward<0&&left>-2.4?-left-.058:2.342
@@ -129,7 +130,7 @@ export class Drive {
     // the bend. At rest the driver can turn the wheel in place.
     const target=-Math.atan2(need*width,max(7.6,v.speed))
     const rateWanted=this.rate+(target-v.steer)*(v.cruise?4.6:8.4)
-    const shaft=Math.atan2(rateWanted*wheelbase,max(.5,v.speed))*steeringRatio
+    const shaft=Math.atan2(rateWanted*base,max(.5,v.speed))*ratio
     const parked=-v.steering*gripLimit*mix(1,margin,clamp(v.speed/.091))
     const angle=mix(parked,clamp(shaft,-gripLimit,gripLimit),clamp(v.speed/.38))
     v.wheel=relax(v.wheel,angle,19,dt)
@@ -137,9 +138,9 @@ export class Drive {
     // ahead of it. Recover the road-relative heading from the actual
     // change in the road tangent, not the controller's smoothed estimate.
     const arc=v.speed*dt
-    const turn=arc*curvature(v.wheel)
+    const turn=arc*curvature(v.wheel,v.chassis)
     const heading=road.yaw+v.steer+turn*.5
-    const lateral=wheelbase*sin(turn*.5)
+    const lateral=base*sin(turn*.5)
     const forward=arc*cos(road.pitch)
     v.travel+=arc
     v.s+=forward*cos(heading)-lateral*sin(heading)
