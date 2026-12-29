@@ -138,7 +138,7 @@ export function district(maps,l,cube){
   return function place({layer,data}){
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.BufferAttribute(data.p,3))
-    geo.setAttribute('normal',new T.BufferAttribute(data.n,3))
+    geo.setAttribute('normal',new T.BufferAttribute(data.n,4,true))
     geo.setAttribute('ink',new T.BufferAttribute(data.ink,4,true))
     geo.setAttribute('uv',new T.BufferAttribute(data.uv,2))
     geo.setIndex(new T.BufferAttribute(data.idx,1))

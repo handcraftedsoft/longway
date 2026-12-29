@@ -41,7 +41,15 @@ test('Nested moorings correctly rotate their offsets along the jetty even as the
 function validate({p,idx,n,uv,bounds,ink}){
   assert.equal(idx.length%3,0)
   assert.ok(idx.length&&p.length/3<65536)
-  assert.equal(p.length,n.length)
+  if(ink){
+    assert.ok(n instanceof Int16Array)
+    assert.equal(p.length/3,n.length/4)
+    for(let j=0;j<n.length;j+=4){
+      const length=Math.hypot(n[j],n[j+1],n[j+2])
+      assert.ok(Math.abs(length-32767)<.88)
+      assert.equal(n[j+3],0)
+    }
+  }else assert.equal(p.length,n.length)
   assert.equal(p.length/3,uv.length/2)
   assert.ok(idx.every(i=>i<p.length/3))
   assert.ok(n.every(Number.isFinite)&&p.every(Number.isFinite)&&uv.every(Number.isFinite))

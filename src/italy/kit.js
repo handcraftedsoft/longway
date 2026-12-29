@@ -16,6 +16,19 @@ export function besideLane(p,off=0,y=0,angle=0){
 }
 export const dim=(color,v)=>[16,8,0].reduce((t,k)=>t+(Math.min(255,Math.round(v*(color>>k&255)))<<k),0)
 
+// Fine relief in the shutters and cast-iron balustrades needs a lot
+// of faces. Preserve XYZ on the GPU to within 1/32767 without sending
+// three floats for each normal. Snorm16 has a four-lane vertex format.
+function packedNormals(mesh){
+  const n=normals(mesh),out=new Int16Array(n.length/3*4)
+  for(let i=0,j=0;i<n.length;i+=3,j+=4){
+    out[j]=Math.round(n[i]*32767)
+    out[j+1]=Math.round(n[i+1]*32767)
+    out[j+2]=Math.round(n[i+2]*32767)
+  }
+  return out
+}
+
 export function masonry(works,compact=false){
   const {start}=works,results=[],batches={}
   let baseX=0,baseY=0,baseZ=start,c=1,s=0,layer='structure'
@@ -28,7 +41,7 @@ export function masonry(works,compact=false){
     if(!b?.idx.length)return
     const data={p:new Float32Array(b.p),uv:new Float32Array(b.uv),
       ink:new Uint8Array(b.ink),idx:new Uint16Array(b.idx)}
-    data.n=normals(data)
+    data.n=packedNormals(data)
     data.bounds=extent(data.p)
     results.push({layer:name,data})
     batches[name]=batch()
@@ -104,18 +117,33 @@ export function masonry(works,compact=false){
     let buf=batches[layer]??=batch()
     const stride=cols+1
     if(buf.p.length/3+(rows+1)*stride>65535){save(layer);buf=batches[layer]}
-    const offset=buf.p.length/3
+    let prev=-1,cap=false
     for(let j=0;j<=rows;j++){
       // A duplicate boundary post avoids either a pinched UV seam or
       // a flat world-space projection down the sides of the crowns.
       const first=sample(j/rows,0)
+      const offset=buf.p.length/3
+      let point=true
       for(let i=0;i<=cols;i++){
         const [x,y,z,color]=i===0||i===cols?first:sample(j/rows,2*PI*i/cols)
+        if(x!==first[0]||y!==first[1]||z!==first[2])point=false
         vertex(buf,coords(x,y,z),tiles*i/cols,y*.79,color,cell)
-        if(j===rows||i===cols)continue
-        const q=offset+j*stride+i,r=q+1
-        buf.idx.push(q,q+stride,r,r,q+stride,r+stride)
       }
+      // A turned cap or a clod of snow ends at one pole. Share it
+      // across a triangle fan and never send empty faces to WebGPU.
+      if(point){
+        buf.p.length=3*(offset+1)
+        buf.uv.length=2*(offset+1)
+        buf.uv[2*offset]=tiles*.5
+        buf.ink.length=4*(offset+1)
+      }
+      if(j)for(let i=0;i<cols;i++){
+        const a=prev+i,b=offset+i
+        if(!cap)buf.idx.push(a,point?offset:b,a+1)
+        if(!point)buf.idx.push(cap?prev:a+1,b,b+1)
+      }
+      cap=point
+      prev=offset
     }
   }
   // A parallel-transport frame keeps bentwood, fenders, coiled line
