@@ -126,6 +126,7 @@ export default defineConfig(async({command,isPreview})=>{
         return command==='build'?html.replaceAll('/cover.webp','/'+artworkPath):html
       }
     }],
+    worker:{format:'es'},
     build:{
       copyPublicDir:false,
       // Avoid embedding unused route notes in the opening JavaScript and

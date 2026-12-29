@@ -13,6 +13,8 @@ export function swardData(id,ground){
   const words=new Uint32Array(PATCHES*4),values=new Float32Array(words.buffer)
   let width=1,count=0
   while(uv[2*width+1]===uv[1])width++
+  let centre=0
+  while(uv[centre*2]<0)centre++
   const last=p.length/(width*3)-1
   const random=rng(Math.imul(id,7317541)+45602)
   const tilt=n=>Math.round(31.5+31.5*clamp(n,-1,1))
@@ -20,7 +22,7 @@ export function swardData(id,ground){
     const station=mod(start+j*step,LENGTH)
     if(station>10940&&station<31560)continue
     for(let side=-1;side<=1;side+=2){
-      let col=width>>1
+      let col=centre
       for(let i=0;i<cols;i++){
         const off=side*(4.18+(i+.12+.76*random())*step)
         const s=(j+.12+.76*random())*step

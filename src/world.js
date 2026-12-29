@@ -25,12 +25,13 @@ import { lighting } from './light.js'
 import { massif } from './massif.js'
 import { outcrops,simplifierReady } from './outcrops.js'
 import { nature,woodland } from './nature.js'
+import {roadFrame} from './turnoffs.js'
 import { automobile } from './automobile.js'
 import { probeHeight } from './finish.js'
 import { surface,surfaceMaterials,groundVariant } from './materials.js'
 import { water } from './water.js'
 import { roadside } from './highway.js'
-import { frame,TILE,originAt,mod,LENGTH } from './route.js'
+import { TILE,originAt,mod,LENGTH } from './route.js'
 
 export async function prepare(canvas,width,height,loading,quality='film'){
   loading?.stage('webgpu')
@@ -277,6 +278,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     road.userData.damp=buf.road.state.some((v,i)=>i%4===0&&v>0)
     if(road.userData.damp)road.material=mats.damp
     group.add(road,ground)
+    if(buf.slip)group.add(surface(buf.slip,mats.road))
     scene.add(group)
     const items=props.collect(buf)
     corridor.set(buf.id,{group,ground,road,items,grass:buf.grass,tussocks:buf.tussocks,sward:buf.sward,
@@ -366,7 +368,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   }
   function update(state,time,jitter,arrival){
     const preflight=arrival==='preflight'
-    const s=state.s,r=frame(s),origin=originAt(s)
+    const s=state.s,r=roadFrame(state),origin=originAt(s)
     if(coach){state.chassis=coach.spec;state.open=true}
     state.origin=origin
     light.origin.value=origin

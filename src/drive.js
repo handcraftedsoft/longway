@@ -2,17 +2,18 @@
 // tyres travel further across a traverse. Keep the odometer and gauges in
 // metres along the actual driven path, independently of the chapter clock.
 import {CRUISE,LANE,clamp,mix,relax,frame,noise} from './route.js'
+import {junction,path,roadFrame} from './turnoffs.js'
 import {curvature,gripLimit,steeringRatio,wheelbase} from './steering.js'
 import {drivetrain,ignition,select,nextGear,transmission,mounts,speedLimit} from './gearbox.js'
 
 export const STEP=1/240, IDLE_RETURN=2.75
 export const handsOff=Object.freeze({steering:0,throttle:0,brake:0})
-const {abs,sin,cos,max,min}=Math
+const {abs,sin,cos,max,min,sqrt,atan2}=Math
 
 export function initial(s=0,chassis) {
   const road=frame(s)
   const speed=CRUISE/cos(road.yaw)
-  return {s,travel:s,time:s/CRUISE,speed,chassis,...drivetrain(speed,4,chassis),
+  return {s,travel:s,time:s/CRUISE,speed,chassis,branch:null,u:0,choice:null,...drivetrain(speed,4,chassis),
     offset:LANE,steer:0,steering:0,wheel:0,brake:0,throttle:0,
     roll:0,bob:0,nod:0,accel:0,cruise:true,assistance:true,handsFree:IDLE_RETURN,
     open:!!chassis,color:0,wishes:false,wishTime:0,cockpit:false}
@@ -49,6 +50,33 @@ export class Drive {
     this.state.visits?.reset(s)
     this.rate=0
     this.inputsHeld=false
+  }
+  // Both navigation controls and the right indicator arm this turnout.
+  // Continue driving the main road until the front of the taper.
+  choose(id,on){
+    const v=this.state,turn=junction(v.s)
+    if(v.branch||!turn||id&&id!==turn.id)return false
+    v.choice=(on??!v.choice)?turn.id:null
+    if(v.choice)path(v.choice,v.s)
+    return true
+  }
+  // Direct cuts and returning from the garage share the exact station
+  // mapping with an ordinary drive. Never infer a point on a serpentine
+  // from its highway station, which can occur three times.
+  place(id,u){
+    const v=this.state,line=path(id,v.s)
+    if(!line||!Number.isFinite(u))return false
+    const p=line.at(u)
+    this.seek(p.s)
+    v.u=p.u
+    v.branch=id
+    this.road=roadFrame(v)
+    if(v.assistance){
+      v.speed=p.limit
+      const gear=v.speed>13?3:v.speed>7?2:1
+      Object.assign(v,drivetrain(v.speed,gear,v.chassis),{shake:v.shake,shiftId:v.shiftId})
+    }
+    return true
   }
   get gear(){return this.state.gear}
   ignite(){ignition(this.state)}
@@ -93,8 +121,10 @@ export class Drive {
       throttle=0
       if(!v.cruise)brake=max(brake,-limit/5.7)
     }
-    const width=cos(road.yaw),wheels=clamp(v.speed/5)
-    const cruiseSpeed=CRUISE/width
+    const branch=v.branch&&path(v.branch,v.s)
+    const width=branch?1:cos(road.yaw),wheels=clamp(v.speed/5)
+    const cruiseSpeed=branch?road.limit:v.choice?min(CRUISE/width,
+      sqrt(13.5**2+2.5*max(0,path(v.choice,v.s).from-v.s))):CRUISE/width
     const steeringLock=2.28
     v.steering=relax(v.steering,clamp(steering,-1,1),10,dt)
     v.throttle=relax(v.throttle,clamp(throttle),8,dt)
@@ -111,7 +141,8 @@ export class Drive {
     // Low-speed bicycle response. Blend to a bounded lateral velocity above
     // walking pace. The verge gently pushes back before a tyre leaves the road.
     const lane=LANE+.059*sin(v.s*.0137)+.046*cos(v.s*.0263)
-    const rate=v.cruise?clamp((lane-v.offset)*1.14,-1.53,1.53)*mix(.55,1,trust):v.steering*steeringLock
+    const laneRate=clamp((lane-v.offset)*1.14,-1.53,1.53)
+    const rate=v.cruise?laneRate*mix(.55,1,trust):v.steering*steeringLock
     // At crawling speed it can take several metres of forward travel
     // to straighten up. Reserve the transverse distance of that arc,
     // including the time the steering wheel takes to cross centre.
@@ -128,8 +159,13 @@ export class Drive {
     // The lane controller asks for a direction of travel. The rack
     // drives the front axle and yaw together, with a little lead for
     // the bend. At rest the driver can turn the wheel in place.
-    const target=-Math.atan2(need*width,max(7.6,v.speed))
-    const rateWanted=this.rate+(target-v.steer)*(v.cruise?4.6:8.4)
+    // Follow the offset lane's radius. The body centre leads the
+    // rear contact by half a wheelbase. Feed the geometric curvature
+    // forward even with manual gears, leaving the wheel free to steer.
+    const ahead=branch?branch.at(v.u+.053*v.speed).k:0
+    const k=ahead/(1+ahead*v.offset)
+    const target=-atan2(need*width,max(7.6,v.speed))-Math.atan(base*k*.5)
+    const rateWanted=(branch?k*v.speed:this.rate)+(target-v.steer)*(v.cruise?4.6:8.4)
     const shaft=Math.atan2(rateWanted*base,max(.5,v.speed))*ratio
     const parked=-v.steering*gripLimit*mix(1,margin,clamp(v.speed/.091))
     const angle=mix(parked,clamp(shaft,-gripLimit,gripLimit),clamp(v.speed/.38))
@@ -143,11 +179,38 @@ export class Drive {
     const lateral=base*sin(turn*.5)
     const forward=arc*cos(road.pitch)
     v.travel+=arc
-    v.s+=forward*cos(heading)-lateral*sin(heading)
-    const then=frame(v.s)
+    let then,shift
+    if(branch){
+      const angle=v.steer+turn*.5
+      v.u+=(forward*cos(angle)-lateral*sin(angle))/(1+v.offset*road.k)
+      if(v.u>=branch.length){
+        v.s=branch.to+max(0,v.u-branch.length)*cos(road.yaw)
+        v.branch=null
+        v.u=0
+        then=frame(v.s)
+      }else{
+        then=roadFrame(v)
+        v.s=then.s
+      }
+      const mid=angle-(then.yaw-road.yaw)*.5
+      shift=-forward*sin(mid)-lateral*cos(mid)
+    }else{
+      v.s+=forward*cos(heading)-lateral*sin(heading)
+      then=frame(v.s)
+      shift=-forward*sin(heading)-lateral*cos(heading)-(then.x-road.x)
+      if(v.choice){
+        const line=path(v.choice,v.s)
+        if(v.s>=line.from){
+          v.u=max(0,(v.s-line.from)/cos(then.yaw))
+          v.branch=v.choice
+          v.choice=null
+          then=roadFrame(v)
+          v.s=then.s
+        }
+      }
+    }
     v.steer+=turn-(then.yaw-road.yaw)
     const previous=this.lat
-    const shift=-forward*sin(heading)-lateral*cos(heading)-(then.x-road.x)
     this.lat=shift/dt
     v.offset=clamp(v.offset+shift,left,2.4)
     const yawRate=(then.yaw-road.yaw)/dt

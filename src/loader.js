@@ -8,6 +8,7 @@ import {Estimate,downloadProgress,viewProgress} from './load-progress.js'
 import {mobile} from './picture.js'
 import {GraphicsError,graphicsDetail,guardOpening,highTrial,lowRetryURL,previousGraphicsFailure,restartGraphics} from './graphics.js'
 
+import {path} from './turnoffs.js'
 import {chooseCar} from './garage.js'
 
 const stages={
@@ -69,7 +70,10 @@ export function loader(params){
     estimate.setPrior(previous())
     try{localStorage.setItem('longway.prefs',JSON.stringify({...prefs,quality}))}catch{}
   },{signal})
-  const start=clamp(+params.get('s')||0,0,LENGTH*10)
+  let start=clamp(+params.get('s')||0,0,LENGTH*10)
+  const turn=path(params.get('branch'),start)
+  const point=turn?.at(+params.get('u')||0)
+  if(point)start=point.s
   const sound=new Sound()
   sound.car=car.id
   for(const k of ['gain','nature','level'])if(typeof prefs[k]==='number')sound[k]=clamp(prefs[k])
@@ -232,5 +236,5 @@ export function loader(params){
     if(error instanceof GraphicsError)fail('Graphics unavailable',reason)
     else fail('Graphics interrupted','Graphics setup stopped in Low quality. '+reason)
   }
-  return {start,sound,car,prefs,trial,signal,intro,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
+  return {start,point,sound,car,prefs,trial,signal,intro,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
 }

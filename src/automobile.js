@@ -1,3 +1,4 @@
+import {lanePosition} from './turnoffs.js'
 import {wheelAngle} from './steering.js'
 import {stance,uprightHeight} from './stance.js'
 import dimensions from './coachwork.json' with {type:'json'}
@@ -345,7 +346,8 @@ export function automobile(scene,a,cube,light,views,coach) {
   return {car,body,passenger,cell,dash,occupant,coachwork,rollingRadius,paintColor:ivory,wheels,bags,rack,deck,panel,update(state,r){
     const {s,offset=0,steer=0,roll=0,bob=0,nod=0}=state
     const plane=stance(r,offset,steer,spec)
-    car.position.set(r.x+offset,plane.base,(state.origin||0)-s)
+    const at=lanePosition(r,offset)
+    car.position.set(at.x,plane.base,(state.origin||0)-at.s)
     car.rotation.set(plane.pitch,plane.yaw,plane.bank,'YXZ')
     body.position.y=bob
     body.rotation.set(nod,0,roll)

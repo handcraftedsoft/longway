@@ -5,6 +5,7 @@ import {texture,vec4,float,uv,uniform} from 'three/tsl'
 import {prepare} from './world.js'
 import {develop,screen,target,halton,sunSample} from './develop.js'
 import {frameCar} from './lens.js'
+import {path} from './turnoffs.js'
 import {LANE} from './route.js'
 
 export async function cinema(canvas,width,height){
@@ -17,10 +18,12 @@ export async function cinema(canvas,width,height){
   const summation=screen(vec4(texture(contact.texture,uv()).rgb.mul(weight),1))
   Object.assign(summation.material,{blending:T.AdditiveBlending,transparent:true})
   const developFilm=develop(composite.texture,width,height)
-  async function expose({s=305,n=32,shot={},color=0,open=false,speed=18,offset=LANE,wheel=0,rpm,brake=0,lamps}={}){
+  async function expose({s=305,n=32,shot={},color=0,open=false,speed=18,offset=LANE,wheel=0,rpm,brake=0,lamps,branch,u=0,pose}={}){
     const start=performance.now()
+    const detour=path(branch,s)
+    if(detour)s=detour.at(u).s
     await world.stream(s)
-    const state={s,offset,speed,color,open,wheel,rpm,brake,lamps,cockpit:!!shot.cockpit}
+    const state={s,offset,speed,color,open,wheel,rpm,brake,lamps,branch,u,...pose,cockpit:!!shot.cockpit}
     world.update(state,s/18)
     frameCar(camera,state,shot)
     world.reflect()
@@ -31,7 +34,8 @@ export async function cinema(canvas,width,height){
     weight.value=1/n
     for(let i=1;i<=n;i++){
       const moment=n===1?0:((i-.5)/n-.5)*exposure
-      state.s=s+speed*moment
+      state.u=u+speed*moment
+      state.s=detour?detour.at(state.u).s:s+speed*moment
       world.update(state,s/18+moment,sunSample(i))
       frameCar(camera,state,shot)
       if(n!==1)pupilSample(camera,lens,width,height,i-1,n,halton(i,2)-.5,halton(i,3)-.5)

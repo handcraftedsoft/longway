@@ -11,10 +11,11 @@ import {plungeRocks} from './spill.js'
 // Coordinates stay tile-local for the whole lifetime of a placement.
 import {route,section,noise,rng,TILE,verge} from './route.js'
 
-export function placements(buf){
+export function placements(buf,grade){
   const table=new Map()
   const seat=footing(buf.ground,buf.id)
   function place(key,x,y,z,w,h,d,yaw=0,tilt=0,k=1,shadow=true){
+    if(grade&&grade.clear(x,buf.base-z,.6*Math.hypot(w,d)+.36))return
     const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.sin(tilt),b=Math.cos(tilt)
     // Protect the surfaced width on curves. Project the rotated rock on
     // the tangent's normal, allowing for the change of tangent across its

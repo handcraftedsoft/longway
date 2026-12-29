@@ -14,6 +14,10 @@ export function garageLink(href,id,v,view,quality,paused){
   for(const k of ['gpuRetry','gpuCut','rehearse','intro','paused','branch','u'])p.delete(k)
   p.set('car',id)
   p.set('s',v.s.toFixed(2))
+  if(v.branch){
+    p.set('branch',v.branch)
+    p.set('u',v.u.toFixed(2))
+  }
   p.set('view',view)
   p.set('quality',quality)
   p.set('rolling','1')

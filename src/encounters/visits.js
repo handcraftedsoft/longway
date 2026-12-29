@@ -159,6 +159,10 @@ export class Visits {
       this.look=smooth(0,2.16,approach)*smooth(1.25,0,flight)
       if(flight>departure)this.kea=null
     }
+    if(v.branch){
+      this.other=this.flock=null
+      return Infinity
+    }
     const d=this.sites.crossing-v.s
     if(d<335&&d>=81&&this.ready('flock')&&d<=125){
       // A route jump can land partway through the approach. Only start

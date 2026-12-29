@@ -57,14 +57,14 @@ function strip(offsets,steps){
   return {p,uv,idx,state}
 }
 
-export function makeTile(id,local=false,delta,compact=false){
+export function makeTile(id,local=false,delta,compact=false,grade){
   const start=id*TILE,road=strip(ribbon,90)
   const mid=route(start+TILE*.5)
   const base=local?start:0
   const channel=!!mid.crossing
-  const shape=compact?mobileGround:channel?bank:dirt
+  const shape=grade?grade.offsets(compact?mobileGround:dirt):compact?mobileGround:channel?bank:dirt
   const dense=!compact&&mid.alpine+mid.coast+mid.lake+mid.wood>.2
-  const sections=channel?(compact?135:Math.min(244,Math.floor(65535/shape.length)-1)):dense?270:90
+  const sections=grade?min(dense?218:90,Math.floor(65535/shape.length)-1):channel?(compact?135:Math.min(244,Math.floor(65535/shape.length)-1)):dense?270:90
   const ground=strip(shape,sections)
   let openCountry=true,snowy=false
   ground.depth=new Float32Array(ground.p.length/3)
@@ -86,6 +86,7 @@ export function makeTile(id,local=false,delta,compact=false){
         const lane=mod(s,2880)
         let dx=type?bedrock(s,q.y,off,q.rock*(1.-q.chute*.787*(r.cataract?smooth(10,2,abs(r.d-r.cataract.s)):0.))):0
         if(type&&(r.crossing?.gorge||r.crossing?.estuary&&off>0))dx+=undercut(r,q,off)
+        if(type&&grade)dx=grade.grade(r,off,q,dx)
         buf.p.set([r.x+off+dx,type?q.y:r.h+sealHeight(off),base-s],3*t)
         buf.uv.set([off,k===rows&&lane===0?2880:lane],2*t)
         if(type){
@@ -94,12 +95,13 @@ export function makeTile(id,local=false,delta,compact=false){
           buf.depth[t]=q.y-pool
           buf.verge[t]=a<16?verge(r,off<0?-1:1):4.28
           const cover=pasture(r,off)
+          if(q.cleared)cover[3]=0
           if(r.wood>0)cover[2]=r.wood*canopy(r.x+off,s)
           for(let i=0;i<4;i++)buf.veil[4*t+i]=Math.round(255*cover[i])
           const bank=q.gravel
           buf.state.set([q.rock,r.wood,r.snow*(1.-bank)*(1.-r.tunnel*smooth(9,5,a)),(off<0&&r.falls>0)?-r.falls*(.161+.839*q.chute):Math.max(q.wet,bank*2)],4*t)
         }
-        else buf.state.set([wetRoad(r,off),r.snow,r.tunnel,r.bridge],4*t)
+        else buf.state.set([wetRoad(r,off),r.snow,r.tunnel,grade&&off>0&&grade.mouth(s)?-1:r.bridge],4*t)
       }
     }
   }
@@ -116,6 +118,7 @@ export function makeTile(id,local=false,delta,compact=false){
       }
     }
   }
+  grade?.seam(ground,shape.length,sections)
   // Concavity between neighbouring samples is a short-range occlusion
   // estimate. Cache it per vertex so indirect light reaches exposed ribs.
   const span=shape.length, p=ground.p
@@ -390,6 +393,7 @@ export function makeTile(id,local=false,delta,compact=false){
   for(let side of [-1,1]){
     for(let i=0;i<TILE;i+=4){
       const s=start+i,r=route(s),off=side*4.22
+      if(side>0&&grade?.mouth(s))continue
       const rail=barrier(r,side)
       if(r.tunnel>.02)continue
       if(rail)rails.push(s,side,+(r.crossing!=null&&r.d>=r.crossing.from&&r.d<r.crossing.to))
@@ -406,9 +410,24 @@ export function makeTile(id,local=false,delta,compact=false){
   strandline(id,base,contact,blocks,scrub,shrubs,marks)
   foreshore(id,base,contact,delta,blocks,scrub,shrubs,marks)
   const debris=drift(id,ground,marks)
-  const fringe=grass.length
+  let fringe=grass.length
   terraces(id,base,contact,grass,scrub,shrubs,debris,marks)
   trimScrub(base,scrub,shrubs,marks,start)
+  if(grade){
+    for(const rows of [grass,shrubs,conifers]){
+      let n=0,cut=0
+      for(let i=0;i<rows.length;i+=8){
+        if(grade.clear(rows[i],base-rows[i+2],rows[i+3]*.46)){
+          if(rows===grass&&i<fringe)cut+=8
+          continue
+        }
+        if(i!==n)for(let j=0;j<8;j++)rows[n+j]=rows[i+j]
+        n+=8
+      }
+      fringe-=cut
+      rows.length=n
+    }
+  }
   const roots=new Float32Array(grass)
   return {id,base,road,ground,openCountry,snowy,debris,fallen,blocks,points:lightGrid(id),sod:imprint(marks),scrub:new Float32Array(scrub),grass:roots,
     tussocks:roots.subarray(fringe),shrubs:new Float32Array(shrubs),conifers:new Float32Array(conifers),pine,boulders,posts,fences,rails}

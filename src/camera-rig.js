@@ -1,3 +1,4 @@
+import {path,lanePosition} from './turnoffs.js'
 import {band,clamp,mix,relax,route,section,smooth,TAU,tunnels} from './route.js'
 
 const {sin,cos,abs,max,min,hypot,atan2,PI}=Math
@@ -14,6 +15,17 @@ function shelter(d){
 // rotating car. The wide orbit then glides across bends without whipping
 // back and forth with each correction at the front wheels.
 export function flight(v,r,aspect){
+  if(v.branch){
+    const line=path(v.branch,v.s),pass=v.branch==='pass'
+    const dist=pass?46:34
+    const a=lanePosition(r,v.offset),p=line.at(max(0,v.u-dist))
+    const shift=(pass?-6:15)+6*sin(v.u*.009)
+    const from=lanePosition(p,shift)
+    const carry=max(0,dist-v.u)
+    const dx=from.x-a.x+carry*sin(p.yaw),dz=a.s-from.s+carry*cos(p.yaw)
+    return {drone:true,side:dx*cos(r.yaw)-dz*sin(r.yaw),back:dx*sin(r.yaw)+dz*cos(r.yaw),
+      height:(pass?39:21)+4*cos(v.u*.013)+p.h-r.h,aim:0,focusY:5,fov:44+17*smooth(1.53,.49,aspect),aperture:0}
+  }
   const phase=TAU*v.s/1800
   const woods=band(14200,15100,21700,22400,r.d)
   const tunnel=shelter(r.d)

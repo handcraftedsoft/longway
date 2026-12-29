@@ -1,0 +1,261 @@
+// Executed in the terrain worker for the two junctions only. The highway
+// lives on a grid of constant Z. The spurs are strips of road distance
+// which can cross a row of that grid three times in opposite directions.
+import {TILE,route,smooth,band,noise,mix,clamp} from '../route.js'
+import {turnForTile,path,lanePosition} from '../turnoffs.js'
+import {sealHeight} from '../road-profile.js'
+import {normals} from '../normals.js'
+import {extent} from '../extent.js'
+const {abs,min,max,sqrt,floor,ceil}=Math
+const span=32
+const key=(x,s)=>floor(x/span)+floor(s/span)*8192
+const fields=new WeakMap()
+
+// Bin short pieces of the survey rather than searching an entire
+// serpentine per vertex, rock or reed. Store also the side of the road.
+export function surveyField(line){
+  if(fields.has(line))return fields.get(line)
+  const rows=new Map(),{points}=line
+  for(let i=0;i<points.length-1;i+=3){
+    const a=points[i],b=points[min(i+3,points.length-1)]
+    const dx=b.x-a.x,ds=b.s-a.s,inv=1/(dx*dx+ds*ds)
+    const piece={a,b,dx,ds,inv}
+    const centre=key(a.x,a.s)
+    for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
+      const n=centre+j*8192+k
+      let r=rows.get(n)
+      if(!r)rows.set(n,r=[])
+      r.push(piece)
+    }
+  }
+  function closest(x,s){
+    let best=3600,match,at=0
+    const near=rows.get(key(x,s))
+    if(!near)return
+    for(let i=0;i<near.length;i++){
+      const p=near[i],u=x-p.a.x,v=s-p.a.s
+      const along=clamp((u*p.dx+v*p.ds)*p.inv)
+      const r=u-along*p.dx,k=v-along*p.ds
+      const d2=r*r+k*k
+      if(d2>=best)continue
+      best=d2
+      match=p
+      at=along
+    }
+    if(!match)return
+    const {a,b,dx,ds}=match
+    const dist=sqrt(best)
+    return {h:mix(a.h,b.h,at),u:mix(a.u,b.u,at),dist,side:(x-a.x)*ds>(s-a.s)*dx?1:-1}
+  }
+  function section(s){
+    let i=0,j=points.length-1
+    while(j>i+1){
+      const k=(i+j)>>>1
+      if(points[k].s<s)i=k
+      else j=k
+    }
+    const p=points[i],q=points[j]
+    const v=clamp((s-p.s)/(q.s-p.s))
+    return {x:mix(p.x,q.x,v),h:mix(p.h,q.h,v),u:mix(p.u,q.u,v),nx:mix(p.nx,q.nx,v)}
+  }
+  // Estimate the open mountainside between switchbacks by interpolating
+  // each surveyed height's residual from the mean slope. Projecting the
+  // highway's normal all the way to the top leaves a trench on both sides.
+  const samples=points.filter((_,i)=>i%11===0)
+  const incline=.356
+  function contour(main){
+    const row=[]
+    for(const p of samples){
+      const d=main.s-p.s
+      if(abs(d)>184)continue
+      row.push(p.x,d*d+358,p.h-p.x*incline,smooth(184,104,abs(d)))
+    }
+    const anchor=main.h-incline*main.x
+    return off=>{
+      const x=main.x+off
+      let sum=14/(950+off*off)**2,value=anchor*sum
+      for(let i=0;i<row.length;i+=4){
+        const dx=x-row[i]
+        const k=row[i+3]/(dx*dx+row[i+1])**2
+        sum+=k
+        value+=row[i+2]*k
+      }
+      return value/sum+x*incline
+    }
+  }
+  const result={closest,section,contour}
+  fields.set(line,result)
+  return result
+}
+
+function shore(main,off,bank,q){
+  // Broad shoulders at the hotel end, tapering away into the shingle
+  // on the two approaches. The actual lake plane continues under the quay.
+  const width=max(1,bank.x-main.x)
+  const side=(off-width)*bank.nx
+  const approach=band(0,77,902,980,main.d-5460)
+  const waterfront=band(337,414,692,763,bank.u)
+  const grade=smooth(width-32,6,off)
+  const regular=mix(bank.h-.31,main.h-.29,grade)
+  const rock=(noise(main.s*.041,off*.053)-.56)*5.3+(noise(main.s*.217,off*.13)-.49)*1.69
+  const raw=regular+rock*band(4,34,width-21,width+4,off)
+  // Three rising inhabited benches set into the hillside. Expose the
+  // retaining wall above the next row of shutters and leave a dry green
+  // margin between the village and the main road.
+  const terrace=5.94+4.31*smooth(14,20,-side)+5.31*smooth(28,34,-side)+
+    5.4*smooth(43,49,-side)+6.97*smooth(61,72,-side)+rock*.25
+  const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-83,-62,side))
+  const outer=5+waterfront*3.15
+  const bed=mix(bank.h-.37,-5,smooth(outer,outer+max(8,(bank.h-4.1)*1.68),side))
+  const h=mix(fill,bed,smooth(-5,4,side))
+  const wet=smooth(5.47,2.5,h)
+  q.wet=mix(q.wet,wet,approach)
+  return mix(q.y,h,approach*smooth(66,24,side))
+}
+function saddle(main,off,q,profile){
+  // Regrade the cirque into a sloping amphitheatre. Eroded spurs and
+  // diagonally running chutes survive in the islands between switchbacks.
+  const s=main.s,x=main.x+off
+  const weight=band(13261,13482,14340,14588,main.d)*smooth(3690,3431,x)
+  const fan=(noise(s*.004,off*.019)-.46)*27+(noise((s+x*.44)*.021,x*.009)-.41)*14
+  const relief=(noise(s*.065,x*.058)-.5)*5+(noise(s*.2,x*.13)-.51)*1.8
+  const cut=profile(off)-2.1+(fan*.686+relief)*smooth(0,51,off)
+  return mix(q.y,cut,weight)
+}
+
+export function earthworks(id,compact=false){
+  const turn=turnForTile(id)
+  if(!turn)return
+  const start=id*TILE,line=path(turn.id,start),pass=turn.id==='pass'
+  const {closest,section,contour}=surveyField(line)
+  const reach=pass?465:231
+  let last,bank,profile
+  function grade(r,off,q,dx){
+    if(off<3.45||off>reach)return dx
+    const influence=band(line.from-94,line.from-5,line.to+5,line.to+94,r.s)*smooth(3.43,3.634,off)
+    if(!influence)return dx
+    if(r.s!==last){
+      if(pass)profile=contour(r)
+      else bank=section(r.s)
+      last=r.s
+    }
+    let y=pass?saddle(r,off,q,profile):shore(r,off,bank,q)
+    const near=closest(r.x+off,r.s)
+    if(near){
+      const e=near.dist
+      const t=smooth(pass?44:21,compact?10.5:8.4,e)
+      const pad=near.h-.236+(noise(off*.48,r.s*.48)-.61)*.116
+      const rise=max(0,e-(compact?9.5:7.5))
+      const wall=pad+clamp(y-pad,-rise,rise)
+      y=mix(y,wall,t)
+      if(pass){
+        const view=band(1287,1331,1413,1457,near.u)
+        const apron=smooth(near.side<0?19:39,near.side<0?13:24,e)
+        y=mix(y,pad+max(0,e-6)*.012,view*apron)
+      }
+      q.rock=mix(q.rock,pass?.51:.28,t)
+      q.wet*=1-t
+      q.cleared=e<7.15
+    }
+    const strength=influence*smooth(reach,reach-54,off)
+    q.y=mix(q.y,y,strength)
+    // Retire overhang displacements together with their old height.
+    return dx*(1-strength)
+  }
+  function clear(x,s,margin=0){
+    const p=closest(x,s)
+    return !!p&&p.dist<5.85+margin
+  }
+  function mouth(s){
+    const delta=min(s-line.from,line.to-s)
+    return delta>-12&&delta<(pass?65:74)
+  }
+  const extra=[]
+  function offsets(original){
+    const out=[]
+    // Preserve all common vertices. A regular grid lets the existing
+    // terrain, sun and visibility passes see the same cut surface.
+    for(let i=0;i<original.length;i++){
+      const x=original[i],y=original[i+1]
+      out.push(x)
+      if(x<23||x>=reach||y==null)continue
+      const n=ceil((y-x)/(compact?5.48:3.72))
+      for(let k=1;k<n;k++){
+        extra.push([out.length,out.length-k,out.length-k+n,k/n])
+        out.push(mix(x,y,k/n))
+      }
+    }
+    return out
+  }
+  function seam(ground,cols,rows){
+    for(const end of [0,1]){
+      if(turnForTile(id+2*end-1))continue
+      const base=cols*rows*end
+      for(const [n,i,j,k] of extra)for(let dim=0;dim<2;dim++){
+        const p=ground.p
+        p[3*(base+n)+dim]=mix(p[3*(base+i)+dim],p[3*(base+j)+dim],k)
+      }
+    }
+  }
+  return {line,start,pass,grade,clear,mouth,offsets,seam}
+}
+
+const lanes=[-6.15,-4.21,-3.65,-3.47,-3.25,-1.63,0,1.63,3.25,3.47,3.65,4.21,6.15]
+function height(off){
+  const d=abs(off)
+  if(d<3.64)return sealHeight(off)
+  return d<4.5?-.041-.093*(d-3.65):-1.14
+}
+function row(p,line,buffer,base){
+  const end=min(p.u,line.length-p.u)
+  const taper=end<105
+  const main=taper?route(p.s):null
+  const separation=taper?p.x-main.x:100
+  // Clip to the existing main strip. The inner edge of this slip
+  // meets the outer white line with no coplanar overlapping pavement.
+  let boundary=-99
+  if(separation<12){
+    boundary=(3.421-separation)/p.nx
+    for(let n=0;n<3;n++){
+      const at=lanePosition(p,boundary)
+      boundary+=(route(at.s).x+3.421-at.x)/p.nx
+    }
+  }
+  const start=buffer.p.length/3
+  for(const off of lanes){
+    const x=max(off,boundary),at=lanePosition(p,x)
+    let y=p.h+height(x)
+    if(separation<14){
+      const r=route(at.s)
+      const d=at.x-r.x
+      y=mix(r.h+sealHeight(3.421)+.007,y,smooth(3.43,6.93,d))
+    }
+    buffer.p.push(at.x,y,base-at.s)
+    buffer.uv.push(x,p.u)
+    const fork=smooth(x<0?12:6.4,x<0?6:2.2,separation)
+    buffer.state.push(0,line.turn.id==='pass'?1:0,0,-fork)
+  }
+  return start
+}
+export function slip({line,start}){
+  const {points}=line,buffer={p:[],uv:[],idx:[],state:[]}
+  let previous=-1
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i]
+    const station=.5*(a.s+b.s)
+    if(station<start||station>=start+TILE){previous=-1;continue}
+    const l=previous<0?row(a,line,buffer,start):previous
+    const r=previous=row(b,line,buffer,start)
+    for(let j=0;j<lanes.length-1;j++){
+      const x=l+j,y=r+j
+      buffer.idx.push(x,x+1,y,y,x+1,y+1)
+    }
+  }
+  if(!buffer.idx.length)return
+  if(buffer.p.length/3>65535)throw Error('Slip exceeds 16-bit terrain indices')
+  const {p,uv,idx,state}=buffer
+  const out={p:new Float32Array(p),uv:new Float32Array(uv),idx:new Uint16Array(idx),state:new Float32Array(state)}
+  out.n=normals(out)
+  out.bounds=extent(out.p)
+  return out
+}

@@ -9,6 +9,7 @@ import {swardData} from './sward-data.js'
 import {atDelta,deltaSurface} from './floodplain.js'
 import {boreRoof} from './bore-roof.js'
 import {tunnels} from './route.js'
+import {turnForTile} from './turnoffs.js'
 const waiting=[]
 let delta,compact=false
 self.onmessage=({data})=>{
@@ -35,9 +36,16 @@ self.onmessage=({data})=>{
   prepare(data)
 }
 function prepare(data){
-  const tile=makeTile(data,true,delta,compact)
+  if(!turnForTile(data))return produce(data)
+  import('./italy/earthworks.js')
+    .then(m=>produce(data,m.earthworks(data,compact),m))
+    .catch(error=>setTimeout(()=>{throw error}))
+}
+function produce(data,grade,italy){
+  const tile=makeTile(data,true,delta,compact,grade)
   const {scrub,pine,boulders,posts,fences,rails,debris,fallen,blocks,...output}=tile
-  output.placements=placements(tile)
+  output.placements=placements(tile,grade)
+  if(grade)output.slip=italy.slip(grade)
   output.highCrowns=highCrowns(output.shrubs)
   output.sward=swardData(data,tile.ground)
   const {uv,p}=output.ground
@@ -49,5 +57,6 @@ function prepare(data){
   output.ground.bounds=extent(output.ground.p)
   output.road.bounds=extent(output.road.p)
   const buffers=[...Object.values(output.road),...Object.values(output.ground),...Object.values(output.placements),output.sod,output.points,output.grass,output.shrubs,output.conifers]
+  if(output.slip)buffers.push(...Object.values(output.slip))
   self.postMessage(output,[...buffers,output.sward,output.highCrowns].map(x=>x.buffer))
 }

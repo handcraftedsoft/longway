@@ -12,9 +12,11 @@ export const {frontTrack,rearTrack,hub,tread,rollingRadius}=dimensions
 export function stance(r,offset=0,steer=0,spec=dimensions){
   const {frontTrack,rearTrack,wheelbase}=spec
   const yaw=r.yaw+steer
-  const sine=Math.sin(yaw),cosine=Math.cos(yaw)
-  const dx=-Math.tan(r.yaw)
-  const dh=Math.tan(r.pitch)/Math.cos(r.yaw)
+  const branch=!!r.branch
+  const angle=branch?steer:yaw
+  const sine=Math.sin(angle),cosine=Math.cos(angle)
+  const dx=branch?0:-Math.tan(r.yaw)
+  const dh=Math.tan(r.pitch)/(branch?1:Math.cos(r.yaw))
   const across=cosine-dx*sine,along=sine+dx*cosine
   // Ease through the crown between the two lanes over the actual span
   // of the contact patch. Each upright follows its own side below.
@@ -25,14 +27,15 @@ export function stance(r,offset=0,steer=0,spec=dimensions){
   const pitch=Math.atan(longitudinal)
   const bank=Math.atan2(transverse,Math.hypot(1,longitudinal))
   const lift=sealHeight(offset)
-  return {yaw,pitch,bank,dx,dh,offset,lift,base:r.h+lift-.003}
+  return {yaw,pitch,bank,dx,dh,offset,lift,roadYaw:branch?r.yaw:0,base:r.h+lift-.003}
 }
 
 // p is the bottom of the tyre in road-aligned world axes relative to the
 // chassis. Keep 8 mm of compression as it travels across the crowned seal.
-export function uprightHeight({dx,dh,offset,lift},p,spec=dimensions){
+export function uprightHeight({dx,dh,offset,lift,roadYaw=0},p,spec=dimensions){
   const {hub,tread}=spec
-  const distance=offset+p.x+dx*p.z
-  const rise=-dh*p.z+sealHeight(distance)-lift
+  const c=Math.cos(roadYaw),s=Math.sin(roadYaw)
+  const distance=offset+c*p.x-s*p.z+dx*p.z
+  const rise=-dh*(s*p.x+c*p.z)+sealHeight(distance)-lift
   return hub+rise+(hub-tread)-p.y
 }

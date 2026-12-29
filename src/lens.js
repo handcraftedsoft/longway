@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {route,frame} from './route.js'
+import {roadFrame,lanePosition} from './turnoffs.js'
 import {stance} from './stance.js'
 import {optics} from './optics.js'
 const axis=new T.Vector3(0,1,0)
@@ -7,7 +7,7 @@ const focus=new T.Vector3(),relative=new T.Quaternion()
 const perch=new T.Vector3(),grade=new T.Euler()
 const arm=new T.Vector3()
 export function frameCar(camera,state,shot={}){
-  const {s,offset=0}=state,r=frame(s)
+  const {offset=0}=state,r=roadFrame(state),{x,s}=lanePosition(r,offset)
   camera.near=state.cockpit?.026:.059
   if(shot.forward){
     camera.fov=shot.fov
@@ -15,7 +15,7 @@ export function frameCar(camera,state,shot={}){
     const plane=stance(r,offset,state.steer,state.chassis)
     camera.rotation.set(plane.pitch+(state.nod||0)*.73,plane.yaw,plane.bank+.48*(state.roll||0),'YXZ')
     camera.position.applyEuler(camera.rotation)
-    camera.position.x+=r.x+offset;camera.position.y+=plane.base;camera.position.z+=(state.origin||0)-s
+    camera.position.x+=x;camera.position.y+=plane.base;camera.position.z+=(state.origin||0)-s
     camera.rotation.x+=shot.tilt
     camera.rotation.y+=shot.turn||0
     camera.updateProjectionMatrix()
@@ -31,7 +31,7 @@ export function frameCar(camera,state,shot={}){
     const plane=stance(r,offset,state.steer,state.chassis)
     camera.rotation.set(plane.pitch+nod,plane.yaw,plane.bank+roll,'YXZ')
     camera.position.applyEuler(camera.rotation)
-    camera.position.x+=r.x+offset;camera.position.y+=plane.base;camera.position.z+=(state.origin||0)-s
+    camera.position.x+=x;camera.position.y+=plane.base;camera.position.z+=(state.origin||0)-s
     if(shot.gaze)relative.copy(camera.quaternion).multiply(shot.gaze)
     camera.rotation.x+=tilt
     camera.rotation.y+=turn
@@ -78,11 +78,11 @@ export function frameCar(camera,state,shot={}){
     shot.depth=optics({fov:camera.fov,focus:camera.position.distanceTo(focus),aperture:5.6/shot.rack},camera.aspect)
   }
   camera.position.applyAxisAngle(axis,r.yaw)
-  camera.position.x+=r.x+offset
+  camera.position.x+=x
   camera.position.y+=r.h
   camera.position.z+=(state.origin||0)-s
   focus.applyAxisAngle(axis,r.yaw)
-  focus.x+=r.x+offset
+  focus.x+=x
   focus.y+=r.h
   focus.z+=(state.origin||0)-s
   camera.lookAt(focus)

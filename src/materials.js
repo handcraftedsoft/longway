@@ -47,10 +47,12 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let dist=vec2f(abs(u),abs(abs(u)-3.281));
   let band=vec2f(.061,.067);
   let paint=saturate((min(dist+w,band)-max(dist-w,-band))/(2.*w));
-  let line=paint.x*dash;
-  let edge=paint.y;
+  // A negative bridge weight marks shared tarmac through a fork.
+  let markings=1.-saturate(-weather.w);
+  let line=paint.x*dash*markings;
+  let edge=paint.y*markings;
   let pavement=mix(asphalt,white,max(edge,line)*(.26+.74*worn)*(1.-.24*bloom));
-  let dust=smoothstep(3.377,3.642,x+warp*8.14+(local.a-.5)*.437+(noise0.g-.5)*.374+.277*(grit.g-.531));
+  let dust=markings*smoothstep(3.377,3.642,x+warp*8.14+(local.a-.5)*.437+(noise0.g-.5)*.374+.277*(grit.g-.531));
   let ballast=dot(grit,vec3f(.26,.577,.163));
   let shoulder=vec3f(.614,.696,.741)*ballast*ballast*(.82+.28*local.a)*chips;
   let road=mix(pavement,shoulder,dust);
@@ -64,7 +66,7 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let fresh=smoothstep(.634,.831,.51*local.a+.32*grit.g+.27*tex0.r);
   let tar=local.g*mix(.193+.431*fresh,1.,wet);
   let polish=max(max(wet,tar),max(dusted,.78*max(edge,line)));
-  return vec4f(mix(road*(1.-weather.z*.19)*(1.-stripes*weather.w*.5),vec3f(.192,.203,.225),h),saturate(polish));
+  return vec4f(mix(road*(1.-weather.z*.19)*(1.-stripes*max(0.,weather.w)*.5),vec3f(.192,.203,.225),h),saturate(polish));
 }`,[marking])
 const landscape=wgslFn(`
 fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3f,gold:f32,ocean:f32,visibility:f32,incoming:vec3f,

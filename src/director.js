@@ -1,5 +1,6 @@
 // Static lenses and travelling shots use the same rig as the film.
-import {mod,frame,clamp,mix,smooth,relax,LENGTH,hash} from './route.js'
+import {roadFrame,path} from './turnoffs.js'
+import {mod,clamp,mix,smooth,relax,LENGTH,hash} from './route.js'
 import {flight,Look,windowSeat} from './camera-rig.js'
 export const lenses=['Cinema','Chase','Driver','Bonnet','Touring','Portrait','Drone']
 export const opening={back:9.13,height:1.59,side:2.34,aim:.874,tilt:-.024,fov:31}
@@ -124,6 +125,23 @@ const reel=[
 ]
 
 function cinema(v,r){
+  if(v.branch){
+    // Long takes counted in road distance. Heading back down a hairpin
+    // must never rewind the edit, nor turn the chase camera round.
+    const length=path(v.branch,v.s).length
+    const f=v.u/length
+    const climb=v.branch==='pass'
+    const takes=climb?[
+      [0,touring],[.148,driver],[.234,chase],[.316,bonnet],[.401,chase],
+      [.47,{...touring,side:-2.8,aim:-1.1}],[.577,driver],[.682,touring],[.754,chase],
+      [.803,driver],[.872,trail],[.933,opening]
+    ]:[
+      [0,opening],[.168,driver],[.287,touring],[.41,{...chase,side:-2.32,aim:.72,tilt:.012}],
+      [.566,driver],[.67,trail],[.748,bonnet],[.859,touring],[.95,chase]
+    ]
+    const [at,view]=takes.findLast(([at])=>at<=f)
+    return [v.branch+at,view]
+  }
   const i=reel.findLastIndex(([s])=>s<=r.d)
   const [start,take,alternate]=reel[i]
   const end=reel[i+1]?.[0]??LENGTH
@@ -166,7 +184,7 @@ export class Director {
   // that case background preparation has no runway. Only a change
   // between the bonnet, exterior and cabin needs another set of draws.
   imminent(v,aspect){
-    if(this.active(v)||!this.take)return
+    if(v.branch||this.active(v)||!this.take)return
     const [index,current]=this.take
     const boundary=reel[index+1]?.[0]??LENGTH
     const distance=boundary-mod(v.s,LENGTH)
@@ -176,7 +194,7 @@ export class Director {
     if(vehicleView(shot)!==vehicleView(current))return shot
   }
   frame(v,dt,aspect=16/9,waitForCamera){
-    const r=frame(v.s)
+    const r=roadFrame(v)
     // A stopped Cinema camera normally rests in Chase. Keep that rig
     // until the departing bird has cleared the luggage, including when
     // the driver turns cruise back on before touching the pedals.
@@ -244,7 +262,7 @@ export class Director {
         shot.back+=v.surge||0
         shot.tilt-=v.nod*.26
       }
-      shot.turn=(shot.turn||0)-v.steer*.24
+      shot.turn=(shot.turn||0)-v.steer*.24+(v.branch?clamp(r.k*5.3,-.153,.153):0)
     }
     // Retain the full car on narrow windows. A modest lens shift keeps
     // small screens usable without dramatic wide-angle distortion.

@@ -20,6 +20,7 @@ import {cast} from './encounters/cast.js'
 import {foley} from './encounters/foley.js'
 import {paintwork} from './paint.js'
 
+import {path,turnById} from './turnoffs.js'
 import {garageLink} from './garage.js'
 
 export async function game(canvas,params,loading){
@@ -30,6 +31,7 @@ export async function game(canvas,params,loading){
   const view=resumeCabin?2:clamp(Math.floor(+params.get('view')||0),0,lenses.length-1)
   if(loading.car.id==='spyder')loading.coach=await import('./spyder.js')
   const drive=new Drive(loading.start,loading.coach?.spec)
+  if(loading.point)drive.place(loading.point.branch,loading.point.u)
   const v=drive.state
   // Single entry point for a stationary start. Cuts into the route and
   // chapter seeks are already moving and must never replay the starter.
@@ -259,9 +261,10 @@ export async function game(canvas,params,loading){
     return app.paused&&!busy&&!dirty&&!refining&&!pendingPicture&&app.requestedRoof===undefined&&
       (!v.wishes||!!auto.companions?.ready)&&!!stillView&&stillView.index===stillView.count
   }})
-  function seek(s){
+  function seek(s,id,u){
     if(!app.started||!Number.isFinite(s))return
-    wanted=Math.max(0,s)
+    const point=Number.isFinite(u)&&path(id,s)?.at(u)
+    wanted=point||{s:Math.max(0,s)}
     if(busy){
       redirect?.resolve()
       return jump
@@ -282,7 +285,7 @@ export async function game(canvas,params,loading){
     try{
       await rt.suspend()
       while(wanted!==undefined){
-        const pos=wanted
+        const {s:pos,branch,u}=wanted
         wanted=undefined
         await renderingStill
         await rt.streaming
@@ -304,6 +307,7 @@ export async function game(canvas,params,loading){
         await rt.stream(pos)
         if(stopped)return
         drive.seek(pos)
+        if(branch)drive.place(branch,u)
         director.reset()
         const {shot}=director.frame(v,0,profile.width/profile.height)
         await coveredArrival(shot)
@@ -312,7 +316,7 @@ export async function game(canvas,params,loading){
       priorCruise=v.cruise
       rt.resume(v.s)
       ui.wake();ui.update()
-      ui.notice(unavailable?'Couldn’t load that section. Try again.':chapters[chapterAt(v.s)].name,'pin')
+      ui.notice(unavailable?'Couldn’t load that section. Try again.':(turnById(v.branch)?.name??chapters[chapterAt(v.s)].name),'pin')
       canvas.classList.remove('changing')
       cadence.reset()
       busy=false
@@ -348,6 +352,12 @@ export async function game(canvas,params,loading){
       case 'KeyM':sound.toggle();break
       case 'KeyN':case 'tuneBack':sound.next(key==='tuneBack'||ev?.shiftKey?-1:1);break
       case 'KeyJ':sound.musicToggle();break
+      case 'KeyT':
+        if(!busy&&!v.branch&&drive.choose()){
+          ui.notice(v.choice?'Taking the turn to '+turnById(v.choice).name:'Staying on the main road','pin')
+          ui.update()
+        }
+        return true
       case 'KeyB':
         if(!busy&&!app.paused&&v.visits.honk(v))sounds.update(v)
         return true

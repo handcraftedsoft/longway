@@ -124,7 +124,7 @@ export function wantsIntro(params,reduced=false){
 function wantsOpening(params,reduced){
   if(params.has('rehearse'))return true
   if(params.has('intro'))return params.get('intro')!=='0'
-  return !reduced&&!['s','view','paused','clean','debug'].some(k=>params.has(k))
+  return !reduced&&!['s','view','paused','clean','debug','branch'].some(k=>params.has(k))
 }
 // A resume of an existing drive includes its route station. Never send
 // it back to the car park or play another starter over a running engine.
