@@ -1,6 +1,6 @@
 // Static lenses and travelling shots use the same rig as the film.
 import {mod,frame,clamp,mix,smooth,relax,LENGTH,hash} from './route.js'
-import {flight,Look} from './camera-rig.js'
+import {flight,Look,windowSeat} from './camera-rig.js'
 export const lenses=['Cinema','Chase','Driver','Bonnet','Touring','Portrait','Drone']
 export const opening={back:9.13,height:1.59,side:2.34,aim:.874,tilt:-.024,fov:31}
 const chase={back:8.65,height:1.97,side:.7,aim:.371,tilt:.036,fov:36.5}
@@ -302,6 +302,7 @@ export class Director {
     }
     v.cockpit=!!shot.cockpit
     this.look.apply(shot,v,r,dt,aspect)
+    if(active===5&&v.wishes)windowSeat(shot,this.look,v,r,aspect)
     return {shot,cut,id}
   }
 }

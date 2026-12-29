@@ -15,7 +15,7 @@ export function initial(s=0) {
   return {s,travel:s,time:s/CRUISE,speed,...drivetrain(speed),
     offset:LANE,steer:0,steering:0,wheel:0,brake:0,throttle:0,
     roll:0,bob:0,nod:0,accel:0,cruise:true,assistance:true,handsFree:IDLE_RETURN,
-    open:false,color:0,cockpit:false}
+    open:false,color:0,wishes:false,wishTime:0,cockpit:false}
 }
 
 function damp(spring,target,freq,decay,dt) {
@@ -31,11 +31,11 @@ export class Drive {
     this.seek(s)
   }
   seek(s) {
-    const {color,open,cockpit,assistance,speed,rpm,shift,shiftTo,shake,shiftId}=this.state
+    const {color,open,wishes,wishTime,cockpit,assistance,speed,rpm,shift,shiftTo,shake,shiftId}=this.state
     // A cut can land during the neutral traverse. Complete the requested
     // change so the car won't be stranded between two slots.
     const gear=shift<1?shiftTo:this.state.gear
-    Object.assign(this.state,initial(s),{color,open,cockpit,shake,shiftId})
+    Object.assign(this.state,initial(s),{color,open,wishes,wishTime,cockpit,shake,shiftId})
     if(!assistance){
       this.pilot(false)
       Object.assign(this.state,drivetrain(speed,gear),{speed,rpm,shake,shiftId})
@@ -84,6 +84,7 @@ export class Drive {
     }
     this.inputsHeld=held
     v.time+=dt
+    if(v.wishes&&!v.boarding)v.wishTime+=dt
     // Read the actual pedals first. Yielding must not disengage cruise
     // or hide a throttle blip from a bird sitting on the rack.
     const limit=v.visits?.advance(v,road,throttle,dt)??Infinity

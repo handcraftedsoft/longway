@@ -8,7 +8,7 @@ import {cameraPosition,cubeTexture,materialColor,mix,normalWorld,positionWorld,r
 import {driver} from './driver.js'
 import {cabin} from './cabin.js'
 import * as T from 'three/webgpu'
-import {finishes,swatches} from './finish.js'
+import {finishes} from './finish.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const PI=Math.PI
@@ -321,8 +321,12 @@ export function automobile(scene,a,cube,light) {
   body.add(deck)
   const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias)
   const occupant=driver(a,body,original,cube)
+  // One membership list for both motion vectors and the car's shadow.
+  // The optional passengers can join after the driving view is compiled.
+  const coachwork=new WeakSet()
+  car.traverse(o=>coachwork.add(o))
   const contact=new T.Vector3()
-  return {car,body,dash,occupant,paintColor:ivory,wheels,bags,rack,deck,panel,update(state,r){
+  return {car,body,dash,occupant,coachwork,paintColor:ivory,wheels,bags,rack,deck,panel,update(state,r){
     const {s,offset=0,steer=0,roll=0,bob=0,nod=0}=state
     const plane=stance(r,offset,steer)
     car.position.set(r.x+offset,plane.base,(state.origin||0)-s)
@@ -332,11 +336,12 @@ export function automobile(scene,a,cube,light) {
     light.axle.value.copy(car.position)
     light.axes.value.set(Math.cos(car.rotation.y),Math.sin(car.rotation.y))
     light.grade.value.set(Math.cos(plane.pitch+nod),Math.sin(plane.pitch+nod))
-    ivory.value.set(swatches[state.color||0].rgb)
+    finish.livery(state)
     panel.visible=rack.visible=bags.visible=!state.open
     deck.visible=!!state.open
     dash.update(state)
     occupant.update(state)
+    this.companions?.update(state)
     braking.value=state.brake||0
     const flash=state.visits?.beam||0
     beam.value=Math.max(state.lamps??r.lamps,flash)

@@ -1,14 +1,10 @@
 import dimensions from './coachwork.json' with {type:'json'}
 import {normal as lampAxis,across as lampRight,up as lampUp,scale as lampScale} from './headlamp.js'
 import {enamel} from './enamel.js'
+import {swatches,available} from './paint.js'
 import {cameraProjectionMatrix,cameraViewMatrix,normalView,viewportSize,output} from 'three/tsl'
 import * as T from 'three/webgpu'
 import {wgslFn,attribute,cameraPosition,cubeTexture,float,mix,normalWorld,positionWorld,positionGeometry,reflectVector,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-
-export const swatches = [
-  {name:'Light Ivory', code:'6804', rgb:0xe5dfd3},
-  {name:'Sand Beige', code:'6807', rgb:0xb78e63}
-]
 
 export const probeHeight=1.03
 
@@ -347,11 +343,12 @@ export function finishes(a,cube,light,bodyMatrix){
   // Opaque materials can share the unused 0…1 range of the motion
   // receiver channel. Keep the original sprite's ivory and tail lamps
   // recognisable in shadow on the extra radio station.
-  shell.receiverNode=float(.75)
+  shell.receiverNode=uniform(.75)
   // Dust kicked up from the road broadens the reflected footprint on
   // the lower panels. Preserve a clear reflection above the beltline.
   const coatMip=varnish.y.negate().smoothstep(.023,.261).mul(low.smoothstep(.27,.69).oneMinus()).mul(1.58).add(dirt.mul(1.2)).add(.134)
-  shell.emissiveNode=reflection(coatMip,varnish).mul(fresnel.mul(.83).add(.079)).add(reflection(3.5).mul(.019)).mul(shellAO).mul(dirt.oneMinus())
+  const returnLight=uniform(.079)
+  shell.emissiveNode=reflection(coatMip,varnish).mul(fresnel.mul(.83).add(returnLight)).add(reflection(3.5).mul(.019)).mul(shellAO).mul(dirt.oneMinus())
   shell.clearcoatNode=light.specular.mul(.98)
   shell.clearcoatRoughnessNode=grain.r.mul(.055).add(.079).add(dirt.mul(.68))
   mat.ivory=shell
@@ -455,6 +452,13 @@ export function finishes(a,cube,light,bodyMatrix){
   // opposite pane before laying the near reflection over it. Index order
   // alone reverses this blend when the camera travels ahead of the car.
   const glass=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:false})
+  // Lower only the right winding pane, including its rolled edge. Follow
+  // the rake of the chrome divider in greenhouse.py, leaving the fixed
+  // quarterlight and the wraparound rear screen in the shared glass mesh.
+  const lowered=uniform(0)
+  const divider=relative.y.sub(.863).mul(.110/.346).sub(.095)
+  glass.maskNode=lowered.lessThan(.5).or(relative.x.lessThan(.5))
+    .or(relative.z.lessThan(divider)).or(relative.z.greaterThan(.67))
   // Colours here are radiance at the outer surface. Transmission is controlled
   // by coverage, so the interior and opposite panes remain visible.
   const f0=fresnel.mul(.82).add(.083)
@@ -573,5 +577,13 @@ export function finishes(a,cube,light,bodyMatrix){
     f.emissiveNode=f.emissiveNode.add(inside)
   }
   mat.badge=enamel()
-  return {mat,ivory,braking,beam,inside}
+  function livery({color,wishes}){
+    const paint=swatches[available(color,wishes)?color:0]
+    ivory.value.set(paint.rgb)
+    shell.metalness=paint.wishes?0:.018
+    returnLight.value=paint.wishes?.041:.079
+    shell.receiverNode.value=paint.ink??.75
+    lowered.value=wishes?1:0
+  }
+  return {mat,ivory,braking,beam,inside,livery}
 }

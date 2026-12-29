@@ -37,7 +37,7 @@ function scenery(c,destination,volume){
   const hiss=wash(2600,.64,5.58)
   const swash=wash(340,.64,2)
   let motor
-  return {gain:env.gain,start(samples){
+  return {road:env,gain:env.gain,start(samples){
     motor=engine(c,samples,env,buffer)
   },drive(v,r,t,rejoin){
     const speed=v.speed,run=speed/18
@@ -83,8 +83,8 @@ export class Sound {
     const elapsed=this.ctx.currentTime-this.live.since
     return this.retro?mod(elapsed,this.live.duration):clamp(elapsed,0,this.live.duration-.01)
   }
-  async decode(name) {
-    return media('sound/'+name+'.mp3',async blob=>this.ctx.decodeAudioData(await blob.arrayBuffer()))
+  async decode(name,signal) {
+    return media('sound/'+name+'.mp3',async blob=>this.ctx.decodeAudioData(await blob.arrayBuffer()),undefined,signal)
   }
   track(i){
     if(!this.tracks.has(i)){
@@ -136,6 +136,7 @@ export class Sound {
   }
   adjust(){
     if(!this.ctx)return
+    this.bark?.adjust()
     const t=this.ctx.currentTime
     envelope(this.master.gain,this.enabled&&!this.stopped?this.gain:0,t,.036)
     envelope(this.music.gain,this.level*.692,t)
@@ -246,6 +247,7 @@ export class Sound {
   // The film recorder supplies the presentation time of each picture
   // when scheduling the same mix into an OfflineAudioContext.
   update(v,r,at=this.ctx?.currentTime){
+    this.bark?.update(v,at)
     if(!this.ctx||!this.enabled||this.stopped)return
     this.env.drive(v,r,at,this.rejoin)
     this.rejoin=false

@@ -6,7 +6,8 @@ import {watchGPU,muteSpeakers} from './browser-checks.mjs'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const {URL_BASE='http://127.0.0.1:4192/',WEBKIT,PHONE=WEBKIT}=process.env
+const {URL_BASE='http://127.0.0.1:4192/',WEBKIT,PHONE=WEBKIT,WISHES}=process.env
+const paint=WISHES?3:1
 const {OUT='.cache/journey/'+(WEBKIT?'webkit':'chrome')+(PHONE?'-touch':'-desktop')}=process.env
 const watch=process.argv.includes('--watch')
 await mkdir(OUT,{recursive:true})
@@ -36,6 +37,7 @@ try{
   const summary=()=>p.evaluate(()=>{
     const g=endlessRoad,{drive:{state:v},rt:{world:{auto}},sound}=g
     return {s:v.s,offset:v.offset,gear:v.gear,cruise:v.cruise,open:v.open,paint:v.color,deck:auto.deck.visible,
+      wishes:v.wishes,passengers:!!auto.companions?.root.visible,wishTime:v.wishTime,
       case:auto.bags.visible,selector:auto.dash.lever.ball.visible,lens:g.director.mode,quality:g.quality,
       retro:v.retro,tune:sound.title,muted:!sound.enabled,paused:g.paused}
   })
@@ -58,7 +60,8 @@ try{
     if(!watch)await view(2)
     await tap('#settings')
     await tap('#top')
-    await tap('[data-colour="1"]')
+    if(WISHES)await tap('#wishes')
+    await tap('[data-colour="'+paint+'"]')
     await tap('[data-quality="medium"]')
     await tap('#about summary')
     assert.match(await p.locator('#about').innerText(),/fan-made, non-commercial/)
@@ -85,7 +88,9 @@ try{
     // luggage setup, camera, gearbox and radio from this paused view.
     const held=await summary()
     console.log('Before replay',held)
-    assert.ok(!held.cruise&&held.open&&held.deck&&!held.case&&held.gear===2&&held.paint===1&&held.selector&&held.lens===2)
+    assert.ok(!held.cruise&&held.open&&held.deck&&!held.case&&held.gear===2&&held.paint===paint&&held.selector&&held.lens===2)
+    assert.equal(held.wishes,!!WISHES)
+    assert.equal(held.passengers,!!WISHES)
     assert.ok(held.retro&&held.quality==='medium'&&!held.muted)
     await snap('retro')
     await tap('#settings')
@@ -104,7 +109,9 @@ try{
     await snap('drone')
     const final=await summary()
     console.log('Restored gear, camera, roof, paint, position, radio. Drone',final.s,final.lens,final.tune)
-    assert.ok(final.open&&final.paint===1&&final.gear>0&&final.deck&&!final.muted&&final.cruise&&final.offset>1&&final.lens===6)
+    assert.ok(final.open&&final.paint===paint&&final.gear>0&&final.deck&&!final.muted&&final.cruise&&final.offset>1&&final.lens===6)
+    assert.equal(final.passengers,!!WISHES)
+    if(WISHES)assert.ok(final.wishTime>held.wishTime)
     assert.equal(await p.locator('#problem').textContent(),'')
     await writeFile(OUT+'/journey.json',JSON.stringify({initial,held,restored,final,warnings,errors},null,2))
     assert.deepEqual(errors,[])

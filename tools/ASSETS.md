@@ -77,6 +77,46 @@ and `src/cabin.js`. The reflections on the veneer and gear knob use the
 window openings in `src/cabin-light.js`. Check those relationships with
 `node --test tests/cabin.test.mjs tests/targa.test.mjs` after rebuilding.
 
+## Passenger seat
+
+Only the Wishes switch loads `public/models/sofia.glb` and
+`public/models/labradoodle.glb`. The fictional character references
+were generated with Google Nano Banana 3 and converted into textured
+meshes with Meshy 7.5 via fal. The child's upper body joins the
+seated outfit, articulated sleeves, hands and booster in
+`src/wishes/outfit.js`. The dog uses the full mesh.
+
+To refit the original two meshes, place the local `child.glb` and
+`pup.glb` in `recordings/daughter-wishes/references/`, or pass that
+source directory as an argument to `node tools/wishes/fit.mjs`. The
+tool bakes the bind pose in metres, packs four weights per vertex,
+compresses the geometry with meshoptimizer and writes the two GLBs
+with embedded 2048 px colour and 1024 px normal maps. New source
+sculpts would need new weights and eye coordinates.
+
+Vite also emits versions under `models/mobile/` with 1024 px colour and
+512 px normal maps for touch devices and the reduced WebGPU profile.
+Both versions keep the same geometry. The game imports the passenger
+code and requests the appropriate pair after the drive starts, only
+when the switch is on.
+
+The near ranges have 73,000 and 97,450 triangles respectively. Distant
+views and the sun share the first 18,000 triangles or fewer of each
+index buffer. Keep the joint indices in `fit.mjs` aligned with
+`src/wishes/rig.js` and the winding pane mask in `src/finish.js`
+aligned with the divider in `tools/coachwork/greenhouse.py`.
+
+`public/sound/bark.mp3` holds three mono takes in 350 ms slots. The
+puppy's jaw and the short sound cues share the clock in `play.js`.
+Run `node --test tests/wishes.test.mjs` to check the fit and timing.
+For triangle intersections with the car, dashboard, lining and door
+trim, use `node tools/wishes/clearance.mjs`. Append `--full` to
+sample 2,093 poses across 13 speeds. This can take several minutes.
+The two preview checks in the README exercise the HUD, roof and cameras.
+The desktop check also observes the Web Audio graph with the speakers
+silenced. Both paints use a matched lens for comparison. The window
+close-ups use the ordinary Portrait controls.
+
 ## Roadside encounters
 
 * `.venv/bin/python tools/dial_1984.py` uses FFmpeg and the included

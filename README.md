@@ -24,6 +24,12 @@ The radio plays when you enter the drive if sound is enabled. Tap the song to pa
 
 A few rare roadside encounters appear along the way. Turn **Settings → Roadside encounters** off at any time to have the road to yourself. On touchscreens, a small horn or headlight button appears when you can interact. The wheel centre also sounds the horn. On a gamepad press the left stick to flash or the right stick to honk. For a closer view of the luggage, leave the camera on Cinema when parking with the roof open.
 
+Turn on **Settings → Denis's Daughter's Wishes** to take Sofia and her Labradoodle along. In Driver view, drag right to look across the cabin. Once you're moving, watch the puppy climb up to the open passenger window. For a close look, switch to Portrait and drag left and down from the upper half of the screen. The puppy's occasional barks follow the Road and Master sliders. This switch starts off and remembers your choice.
+
+The same switch unlocks **Rubystone Red (Ruby Star) 82N** and **Ultraviolet M4A**. The first time you switch it on in a tab, the car turns pink unless you've already picked a colour. Switching it off brings back your last ordinary paint and rolls up the window.
+
+The passenger models download only when the switch is on. On return visits, they load after the opening film or Skip, so you can drive while they arrive. The bark recording waits until the passengers are aboard and the Road mix is audible.
+
 At the start of the road the flat-four cranks, catches and settles before the driver selects first. Pause the radio with **J** to hear the engine on its own.
 
 On a touchscreen, **drag in the upper half to look around**. In the lower half, drag left or right to steer, up to accelerate and down to brake. You can steer with one finger while looking with another. Lift your finger to let Scenic Cruise take over, or tap the steering wheel for sustained manual control. The guide fades away as you drive. Tap the road to reveal the controls and tap **?** for the guide. The camera changes your view, the speaker toggles sound, and the waves pause the radio. Tap a dot or drag along the route to change location.
@@ -132,6 +138,7 @@ WEBKIT=1 node tools/check-loader.mjs  # optional, requires Playwright WebKit wit
 node tools/check-graphics.mjs        # Chrome adapter failures, 67% device loss, recovery and all five regions
 WEBKIT=1 PHONE=1 node tools/check-graphics.mjs
 node tools/check-mobile-startup.mjs  # fresh iPhone WebKit contexts, early and lens Skip, full film and interrupted startup
+WISHES=1 ONLY=early,preflight,full node tools/check-mobile-startup.mjs # saved opt-in through Skip, recovery and the full film
 FIREFOX=1 node tools/check-graphics.mjs  # desktop Firefox with a display and WebGPU
 URL_BASE=http://127.0.0.1:4192/ node tools/check-load-errors.mjs  # failed terrain survey or shader
 node tools/check-touch.mjs           # mobile gestures, High, rotation and device recovery
@@ -143,6 +150,14 @@ node tools/check-visitor-targets.mjs  # resize while roadside actors compile on 
 WEBKIT=1 node tools/check-visitor-targets.mjs
 node tools/check-journey.mjs         # homepage, manual gears, paused replay and cruise
 WEBKIT=1 node tools/check-journey.mjs --watch  # full film and the same checks on a touch layout
+node tools/check-wishes.mjs          # local stills in recordings/daughter-wishes/
+PHONE=1 node tools/check-wishes.mjs  # phone controls in both orientations
+WEBKIT=1 node tools/check-wishes.mjs # Low quality, iPhone touch layout
+NATIVE=1 PHONE=1 node tools/check-wishes.mjs # fallback without worker image transfers
+node tools/check-wishes-stream.mjs   # held and damaged downloads, cancellation and retry
+WEBKIT=1 node tools/check-wishes-stream.mjs
+WISHES=1 node tools/check-journey.mjs # verify the pair through a gear change, 1984 and replay
+node tools/wishes/clearance.mjs --full # 2,093 poses against the cabin and window trim
 node tools/check-camera.mjs          # free look, roof, lane, presets and About
 WEBKIT=1 node tools/check-camera.mjs
 WEBKIT=1 PHONE= node tools/check-camera.mjs   # WebKit desktop

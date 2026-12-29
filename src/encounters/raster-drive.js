@@ -39,6 +39,13 @@ fn cartridge(image:texture_2d<f32>, linear:sampler, path:texture_2d<f32>, st:vec
         textureLoad(path,vec2i((st-up)*size),0).z>0.)){return $night;}
     if (tag.y==.5) {return $red;}
     if (tag.y==.625) {return $orange;}
+    // The two solid colours get their own three inks on the extra dial.
+    if (tag.y==.8125 || tag.y==.875) {
+      let ruby=tag.y==.8125;
+      if(v<.185){return select(vec3f(.22,.13,.37),vec3f(.53,.09,.29),ruby);}
+      if(v<.52){return select(vec3f(.47,.31,.71),vec3f(.89,.12,.52),ruby);}
+      return select(vec3f(.73,.64,.98),vec3f(1.,.57,.81),ruby);
+    }
     if (tag.y==.75) {
       if (v<.139){return $steel;}
       if (v<.293){return $chrome;}

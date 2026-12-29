@@ -1,6 +1,6 @@
 import {chapters,chapterAt,LENGTH,clamp,mod} from './route.js'
 import {lenses} from './director.js'
-import {swatches} from './finish.js'
+import {swatches,available} from './paint.js'
 import {icon} from './icons.js'
 import {mobile} from './picture.js'
 import './style.css'
@@ -17,7 +17,8 @@ const shortcutText=shortcutList.map(([title,...keys])=>`<div><span>${title}</spa
 const button=(id,label,symbol,body='',extra='')=>`<button type="button" id="${id}" aria-label="${label}" title="${label}" ${extra}>${icon(symbol)}${body}</button>`
 const railStops=chapters.map((chapter,i)=>`<button type="button" aria-label="Travel to ${chapter.name}" data-chapter="${i}" style="left:${chapter.start*100/LENGTH}%"><span>${chapter.name}</span></button>`).join('')
 const views=lenses.map((lens,i)=>`<button type="button" data-view="${i}">${lens}<small hidden></small>${icon('check')}</button>`).join('')
-const colours=swatches.map(({name,code,rgb},i)=>`<button type="button" data-colour="${i}" aria-label="${name}, paint code ${code}"><i style="--swatch:#${rgb.toString(16)}">${icon('check')}</i><span>${name}<small>${code}</small></span></button>`).join('')
+const colours=swatches.map(({name,code,rgb,chip=rgb,wishes},i)=>`<button type="button" data-colour="${i}" aria-label="${name}, paint code ${code}"${wishes?' class="special" hidden':''}>
+  <i style="--swatch:#${chip.toString(16)}">${icon('check')}</i><span>${name}<small>${code}</small></span></button>`).join('')
 const volume=(name,label)=>`<label>${label}<input type="range" id="${name}" min="0" max="100" step="1" aria-label="${label} volume"></label>`
 const options=['low','medium','high'].map(n=>`<button type="button" data-quality="${n}">${n}</button>`).join('')
 const qualityCaption={
@@ -98,6 +99,7 @@ const template=`
     <div id="setup">
       ${button('replay','Replay intro','play','<span>Replay intro</span>')}
       <button id="visitors" type="button" role="switch" aria-checked="true">Roadside encounters<span class="toggle"></span></button>
+      <button id="wishes" type="button" role="switch" aria-checked="false">Denis's Daughter's Wishes<span class="toggle"></span></button>
       <hr>
       <p>1969 Porsche 912 Targa</p>
       <div class="swatches">${colours}</div>
@@ -343,7 +345,7 @@ export function hud(app){
       e.played.style.width=d/LENGTH*100+'%'
     }
     const openRoof=app.requestedRoof??v.open
-    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.color,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,
+    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,
       sound.enabled,sound.radio,sound.title,!!document.fullscreenElement].join('/')
     if(id===displayed)return
     displayed=id
@@ -360,6 +362,8 @@ export function hud(app){
     e.centre.textContent=app.paused?(mobile?'Reselect to centre':'Esc to centre'):'Release to centre'
     e.top.setAttribute('aria-checked',openRoof)
     e.visitors.setAttribute('aria-checked',v.visits?.enabled!==false)
+    e.wishes.setAttribute('aria-checked',v.wishes)
+    for(const b of bar.querySelectorAll('[data-colour]'))b.hidden=!available(+b.dataset.colour,v.wishes)
     select('[data-colour]','colour',v.color)
     for(const b of views.querySelectorAll('[data-view]')){
       const i=+b.dataset.view,tag=b.querySelector('small')
@@ -411,7 +415,7 @@ export function hud(app){
     full:()=>app.action('KeyF'),pilot:()=>app.action('KeyR'),playing:()=>app.action('Space'),
     sound:()=>app.action('KeyM'),top:()=>app.action('KeyG'),radio:()=>app.action('KeyJ'),
     music:()=>app.action('KeyJ'),next:()=>app.action('KeyN'),skip:()=>app.action('KeyN'),
-    visitors:()=>app.action('encounters'),
+    visitors:()=>app.action('encounters'),wishes:()=>app.action('wishes'),
     replay:()=>{close();app.action('KeyI')},
     close,keys:()=>open(panel,true),back:()=>{close();open(panel)},
     lens:()=>open(views),settings:()=>open(panel),
@@ -427,10 +431,7 @@ export function hud(app){
   }
   for(const b of bar.querySelectorAll('[data-view]'))b.onclick=()=>{app.camera(+b.dataset.view);close()}
   for(const b of bar.querySelectorAll('[data-chapter]'))b.onclick=()=>onLap(chapters[+b.dataset.chapter].start)
-  for(const b of bar.querySelectorAll('[data-colour]'))b.onclick=()=>{
-    drive.state.color=+b.dataset.colour
-    app.redraw()
-  }
+  for(const b of bar.querySelectorAll('[data-colour]'))b.onclick=()=>app.action('paint',+b.dataset.colour)
   e.about.ontoggle=()=>{if(e.about.open)e.about.scrollIntoView({block:'nearest'})}
   for(const b of bar.querySelectorAll('[data-quality]'))b.onclick=()=>app.preset(b.dataset.quality)
   const levels=['gain','level','nature']

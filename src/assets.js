@@ -19,6 +19,16 @@ export function releaseMaps(maps){
   }
 }
 
+// Immutable bitmaps need no CPU copy after upload. Keep the dimensions
+// for subsequent material and mip queries.
+export function releaseBitmap(map){
+  const {width,height}=map.image
+  map.image.close()
+  map.image={width,height}
+  map.source.dataReady=false
+  map.onUpdate=null
+}
+
 export async function assets({progress,film,compact,renderer,compression,manager,onSurvey,start}){
   const {signal:lifetime}=manager.abortController
   const loader=new T.TextureLoader(manager),gltf=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
@@ -69,14 +79,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
       t.flipY=!relief&&name!=='contact'
       if(name==='contact')t.wrapS=t.wrapT=T.ClampToEdgeWrapping
       t.name=name
-      // Immutable bitmaps need no CPU copy after upload.
-      if((compact||upgrade)&&t.image.close)t.onUpdate=map=>{
-        const {width,height}=map.image
-        map.image.close()
-        map.image={width,height}
-        map.source.dataReady=false
-        map.onUpdate=null
-      }
+      if((compact||upgrade)&&t.image.close)t.onUpdate=releaseBitmap
       return t
     }]
   }

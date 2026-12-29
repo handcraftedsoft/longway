@@ -4,6 +4,7 @@ import {readdirSync,readFileSync} from 'node:fs'
 import sharp from 'sharp'
 import {gzipSync} from 'node:zlib'
 import {packPosts} from './src/elevation.js'
+import {compactPassenger} from './tools/wishes/compact.mjs'
 
 // Isolate the local, entirely self-hosted game for the dedicated high-
 // resolution simulation clock. Static hosts can also use timer mode.
@@ -66,8 +67,9 @@ export default defineConfig(async({command,isPreview})=>{
         media[variant]=fingerprint(packed)
         continue
       }
-      if(!/\.(jpg|webp)$/.test(path))continue
-      const small=await compactImage(path,data)
+      const passenger=path==='models/sofia.glb'||path==='models/labradoodle.glb'
+      if(!passenger&&!/\.(jpg|webp)$/.test(path))continue
+      const small=passenger?[path,await compactPassenger(data)]:await compactImage(path,data)
       if(!small)continue
       const [file,bytes]=small
       const variant=file.replace('/','/mobile/')
@@ -103,6 +105,13 @@ export default defineConfig(async({command,isPreview})=>{
     }],
     build:{
       chunkSizeWarningLimit:1150,
+      // Optional chunks share the media cache with the running entry
+      // module. WebKit can fetch that entry again for a late preload.
+      modulePreload:{
+        resolveDependencies(_file,deps,{hostType}){
+          return hostType==='js'?deps.filter(file=>!/^assets\/index-.*\.js$/.test(file)):deps
+        }
+      },
       rolldownOptions:{output:{
         codeSplitting:{groups:[{name:'three',test:/[\\/]node_modules[\\/]three[\\/]/}]}
       }}

@@ -73,8 +73,8 @@ async function delayed(){
     assert.equal(first.jobs.find(j=>typeof j==='string'),'water1/-1')
     const render=first.pipelines.filter(c=>c.method.startsWith('createRender')).length
     assert.ok(render>0&&render<120,'Opening render pipelines '+render)
-    assert.ok(!first.pipelines.some(c=>/Falls|Waterfall/.test(c.label)))
-    const notYet=/\/(?:needles\.bin|(?:karst|gorge)\.jpg|(?:powder-n|sprays)\.webp|(?:cascades|flock|traveller|kea)-[^/]+\.js)$/
+    assert.ok(!first.pipelines.some(c=>/Falls|Waterfall|Sun \/ passengers/.test(c.label)))
+    const notYet=/\/(?:needles\.bin|(?:karst|gorge)\.jpg|(?:powder-n|sprays)\.webp|(?:sofia|labradoodle)\.glb|bark\.mp3|(?:passengers|cascades|flock|traveller|kea)-[^/]+\.js)$/
     assert.deepEqual(paths.filter(p=>notYet.test(p)),[])
     assert.deepEqual(paths.filter(p=>/^\/terrain\/(?:slopes|horizon|ice|channels|firn|deposition)\./.test(p)),[])
     // The intro begins preparing the phone cut, but a player should

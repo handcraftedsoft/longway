@@ -156,9 +156,10 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart){
   }
   // An actor module can finish loading while a chapter jump, resize or
   // film owns the renderer. Let it wait without blocking that operation.
-  async function visitor(group){
-    while(!signal.aborted&&(!enabled||active))await (!enabled?ready.promise:active)
+  async function visitor(group,request){
+    while(!signal.aborted&&!request?.aborted&&(!enabled||active))await (!enabled?ready.promise:active)
     signal.throwIfAborted()
+    if(request?.aborted)return
     const job=prepare(group)
     visitors.add(job)
     try{return await job}finally{visitors.delete(job)}
@@ -198,11 +199,11 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart){
   },get active(){return active||visitors.values().next().value},get pending(){return jobs.length+Number(!!active)+visitors.size}}
 }
 
-export function warmCar({car,dash},enqueue){
-  // The handset has its own pass in take.prepare. Mirrors hide the
-  // dashboard. Include both luggage assemblies for a roof change.
+export function warmCar({car,dash,companions},enqueue){
+  // The handset and optional passengers each prepare their own passes.
+  // Mirrors hide the dashboard. Include both sets of luggage.
   function collect(object,inside=false){
-    if(object===dash.handset.group)return
+    if(object===dash.handset.group||object===companions?.root)return
     if(object===dash.group)inside=true
     if(object.isMesh)enqueue(object,true,!inside)
     for(const child of object.children)collect(child,inside)

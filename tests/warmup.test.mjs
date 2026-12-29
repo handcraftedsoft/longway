@@ -121,14 +121,16 @@ test('Background work yields to GPU pressure and a device loss cancels both outs
   assert.deepEqual(errors,[])
 })
 
-test('Only the primary pass needs dashboard shaders and the handset belongs to the film',()=>{
+test('Dashboard shaders are primary only and the handset and passengers have their own passes',()=>{
   const car=new Group(),dash={group:new Group(),handset:{group:new Group()}}
   const body=new Mesh(),wheel=new Mesh(),phone=new Mesh()
-  car.add(body,dash.group)
+  const companions={root:new Group()}
+  companions.root.add(new Mesh())
+  car.add(body,dash.group,companions.root)
   dash.group.add(wheel,dash.handset.group)
   dash.handset.group.add(phone)
   const modes=[]
-  warmCar({car,dash},(mesh,primary,reflection)=>modes.push([mesh.id,primary,reflection]))
+  warmCar({car,dash,companions},(mesh,primary,reflection)=>modes.push([mesh.id,primary,reflection]))
   assert.deepEqual(modes,[[body.id,true,true],[wheel.id,true,false]])
 })
 
@@ -277,6 +279,17 @@ test('An actor can finish its import during a seek but cannot start compilation 
   q.resume()
   await deferred
   assert.deepEqual(seen,[a,b])
+})
+
+test('A cancelled passenger request leaves no shader work behind a chapter cut',async t=>{
+  const request=new AbortController(),seen=[]
+  const {q}=queue(t,async group=>{seen.push(group)})
+  const loading=q.visitor(new Group(),request.signal)
+  request.abort()
+  q.resume()
+  await loading
+  assert.deepEqual(seen,[])
+  assert.equal(q.pending,0)
 })
 
 test('A material evicted by a quality change warms only its former passes',async t=>{

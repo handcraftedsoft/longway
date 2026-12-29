@@ -58,6 +58,18 @@ a retopologised and retextured Grab3D Human Head. Both use CC0.
 https://tevy.dev/models/dog-walker
 https://grab3d.com/models/anatomy/human-head/
 
+The young passenger and Labradoodle were made for Endless Road. Original
+character images by Google Nano Banana 3 and 3D bases by Meshy 7.5 via fal.
+The seated outfit, hands, booster, rigging and animation were built for
+the 912 Targa.
+
+Paint names and codes follow the Rennbow Porsche colour archive.
+Rubystone Red (Ruby Star) / Sternrubin, 82N
+https://www.rennbow.org/porsche-colors/Rubystone
+https://www.rennbow.org/porsche-colors/Rubystar
+Ultraviolet / Ultraviolett, M4A
+https://www.rennbow.org/porsche-colors/Ultraviolet
+
 Porsche, the designations and the crest belong to Porsche AG.
 This independent project has no sponsorship or affiliation with Porsche.
 
@@ -84,8 +96,9 @@ https://ambientcg.com/view?id=Rock051
 SOUND AND SOFTWARE
 
 The hidden radio cut re-voices this game's own First Light recording
-with two pulse channels, triangle bass and noise. The horn, wings and
-strap effects were generated with Sound and edited for the drive.
+with two pulse channels, triangle bass and noise. The horn, wings,
+strap effects and puppy barks were generated with Sound and edited
+for the drive.
 
 Endless Road's original radio, engine, gearbox and tyre sounds,
 along with the starter, key and lens clicks, were generated with Sound.

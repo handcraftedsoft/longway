@@ -8,7 +8,7 @@ import {muteSpeakers,watchGPU} from './browser-checks.mjs'
 import {modern} from '../src/intro/timeline.js'
 import {FPS} from '../src/cadence.js'
 
-const {URL_BASE='http://127.0.0.1:4192/',OUT='.cache/mobile-startup',ONLY,THROTTLE='2.4',STEP='5'}=process.env
+const {URL_BASE='http://127.0.0.1:4192/',OUT='.cache/mobile-startup',ONLY,THROTTLE='2.4',STEP='5',WISHES}=process.env
 await mkdir(OUT,{recursive:true})
 const budget=1000/FPS
 const browser=await webkit.launch()
@@ -16,12 +16,14 @@ async function cold(mode){
   const context=await browser.newContext({...devices['iPhone 15'],viewport:{width:393,height:852},deviceScaleFactor:3})
   const page=await context.newPage()
   page.setDefaultTimeout(180000)
-  const errors=[],pages=[],scripts=[],starts=[],marks=[],lake=[]
+  const errors=[],pages=[],scripts=[],starts=[],marks=[],lake=[],optional=[]
+  let metrics
   const preflight=mode==='preflight'
   const recovery=preflight||['loss','reload','evict'].includes(mode)
   const shot=name=>page.screenshot({path:OUT+'/'+mode+'-'+name+'.jpg',quality:88,scale:'css'})
   page.on('request',r=>{
     if(r.isNavigationRequest())pages.push(r.url())
+    if(/\/(?:sofia\.glb|labradoodle\.glb|bark\.mp3|(?:passengers|portrait\.worker)-[^/]+\.js)\b/.test(r.url()))optional.push(r.url())
     if(/\/(?:needles\.bin|cascades-[^/]+\.js)\b/.test(r.url()))lake.push(r.url())
   })
   page.on('response',r=>{
@@ -37,6 +39,7 @@ async function cold(mode){
   })
   await watchGPU(page)
   await muteSpeakers(page)
+  if(WISHES)await page.addInitScript(()=>localStorage.setItem('longway.prefs',JSON.stringify({wishes:true,color:3,muted:true})))
   // Share one bandwidth allowance across concurrent responses. Recovery
   // still gets a fresh context, but let WebKit handle its reload cache.
   let next=0
@@ -165,6 +168,7 @@ async function cold(mode){
       assert.equal(await page.locator('#percent').textContent(),'100%')
       assert.equal(starts.length,1)
       assert.equal(pages.length,1)
+      assert.deepEqual(optional,[],'Passenger content requested during the intro')
       console.log(mode,'ready',await page.evaluate(()=>[roadIntro.time,Math.round(handoff.peak/2**20)]),scripts[0])
     }
     if(mode==='loss'){
@@ -196,7 +200,7 @@ async function cold(mode){
     // The cold engine spends most of its first six seconds stationary.
     // Follow the late Skip through acceleration and moving scenery too.
     await page.waitForFunction(ms=>performance.now()-handoff.started>=ms,mode==='lens'?18000:6000)
-    const metrics=await page.evaluate(()=>{
+    metrics=await page.evaluate(()=>{
       const {gaps,times,peak,rewound,started,pipelines}=handoff
       const {quality,drive,rt}=endlessRoad
       const p95=a=>a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1]
@@ -207,6 +211,11 @@ async function cold(mode){
         marked:!!(history.state?.endlessRoadOpening||sessionStorage.endlessRoadOpening)}
     })
     console.log(mode,JSON.stringify(metrics))
+    if(WISHES){
+      assert.ok(await page.evaluate(()=>endlessRoad.rt.world.auto.companions?.root.visible&&endlessRoad.drive.state.wishTime>0))
+      assert.equal(optional.filter(url=>url.includes('.glb')).length,2)
+      assert.ok(!optional.some(url=>url.includes('bark.mp3')))
+    }else assert.deepEqual(optional,[],'Passenger content requested while disabled')
     await shot('drive')
     // Stall only the fence callbacks in a separate interval. The timer
     // used to see an old frame as idle and submit work into a full queue.
@@ -246,7 +255,7 @@ async function cold(mode){
     assert.ok(metrics.peakMiB<560,'Mobile allocation budget exceeded')
     assert.deepEqual(errors,[])
   }finally{
-    await writeFile(OUT+'/'+mode+'.json',JSON.stringify({pages,scripts,starts,marks,errors},null,2))
+    await writeFile(OUT+'/'+mode+'.json',JSON.stringify({pages,scripts,starts,marks,optional,metrics,errors},null,2))
     await context.close()
   }
 }

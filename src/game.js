@@ -16,6 +16,7 @@ import {dashboardTap} from './encounters/dashboard.js'
 import {Visits} from './encounters/visits.js'
 import {cast} from './encounters/cast.js'
 import {foley} from './encounters/foley.js'
+import {paintwork} from './paint.js'
 
 export async function game(canvas,params,loading){
   const start=performance.now()
@@ -30,20 +31,20 @@ export async function game(canvas,params,loading){
   v.shake=typeof prefs.shake==='number'?clamp(prefs.shake):+!matchMedia('(prefers-reduced-motion: reduce)').matches
   const director=new Director(view)
   const cadence=new Cadence()
-  v.color=+(prefs.color===1)
+  const paint=paintwork(v,prefs,window)
   v.open=!!prefs.open
   const app={started:false,paused:params.has('paused'),drive,director,sound,quality,action,redraw,camera,preset,seek,cadence}
   const ui=hud(app)
   if(params.has('debug'))ui.debug()
   function save(){
-    try{localStorage.setItem('longway.prefs',JSON.stringify({color:v.color,open:app.requestedRoof??v.open,quality:loading?.quality??app.quality,
+    try{localStorage.setItem('longway.prefs',JSON.stringify({...paint.prefs(),open:app.requestedRoof??v.open,quality:loading?.quality??app.quality,
       encounters:v.visits?.enabled??prefs.encounters,
       gain:sound.gain,nature:sound.nature,level:sound.level,shake:v.shake,muted:sound.ctx?!sound.enabled:prefs.muted}))}catch{}
   }
   window.addEventListener('pagehide',save)
   const dims=dimensions(quality)
   const adaptive=new Adaptive(dims.scale)
-  let controls,ticker,timer,resizeTimer,stopped=false,repeat
+  let controls,ticker,timer,resizeTimer,stopped=false,repeat,pickup
   function halt(){
     stopped=true
     app.started=false
@@ -53,6 +54,7 @@ export async function game(canvas,params,loading){
     ticker?.terminate()
     controls?.dispose()
     repeat?.close()
+    cancelPickup()
     app.rt?.world.renderer.setAnimationLoop(null)
     sound.pause(true)
   }
@@ -71,6 +73,7 @@ export async function game(canvas,params,loading){
   loading.onDeviceLost=disconnect
   const rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
   const {world,profile}=rt
+  const {auto}=world
   const sounds=foley(sound)
   let dirty=true,busy=false,wanted,priorCruise=true,refining=false
   let jump,redirect
@@ -131,6 +134,46 @@ export async function game(canvas,params,loading){
   function redraw(){
     dirty=true
     ui.update();save()
+  }
+  function cancelPickup(){
+    pickup?.abort()
+    pickup=null
+    v.boarding=false
+    sound.bark?.stop()
+  }
+  // Opt in as a pair. Never hold up preflight or the intro for the
+  // download, and start the animation and bark clocks together.
+  async function board(){
+    if(auto.companions||pickup)return
+    const request=pickup=new AbortController()
+    const signal=AbortSignal.any([world.signal,request.signal])
+    v.boarding=true
+    try{
+      const {passengers,puppyVoice}=await import('./wishes/passengers.js')
+      if(signal.aborted)return
+      const crew=passengers(auto.body,world.light,auto.coachwork,signal)
+      if(await crew.prepare(rt.prepareVisitor)){
+        auto.companions=crew
+        sound.bark=puppyVoice(sound)
+        dirty=true
+        return
+      }
+    }catch(error){
+      if(signal.aborted)return
+      if(graphicsFailure(error))throw error
+      console.warn('Could not load the passengers',error)
+    }finally{
+      // A quick off/on can already have started another request.
+      if(pickup===request){
+        pickup=null
+        v.boarding=false
+      }
+    }
+    if(signal.aborted)return
+    request.abort()
+    paint.toggle()
+    ui.notice('Passengers unavailable. Try the switch again.')
+    redraw()
   }
   function camera(i=director.next(v)){
     director.set(i)
@@ -196,7 +239,8 @@ export async function game(canvas,params,loading){
     await rt.preparation.arrival(world,v.s)
   }
   Object.defineProperty(app,'settled',{get(){
-    return app.paused&&!busy&&!dirty&&!refining&&app.requestedRoof===undefined&&!!stillView&&stillView.index===stillView.count
+    return app.paused&&!busy&&!dirty&&!refining&&!pendingPicture&&app.requestedRoof===undefined&&
+      (!v.wishes||!!auto.companions?.ready)&&!!stillView&&stillView.index===stillView.count
   }})
   function seek(s){
     if(!app.started||!Number.isFinite(s))return
@@ -296,6 +340,12 @@ export async function game(canvas,params,loading){
       case 'encounters':
         v.visits.toggle(v.s)
         sounds.stop();redraw();break
+      case 'wishes':
+        paint.toggle()
+        if(v.wishes)board().catch(fail)
+        else cancelPickup()
+        redraw();break
+      case 'paint':paint.choose(ev);redraw();break
       case 'KeyH':ui.toggleLock();return true
       case 'KeyG':
         app.requestedRoof=!(app.requestedRoof??v.open)
@@ -437,7 +487,7 @@ export async function game(canvas,params,loading){
       if(!params.has('view'))director.set(2)
       atRest(drive,time)
       const {width,height,scale}=size()
-      if(v.s!==s||app.paused||director.mode!==2||v.color||v.open||
+      if(v.s!==s||app.paused||director.mode!==2||v.color||v.open||v.wishes||
           width!==profile.width||height!==profile.height)return restore()
       // Same driver pose and parked car. Retain temporal history, probe,
       // stream and scale across this cut so the first pulse can roll out.
@@ -577,6 +627,7 @@ export async function game(canvas,params,loading){
   }
   if(sound.ctx)sound.open()
   app.started=true
+  if(v.wishes)board().catch(fail)
   trial.running()
   openingUntil=performance.now()+1800
   const clearView=watched&&!app.paused&&!params.has('clean')&&!trial.interrupted?2400:0

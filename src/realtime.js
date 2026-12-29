@@ -51,7 +51,7 @@ function createView(world,width,height){
   camera._reversedDepth=true
   // Three keys render contexts on MRT identity. Keep this node (and
   // thus every mesh binding) across display and dynamic size changes.
-  const history=motion(world.auto.car)
+  const history=motion(world.auto.coachwork)
   let temporalPass=temporal(renderer,width,height,world.auto,history,world),previousTile=-Infinity,frame=0
   const profile={cpu:0,ms:0,draws:0,width,height,w:width,h:height,paving:0,frame:0,scale:1}
   let streaming=null,fault=null
