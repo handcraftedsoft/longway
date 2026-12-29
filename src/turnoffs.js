@@ -1,7 +1,7 @@
-import {LENGTH,TILE,frame,route,clamp,mix,band,smooth,mod} from './route.js'
+import {LENGTH,TILE,harbourRange,frame,route,clamp,mix,band,smooth,mod} from './route.js'
 
 export const turns=[
-  {id:'harbour',name:'Porto Lario',kind:'Harbour',from:5460,to:6440,
+  {id:'harbour',name:'Porto Lario',kind:'Harbour',...harbourRange,
     copy:'Follow the cypresses to the lake. Wooden boats bob at the foot of the steps below the bell tower.'},
   {id:'pass',name:'Passo delle Torri',kind:'Summit',from:13390,to:14430,
     copy:'Four hairpins cross the snowfields. Pull in by the refuge for a view of the limestone towers.'}

@@ -26,7 +26,12 @@ test('The waterline atlas follows the pier foundations and every moored hull acr
     // Green measures attenuation next to fixed pilings. The chart
     // has to line up on subsequent laps too.
     assert.ok(chart(p.x,p.s,1)>205)
-    assert.equal(chart(p.x,p.s+LENGTH,1),chart(p.x,p.s,1))
+    for(const lap of [1,2,12,39]){
+      const actual=besideLane(path('harbour',lap*LENGTH).at(u),quayWidth(u)+7)
+      assert.ok(Math.abs(actual.x-p.x)<1e-6)
+      assert.ok(Math.abs(actual.s-p.s-lap*LENGTH)<1e-6)
+      assert.equal(chart(actual.x,actual.s,1),chart(p.x,p.s,1))
+    }
     assert.equal(chart(p.x+112,p.s,1),0)
   }
   let count=0,covered=0

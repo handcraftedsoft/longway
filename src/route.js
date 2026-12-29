@@ -28,10 +28,15 @@ export const cataracts=[
   {s:18408,height:66,width:10.4,bend:-2.19}
 ]
 export const tunnels=[[12084,12235],[18882,18986],[28215,28322]]
+// Boats, their waterline shadows and the village paving are surveyed
+// together in world coordinates. Keep both junctions and the intervening
+// bend on that survey, just like the bridges.
+export const harbourRange={from:5460,to:6440}
 // Reserve tangent run-ins on both sides of each fixed civil structure.
 // The road can take a different line between landmarks on every lap.
 const fixed=[
   ...tunnels,
+  [harbourRange.from,harbourRange.to],
   ...cataracts.map(c=>[c.s-112,c.s+112]),
   ...crossings.map(c=>[c.from-165,c.to+165])
 ]

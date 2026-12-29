@@ -63,7 +63,10 @@ test('The first 30 minutes, repeat joins and all five chapters',()=>{
     car.seek(start+LENGTH)
     assert.equal(chapterAt(car.state.s),chapterAt(start))
   }
-  assert.ok(Math.abs(route(5500).x-route(5500+LENGTH).x)>1)
+  // The 5.5 km fork is now a fixed civil structure, like a bridge.
+  // Both the run-in to the port and the road beyond still change.
+  for(const d of [4900,5160,9190])assert.ok(Math.abs(route(d).x-route(d+LENGTH).x)>1)
+  assert.equal(route(5500).x,route(5500+LENGTH).x)
   for(let j=0;j<20;j++){
     const a=frame(j*LENGTH-.001),b=frame(j*LENGTH+.001)
     for(const k of ['x','h','yaw','pitch'])assert.ok(Math.abs(a[k]-b[k])<.00025)
