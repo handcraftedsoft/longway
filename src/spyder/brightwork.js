@@ -1,4 +1,4 @@
-import {wgslFn,float,vec2,vec3,vec4,output,texture,reflectVector,positionWorld} from 'three/tsl'
+import {wgslFn,float,vec2,vec3,vec4,output,texture,reflectVector,positionWorld,materialMetalness,normalWorld} from 'three/tsl'
 
 // Diamond grille woven from two sloping sets of fine painted wires.
 // Fade to their integrated coverage before the projected pitch drops
@@ -54,9 +54,15 @@ export function lacquer({shell,paint,occlusion,reflection,varnish,coatMip,return
   const grade=stones(reflectVector,relative,light,assets,roadBasis,-1.312)
   const local=grade.mul(5.86).clamp(-.81,1.372)
   const clear=reflection(coatMip.max(.36),varnish).mul(local.add(1))
-  const base=reflection(3.1).mul(.011).mul(altitude.mul(.39).add(.685))
-  const response=daylight.mul(.491).add(.509).mul(occlusion).mul(dirt.oneMinus())
-  shell.emissiveNode=clear.mul(strength).add(base).mul(response)
+  // Flakes beneath the clear layer return a broad, tinted image of the
+  // actual valley. Wrap a little of the soft return around the lower
+  // pressing without putting a flat grey fill back into the clear coat.
+  const weight=paint.mul(.751).add(.063).mul(materialMetalness)
+  const cone=reflection(4.95).mul(weight.add(.018))
+  const base=cone.mul(speckle).mul(altitude.mul(.183).add(.855))
+  const diffuse=light.indirect(normalWorld).mul(weight).mul(.103)
+  const response=daylight.mul(.293).add(.707).mul(occlusion).mul(dirt.oneMinus())
+  shell.emissiveNode=clear.mul(strength).add(base).add(diffuse).mul(response)
   shell.clearcoatNode=light.specular.mul(.94).mul(daylight.mul(.23).add(.77))
   shell.clearcoatRoughnessNode=flake.mul(.036).add(.063).add(dirt.mul(.654))
 }
@@ -174,4 +180,74 @@ fn lenti(st:vec2f,p:vec3f,ao:f32,glass:f32,lit:vec3f)->vec3f{
 export function tailGlass(name,st,p,ao){
   const kind={ruby:1,amber:2,reflector:3,prism:4}[name]
   return vec4(lenti(st,p,ao,float(kind),output.rgb),output.a)
+}
+
+// Shade the full high-profile carcass and its turned ribs together.
+// The raised 15-inch lettering is a second, slightly proud skin. A
+// single radial mask carries the burnished shoulder across both meshes.
+const carbon=wgslFn(`
+fn carbonBlack(p:vec3f,st:vec2f,layer:vec3f,wear:vec2f,light:vec3f)->vec3f{
+  let d=vec2f(p.y-.341,abs(p.z)-1.275);
+  let r=length(d);
+  let chalk=1.-smoothstep(.009,.053,abs(r-.292));
+  let lip=1.-smoothstep(.003,.014,abs(r-.219));
+  let mould=fract(st.x*24.);
+  let lod=fwidth(st.x)*24.;
+  let fin=(1.-smoothstep(.002,.009+.7*lod,abs(mould-.5)))*
+    (1.-smoothstep(.023,.046,abs(r-.253)))*(1.-smoothstep(.019,.12,lod));
+  let arch=smoothstep(.467,.69,p.y);
+  let deep=1.-smoothstep(.79,.825,abs(p.x));
+  let cover=(1.-arch*(.376+.48*deep))*smoothstep(-.057,.064,p.y);
+  let talc=smoothstep(.309,.341,r)*(1.-smoothstep(.344,.352,r));
+  let mottle=clamp(1.+.231*wear.x+.48*wear.y,.574,1.41);
+  let rubber=(.191+.117*chalk+.281*talc-.076*lip)*mottle;
+  let raw=layer*vec3f(.837,.926,1.047)*(rubber+.27*deep);
+  let wipe=smoothstep(.087,.297,abs(d.x))*chalk*(.0042+.004*wear.x+.006*wear.y);
+  let dust=light*vec3f(.98,.804,.629)*(.0024*talc+.00048*chalk);
+  let sheen=light*vec3f(.817,.886,1.)*wipe;
+  return (raw+sheen+dust)*cover*(1.-.249*fin);
+}`)
+
+export function carcass(materials,assets,p,st,light){
+  const spun=vec2(st.x.mul(7),st.y.mul(.561))
+  const dust=texture(assets.clouds,spun).r.sub(.5)
+  const cuts=texture(assets.asphalt,spun.mul(vec2(1.68,.461))).g.sub(.383)
+  const marks=vec2(dust,cuts)
+  const energy=light.indirect(normalWorld)
+  for(const m of materials)m.outputNode=vec4(carbon(p,st,output.rgb,marks,energy),output.a)
+}
+
+// Seen from outside, the angled rear glass looks back across the seats.
+// Clip the probe at the folded roof, head restraints and driver's head.
+// In the cabin both mirrors instead receive their full camera renders.
+const returnPath=wgslFn(`
+fn mirrorPath(q:vec3f,ray:vec3f,body:mat4x4f,world:vec3f,sky:vec3f)->vec3f{
+  let d=(vec4f(ray,0.)*body).xyz;
+  let light=dot(sky,vec3f(.19,.638,.172));
+  let silver=world*vec3f(.68,.735,.77);
+  let seat=q+d*clamp((.61-q.z)/max(.005,d.z),.0,2.35);
+  let head=q+d*clamp((.458-q.z)/max(.005,d.z),.0,2.42);
+  let face=length((head.xy-vec2f(-.362,1.038))/vec2f(.092,.134));
+  let pad=abs(vec2f(abs(seat.x)-.37,seat.y-.871));
+  let trim=length(max(vec2f(.0),pad-vec2f(.09,.019)))-.047;
+  let line=smoothstep(.007,.017,abs(seat.y-.817));
+  let hidden=smoothstep(.784,.835,seat.y);
+  let upholstery=light*vec3f(.272,.148,.064)*(.71+.287*line);
+  let image=mix(light*vec3f(.017,.014,.017),silver,hidden);
+  var reflection=mix(upholstery,image,smoothstep(-.006,.009,trim));
+  if(q.x<-.84){
+    let foot=q+d*clamp((-.787-q.x)/max(.001,d.x),.0,1.42);
+    let bodywork=smoothstep(-.904,-.805,foot.x);
+    let belt=foot.y-.827-.019*foot.z;
+    let edge=1.-smoothstep(.001,.006,abs(belt));
+    let panel=light*vec3f(.081,.083,.092)*smoothstep(-.149,.004,belt);
+    let gloss=panel+edge*vec3f(.88,.938,1.)*light;
+    let cabin=mix(gloss,reflection,smoothstep(-.005,.003,belt));
+    reflection=mix(silver,cabin,bodywork);
+  }
+  return mix(light*vec3f(.009,.008,.007),reflection,smoothstep(.962,1.164,face));
+}`)
+
+export function silvered(m,p,body,light){
+  m.outputNode=vec4(returnPath(p,reflectVector,body,output.rgb,light.indirect(vec3(0,1,0))),output.a)
 }

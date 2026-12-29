@@ -3,6 +3,8 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { meshopt } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
 import fs from 'node:fs'
+const model=process.argv[2]??'targa'
+if(!['targa','valdora'].includes(model))throw new Error('Unknown vehicle')
 const doc=new Document(),scene=doc.createScene(),buf=doc.createBuffer()
 const root='.cache/coach/', data=fs.readFileSync(root+'vertices.bin')
 const groups=new Map()
@@ -25,12 +27,14 @@ for(const {mat,group,vertices:v,indices:i} of JSON.parse(fs.readFileSync(root+'m
     .setAttribute('COLOR_0',read('VEC4',v*4,Uint8Array,true))
     .setIndices(read('SCALAR',i,Uint32Array))
     .setMaterial(doc.createMaterial(mat))
+  // The GT paint samples the probe in reflection space. Grain, dirt
+  // and occlusion use local positions and colour. Only the sweep tool
+  // needs this panel's temporary parametric coordinates, never the GPU.
+  if(model==='valdora'&&mat==='ivory')prim.getAttribute('TEXCOORD_0').dispose()
   groups.get(group).addChild(doc.createNode(group+'_'+mat).setMesh(doc.createMesh().addPrimitive(prim)))
 }
 await MeshoptEncoder.ready
 await doc.transform(meshopt({encoder:MeshoptEncoder,level:'medium',quantizePosition:16,quantizeNormal:14,quantizeTexcoord:16}))
-const model=process.argv[2]??'targa'
-if(!['targa','valdora'].includes(model))throw new Error('Unknown vehicle')
 const out='public/models/'+model+'.glb'
 await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder}).write(out,doc)
 console.log(out,Math.round(fs.statSync(out).size/1024)+' KiB')

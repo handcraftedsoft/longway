@@ -1,4 +1,4 @@
-import {MeshStandardNodeMaterial,PhysicalLightingModel} from 'three/webgpu'
+import {MeshStandardNodeMaterial,MeshPhysicalNodeMaterial,PhysicalLightingModel} from 'three/webgpu'
 
 // The world SH light is a diffuse irradiance integral. Three's ambient
 // light also feeds irradiance / PI to the specular lobe by default. For
@@ -14,4 +14,9 @@ class ProbeLighting extends PhysicalLightingModel {
 export class ProbeMetal extends MeshStandardNodeMaterial {
   static get type(){return 'ProbeMetal'}
   setupLightingModel(){return new ProbeLighting()}
+}
+
+export class ProbeLacquer extends MeshPhysicalNodeMaterial {
+  static get type(){return 'ProbeLacquer'}
+  setupLightingModel(){return new ProbeLighting(this.useClearcoat)}
 }

@@ -4,6 +4,7 @@ import {glassRain} from './glass-rain.js'
 import {swatches,available} from './paint.js'
 import {cameraProjectionMatrix,cameraViewMatrix,normalView,viewportSize,output} from 'three/tsl'
 import * as T from 'three/webgpu'
+import {ProbeMetal,ProbeLacquer} from './probe-metal.js'
 import {wgslFn,attribute,cameraPosition,cubeTexture,float,mix,normalWorld,positionWorld,positionGeometry,reflectVector,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 
 export const probeHeight=1.03
@@ -312,7 +313,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const sky=reflection(.38)
   const faceWidth=uniform(512).onRenderUpdate(()=>cube.renderTarget.width)
   const polish=metalMip(reflectVector,faceWidth)
-  const shell=new T.MeshPhysicalNodeMaterial({roughness:.305,metalness:.018,side:T.DoubleSide,clearcoat:.98,clearcoatRoughness:.086})
+  const shell=new ProbeLacquer({roughness:.305,metalness:.018,side:T.DoubleSide,clearcoat:.98,clearcoatRoughness:.086})
   const dirt=low.smoothstep(.18,.535).oneMinus().mul(fleck.g.mul(.59).add(grain.r.mul(.15))).mul(.49)
   const varnish=reflectVector.add(vec3(grain.xy.sub(.5),0).mul(.017)).normalize()
   const topLight=normalWorld.y.mul(.38).add(.904).clamp(.51,1.06)
@@ -335,7 +336,8 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   mat.ivory=shell
   const metal=(name,c,m,r,env=0,detail=false,specular=1)=>{
     const base={metalness:m,roughness:r,side:T.DoubleSide}
-    const f=specular===1?new T.MeshStandardNodeMaterial(base):
+    const Finish=m>.6&&(env>0||name==='rim'||name==='steel')?ProbeMetal:T.MeshStandardNodeMaterial
+    const f=specular===1?new Finish(base):
       new T.MeshPhysicalNodeMaterial({...base,specularIntensity:specular})
     const color=uniform(new T.Color(c))
     f.colorNode=color.mul(occlusion)
@@ -353,7 +355,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     mat[name]=f
     return f
   }
-  mat.rail=new T.MeshStandardNodeMaterial({metalness:.95,roughness:.124,color:0x80786e})
+  mat.rail=new ProbeMetal({metalness:.95,roughness:.124,color:0x80786e})
   mat.rail.emissiveNode=reflection(polish.max(.38)).mul(.62)
   const brass=mat.brass=new T.MeshStandardNodeMaterial({metalness:.83,roughness:.317,color:0xd3984e})
   brass.emissiveNode=reflection(2.1).mul(vec3(.522,.321,.117))
@@ -369,7 +371,8 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   oak.emissiveNode=reflection(3.4).mul(.028)
   const plating=metal('chrome',0xaea9a6,.97,.117,.84)
   if(coach)coach.chromium(plating,relative,body,light,a,reflection,polish,occlusion,roadBasis)
-  metal('mirror',0xdadada,.98,.059,.9)
+  const mirror=metal('mirror',0xdadada,.98,.059,.9)
+  coach?.silvered(mirror,relative,body,light)
   metal('grilleSilver',0x988f84,.78,.22,.36)
   metal('disc',0x504943,.53,.641,.065,true)
   metal('black',0x121215,.02,.77)
@@ -425,14 +428,15 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   }
   shoulder.emissiveNode=shoulder.colorNode.mul(shoulderLight).mul(.66)
   metal('enamel',0x252325,.21,.291,.052)
-  const rim=metal('rim',0xc4beb4,.642,.271,0,true)
-  const soft=reflection(3.78)
+  const rim=metal('rim',0xc4beb4,coach?.907:.642,coach?.158:.271,0,true)
+  const soft=reflection(coach?polish.max(.892):3.78)
   const satin=mix(soft,vec3(soft.dot(vec3(.236,.607,.157))),.66)
-  rim.emissiveNode=satin.mul(vec3(.363,.356,.336)).mul(occlusion)
+  rim.emissiveNode=satin.mul(vec3(.363,.356,.336)).mul(occlusion).mul(coach?1.91:1)
   const tread=metal('tread',0x222426,0,.82,0,true,.52)
   const block=treadPattern(uv())
   tread.roughnessNode=block.g
   tread.colorNode=tread.colorNode.mul(block.r).add(vec3(.038,.033,.028).mul(block.b).mul(occlusion))
+  coach?.carcass([shoulder,side,tread],a,relative,uv(),light)
   const steel=metal('steel',0x96938f,.88,.39)
   const brushed=texture(a['rock-n'],uv().mul(vec2(4.2,.19))).rgb
   // Elongate the specular lobe across the brushing on the steel band.

@@ -16,7 +16,7 @@ export async function coachwork(name){
     const xyz=primitive.getAttribute('POSITION'),st=primitive.getAttribute('TEXCOORD_0')
     return Array.from({length:xyz.getCount()},(_,i)=>({
       p:new Vector3().fromArray(xyz.getElement(i,[])).applyMatrix4(basis),
-      uv:st.getElement(i,[])
+      uv:st?.getElement(i,[])
     }))
   }
   const bounds=name=>new Box3().setFromPoints(vertices(name).map(v=>v.p))

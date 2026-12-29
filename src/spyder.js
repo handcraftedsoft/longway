@@ -8,7 +8,7 @@ import {instruments} from './spyder/instruments.js'
 import {hornCap} from './spyder/plating.js'
 import {walnut} from './spyder/upholstery.js'
 import {dashboard,furniture} from './spyder/dashboard.js'
-export {wireScreen,lacquer,cover,tailGlass,chromium} from './spyder/brightwork.js'
+export {wireScreen,lacquer,cover,tailGlass,chromium,carcass,silvered} from './spyder/brightwork.js'
 export {aperture,dress,laminate} from './spyder/upholstery.js'
 import chassis from './valdora.json' with {type:'json'}
 import {piece,consolidate} from './automobile.js'
@@ -24,7 +24,7 @@ export const spec={...chassis,tunerKnob,palette:[
   {name:'Blu notte',code:'BL 71',rgb:0x1c3653,chip:0x284965,metal:.383},
   ...swatches.slice(2)
 ]}
-export const mirror={...rear,mount:[0,1.062,.096],eye:[0,1.062,.120],aim:[-.001,1.072,1.105]}
+export const mirror={...rear,...chassis.rearMirror,eye:[0,1.062,.120],aim:[-.001,1.072,1.105]}
 
 const {PI,sin,cos}=Math
 // The headlamp doors and carriers share a shaft. Both are authored in the

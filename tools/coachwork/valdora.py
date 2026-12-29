@@ -597,17 +597,37 @@ def scuttle():
     # Frame centre and outside mirror.
     base=np.array(spec['wingMirror']['cup'])*1000
     axis=np.array(spec['wingMirror']['axis'])
-    tube('chrome',curve([-847,787,-197],[-880,804,-208],base,n=12),9.6,10)
-    roll('chrome',base,axis,[(1,-41),(27,-37),(49,-21),(52,-2),(51,9),(49.2,10),(48,3)],42)
-    roll('mirror',base,axis,[(49,7.7),(0,7.7)],42,'mirrorGlass')
+    # Terminate the stalk in the cup, behind the silvering. The outer
+    # rim of the slightly convex glass sits just under a rubber gasket.
+    tube('chrome',curve([-847,787,-197],[-880,804,-211],base-19*axis,n=12),9.6,10)
+    roll('chrome',base,axis,[(0,-41),(15,-40.2),(29,-36),(43,-27),(49,-17),(52,-2),
+                            (52,6),(51,8.7),(50,9.8),(49,9.9),(48.2,9.4),(48,6)],54)
+    roll('rubber',base,axis,[(49.7,4.4),(49,8.1),(47.8,8.3),(46,7.1),(46,5.4)],54)
+    roll('mirror',base,axis,[(47.8,6.77),(44,6.95),(36,7.29),(25,7.61),
+                            (14,7.85),(8,7.94),(0,7.99)],54,'mirrorGlass')
     # The stem terminates in the ball socket on the *back* of the
     # glass. This clears both the working tilted mirror and its shell.
     tube('rim',curve([0,1140,140],[0,1116,105],[0,1095,71],
                      [0,1075,53],[0,1066,62],n=19),4.31,10)
     bead('black',[0,1066,63],None,[7.8,7.8,7.8],n=14)
     roll('rim',[0,1066,69],[0,0,1],[(6,-4),(9,-2),(9,1),(12,6),(13,9)],18)
-    box('leather',[0,1062,84],[197,56,18],8,'mirrorGlass')
-    box('mirror',[0,1062,94],[189,49,2],.9,'mirrorGlass')
+    # Both the exterior silver and the working cabin mirror share this
+    # angle. A vertical plate here reflected sky to the entire chase view.
+    mirror=spec['rearMirror']
+    origin=np.array(mirror['mount'])*1000
+    a,b=mirror['pitch'],mirror['yaw']
+    B=np.array([[cos(b),0,-sin(b)],[sin(a)*sin(b),cos(a),sin(a)*cos(b)],
+                [cos(a)*sin(b),-sin(a),cos(a)*cos(b)]])
+    def outline(w,h,r,d):
+        x,y=rounded(w,h,r).T
+        x-=np.sign(x)*4*(y/h+.5)
+        return origin+vec(x,y,d)@B
+    box('leather',origin-12*B[2],[202,61,19],8,'mirrorGlass',basis=B,n=4)
+    box('black',origin-3*B[2],[200,59,5],2,'mirrorGlass',basis=B)
+    tube('chrome',outline(196,54,10,-.31),.77,7,'mirrorGlass')
+    pane=outline(194,53,9,.04)
+    patch('mirror',np.stack([pane,np.broadcast_to(origin+.04*B[2],pane.shape)]),B[2],group='mirrorGlass')
+    box('black',origin+vec(2,-34,-9)@B,[32,12,16],4,'mirrorGlass',basis=B)
 def cabin():
     # The centre of the steering shaft and the seat reference frames
     # translate together. Foam is built from a superellipse with rolled

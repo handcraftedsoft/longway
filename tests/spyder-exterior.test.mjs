@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Ray,Vector3} from 'three'
+import {Box3,Ray,Vector3,Euler} from 'three'
 import {coachwork,checkFaces} from './coachwork.mjs'
 import car from '../src/valdora.json' with {type:'json'}
 
@@ -87,9 +87,14 @@ test('The raised lamps clear the wings and the two exhaust outlets end below the
 test('The stem meets the back of the cabin mirror without piercing the glass',()=>{
   const stem=vertices('shell_rim').map(v=>v.p).filter(p=>Math.abs(p.x)<.014&&p.y>1.04&&p.y<1.09)
   assert.ok(stem.length>10)
-  const pane=new Box3().setFromPoints(vertices('mirrorGlass_mirror').map(v=>v.p).filter(p=>p.y>1))
-  assert.ok(pane.min.z>.091&&pane.max.z<.098)
-  assert.ok(stem.every(p=>p.z<pane.min.z-.01))
+  const {pitch,yaw,mount}=car.rearMirror
+  const centre=new Vector3(...mount)
+  const normal=new Vector3(0,0,1).applyEuler(new Euler(pitch,yaw,0,'YXZ'))
+  const distance=p=>p.clone().sub(centre).dot(normal)
+  const pane=vertices('mirrorGlass_mirror').map(v=>v.p).filter(p=>p.y>1)
+  assert.ok(pane.length>=18)
+  assert.ok(pane.every(p=>Math.abs(distance(p))<.0002))
+  assert.ok(stem.every(p=>distance(p)<-.01))
 })
 
 test('All four brake and signal chambers clear the raised centre reflectors',()=>{
@@ -130,4 +135,19 @@ test('The piping sits proud of the turned hide and still touches all four cushio
     assert.ok(Math.max(...profile)>.003,'bead lost inside turned edge')
     assert.ok(Math.min(...profile)<0,'floating cord')
   }
+})
+
+test('The wing mirror has convex glass and a clear 88 mm aperture in front of the chrome stalk',()=>{
+  const cup=new Vector3(...car.wingMirror.cup)
+  const axis=new Vector3(...car.wingMirror.axis).normalize()
+  function section(name){
+    return vertices(name).map(v=>v.p.sub(cup)).filter(p=>p.length()<.064)
+      .map(p=>({r:p.clone().cross(axis).length(),z:p.dot(axis)}))
+  }
+  const mount=section('shell_chrome').filter(v=>v.r<.044)
+  const pane=section('mirrorGlass_mirror')
+  assert.ok(mount.length>20&&mount.every(v=>v.z<-.004))
+  assert.ok(pane.every(v=>v.z>.0066))
+  assert.ok(pane.some(v=>v.r>.046&&v.z<.00697))
+  assert.ok(pane.some(v=>v.r<.0001&&v.z>.00784))
 })

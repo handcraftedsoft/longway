@@ -59,7 +59,10 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   face.receiverNode=float(-1)
   face.colorNode=texture(image.texture,uv().mul(-1).add(1)).rgb.mul(.86)
   const mirror=rearGlass(group,face,{black:bakelite,chrome:metal,rubber:pad})
-  if(coach)mirror.parent.position.fromArray(coach.mirror.mount)
+  if(coach){
+    mirror.parent.position.fromArray(coach.mirror.mount)
+    mirror.parent.rotation.set(coach.mirror.pitch,coach.mirror.yaw,0,'YXZ')
+  }
   const view=new T.PerspectiveCamera(rear.fov,rear.w/rear.h,rear.near,41000)
   const roundImage=views.target(side.w,side.h)
   roundImage.isPlanar=true
