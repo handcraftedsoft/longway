@@ -24,8 +24,8 @@ const reviewed={
   'opening-small.webp':'13c821aae570d27d76edf5325d5c2139f0f82b2a40c1f7ce7f4ea940e49be412',
   'snow-small.webp':'2e0592f498ee8e8192d74f67d277048593897cbcdab8c015142bc06d1e6e9113',
   'snow.webp':'af49c2279a6fc3d01a8cec58caf0f1f924562193817f497b6ae05177604bd801',
-  'valdora.glb':'63268c4ae21ab00a504adcb0ca33e693afd086e00f1e84dff3fb396c14946962',
-  'targa.glb':'c705081dbbd28d0d3240071be83cdba794bb065fd18c8062cea5e87d906ab729',
+  'valdora.glb':'314e1bf8201ce4ec70a477e65f087ad55d07d5ee77991df2f3302c880079afeb',
+  'targa.glb':'9d09dee8ad7d275efeddbca4b3c64b7a1c776a9e8ccf7174b55348e8737bb859',
   'touring.bin':'942fa9fba5b28e7fd845750811588902372a34b702a91cb91944fb8943ed0db0',
 }
 const namePattern=/porsche|maserati|ghibli|stuttgart/i

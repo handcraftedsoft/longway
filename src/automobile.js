@@ -1,3 +1,4 @@
+import {linkage} from './windscreen.js'
 import {lanePosition} from './turnoffs.js'
 import {wheelAngle} from './steering.js'
 import {stance,uprightHeight} from './stance.js'
@@ -285,6 +286,7 @@ export function automobile(scene,a,cube,light,views,coach) {
   const {mat,ivory,braking,beam}=finish
   const original=coach?a.valdora:a.targa
   body.add(original)
+  const wipers=linkage(original,!!coach)
   const wheels=[]
   original.traverse(o=>{
     if(o.isMesh){
@@ -355,6 +357,8 @@ export function automobile(scene,a,cube,light,views,coach) {
     light.axes.value.set(Math.cos(car.rotation.y),Math.sin(car.rotation.y))
     light.grade.value.set(Math.cos(plane.pitch+nod),Math.sin(plane.pitch+nod))
     finish.livery(state)
+    wipers(state.screen?.angle||0)
+    finish.rain(state,r)
     if(panel){
       panel.visible=rack.visible=bags.visible=!state.open
       deck.visible=!!state.open

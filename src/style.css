@@ -61,6 +61,7 @@ nav button svg{width:24px;height:24px}
 #stalks #leftLamp svg{transform:scaleX(-1)}
 #stalks button[aria-pressed=true]{color:#9bdfaa}
 #stalks button.lit svg{fill:#83f5a8;color:#c6ffda;filter:drop-shadow(0 0 5px #16dd60ce)}
+#stalks #wipe.wiping{color:#b1e7ff;filter:drop-shadow(0 0 6px #6ec5ff88)}
 #stalks button:disabled{opacity:.45}
 #ui:has(.glass:not([hidden])) #stalks{visibility:hidden}
 @media(hover:hover){#stalks button:hover{background:#fff2}}

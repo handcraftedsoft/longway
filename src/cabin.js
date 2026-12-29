@@ -97,6 +97,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     dials.update(state)
     wheel.rotation.z=state.wheel||0
     stalks.children[0].rotation.z=-.14*(state.hands?.lever||0)
+    stalks.children[1].rotation.z=.17*Math.sin(Math.PI*(state.screen?.tug||0))
     // A sixth click carries the pointer past the printed frequency scale.
     tuner.position.x=state.station==null?.057:.009+state.station*.0165
     if(lining)lining.visible=!state.open

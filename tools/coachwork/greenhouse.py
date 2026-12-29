@@ -232,7 +232,9 @@ def wiper(f,front=front,deck=deck):
     strip(rail(.266+.468*u,18.+9.8*(1.-(u*2.-1.)**2)),8.7,4.7)
     for t,v in [(.266,18.),(.734,18.),(.5,28.)]:
         roll('grilleSilver',rail(t,v),[0,1,1],[(.04,-5.),(2.6,-4.7),(2.8,5),(.04,5)],n=9,group=group)
-    x,_,z=front(f-.44,0.)
+    # The shoe must clear the lower seal when the arm stands upright.
+    # The same spindle and rail are used by src/windscreen.js.
+    x,_,z=front(f-.213,0.)
     z-=36.
     base=vec(x,deck(x,z)-3.,z)
     up=unit(vec(0.,1.,-.29))

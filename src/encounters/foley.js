@@ -1,3 +1,4 @@
+import {wiperSound} from '../blade-sound.js'
 import {flasher} from '../relay.js'
 import {arrival} from './visits.js'
 
@@ -14,9 +15,10 @@ export function foley(sound){
   let pending,buffer,bird,leaving,cycle,lastHorn=-Infinity
   const tick=flasher(sound)
   const sources=new Map()
+  const wipe=wiperSound(sound,sources)
   function fade(now,birdOnly=false){
     for(const [source,{gain,name}] of sources){
-      if(birdOnly&&name==='horn')continue
+      if(birdOnly&&(name==='horn'||name==='wiper'))continue
       gain.gain.setValueAtTime(gain.gain.value,now)
       gain.gain.linearRampToValueAtTime(0,now+.035)
       source.stop(now+.04)
@@ -44,6 +46,7 @@ export function foley(sound){
         pending=sound.decode('wayside').then(b=>{buffer=b}).catch(()=>{})
       }
       tick(v)
+      wipe(v,now)
       const visits=v.visits
       if(visits.honked!==lastHorn){
         lastHorn=visits.honked

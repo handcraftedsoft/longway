@@ -217,7 +217,7 @@ export function lighting(scene,a,renderer,quality){
   scene.add(sun,sun.target)
   // The final title sequence introduces three optical layers in order.
   // All are unity for stills, the lab and the normal drive.
-  const l={specular:uniform(1),shadows:uniform(1),aerial:uniform(1),work:0,detail:0,sampleBias:uniform(0),sealBlur:uniform(0),ocean:uniform(0),spray:uniform(0),lamps:uniform(0),axle:uniform(new T.Vector3()),axes:uniform(new T.Vector2()),dir:uniform(new T.Vector3()),sunColor:uniform(new T.Vector3()),gold:uniform(0),t:uniform(0), shade:uniform(0),origin:uniform(0),sun}
+  const l={specular:uniform(1),shadows:uniform(1),aerial:uniform(1),work:0,detail:0,sampleBias:uniform(0),sealBlur:uniform(0),ocean:uniform(0),lamps:uniform(0),axle:uniform(new T.Vector3()),axes:uniform(new T.Vector2()),dir:uniform(new T.Vector3()),sunColor:uniform(new T.Vector3()),gold:uniform(0),t:uniform(0), shade:uniform(0),origin:uniform(0),sun}
   // UVs have their own datum. The view and all four shadow cascades
   // stay near zero, while texture coordinates stay fixed to the terrain.
   l.chart=uniform(0)
@@ -278,7 +278,6 @@ export function lighting(scene,a,renderer,quality){
     l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
     if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work)
     l.sunColor.value.set(1.59+.19*g,1.33-.71*g,1.1-.84*g)
-    l.spray.value=r.cataract?smooth(35,5,Math.abs(r.d-r.cataract.s-9)):0
     const fixture=bay(r,l.origin.value)
     const {light,paint}=lining(r.d)
     l.lining.value.set(...light,paint)

@@ -359,6 +359,9 @@ export async function game(canvas,params,loading){
       case 'KeyT':
         if(!busy&&!v.branch&&drive.choose())ui.update()
         return true
+      case 'KeyU':
+        if(!busy&&!app.paused)v.screen.wipe()
+        break
       case 'Comma':case 'Period':
         if(!busy&&!app.paused)drive.signal(key==='Comma'?-1:1)
         return true

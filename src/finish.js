@@ -1,6 +1,6 @@
 import dimensions from './coachwork.json' with {type:'json'}
 import {normal as lampAxis,across as lampRight,up as lampUp,scale as lampScale} from './headlamp.js'
-import {compactGraphics} from './picture.js'
+import {glassRain} from './glass-rain.js'
 import {swatches,available} from './paint.js'
 import {cameraProjectionMatrix,cameraViewMatrix,normalView,viewportSize,output} from 'three/tsl'
 import * as T from 'three/webgpu'
@@ -279,33 +279,6 @@ fn demister(st:vec2f,z:f32) -> f32 {
 }
 `)
 
-// Sparse, optically shaded beads on the inside view of the windshield.
-// A drop carries its dark lower rim and a pair of caustics in separate channels.
-function droplets(){
-  const c=document.createElement('canvas')
-  const scale=compactGraphics?.5:1
-  c.width=1536*scale;c.height=640*scale
-  const g=c.getContext('2d')
-  g.scale(scale,scale)
-  g.fillStyle='#000';g.fillRect(0,0,1536,640)
-  let seed=781133
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
-  for(let i=0;i<3780;i++){
-    const x=rand()*1536,y=rand()*640
-    if(Math.abs(y-640*.51)<124&&Math.abs(x-1536*.39)<270&&rand()<.73)continue
-    const r=.41+4.13*rand()**5
-    const shade=g.createRadialGradient(x-.37*r,y-.47*r,0,x,y,r)
-    shade.addColorStop(0,'#fffaff')
-    shade.addColorStop(.34,'#451000')
-    shade.addColorStop(.73,'#550c04')
-    shade.addColorStop(.89,'#a64310')
-    shade.addColorStop(1,'#000000')
-    g.fillStyle=shade;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()
-  }
-  const map=new T.CanvasTexture(c)
-  return map
-}
-
 // On narrow curved trim the reflected ray can sweep a large part of
 // the probe in a pixel. Filter that footprint even on polished metal.
 const metalMip=wgslFn(`
@@ -477,10 +450,10 @@ export function finishes(a,cube,light,bodyMatrix,spec){
   const pupil=uv()
   const skyDust=light.shade.mul(-.923).add(1)
   const dust=texture(a.clouds,pupil.mul(1.728)).g.smoothstep(.924,.998).mul(.061).mul(skyDust)
-  const bead=texture(droplets(),pupil.add(vec2(0,light.t.mul(.003).sin().mul(.011)))).rgb.mul(light.spray)
+  const {bead,rain}=glassRain(a.clouds,relative,light.t,spec)
   const smear=texture(a.clouds,pupil.mul(vec2(3.14,2.8))).r
   const faint=innerGlass(relative,normalWorld,reflectVector,body,pupil,smear).mul(inside)
-  const coverage=bead.r.mul(.87).add(dust).mul(inside).add(faint.y.mul(.137)).add(faint.z)
+  const coverage=bead.r.mul(mix(.41,.89,inside)).add(dust.mul(inside)).add(faint.y.mul(.137)).add(faint.z)
   const trace=spec?float(0):demister(uv(),relative.z)
   glass.opacityNode=mix(f0.add(trans).add(coverage),1,trace).clamp(0,.989)
   // Both halves of the curved rear screen start at u=0. The middle
@@ -494,8 +467,8 @@ export function finishes(a,cube,light,bodyMatrix,spec){
   const etched=faint.z.add(faint.y.mul(.0035)).mul(skyDust)
   const pad=faint.x.mul(skyDust).mul(vec3(.0091,.0081,.0076))
   const throughPane=mix(glaze.mul(f0).mul(.29),pad,faint.x).add(etched)
-    .add(dust.mul(.33)).add(bead.g.mul(.72))
-  const radiance=mix(glaze.mul(f0),throughPane,inside).add(tint)
+    .add(dust.mul(.33))
+  const radiance=mix(glaze.mul(f0),throughPane,inside).add(tint).add(bead.g.mul(vec3(.687,.759,.811)))
   glass.colorNode=mix(radiance,vec3(.058,.023,.011),trace).div(glass.opacityNode)
   mat.windows=glass
   const lens=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})
@@ -603,5 +576,5 @@ export function finishes(a,cube,light,bodyMatrix,spec){
     shell.receiverNode.value=paint.ink??.75
     lowered.value=wishes?1:0
   }
-  return {mat,ivory,braking,beam,indicator,inside,livery}
+  return {mat,ivory,braking,beam,indicator,inside,livery,rain}
 }

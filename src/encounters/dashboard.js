@@ -22,6 +22,7 @@ export function dashboardTap({camera,auto},{currentTarget,clientX,clientY,shiftK
     const parent=auto.dash.stalks.children[0]
     hit(parent,'Period',-.137,.027,.074,.022)
     hit(parent,'Comma',-.137,-.012,.057,.022)
+    hit(auto.dash.stalks.children[1],'KeyU',.137,.007,.063,.025)
   }
   hit(auto.cell??auto.body,'KeyL',-.631,.667,-.266,.033)
   hit(auto.cell??auto.body,'KeyJ',-.028,.656,-.271,.029)

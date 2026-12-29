@@ -4,6 +4,7 @@
 import {CRUISE,LANE,clamp,mix,relax,frame,noise} from './route.js'
 import {junction,path,roadFrame,layby} from './turnoffs.js'
 import {curvature,gripLimit,steeringRatio,wheelbase} from './steering.js'
+import {Screen} from './weather.js'
 import {Gestures} from './gestures.js'
 import {drivetrain,ignition,select,nextGear,transmission,mounts,speedLimit} from './gearbox.js'
 
@@ -50,6 +51,7 @@ export class Drive {
     this.road=frame(s)
     this.state.hands?.release()
     this.state.hands=new Gestures()
+    this.state.screen=new Screen()
     this.state.visits?.reset(s)
     this.rate=0
     this.inputsHeld=false
@@ -238,6 +240,7 @@ export class Drive {
     this.rate=relax(this.rate,yawRate,8,dt)
     this.road=then
 
+    v.screen.step(then,dt)
     v.hands.step(v,dt,branch?branch.length-v.u:Infinity)
     const shoulder=clamp((abs(v.offset)-1.95-(v.offset>0?bay:0))*2.5)
     const pressure=(this.lat-previous)/dt
