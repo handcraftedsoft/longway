@@ -181,8 +181,17 @@ into `.cache/v3/alps/mosaics`. Changes to placement in `backdrop.py`
 require a full relief export. Keep the masks, gradients, visibility table
 and geometry together. The main light angles in `src/daylight.json` feed
 `relief.py` and `dolomites.py`. Changes to `passAzimuth` or `passElevation`
-require fresh ray casts from both `torri.py` and `dolomites.py`. The
+require fresh ray casts from both `torri.py` and `dolomites.py`.
+`torri.py` emits the full and compact ridges. `--compact-only` rebuilds
+just the smaller triangulation with its own visibility and wind fields. The
 refuge, snowbanks and outcrops receive the same sun at runtime.
+
+Each Vite build uses `tools/italian-pocket.mjs` to bake the compact
+district from the same retained source maps. The six rows combine the
+painted openings, stonework, snow, shop lettering and flattened slices
+of tree crowns. Their addresses are in `src/italy/patterns.js`. Run
+`TOUCH=1 WEBKIT=1 node tools/desktop-views.mjs` for a landscape phone
+viewport using the compact plate, elevations and streamed tree line.
 
 To review the desktop cameras against a running production build, set
 `URL_BASE` to its local address and run `node tools/desktop-views.mjs`.
@@ -190,6 +199,8 @@ The default captures settled stills of the Spyder on High. Repeat with
 `WEBKIT=1` or `CAR=targa`. Use `LIVE=4000` to measure four moving seconds per
 view after a separate 1.2-second arrival sample. `SHOTS='[["start","drive",1]]'`
 measures the handoff into the chase camera without seeking a second time.
+`TOUCH=1` repeats these cameras in an 844 × 390 touch viewport on Low.
+This compares geometry and shading. Measure phone timing on the device.
 
 For a timing trace, add `TRACE=1`. Each JSON file records the observed
 pipeline work and the completion of large mip and terrain uploads. Fences

@@ -6,7 +6,7 @@ import {route,TILE} from '../route.js'
 import {footing} from '../footing.js'
 import {layby} from '../turnoffs.js'
 import {dim} from './kit.js'
-import {pattern as P} from './patterns.js'
+import {pattern as P,pocket} from './patterns.js'
 
 // Distance from the cut, fraction of peak thickness, response to salt.
 const sections=[
@@ -44,23 +44,29 @@ export function windrows(m,line,tile){
     const at=m.coords(lateral,0,z),s=baseStation-at[2]
     const edge=Math.min(s-baseStation,baseStation+TILE-s,p.s-baseStation,baseStation+TILE-p.s)
     const fallback=-.243-z*Math.tan(p.pitch)
-    if(edge<.56)return fallback
+    // The midpoint owns this step, so either end can fall up to half
+    // a step outside its tile. Both owners must use the same base.
+    const bound=step*.5+.3125
+    if(edge<=bound)return fallback
     const y=contact(s,at[0]-route(s).x).y-p.h
-    return mix(fallback,y,smooth(.56,2.9,edge))
+    return mix(fallback,y,smooth(bound,2.9,edge))
   }
-  const step=.495,count=Math.floor((line.length-49)/step)
+  // On compact displays retain both buried edges, the salt line and
+  // the crown. Take a section on every fourth plough stroke.
+  const ribs=m.compact?[0,2,4,6,8,10]:sections.map((_,i)=>i)
+  const step=m.compact?1.98:.495,count=Math.floor((line.length-49)/step)
   m.layer='trim'
   function patch(start,end,side){
     const inner=side<0?86:117
     let row
-    m.grid(end-start,sections.length-1,P.firn,(i,j)=>{
+    m.grid(end-start,ribs.length-1,m.compact?pocket.firn:P.firn,(i,j)=>{
       if(!j){
         const u=(start+i)*step
         row=berm(u,inner,side,line)
         row.road=line.at(u)
         m.origin(row.road)
       }
-      const k=side===1?j:sections.length-1-j
+      const k=ribs[side===1?j:ribs.length-1-j]
       const [off,v,dye]=sections[k]
       const {u,h,x,spread,cut,cutback,drift}=row
       const chunk=noise(1.176*u+7*inner,k*.453)
@@ -90,6 +96,7 @@ export function windrows(m,line,tile){
       return [m.coords(side*lateral,lip,.084*seam),a*.864-.314*cross,
         cross*.848+.276*a+.112*churn,dim(dye,tint)]
     })
+    if(m.compact)return
     for(let i=start;i<end;i++){
       const u=(i+.5)*step
       const r=rng(Math.imul(i,1522819)+inner)
@@ -117,7 +124,7 @@ export function windrows(m,line,tile){
   // Keep every longitudinal segment in exactly one tile. The adjacent
   // tile evaluates the very same boundary row, without an RNG cursor.
   let start=-1
-  for(let i=77;i<=count;i++){
+  for(let i=Math.ceil(38/step);i<=count;i++){
     const active=i<count&&m.owns(line.at((i+.5)*step).s)
     if(start<0&&active)start=i
     if(start>=0&&(!active||i-start>=345)){

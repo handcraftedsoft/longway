@@ -1,7 +1,6 @@
 // Worker-side kit. Model in metres, local +Z out of the façade. Bake
 // its instances into a small number of indexed, tile-relative batches
 // (including the shadow draw). A single batch never promotes indices.
-import {pattern as P} from './patterns.js'
 import {normals} from '../normals.js'
 import {extent} from '../extent.js'
 import {TILE} from '../route.js'
@@ -53,7 +52,6 @@ export function masonry(works,compact=false){
   function vertex(buf,M,u,v,col,i){
     buf.p.push(M[0],M[1],M[2])
     buf.uv.push(u,v)
-    if(compact&&i>=32)i=i===P.tidal?P.wall:i===P.bark?P.timber:P.paving
     buf.ink.push(col>>16&255,col>>8&255,col&255,i)
   }
   function poly(a,b,f,g,col=white,i=0,u=1,v=1,shade=1,t=0,phase=0){

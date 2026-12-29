@@ -13,6 +13,7 @@ import {route,TILE,LENGTH} from '../src/route.js'
 const survey=readFileSync(new URL('../public/terrain/gusela.bin',import.meta.url))
 test('The pass rejects partial, oversized and misrouted surveys before mesh allocation',async()=>{
   const fail=/Incomplete pass survey/
+  await assert.rejects(unpack(survey,true),fail)
   await assert.rejects(unpack(survey.subarray(0,10)),fail)
   await assert.rejects(unpack(survey.subarray(0,survey.length-1)),fail)
   for(const [offset,value] of [[0,0],[4,500000],[8,4920524],[12,0],[16,0]]){
@@ -22,17 +23,19 @@ test('The pass rejects partial, oversized and misrouted surveys before mesh allo
   }
 })
 
-test('Ra Gusela, the towers and the high ridge retain their survey crests, sun paths and road clearance',async()=>{
-  const data=await unpack(survey)
+for(const small of [true,false])test((small?'Compact':'Full')+' Ra Gusela, towers and ridge retain their survey crests, sun paths and road clearance',async()=>{
+  const input=small?readFileSync(new URL('../public/terrain/gusela-small.bin',import.meta.url)):survey
+  if(small)await assert.rejects(unpack(survey,true),/Incomplete pass survey/)
+  const data=await unpack(input,small)
   const {p,n,idx,uv,stone}=data
   const count=p.length/3
-  assert.ok(survey.length<3.25*1048576)
-  assert.ok(Object.values(data).reduce((sum,x)=>sum+x.byteLength,0)<17*1048576)
-  assert.ok(count>200000&&count<300000)
+  assert.ok(input.length<(small?200000:3.25*1048576))
+  assert.ok(Object.values(data).reduce((sum,x)=>sum+x.byteLength,0)<(small?.78:17)*1048576)
+  assert.ok(small?count>12000&&count<=20000:count>200000&&count<300000)
   assert.equal(uv.length,2*count)
   assert.equal(stone.length,4*count)
   assert.equal(n.length,p.length)
-  assert.ok(idx instanceof Uint32Array&&idx.length%3===0&&idx.every(i=>i<count))
+  assert.ok(idx instanceof (small?Uint16Array:Uint32Array)&&idx.length%3===0&&idx.every(i=>i<count))
   const spans=[[3464,14853,600.56],[3743,14606,489.63],[2821,15739,635.28]]
   const top=spans.map(()=>0)
   const {closest}=surveyField(path('pass',0))
@@ -56,11 +59,11 @@ test('Ra Gusela, the towers and the high ridge retain their survey crests, sun p
   assert.equal(coverage,4095,'flat visibility, cavity, drift, wind or slope field')
 })
 
-test('The talus apron stays below the north buttress and rejoins the old contour each lap',()=>{
+for(const compact of [false,true])test((compact?'Compact':'Full')+' talus apron stays below the north buttress and rejoins the old contour each lap',()=>{
   for(const lap of [0,2]){
     const id=80+lap*(LENGTH/TILE)
-    const grade=earthworks(id)
-    const ground=makeTile(id,true,undefined,false,grade).ground
+    const grade=earthworks(id,compact)
+    const ground=makeTile(id,true,undefined,compact,grade).ground
     const surface=footing(ground,id)
     let highest=-Infinity
     for(let d=14502;d<14537;d+=3){
@@ -80,18 +83,18 @@ test('The talus apron stays below the north buttress and rejoins the old contour
   }
 })
 
-test('Ploughed snow reaches below the terrain triangles and uses identical end sections across tile cuts',()=>{
+for(const compact of [false,true])test((compact?'Compact':'Full')+' ploughed snow reaches below the terrain triangles and uses identical end sections across tile cuts',()=>{
   const ends=new Map()
   let checked=0
   for(const id of [75,76]){
-    const grading=earthworks(id),tile=makeTile(id,true,undefined,false,grading)
+    const grading=earthworks(id,compact),tile=makeTile(id,true,undefined,compact,grading)
     const surface=footing(tile.ground,id)
     // Capture full rows at a seam before the normals and UVs are packed.
-    const m=masonry(grading,false)
+    const m=masonry(grading,compact)
     windrows({...m,rings(){},grid(rows,cols,slot,sample){
       for(let row=0;row<=rows;row++){
         const strip=Array.from({length:cols+1},(_,col)=>sample(row,col)[0])
-        const mid=strip[cols/2],station=id*TILE-mid[2]
+        const mid=strip[Math.floor(cols/2)],station=id*TILE-mid[2]
         if((row===0||row===rows)&&Math.abs(station-76*TILE)<8){
           const key=strip.map(([x,y,z])=>[x,y,id*TILE-z].map(x=>x.toFixed(5)).join('/')).join(',')
           ends.set(key,(ends.get(key)||0)+1)
@@ -105,7 +108,7 @@ test('Ploughed snow reaches below the terrain triangles and uses identical end s
       }
     }},grading.line,tile)
   }
-  assert.ok(checked>2800)
+  assert.ok(checked>(compact?640:2800))
   assert.ok(ends.size>=4)
   assert.ok([...ends.values()].every(n=>n===2),'A streamed snowbank left a visible crack')
 })

@@ -18,7 +18,7 @@ export function bedrockPose(dx,dz,aspect,roll,variation){
 // A joint sheds a slab, then smaller chips in the same direction. Spread
 // the breakage into fans that start above each turn and cross slopes
 // diagonally. Project the centres on the terrain triangles after grading.
-export function scree(start,contact,clear,marks,debris){
+export function scree(start,contact,clear,marks,debris,compact=false){
   const random=rng(Math.imul(start/TILE+156,12239031))
   // Terracing above the hut exposes slate below a thin snow cap.
   // Graded parking and the path behind the building stay clear.
@@ -42,6 +42,7 @@ export function scree(start,contact,clear,marks,debris){
         const width=size*(.683+.416*cut()),height=size*(.53+.66*cut())
         const depth=size*(.91+.89*cut())
         const yaw=-.36+.53*(cut()-.5),tilt=-.21+(cut()-.5)*.311
+        if(compact&&size<.775)continue
         const key=size<.49?3:size<1.13?11:4+Math.floor(4*cut())
         debris.push(key,q.x,q.y-height*.433,-z,width,height,depth,yaw,tilt,.493+.321*cut())
         marks.push(a,z-start,size*.86,.89)
@@ -54,6 +55,10 @@ export function scree(start,contact,clear,marks,debris){
     return axis[i]+(d-i)*(axis[i+1]-axis[i])
   }
   function slabAt(z,a,mass,fall,dip,rand,expose=0){
+    // Avoid instancing sub-pixel chips on a compact display. Every
+    // fan has an independent seed, so the large blocks and lines of
+    // drainage coincide with those in the desktop survey.
+    if(compact&&mass<.814)return
     const q=contact(z,a)
     const h=mass*(.592+.637*rand()),width=mass*(.821+1.14*rand()),depth=mass*(.641+.718*rand())
     const span=.63*Math.hypot(width,depth)+.46

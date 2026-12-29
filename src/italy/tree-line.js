@@ -3,10 +3,13 @@ import {rng,TILE,route,noise,smooth,band} from '../route.js'
 // The last clusters of mountain pines lean out of the drifts below
 // the wind-exposed crest. Keep avalanches and convex rock shelves open.
 // Route-space coordinates would make the trees line up with the rail.
-export function treeLine(start,base,contact,plant,clear,shrubs,marks){
+export function treeLine(start,base,contact,plant,clear,shrubs,marks,compact=false){
   const random=rng(Math.imul(start/TILE,17639027))
   const grove=rng(Math.imul(start/TILE,75926951))
-  for(let i=0;i<225;i++){
+  // Keep the seed of each grove and thin the second generation. A
+  // shortened run reproduces the same first group of adult stems.
+  const groups=compact?142:225
+  for(let i=0;i<groups;i++){
     const x=3146+random()*391,d=start+random()*TILE
     const shoulder=band(13266,13421,14462,14611,d%32400)
     const spur=noise(x*.027,d*.013)
@@ -37,7 +40,7 @@ export function treeLine(start,base,contact,plant,clear,shrubs,marks){
         plant(root.x,root.y-.269-grade*.41,z,off,height,random(),random(),height*.291,.891)
         // Saplings and dwarf pine grow in the shelter cast by a
         // mature stem. A wind corridor leaves the exposed side bare.
-        if(height<2.14||grove()>.56+.29*lee)continue
+        if(compact||height<2.14||grove()>.56+.29*lee)continue
         const companions=2+Math.floor(4*grove()+2*covered)
         for(let n=0;n<companions;n++){
           const radius=1.117+grove()**1.61*6.54,angle=grove()*4.26-.93

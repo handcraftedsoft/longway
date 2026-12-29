@@ -264,15 +264,16 @@ def export(p, tri, appearance, name):
     print(out, len(p), len(tri), out.stat().st_size, flush=True)
 
 
-def main():
-    import json
-    daylight = json.loads((ROOT/'src/daylight.json').read_text())
-    surveys = [(spec, survey(spec)) for spec in rocks()]
+def build(surveys, daylight, compact):
+    # Preserve narrow towers and the ridge against the sky independently.
+    # Allocate the remaining points by geometric error, not a fixed pitch.
+    limits = (10000, 3500, 3100) if compact else (131000, 51100, 41700)
     vertices, triangles = [], []
     count = 0
-    for (spec, z), limit, tolerance in zip(surveys, (131000, 51100, 41700), (.467, .462, .811)):
+    for (spec, z), limit, tolerance in zip(surveys, limits, (.467, .462, .811)):
         p, idx = tin(z, spec, tolerance, limit)
-        p, idx = wall_detail(p, idx, 5.94 if tolerance < .5 else 9.5)
+        if not compact:
+            p, idx = wall_detail(p, idx, 5.94 if tolerance < .5 else 9.5)
         print('triangulated', spec[0], len(p), len(idx), flush=True)
         triangles.append(idx+count)
         vertices.append(p)
@@ -280,7 +281,20 @@ def main():
     p, idx = np.vstack(vertices), np.vstack(triangles)
     attributes = integrate(p, idx, daylight['passAzimuth'], daylight['passElevation'])
     print('exposure', np.round(attributes.mean(axis=0), 3), flush=True)
-    export(p, idx, attributes, 'gusela')
+    export(p, idx, attributes, 'gusela-small' if compact else 'gusela')
+
+
+def main():
+    import argparse
+    import json
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument('--compact-only', action='store_true')
+    opts = args.parse_args()
+    daylight = json.loads((ROOT/'src/daylight.json').read_text())
+    surveys = [(spec, survey(spec)) for spec in rocks()]
+    if not opts.compact_only:
+        build(surveys, daylight, False)
+    build(surveys, daylight, True)
 
 
 if __name__ == '__main__':

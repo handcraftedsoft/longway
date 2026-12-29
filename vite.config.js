@@ -6,6 +6,7 @@ import sharp from 'sharp'
 import {gzipSync} from 'node:zlib'
 import {packPosts} from './src/elevation.js'
 import {compactModel} from './tools/compact-model.mjs'
+import {districtSheet} from './tools/italian-pocket.mjs'
 import {surveyMaps} from './src/route-assets.js'
 import {mediaPath} from './src/media.js'
 
@@ -23,7 +24,8 @@ function fingerprint(data){
 // Reduce before download and decode. A full-size survey plus its resized
 // copy would otherwise coexist in Safari's image cache. Halving both axes
 // preserves the atlas layout and keeps compression blocks aligned.
-async function compactImage(path,bytes,limit=path.startsWith('terrain/')||path==='textures/borghi.webp'?768:512){
+async function compactImage(path,bytes,limit=path.startsWith('terrain/')?768:512){
+  if(path==='textures/borghi.webp')return ['textures/borghi.jpg',await districtSheet(bytes)]
   const image=sharp(bytes)
   const {width,height,channels}=await image.metadata()
   let divisor=1

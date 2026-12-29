@@ -1,11 +1,11 @@
-// Capture the public game's fixed 16:9 cameras with the visible player
-// renderer. No film-only cameras, lighting or colour pipeline.
-import {chromium,webkit} from 'playwright'
+// Capture the public game's cameras on desktop or an iPhone layout.
+// No film-only cameras, lighting or colour pipeline.
+import {chromium,webkit,devices} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {watchGPU,muteSpeakers} from './browser-checks.mjs'
 import assert from 'node:assert/strict'
 
-const {WEBKIT,OUT='.cache/desktop',CAR='spyder',W=1920,QUALITY='high',LIVE,SHOTS,URL_BASE='http://localhost:4493/'}=process.env
+const {WEBKIT,TOUCH,OUT='.cache/desktop',CAR='spyder',W=1920,QUALITY=TOUCH?'low':'high',LIVE,SHOTS,URL_BASE='http://localhost:4493/'}=process.env
 const width=+W,height=Math.round(width*9/16)
 const plan=(SHOTS?JSON.parse(SHOTS):null)??[
   ['basin',305,3],['front',305,5],['dashboard',305,2],
@@ -42,7 +42,8 @@ function freshPrograms(key){
 
 const browser=await (WEBKIT?webkit.launch():chromium.launch({channel:'chrome',args:['--mute-audio']}))
 try{
-  const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1})
+  const p=await browser.newPage(TOUCH?{...devices['iPhone 13'],viewport:{width:844,height:390}}:
+    {viewport:{width,height},deviceScaleFactor:1})
   const errors=[],reports=[]
   await mkdir(OUT,{recursive:true})
   await muteSpeakers(p,true)
@@ -58,6 +59,7 @@ try{
     await p.waitForFunction(()=>window.endlessRoad?.started)
     await p.waitForFunction(()=>endlessRoad.settled||!endlessRoad.paused)
     assert.equal(await p.evaluate(()=>endlessRoad.quality),QUALITY)
+    assert.equal(await p.evaluate(()=>endlessRoad.rt.world.views.compact),!!TOUCH)
     const startup=Date.now()-beforeStart
     if(LIVE){
       const {visible,programs}=await p.evaluate(()=>({visible:document.visibilityState,programs:window.coldPrograms?.newPrograms}))
@@ -188,7 +190,7 @@ try{
       if(typeof where!=='number'&&where!=='drive')assert.equal(report.branch,where)
       if(LIVE)assert.ok(report.frames>0,'No completed exposures at '+name)
       assert.deepEqual(errors,[])
-      if(!seed)await p.screenshot({path:OUT+'/'+name+'.jpg',quality:97})
+      if(!seed)await p.screenshot({path:OUT+'/'+name+'.jpg',quality:97,scale:'css'})
       if(process.env.TRACE)await writeFile(OUT+'/'+name+'-timing.json',JSON.stringify(await p.evaluate(()=>roadTrace.splice(0)),null,1))
       reports.push({name,...report,...(reports.length?{}:{startup})})
       console.log(name,report.branch??'main',Math.round(report.u||report.s),report.view,report.w,report.h,report.scale,report.fps??'',report.p95?.toFixed(1)??'')

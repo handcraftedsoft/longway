@@ -4,7 +4,7 @@ import {air} from '../light.js'
 import {berths,pavement} from './berths.js'
 import {windows} from './rooms.js'
 import {cutStone} from './cut-stone.js'
-import {pattern as P} from './patterns.js'
+import {pattern as P,pocket as Q} from './patterns.js'
 import {setBounds} from '../relief.js'
 
 // Signs, street furniture, houses and boats have the same surface
@@ -21,8 +21,9 @@ export function district(maps,l,cube){
   const ink=varying(attribute('ink','vec4'))
   const slot=ink.w.mul(255).round()
   const lime=slot.equal(P.lime)
-  const cell=vec2(slot.mod(8),slot.div(8).floor().mod(4))
-  const divisor=vec2(8,4),range=uv().mul(vec2(1,-1))
+  const rows=maps.compact?Q.rows:4
+  const cell=vec2(slot.mod(8),slot.div(8).floor().mod(rows))
+  const divisor=vec2(8,rows),range=uv().mul(vec2(1,-1))
   const address=cell.add(range.fract().mul(64/66).add(1/66)).div(divisor)
   const local=range.mul(64/66).div(divisor)
   const grain=texture(map,address).grad(dFdx(local),dFdy(local))
@@ -30,8 +31,11 @@ export function district(maps,l,cube){
   // The crown cells use the opposite key, with deep gaps between
   // sprays. Keep both in the opaque batch and the same RGB atlas.
   const vine=slot.equal(P.glicine)
-  const leaf=slot.equal(P.leaves)
+  const volume=slot.greaterThanEqual(Q.twig).and(slot.lessThanEqual(Q.ash))
+    .or(slot.equal(Q.cedar)).or(slot.equal(Q.crown))
+  const leaf=maps.compact?slot.equal(P.leaves).or(volume):slot.equal(P.leaves)
   material.maskNode=vine.select(grain.g.lessThan(.562),leaf.select(grain.r.greaterThan(.046),true))
+  if(maps.compact)material.maskNode=volume.select(grain.g.greaterThan(.034),material.maskNode)
   // Stone frames surround the curved glass. Clip the printed corners
   // to the leadwork instead of covering patches of limewash with them.
   const offset=uv().sub(.5)
@@ -40,6 +44,17 @@ export function district(maps,l,cube){
   material.maskNode=arch.or(rose).select(circle.dot(circle).lessThan(.239),material.maskNode)
   const tint=ink.rgb.pow(2.2)
   material.colorNode=grain.rgb.mul(tint)
+  if(maps.compact){
+    // A single small plate serves the village and the plough cuts.
+    // Cool the ice in diffuse shade and vary the shade of gravel.
+    const snow=slot.equal(Q.firn)
+    const sky=normalWorldGeometry.y.abs().smoothstep(.31,.924)
+    const drift=grain.r.sub(.838).mul(2.31).add(.86).clamp(.22,1.16)
+    const ice=tint.mul(drift).mul(vec3(.987,1.052,1.109))
+    material.colorNode=snow.select(ice,material.colorNode)
+    material.aoNode=snow.select(mix(.437,.162,sky),1)
+    material.emissiveNode=snow.select(ice.mul(mix(vec3(.073,.096,.206),vec3(.023,.086,.323),sky)),vec3(0))
+  }
   if(maps.intonaco){
     // Full gradients, including under a foreshortened cornice. The
     // physical shelf has a wrapped gutter on all four sides and uses

@@ -1,7 +1,7 @@
 // Frost-shattered dolomite. The normal and horizon atlases are measured
 // from the same surface as the silhouette (tools/dolomites.py).
 import * as T from 'three/webgpu'
-import {texture,positionWorld,cameraPosition,uv,wgslFn,vec2,mix,normalWorld} from 'three/tsl'
+import {texture,positionWorld,cameraPosition,uv,wgslFn,vec2,mix} from 'three/tsl'
 import {planes} from './materials.js'
 import {fissures} from './fissures.js'
 import {air} from './light.js'
@@ -52,18 +52,15 @@ fn dolomite(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,marble:vec3f,granite:vec3f,face:
 
 }`,[air,fissures])
 
-export function limestone(a,l,local=false){
+export function limestone(a,l){
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
   const p=l.ridgePoint(positionWorld),st=uv()
-  const n=local?normalWorld:texture(a.karst,st).bias(-.51).rgb.mul(2).sub(1).normalize()
-  let horizon=st
-  if(!local){
-    const sky=texture(a.gorge,st)
-    horizon=vec2(sky.r,mix(sky.g,a.gorge.isCompressedTexture?sky.a:sky.b,l.highland))
-  }
-  const tri=planes(local?p.mul(2.3):p,n)
+  const n=texture(a.karst,st).bias(-.51).rgb.mul(2).sub(1).normalize()
+  const sky=texture(a.gorge,st)
+  const horizon=vec2(sky.r,mix(sky.g,a.gorge.isCompressedTexture?sky.a:sky.b,l.highland))
+  const tri=planes(p,n)
   mat.colorNode=cliff(p,l.ridgePoint(cameraPosition),n,horizon,tri(a.rock,.0032),tri(a.shale,.0061),
-    tri(a['rock-n'],.0032,true).mul(local?.64:1),tri(a['shale-n'],.0061,true).mul(local?.51:1),
+    tri(a['rock-n'],.0032,true),tri(a['shale-n'],.0061,true),
     tri(a.clouds,.00062),tri(a.clouds,.0041),tri(a.beds,.027),tri(a.splits,.056),tri(a.scree,.021),
     l.sunColor.mul(l.direct(positionWorld)),l.dir,l.gold)
   return mat

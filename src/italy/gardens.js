@@ -3,7 +3,7 @@ import {meadowPerTile} from '../plant-pages.js'
 import {limb,puff,spray,groveTree} from './boughs.js'
 import {platanus,promenadeTrees,setback} from './platanus.js'
 import {besideLane,dim} from './kit.js'
-import {pattern as P} from './patterns.js'
+import {pattern as P,pocket as Q} from './patterns.js'
 
 const {cos,sin,pow,PI}=Math
 const trunk=0x584633
@@ -89,16 +89,21 @@ function planeTree(m,p,seed){
     const rise=.385+.343*r()
     const elbow=[lean+.451*dx+.302*sin(ang),fork+(y-fork)*rise,.182+.386*dz-.21*cos(ang)]
     const tip=[x,y,z]
-    m.beam([lean,fork-.117,.162],elbow,.118,bark,P.bark)
-    m.beam(elbow,tip,.088,bark,P.bark)
+    limb(m,[lean,fork-.117,.162],elbow,.21,.111,bark,4)
+    limb(m,elbow,tip,.113,.048,bark,4)
     const size=w*(.53+r()*.254)
     foliage(m,r,col,x,y-.481*size,z,1.842*size,size,false,m.compact)
-    if(!m.compact){
-      const twig=[x+cos(ang+1.3)*size*.855,y+.16*size,z+sin(ang+1.3)*size*.855]
-      m.beam(elbow,twig,.062,bark,P.bark)
-      foliage(m,r,col,twig[0],y-.26*size,twig[2],size*.986,size*.553,false,true)
+    // Clustered twigs break up the convex silhouette. Their black
+    // key is in the same compact plate as the overhead tree crowns.
+    for(let j=0;j<15;j++){
+      const a=j*2.399+ang,dx=cos(a)*size,dz=sin(a)*size
+      const low=y+size*(r()-.792)
+      const lift=(.43+r()*.532)*size
+      const b=.364+.287*r(),off=.682
+      const point=(u,t)=>[x+dx*(off+t*.661)-u*dz,low+t*lift,z+dz*(off+t*.661)+u*dx]
+      m.face(point(-b,0),point(b,0),point(b,1),point(-b,1),dim(0xb7c3a6,.79+.423*r()),Q.twig,1,1,.514)
     }
-    for(let j=0;j<(m.compact?7:12);j++){
+    for(let j=0;j<7;j++){
       const a=j*2.479,d=size*(.478+r()*.52)
       m.spray(x+d*cos(a),y+size*(r()-.741),z+d*sin(a),size*(.804+r()*.853),size*(.824+r()*.636),r()*.421+.456,1.154)
     }
@@ -120,7 +125,7 @@ export function gardens(m,line,seat,tile){
     site.x=x;site.h=y
     return site
   }
-  if(!m.compact)hangingGardens(m,line,ground)
+  hangingGardens(m,line,ground)
   const r=rng(902367)
   for(let i=0;i<377;i++){
     const u=139+r()*763,p=line.at(u)
@@ -234,7 +239,8 @@ function hangingGardens(m,line,ground){
   // density follows moist ground. Keep the old highway and the roofs
   // clear even as the two roads bend toward one another on a later lap.
   const forest=rng(247136)
-  for(let i=0;i<1151;i++){
+  const trees=m.compact?741:1151
+  for(let i=0;i<trees;i++){
     const u=343+forest()*457,d=-61.6-forest()**1.52*43.6
     const a=root(u,d)
     if(!a||route(a.s).x+14.4>a.x)continue
@@ -245,8 +251,20 @@ function hangingGardens(m,line,ground){
     const h=(9.181+11.47*s())*(.913+k*.379)*(id===3?.869:1)
     const w=h*(.854+s()*.633)*(id===2?.811:1.)
     const tint=[0x77967c,0x7d9981,0x93aa87,0x74989d,0x657e6e,0xbcc697]
-    groveTree(m,a,id,h,w,s()*6.28,tint[s()*6|0])
+    const yaw=s()*6.28,color=tint[s()*6|0]
+    if(!m.compact)groveTree(m,a,id,h,w,yaw,color)
+    else{
+      // Two vertical profiles with an overhead crown. Keep the same
+      // trunks and sizes as the neighbouring ridges at full detail.
+      m.origin({...a,yaw})
+      const cell=id===3?Q.cedar:id===0?Q.oak:Q.ash
+      const x=w*.5,low=-.154*h,top=low+h,y=.574*h
+      m.front(0,(top+low)*.5,0,w,h,color,cell,1,1,.544)
+      m.face([0,low,-x],[0,low,x],[0,top,x],[0,top,-x],color,cell,1,1,.543)
+      m.face([-x,y,-x],[x,y,-x],[x,y,x],[-x,y,x],color,Q.crown)
+    }
   }
+  if(m.compact)return
   // The retaining walls are partly covered by old gardens. Keep
   // growth mostly at the foot, leaving the upper windows clear.
   for(let i=0;i<183;i++){

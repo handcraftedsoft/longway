@@ -173,7 +173,7 @@ export function earthworks(id,compact=false){
       const rise=max(0,e-(compact?9.5:7.5))
       // Break up the top of a road cut. A constant 45 degree batter
       // would leave a perfectly straight join with the windblown snow.
-      const rib=pass&&!compact?.69*(noise(r.s*.163,(off-r.s*.279)*.167)-.5)+
+      const rib=pass?.69*(noise(r.s*.163,(off-r.s*.279)*.167)-.5)+
         .472*(noise(r.s*.384,off*.371)-.5):0
       const face=rise*(1+rib*smooth(0,8,rise))
       const wall=pad+clamp(y-pad,-face,face)
@@ -187,7 +187,7 @@ export function earthworks(id,compact=false){
         const view=band(1287,1331,1413,1457,near.u)
         const apron=smooth(near.side<0?19:39,near.side<0?13:24,e)
         y=mix(y,pad+max(0,e-6)*.012,view*apron)
-        if(!compact&&near.side>0&&view){
+        if(near.side>0&&view){
           // Above the car park the snow line is cut by short flutes.
           // Use an asymmetric edge so the hut sits below a natural
           // shoulder rather than a single continuous vertical wall.
@@ -243,8 +243,8 @@ export function earthworks(id,compact=false){
       }
     }
   }
-  const talus=pass&&!compact?(contact,marks,debris)=>scree(start,contact,clear,marks,debris):null
-  const trees=pass&&!compact?(base,ground,plant,shrubs,marks)=>treeLine(start,base,ground,plant,clear,shrubs,marks):null
+  const talus=pass?(contact,marks,debris)=>scree(start,contact,clear,marks,debris,compact):null
+  const trees=pass?(base,ground,plant,shrubs,marks)=>treeLine(start,base,ground,plant,clear,shrubs,marks,compact):null
   return {line,start,pass,grade,clear,mouth,offsets,seam,talus,trees}
 }
 

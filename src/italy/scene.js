@@ -55,6 +55,12 @@ function guard(m,line,pass){
   const pole=(p,d,sign)=>{
     const x=d+sign*.118
     m.origin(p)
+    if(m.compact){
+      m.front(x,-.192,0,.12,1.92,0x837d70,0,1,1,.64)
+      m.face([x,-1.15,-.054],[x,-1.15,.054],[x,.768,.054],[x,.768,-.054],0x827d74,0,1,1,.64)
+      m.front(x,.695,.061,.075,.126,sign>0?0xcf3516:0xf5f2e7)
+      return
+    }
     m.box(x,-.192,0,.111,1.916,.09,0x837d70,0,0,.65,'u')
     m.box(x,.695,.07,.069,.125,.027,sign>0?0xcc3515:0xf5f2e7)
   }
@@ -62,6 +68,17 @@ function guard(m,line,pass){
     if(!m.owns((a.s+b.s)/2))return
     if(m.winter)return guardrail(m,a,b,sign,i,n)
     const d=4.18*sign
+    if(m.compact){
+      // A rolled steel barrier seen almost edge-on. Preserve the
+      // highlight on the top fold and the darker face of the web.
+      m.grid(1,2,0,(i,j)=>{
+        m.origin(i?b:a)
+        const h=[.43,.659,.747][j],lip=j===1?-.032:.033
+        return [m.coords(d+sign*lip,h,0),i,j*.5,[0x756f66,0x999b98,0xd9d9cf][j]]
+      })
+      if(i%2===0)pole(a,d,sign)
+      return
+    }
     const section=p=>{
       m.origin(p)
       return [[.43,.018],[.537,-.038],[.595,.021],[.692,-.028],[.747,.045]]
@@ -69,7 +86,7 @@ function guard(m,line,pass){
     }
     const A=section(a),B=section(b)
     for(let j=0;j<4;j++)m.poly(A[j],B[j],B[j+1],A[j+1],j===1||j===3?silver:0x82888b)
-    if(!m.compact||i%2===0)pole(a,d,sign)
+    pole(a,d,sign)
   }
   m.layer='trim'
   const segments=pass?[[87,511,-1],[539,864,1],[902,1301,-1],[1430,1886,-1],[1920,2242,1],[2305,line.length-86,-1]]:
@@ -96,8 +113,10 @@ function guard(m,line,pass){
           m.frustum(x,height-.619,0,.023,.023,.619,1,white,P.pole,6)
           m.frustum(x,height,0,.025,.025,.028,0,0x402517,0,6)
         }else{
-          m.box(x,.303,0,.056,3.28,.058,0xff6722,0,0,.67,'u')
-          m.box(x,1.58,0,.059,.796,.063,white,P.pole)
+          for(const [b,t,dye,slot] of [[-1.237,1.054,0xe77527,0],[1.054,1.648,white,P.pole]]){
+            m.front(x,(b+t)*.5,0,.057,t-b,dye,slot)
+            m.face([x,b,-.029],[x,b,.029],[x,t,.029],[x,t,-.029],dye,slot)
+          }
         }
       }else{
         m.box(4.6*side,.1,0,.125,1.67,.1,0xe3dbbe,0,0,.54,'u')
@@ -113,8 +132,8 @@ export function scene(grade,compact,tile){
   wayfinding(m,grade)
   guard(m,grade.line,grade.pass)
   if(grade.pass){
+    windrows(m,grade.line,tile)
     if(!compact){
-      windrows(m,grade.line,tile)
       cutbank(m,tile)
       outcrops(m,tile,grade)
     }

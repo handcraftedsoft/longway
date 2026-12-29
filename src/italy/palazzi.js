@@ -3,11 +3,11 @@ import {terraces} from './terrazze.js'
 import {signwriting,canvas,plumbing} from './botteghe.js'
 import {pergola,boxFlowers,puff,spray} from './boughs.js'
 import {sash,shopfront} from './joinery.js'
-import {pattern as P} from './patterns.js'
+import {pattern as P,pocket as Q} from './patterns.js'
 import {besideLane,dim} from './kit.js'
 import {rng,route} from '../route.js'
 
-const plaster=[0xd88b64,0xf7d899,0xf6bd67,0xffe1aa,0xe79a86,0xffebb9,0xdc7754,0xe3bda2,0xc69f86,0xc87554,0xddd8b7,0xeac897]
+
 // Lime, madder red, pale sage and the stronger ochres on the quay.
 // Pigments are sRGB tints on the same scanned plaster in every light.
 const borgo=[0xf3bf56,0xdc8461,0xe6b59d,0xffe2ac,0xffcc8c,0xeaa397,
@@ -160,7 +160,7 @@ function plastered(m,{w,d,color,near,lot},H){
 
 function villa(m,origin,opts){
   const {w,d,levels,color,tint,cell,bays,cellar,seed,near,cafe}=opts
-  const H=levels*3.04+(m.compact?.361:.103+(seed%83)*.0097),r=rng(seed)
+  const H=levels*3.04+(.103+(seed%83)*.0097),r=rng(seed)
   const carpentry=rng(seed+371)
   const variation=rng(seed+8117)
   const details=rng(seed+142081)
@@ -181,8 +181,8 @@ function villa(m,origin,opts){
     const z=(r()-.42)*d*.607
     if(!m.compact)continue
     m.box(x,H+.832,z,.586,3.818,.523,i?trim:color,P.plaster,2,1,'ut')
-    m.box(x,H+2.54,z,.583,.312,.531,0x322520,0,0,1,'ut')
-    m.box(x,H+2.857,z,.77,.195,.724,0xa15f44)
+    if(near)m.box(x,H+2.54,z,.583,.312,.531,0x322520,0,0,1,'ut')
+    m.box(x,H+(near?2.857:2.436),z,.77,.195,.724,0xa15f44,0,0,.691,'u')
   }
   // Omit uphill window relief behind the next retaining wall. Give
   // the return elevation a complete end wall for street-level views.
@@ -194,7 +194,7 @@ function villa(m,origin,opts){
     const n=j===0?bays:Math.max(2,Math.round(a/3.42))
     const pitch=(a-.391)/n
     const portal=j===0?Math.floor(n*.5):-1
-    const hasShop=(cafe||r()>.31)&&(near||m.compact)
+    const hasShop=(cafe||r()>.31)&&near
     const wing=j!==0
     const style=Math.floor(r()*4)
     if(near&&j===0&&flowering&&!m.compact)pergola(m,carpentry,a,z)
@@ -274,6 +274,16 @@ function villa(m,origin,opts){
     if(!wing&&near){
       m.layer='trim'
       if(!m.compact)signwriting(m,a,z,seed,n,pitch,hasShop,cafe,flowering,details)
+      else if(hasShop&&!cafe){
+        const w=Math.min(a-.73,3.46+seed%4*.263),height=w*.19
+        m.box(0,3.23,z+.121,w+.139,height+.089,.154,iron,0,0,.876,'b')
+        m.front(0,3.23,z+.199,w,height,white,Q.shop+opts.lot%Q.shopCount)
+        if(seed%3){
+          const X=a*.5-.55
+          m.box(X,.691,z+.835,.704,1.15,.117,0x634324,0,0,.722,'u')
+          m.front(X,.729,z+.898,.631,.999,ivory,Q.menu)
+        }
+      }
       if(cafe){
         m.box(0,2.998,z+.141,5.37,.86,.186,iron)
         m.front(0,2.998,z+.238,5.211,.8,white,P.cafe)
@@ -339,7 +349,18 @@ function portal(m,x){
   m.front(x,spring,9.659,1.932,1.937,white,P.arch)
   m.box(x,3.992,9.744,2.413,.224,.354,pietra,P.paving,2,.876,'b')
   m.box(x,.391,9.898,2.387,.103,.724,pietra,P.paving,1.93,.72,'b')
-  if(m.compact)return
+  if(m.compact){
+    for(const side of [-1,1]){
+      m.box(x+side*1.026,2.154,9.711,.193,3.732,.234,pietra,P.paving,1.73,.863,'but')
+      m.front(x+side*.964,5.32,9.705,.164,2.617,ivory)
+    }
+    const point=(a,d)=>[x+Math.cos(a)*d,spring+Math.sin(a)*d,9.803]
+    for(let j=0;j<10;j++){
+      const a=j*Math.PI/10,b=(j+1)*Math.PI/10
+      m.face(point(a,r),point(a,1.052),point(b,1.052),point(b,r),ivory,P.plaster,.221,.14,.764)
+    }
+    return
+  }
   for(const side of [-1,1]){
     const u=x+side*1.023
     m.box(u,2.154,9.711,.193,3.732,.234,pietra,P.paving,1.73,.863,'b')
@@ -425,9 +446,7 @@ export function palazzi(m,line,ground){
   const tower=line.at(square+10)
   if(m.owns(church.s))chiesa(m,besideLane(church,-21.42,.979,half))
   if(m.owns(tower.s))campanile(m,besideLane(tower,-18.432,1.15,half))
-  const levels=[[411,742,6.18]]
-  if(m.compact)levels.push([398,751,20.3],[411,724,35.65],[451,699,51.43])
-  else terraces(line,(x,plot)=>{
+  terraces(line,(x,plot)=>{
     const lot=uphill++
     if(!m.owns(x.s))return
     const r=rng(plot.seed+121731)
@@ -440,33 +459,29 @@ export function palazzi(m,line,ground){
     const color=pick(borgo,r),tint=pick(roofs,r),cell=pick(shutters,r)
     villa(m,x,{...plot,lot,color,tint,cell,cellar:8.6,near:false,cafe:false})
   })
-  for(const [tier,[from,to,depth]] of levels.entries()){
-    const r=rng(12774+19776*tier),near=tier===0
-    let last=-1
-    for(let u=from;u<to;){
-      const bays=2+Math.floor(r()*4),w=bays*(2.624+r()*.673),d=6.622+r()*3.477
-      const color=pick(plaster,r),tint=pick(roofs,r),cell=pick(shutters,r)
-      const floors=2+Math.floor(r()*(near?3:2.66))
-      const setback=depth+r()*(near?1.278:2.22)
-      const seed=r()*1000000|0,spin=(r()-.5)*(near?.056:.223)
-      const here=u+.5*w
-      const pitch=Math.max(.674,1+line.at(here).k*(-setback-.5*d))
-      u+=w/pitch+.796+r()**2*(near?4.92:11.54)
-      const p=line.at(here)
-      const reserved=tier<2&&Math.abs(here-square-2)<16+.5*w
-      if(reserved)continue
-      const cafe=near&&last<469&&here>=469
-      last=here
-      const lot=street++
-      if(!m.owns(p.s))continue
-      const x=besideLane(p,-setback-d*.5,0,half+spin)
-      if(!near){
-        const seat=besideLane(p,-setback)
-        x.h=Math.max(p.h,ground(seat.s,seat.x-route(seat.s).x).y)+.62
-      }
-      const hue=m.compact?color:borgo[seed%borgo.length]
-      const form=bays<=3&&seed%3===1?'gable':seed%3?'hip':'ridge'
-      villa(m,x,{lot,levels:floors,w,d,color:hue,tint,cell,bays,cellar:near?1.786:6.98,seed,near,cafe,form})
-    }
+  const r=rng(12774)
+  let last=-1
+  for(let u=411;u<742;){
+    const bays=2+Math.floor(r()*4),w=bays*(2.624+r()*.673),d=6.622+r()*3.477
+    // Preserve the original street seed. The baked skylight plate
+    // assigns one address to each house in precisely this order.
+    r()
+    const tint=pick(roofs,r),cell=pick(shutters,r)
+    const levels=2+Math.floor(r()*3)
+    const setback=6.18+r()*1.278
+    const seed=r()*1000000|0,spin=(r()-.5)*.056
+    const here=u+.5*w
+    const pitch=Math.max(.674,1+line.at(here).k*(-setback-.5*d))
+    u+=w/pitch+.796+r()**2*4.92
+    const p=line.at(here)
+    if(Math.abs(here-square-2)<16+.5*w)continue
+    const cafe=last<469&&here>=469
+    last=here
+    const lot=street++
+    if(!m.owns(p.s))continue
+    const x=besideLane(p,-setback-d*.5,0,half+spin)
+    const color=borgo[seed%borgo.length]
+    const form=bays<=3&&seed%3===1?'gable':seed%3?'hip':'ridge'
+    villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:1.786,seed,near:true,cafe,form})
   }
 }

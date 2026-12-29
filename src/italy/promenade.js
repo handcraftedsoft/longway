@@ -5,7 +5,7 @@ import {gutter} from './gutter.js'
 import {mercato,sagrato} from './mercato.js'
 import {terrace} from './terrace.js'
 import {band} from '../route.js'
-import {pattern as P} from './patterns.js'
+import {pattern as P,pocket as Q} from './patterns.js'
 import {besideLane,dim} from './kit.js'
 
 const stone=0xcfc5b6,marble=0xeee2ce,iron=0x28302d,oxide=0x9a3b2e
@@ -85,7 +85,17 @@ function waterside(m,line){
         ribbon(x,h+.065,x-.079,h+.065,oxide,P.plain,1,h+.065,r,h+.065,r-.079)
       }
       m.origin(a)
-      m.box(x,.659,0,.099,1.053,.093,oxide,0,0,.62,'u')
+      if(m.compact){
+        m.face([x,.135,-.05],[x,.135,.05],[x,1.186,.05],[x,1.186,-.05],oxide,0,1,1,.638)
+        m.front(x,.659,0,.103,1.053,oxide,0,1,1,.494)
+        // Slender intermediate balusters silhouetted against the water.
+        for(let j=1;j<4;j++){
+          const t=u+step*j/4
+          m.origin(line.at(t))
+          const d=quayWidth(t)-.236
+          m.face([d,.348,-.019],[d,.348,.019],[d,1.136,.019],[d,1.136,-.019],oxide)
+        }
+      }else m.box(x,.659,0,.099,1.053,.093,oxide,0,0,.62,'u')
       if(!m.compact){
         m.layer='detail'
         for(let j=1;j<8;j++){
@@ -133,16 +143,24 @@ const ivory=0xffe8bb
 function lamp(m,p,off){
   m.origin(besideLane(p,off,.114))
   const s=off>0?-1:1
-  m.frustum(0,-.1,0,.174,.174,.861,.61,iron)
-  m.box(0,1.886,0,.096,3.672,.096,iron,0,0,.69,'u')
-  m.box(0,3.556,0,.198,.156,.198,iron)
-  m.beam([0,3.116,0],[s*.48,3.673,0],.061,iron)
-  m.beam([0,3.683,0],[s*.8,3.683,0],.078,iron)
+  m.lathe(0,-.074,0,[[.173,0],[.176,.182],[.099,.796],[.074,.816],[.047,3.731],
+    [.077,3.774,0x78695b],[.017,3.925]],0x39443b,6)
+  m.pipe([[0,3.003,0],[.119*s,3.303,0],[.331*s,3.542,0],[.531*s,3.669,0]],.027,iron,4)
+  m.pipe([[0,3.683,0],[s*.692,3.683,0],[s*.764,3.606,0]],.032,iron,4)
   m.frustum(s*.701,3.025,0,.199,.197,.459,1.35,0xf2d69b,0,4,.785)
   m.frustum(s*.701,3.47,0,.39,.387,.213,.099,iron,0,4,.785)
   m.frustum(s*.701,2.979,0,.287,.301,.075,.51,iron,0,4,.785)
-  if(!m.compact)for(const x of [-1,1])for(const z of [-1,1])
-    m.beam([s*.701+x*.144,3.02,z*.131],[s*.701+x*.198,3.495,z*.193],.021,iron)
+  for(const z of [-1,1])m.face([s*.837,3.02,.131*z],[s*.868,3.02,.131*z],[s*.927,3.49,.193*z],[s*.89,3.49,.193*z],iron)
+  // Hanging baskets frame the lake without a separate foliage batch.
+  const x=.569
+  m.front(x*.5,2.875,0,x,.042,iron)
+  m.frustum(x,1.991,0,.14,.139,.223,1.995,0x96624a,0,5)
+  for(const k of [-1,1])m.face([x+.197*k,2.189,0],[x+.213*k,2.189,0],[x+.008*k,2.876,0],[x-.008*k,2.876,0],iron)
+  for(let j=0;j<7;j++){
+    const a=j*2.4,d=.18*Math.sin(a),z=.18*Math.cos(a)
+    const pt=(u,v)=>[x+d*(1+v*1.536)+z*u,2.054+v*(.375+.116*Math.sin(j*8)),z*(1+v*1.38)-d*u]
+    m.face(pt(-1.4,0),pt(1.4,0),pt(1.4,1),pt(-1.4,1),0xc0be8a,Q.twig)
+  }
 }
 function bench(m,p){
   m.origin(besideLane(p,5.788,.156,-Math.PI*.5))

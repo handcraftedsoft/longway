@@ -5,13 +5,13 @@ import {media} from '../media.js'
 import {extent} from '../extent.js'
 import {normals} from '../normals.js'
 
-export async function unpack(data){
+export async function unpack(data,small=false){
   const fail=()=>{throw Error('Incomplete pass survey')}
   if(data.byteLength<20)fail()
   const head=new DataView(data.buffer,data.byteOffset,20)
   const [count,len,vertices,tri]=[4,8,12,16].map(i=>head.getUint32(i,true))
   if(head.getUint32(0,false)!==0x47494131||20+vertices+tri!==data.byteLength||
-    !count||count>400000||!len||len%3||len>6*count)fail()
+    !count||count>(small?20000:400000)||!len||len%3||len>6*count)fail()
   await MeshoptDecoder.ready
   const raw=new Uint8Array(count*12)
   const idx=count<65536?new Uint16Array(len):new Uint32Array(len)
@@ -30,6 +30,7 @@ export async function unpack(data){
   for(let i=0;i<len;i++)if(idx[i]>=count)fail()
   return {p,idx,uv,stone,n:normals({p,idx}),bounds:extent(p)}
 }
-export function giau(){
-  return media('terrain/gusela.bin',async blob=>unpack(new Uint8Array(await blob.arrayBuffer())))
+export function giau(small=false){
+  const path=small?'terrain/gusela-small.bin':'terrain/gusela.bin'
+  return media(path,async blob=>unpack(new Uint8Array(await blob.arrayBuffer()),small))
 }

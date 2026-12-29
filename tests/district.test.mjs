@@ -8,8 +8,11 @@ import {turnForTile,layby,path} from '../src/turnoffs.js'
 import {Drive} from '../src/drive.js'
 import {station} from '../src/intro/bend.js'
 import {earthworks,scene,slip} from '../src/italy/scene.js'
-import {torri} from '../src/italy/torri.js'
-import {pattern} from '../src/italy/patterns.js'
+import {unpack} from '../src/italy/giau.js'
+import {readFileSync} from 'node:fs'
+import {pattern,pocket} from '../src/italy/patterns.js'
+import {districtSheet} from '../tools/italian-pocket.mjs'
+import sharp from 'sharp'
 import {besideLane,masonry} from '../src/italy/kit.js'
 import {gutter} from '../src/italy/gutter.js'
 import {sealHeight} from '../src/road-profile.js'
@@ -59,7 +62,7 @@ function validate({p,idx,n,uv,bounds,ink}){
   if(ink)assert.equal(ink.length,p.length/3*4)
 }
 const bytes=mesh=>Object.values(mesh).reduce((n,arr)=>n+arr.byteLength,0)
-for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and pass use indexed batches within the tile and vegetation budgets',()=>{
+for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and pass use indexed batches within the tile and vegetation budgets',async()=>{
   const totals={pass:0,harbour:0},seen=new Set(),cells=new Set()
   const belt=[],rooms=new Set(),canopy=new Set()
   for(let id=19;id<=84;id++){
@@ -115,12 +118,18 @@ for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and p
   for(const key of ['structure','watercraft','trim'])assert.ok(seen.has(key))
   for(const key of ['arrival','summit','cafe','porto','torri','clock','left','right','rose','leaves'])
     assert.ok(cells.has(pattern[key]),key)
-  assert.ok(Math.max(...cells)<=(compact?31:pattern.lime))
+  assert.ok(Math.max(...cells)<=(compact?pocket.columns*pocket.rows-1:pattern.lime))
+  if(compact){
+    for(const id of [pattern.tidal,pattern.bark,pattern.setts,pocket.firn,pocket.twig,pocket.crown,pocket.menu,pocket.ash,pocket.oak,pocket.cedar]){
+      assert.ok(cells.has(id),'Missing compact panel '+id)
+    }
+    assert.ok([...cells].filter(i=>i>=pocket.shop&&i<pocket.shop+pocket.shopCount).length>=4)
+  }
   for(const k of compact?['glicine','shutter']:['tidal','bark','setts','louvre','portone','hull','lavagna','registration','timetable','piazza','spremute','corte','lido','lime','zinc','menu','title','firn','spruce'])
     assert.ok(cells.has(pattern[k]),k)
   assert.deepEqual([...canopy].sort((a,b)=>a-b),compact?[]:Array.from({length:40},(_,i)=>i))
   assert.deepEqual([...rooms].sort(),compact?[]:[0,1,2,3])
-  const pinnacles=compact?torri(true):null
+  const pinnacles=compact?await unpack(readFileSync(new URL('../public/terrain/gusela-small.bin',import.meta.url)),true):null
   if(pinnacles)validate(pinnacles)
   // The full-size district carries physical joinery, reflection panes,
   // leaf silhouettes, pier fittings and rigging. Keep the original
@@ -218,5 +227,30 @@ test('Ironwork at the quay follows the camber and clears both wheel paths on suc
     },line)
     assert.equal(drains,26)
     assert.equal(signed.size,2)
+  }
+})
+
+test('Phone plate fits one small RGB texture with readable signs, shaded snow and cut-out crowns',async()=>{
+  const base=readFileSync(new URL('../public/textures/borghi.webp',import.meta.url))
+  const file=await districtSheet(base)
+  const {data,info:{width,height,channels}}=await sharp(file).raw().toBuffer({resolveWithObject:true})
+  const {columns,rows,unit}=pocket
+  assert.ok(width*height<=307200&&file.byteLength<245760)
+  assert.deepEqual([width,height,channels],[columns*unit,rows*unit,3])
+  for(const id of [pattern.arrival,pocket.firn,pocket.ash,pocket.oak,pocket.cedar,pocket.crown,pocket.twig,pocket.menu]){
+    let lo=255,hi=0,black=0
+    for(let i=0;i<unit*unit;i++){
+      const x=id%columns*unit+i%unit
+      const y=Math.floor(id/columns)*unit+Math.floor(i/unit)
+      const g=data[3*(y*width+x)+1]
+      lo=Math.min(lo,g)
+      hi=Math.max(hi,g)
+      if(g<38)black++
+    }
+    assert.ok(hi-lo>79,'Faded pigment in cell '+id)
+    if([pocket.ash,pocket.oak,pocket.cedar,pocket.twig,pocket.crown].includes(id)){
+      const ratio=black/(unit*unit)
+      assert.ok(ratio>.06&&ratio<.936,'No silhouette in cell '+id)
+    }
   }
 })

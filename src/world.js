@@ -22,7 +22,7 @@ import * as T from 'three/webgpu'
 import {assets,releaseMaps} from './assets.js'
 import {regional,regionsAt,sharedLoad,surveyLayers,nearFalls,waterReach,terrainReach,imminent} from './route-assets.js'
 import { lighting } from './light.js'
-import {limestone,pinnacles} from './limestone.js'
+import {pinnacles} from './limestone.js'
 import { massif } from './massif.js'
 import { outcrops,simplifierReady } from './outcrops.js'
 import { nature,woodland } from './nature.js'
@@ -106,7 +106,6 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         staticVertices(torri.geometry,true)
         scene.add(torri)
       }
-      if(compact)return install(limestone(a,light,true))
       return import('./italy/dolomite.js').then(({dolomite})=>install(dolomite(a,light)))
     }
     if(buf.bore!==undefined){
@@ -299,7 +298,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       compact?null:library.load(['fronde','botteghe','ormeggi'])])
     signal.throwIfAborted()
     if(port)reflection.moor(port.ormeggi)
-    return district({...base,...port},light,cube.texture)
+    return district({...base,...port,compact},light,cube.texture)
   })
   const highlands=compact?towns:sharedLoad(async()=>{
     const [{district},base,signs]=await Promise.all([import('./italy/district.js'),fittings(),
