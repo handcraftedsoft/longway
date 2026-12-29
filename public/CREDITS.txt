@@ -34,6 +34,23 @@ area from the Provincia Autonoma di Bolzano – Alto Adige (CC0). The
 survey was reprojected, cropped, rotated and scaled for Glacier Pass.
 https://data.civis.bz.it/it/dataset/modello-digitale-del-terreno-dtm-25m
 
+Ra Gusela, Cinque Torri and Nuvolau at Passo delle Torri
+  DTM LiDAR con risoluzione a terra 1 metro, Regione Veneto and
+  Area Dolomitica. Ministero dell’Ambiente e della Sicurezza Energetica,
+  Piano Straordinario di Telerilevamento Ambientale. CC BY 4.0
+  https://creativecommons.org/licenses/by/4.0/
+  https://www.dati.gov.it/node/view-dataset/dataset?id=5083d173-59a3-462d-82e4-5086455ac1de
+  https://geodati.gov.it/geoportale/visualizzazione-metadati/scheda-metadati?metadataid=m_amte%3A299FN3%3A0582921f-0004-4867-c593-46ea3ce12799
+  Tofana di Rozes, Civetta and gap fills in the Giau survey come from
+  the regional 5 m DTM, 2024, IODL 2.0.
+  Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale
+  https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/
+  https://idt2.regione.veneto.it/condizioni_utilizzo_geoportale/
+  Both surveys were reprojected, cropped and triangulated. The five
+  summits were relocated and rotated independently, the outer slopes
+  regraded, vertical faces subdivided, and the sky and sun exposure
+  computed for the fictional road.
+
 THE CAR AND THE TRAVELLER
 
 The body, glass, wheels, lighting, cockpit and luggage rack were built
@@ -98,7 +115,8 @@ Lakeside masonry and timber, CC0 photographs from Poly Haven
   clay_roof_tiles_02 and mossy_stone_wall by Amal Kumar
   pavement_05 by Jan Burghardt
 
-Street materials, from Poly Haven CC0 photographs
+Street and refuge materials, from Poly Haven CC0 photographs
+  stained_pine by Jenelle van Heerden and Dario Barresi
   rough_linen by colormass and Rico Cilliers
   old_planks_02 by Rob Tuytel
   rough_pine_door and worn_shutter by Dimitrios Savva

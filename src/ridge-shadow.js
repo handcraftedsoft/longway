@@ -31,7 +31,8 @@ struct LightPoint {@builtin(position) pos:vec4f,@location(0) sky:f32};
 // is sufficient in uniform areas. Search a disc where blockers far from
 // the receiver produce a visible solar penumbra.
 const filter=wgslFn(`
-fn horizonLight(world:vec3f,projection:mat4x4f,depth:texture_depth_2d)->f32{
+fn horizonLight(world:vec3f,projection:mat4x4f,depth:texture_depth_2d,weight:f32)->f32{
+  if(weight<=.0001){return 1.;}
   let p=(projection*vec4f(world,1.)).xyz;
   let edge=max(abs(p.x),abs(p.y));
   if(edge>.979||p.z>=1.||p.z<=0.){return 1.;}
@@ -98,7 +99,7 @@ export function ridgeShadow(renderer,light,view){
     cache.set(geo,data)
     return data
   }
-  const factor=world=>filter(world,view.projected,view.node)
+  const factor=(world,weight=1)=>filter(world,view.projected,view.node,weight)
   function draw(enc,origin,peaks,film){
     if(!film&&view.axis.dot(light.dir.value)>1-.00000145&&view.pos.distanceTo(origin)<142)return 0
     const proj=view.set(origin,light.dir.value)

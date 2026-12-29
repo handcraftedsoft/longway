@@ -31,11 +31,48 @@ try{
     await p.waitForFunction(()=>window.endlessRoad?.started)
     await p.waitForFunction(()=>endlessRoad.settled||!endlessRoad.paused)
     assert.equal(await p.evaluate(()=>endlessRoad.quality),QUALITY)
+    // Timing runs can force a new fragment specialization after the
+    // opening road, independent of the Metal driver cache. Never use
+    // the resulting pictures for look development or the gallery.
+    if(process.env.COLD_VARIANT){
+      assert.ok(LIVE&&process.env.TRACE)
+      await p.evaluate(key=>{
+        const b=GPUDevice.prototype,original=b.createShaderModule
+        const multiplier=(1-key*.0000002384).toFixed(8)
+        b.createShaderModule=function(desc){
+          if(desc.code.includes('@fragment')&&desc.code.includes('output.m0 ='))
+            desc={...desc,code:desc.code.replace('return output;','output.m0=output.m0*'+multiplier+';return output;')}
+          return original.call(this,desc)
+        }
+      },+process.env.COLD_VARIANT)
+    }
+    if(process.env.TRACE)await p.evaluate(()=>{
+      const b=endlessRoad.rt.world.renderer.backend
+      const old=b.createRenderPipeline
+      const events=window.roadTrace=[]
+      const frame=()=>endlessRoad.rt.profile.frame
+      b.createRenderPipeline=function(object,pending){
+        const start=performance.now(),n=frame(),count=pending?.length
+        const result=old.call(this,object,pending)
+        const event={time:Math.round(start),n,material:object.material.name,obj:object.object.name,async:!!pending,ms:Math.round(performance.now()-start)}
+        if(pending?.length>count)pending.at(-1).then(()=>event.total=Math.round(performance.now()-start),()=>{})
+        events.push(event)
+        return result
+      }
+      let last=performance.now()
+      requestAnimationFrame(function record(now){
+        if(now-last>83)events.push({time:Math.round(last),n:frame(),gap:Math.round(now-last),pending:endlessRoad.rt.preparation.pending})
+        last=now
+        requestAnimationFrame(record)
+      })
+    })
     for(const [name,where,view,u] of plan){
       await p.evaluate(async([id,view,u])=>{
         const a=endlessRoad
+        window.roadTrace?.push({time:Math.round(performance.now()),event:'seek',n:a.rt.profile.frame})
         if(a.director.mode!==view)a.camera(view)
         await (typeof id==='number'?a.seek(id):a.seek(0,id,u))
+        window.roadTrace?.push({time:Math.round(performance.now()),event:'arrived',n:a.rt.profile.frame})
       },[where,view,u])
       if(!LIVE)await p.waitForFunction(()=>endlessRoad.settled)
       await p.waitForTimeout(LIVE?1200:435)
@@ -56,7 +93,8 @@ try{
       },LIVE?+LIVE:0)
       if(typeof where!=='number')assert.equal(report.branch,where)
       assert.deepEqual(errors,[])
-      await p.screenshot({path:OUT+'/'+name+'.jpg',quality:97})
+      if(!process.env.COLD_VARIANT)await p.screenshot({path:OUT+'/'+name+'.jpg',quality:97})
+      if(process.env.TRACE)await writeFile(OUT+'/'+name+'-timing.json',JSON.stringify(await p.evaluate(()=>roadTrace.splice(0)),null,1))
       reports.push({name,...report})
       console.log(name,report.branch??'main',Math.round(report.u||report.s),report.view,report.w,report.h,report.scale,report.fps??'',report.p95?.toFixed(1)??'')
     }

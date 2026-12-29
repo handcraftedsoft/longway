@@ -7,6 +7,20 @@ import {LENGTH,route} from '../src/route.js'
 
 const bytes=readFileSync(new URL('../public/terrain/massif.bin', import.meta.url))
 const survey=new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2)
+test('Both ridges behind the Italian pass retain their surveyed height across all grid strides',()=>{
+  const ranges=[[5220,15658,1023],[2495,21120,1240]]
+  for(const stride of [1,2,4]){
+    const {xyz}=mountainGrid(survey,false,stride)
+    for(const [x,s,elevation] of ranges){
+      let peak=0
+      for(let i=0;i<xyz.length;i+=3){
+        if(Math.abs(xyz[i]-x)>68||Math.abs(xyz[i+2]+s)>68)continue
+        peak=Math.max(peak,xyz[i+1])
+      }
+      assert.ok(Math.abs(elevation-peak)<4,'crest at '+s+' in stride '+stride)
+    }
+  }
+})
 test('The compact massif stores just the posts addressed by the half-resolution view, including shared edges',()=>{
   const patches=survey.subarray(0,BLOCK*7)
   const full=mountainGrid(patches,false),small=mountainGrid(patches,false,2)

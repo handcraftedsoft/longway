@@ -22,8 +22,9 @@ self.onmessage=({data})=>{
   }
   if(data.backdrop!==undefined)return produce(data.backdrop,null,null,true)
   if(data.torri){
-    import('./italy/torri.js').then(({torri})=>{
-      const mesh=torri(compact)
+    const survey=compact?import('./italy/torri.js').then(({torri})=>torri(true)):
+      import('./italy/giau.js').then(({giau})=>giau())
+    survey.then(mesh=>{
       self.postMessage({...data,mesh},Object.values(mesh).map(a=>a.buffer))
     }).catch(error=>setTimeout(()=>{throw error}))
     return

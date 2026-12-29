@@ -1,6 +1,7 @@
 import {pattern as P} from './patterns.js'
 import {besideLane} from './kit.js'
 import {rng} from '../route.js'
+import {chalet} from './chalet.js'
 
 const stone=0xc7c2b6,snow=0xeaf1fa,pine=0x985835,oak=0x522b1b,brass=0xc8ad75,iron=0x463f3b
 const white=0xffffff,cream=0xeed9b8
@@ -164,9 +165,11 @@ function overlook(m,line){
   }
 }
 
-export function refuge(m,line){
-  hut(m,line)
+export function refuge(m,line,tile){
+  if(m.compact)hut(m,line)
+  else chalet(m,line,tile)
   overlook(m,line)
+  if(!m.compact)return
   const rnd=rng(336711)
   // Staggered snow berms along the lay-by, separate from the parked
   // width. Snow softened into small lobes by thawing along the edge.

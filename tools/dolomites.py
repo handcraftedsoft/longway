@@ -155,7 +155,10 @@ def bake():
     np.rint((mesh+128)*32).astype('<u2').tofile(OUT/'needles.bin')
     gradient=.5+.5*slope
     horizon=shade(hm)
-    shadow=np.dstack([horizon,np.full_like(h,.5)])
+    # The approach and the pass see these faces from opposite sides of
+    # the divide. Store both sun paths alongside the same sky integral.
+    afternoon=shade(hm,DAYLIGHT['passAzimuth'],DAYLIGHT['passElevation'])
+    shadow=np.dstack([horizon,afternoon[:,:,1]])
     Image.fromarray(np.rint(gradient*255).astype('uint8')).save(OUT/'karst.jpg',quality=94,subsampling=0,optimize=True)
     Image.fromarray(np.rint(shadow*255).astype('uint8')).save(OUT/'gorge.jpg',quality=94,subsampling=0,optimize=True)
     nx,ny,nz=slope.transpose(2,0,1)

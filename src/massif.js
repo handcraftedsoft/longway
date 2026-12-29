@@ -98,7 +98,14 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
   // Canterbury 2015-16. Use the aerial survey to place breaks in
   // real firn fields. Keep the independent sun and horizon lighting,
   // even when an ice face was in shade at acquisition.
-  let confidence=smoothstep(.04,.903,ortho.b);
+  // The neighbouring limestone ranges occupy two regraded saddles.
+  // Do not project Canterbury ice onto their surveyed rock faces.
+  let tofana=smoothstep(3970.,4490.,p.x)*(1.-smoothstep(6380.,6840.,p.x))*
+    smoothstep(13950.,14580.,station)*(1.-smoothstep(16700.,17350.,station));
+  let civetta=smoothstep(750.,1120.,p.x-centre)*(1.-smoothstep(4140.,4710.,p.x))*
+    smoothstep(19370.,20150.,station)*(1.-smoothstep(22510.,23300.,station));
+  let wall=max(tofana,civetta)*smoothstep(232.,414.,p.y);
+  let confidence=smoothstep(.04,.903,ortho.b)*(1.-wall);
   let western=smoothstep(5060.,5650.,station)*(1.-smoothstep(7420.,8560.,station))*
     (1.-smoothstep(-1430.,-745.,p.x))*smoothstep(-4560.,-3630.,p.x);
   let plan=smoothstep(.138,.526,base.y);
@@ -138,7 +145,7 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
   // between the two ice streams loses its winter coating first.
   let headwall=smoothstep(3341.,3657.,p.x)*(1.-smoothstep(5290.,5912.,p.x))*
     smoothstep(13381.,14322.,station)*(1.-smoothstep(16680.,17691.,station));
-  let white=headwall*smoothstep(564.,873.,p.y+52.*(weather.b-.41));
+  let white=headwall*smoothstep(564.,873.,p.y+52.*(weather.b-.41))*(1.-wall);
   let capIce=smoothstep(.431,.817,tongue+.168*crinkle-.194*(1.-plan));
   if(white>.0){
     let exposed=smoothstep(.493,.817,base.y+.171*hollow+.16*crinkle+.12*joint);
@@ -443,6 +450,31 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
     let fill=vec3f(.00152,.00198,.00465)*(.626+.393*nrm.b);
     developed=mix(developed,developed*(.634+.201*skyView)+rock+fill,chill);
   }
+  if(wall>.002){
+    // Light, iron-stained bedding with narrow wedges of retained firn.
+    // Keep the horizontal scale continuous across the silhouette.
+    let level=p.y-.14*p.x+.092*station+14.8*(weather.g-.43)+3.1*(breakup.r-.43);
+    let fracture=1.7*sin(.037*level+weather.r)+4.1*(veins.g-.38)+5.81*(breakup.b-.43)+1.39*trace;
+    let terrace=.67*sin(.173*level+fracture)+.33*cos(.327*level+fracture*1.76);
+    let slab=clamp(.88+.193*terrace+1.27*fissure+.611*(fine.r-.39)+.068*joint,.315,1.61);
+    let deposit=smoothstep(-.151,.48,fissure+.29*(weather.r-.36)+.162*terrace+.21*sediment);
+    let bed=mix(vec3f(.078,.073,.078),vec3f(.184,.163,.148),deposit)*slab;
+    let depth=smoothstep(339.,777.,p.y+142.*(weather.g-.47)-283.*civetta);
+    let ledges=.78*base.y+.22*n.y+.151*(breakup.b-.52)+.207*fissure+.074*terrace+.115*(.58-nrm.b);
+    let frozen=smoothstep(.608,.777,ledges+.129*depth)*depth;
+    let snowShelf=mix(vec3f(.43,.55,.702),vec3f(.86,.91,.981),smoothstep(.49,.894,ledges));
+    let tint=mix(bed,snowShelf*(.91+.247*sediment),frozen);
+    let normal=normalize(mix(n,base,.26+.6*frozen));
+    let lambert=shadow*saturate(dot(normal,sun))*smoothstep(-.25,.13,dot(base,sun));
+    let hemi=(sky+vec3f(.067,.049,.045))*(.33+.811*ao);
+    let wallLight=tint*(hemi+lambert*radiance*(.67+.451*ao)*(1.+.32*frozen));
+    // A suspended layer of cold air lies between these ranges and
+    // the nearer group. Keep the mountaintops darker than the sky.
+    let farAir=smoothstep(720.,4640.,distance(eye,p));
+    let mist=mix(vec3f(.114,.189,.336),vec3f(.343,.243,.182),gold);
+    let veil=mix(wallLight,mist,.224*farAir*atmosphere);
+    developed=mix(developed,veil,wall);
+  }
   let delta=outwashPlain(developed,station,p.x,p.y,base,radiance*shadow,sun,bars,courses,silt,braid);
   // The shallow wash and damp littoral continue under the survey.
   // Above the first bench its actual scree and scrub take precedence.
@@ -485,8 +517,13 @@ export function massif(scene,assets,l,renderer,small=false){
   const glen=texture(assets.clouds,p.xz.add(p.y.mul(.288)).mul(89/LENGTH)).rgb
   const bed=riverbed(assets,l,l.mapPoint(positionWorld))
   const scrub=moraineShrubs(scene,assets,l)
+  // In the cirque the afternoon sun crosses the divide. Switch from
+  // the morning bake to the actual light-space relief, including the
+  // new saddle. Depth loads leave the sampler budget unchanged.
+  const afternoon=renderer.backend.device.limits.maxSampledTexturesPerShaderStage>16&&!small
+  const blocker=afternoon?l.highland.mix(horizon.r,l.ridgeVisibility(positionWorld,l.highland).oneMinus()):horizon.r
   mat.colorNode=shade(positionWorld,cameraPosition,l.dir,l.sunColor.mul(l.direct(positionWorld)),l.gold,l.chart,
-    relief,mask,horizon.r,
+    relief,mask,blocker,
     tri(assets.shale,126/LENGTH),tri(assets.rock,90/LENGTH),
     tri(assets['rock-n'],90/LENGTH,true),broad,tri(assets['shale-n'],126/LENGTH,true),glen,grain,deposit.rgb,packed?survey.rga:survey.rgb,
     tri(assets.scree,429/LENGTH),tri(assets.pasture,282/LENGTH),

@@ -312,8 +312,8 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
     // The next source can still be in flight. Grow the staging buffer
     // only when necessary, including WebGPU's 256-byte row padding.
     const bytes=Math.ceil(width/64)*256*(height/4)
-    const normal=name.endsWith('-n')||['slopes','horizon','gorge','talus'].includes(name)
-    const pipeline=name==='horizon'?occlusion:['ice','firn','channels'].includes(name)?masks:normal?relief:colour
+    const normal=name.endsWith('-n')||['slopes','horizon','talus'].includes(name)
+    const pipeline=name==='horizon'?occlusion:['ice','firn','channels','gorge'].includes(name)?masks:normal?relief:colour
     const mips=[]
     for(let w=width,h=height;w>=4&&h>=4&&w%4===0&&h%4===0;w>>=1,h>>=1)mips.push({width:w,height:h})
     const compressed=new T.CompressedTexture(mips,width,height,normal?T.RED_GREEN_RGTC2_Format:T.RGBA_BPTC_Format)

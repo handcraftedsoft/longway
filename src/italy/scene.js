@@ -6,6 +6,9 @@ import {gardens} from './gardens.js'
 import {marina} from './marina.js'
 import {promenade} from './promenade.js'
 import {palazzi} from './palazzi.js'
+import {guardrail,signBack} from './guardrail.js'
+import {cutbank} from './cutbank.js'
+import {windrows} from './windrows.js'
 import {refuge} from './refuge.js'
 import {masonry,besideLane} from './kit.js'
 import {pattern as P} from './patterns.js'
@@ -22,6 +25,7 @@ function panel(m,p,off,bottom,w,h,cell,rotation=0,posts=2){
   }
   m.box(0,bottom+h*.5,0,w,h,.064,0x93958e,0,0,1,'f')
   m.front(0,bottom+h*.5,.032,w,h,white,cell)
+  if(m.winter)signBack(m,bottom,w,h,posts)
 }
 
 function wayfinding(m,{line,pass}){
@@ -54,8 +58,9 @@ function guard(m,line,pass){
     m.box(x,-.192,0,.111,1.916,.09,0x837d70,0,0,.65,'u')
     m.box(x,.695,.07,.069,.125,.027,sign>0?0xcc3515:0xf5f2e7)
   }
-  function rail(a,b,sign,i){
+  function rail(a,b,sign,i,n){
     if(!m.owns((a.s+b.s)/2))return
+    if(m.winter)return guardrail(m,a,b,sign,i,n)
     const d=4.18*sign
     const section=p=>{
       m.origin(p)
@@ -70,11 +75,11 @@ function guard(m,line,pass){
   const segments=pass?[[87,511,-1],[539,864,1],[902,1301,-1],[1430,1886,-1],[1920,2242,1],[2305,line.length-86,-1]]:
     [[98,343,1],[807,line.length-97,1]]
   for(const [start,stop,sign] of segments){
-    const n=Math.ceil((stop-start)/4.86)
+    const n=Math.ceil((stop-start)/(m.winter?2.77:4.86))
     let a=line.at(start)
     for(let i=0;i<n;i++){
       const b=line.at(start+(i+1)*(stop-start)/n)
-      rail(a,b,sign,i)
+      rail(a,b,sign,i,n)
       a=b
     }
   }
@@ -84,8 +89,16 @@ function guard(m,line,pass){
     m.origin(p)
     for(const side of [-1,1]){
       if(pass){
-        m.box(4.51*side,.303,0,.056,3.28,.058,0xff6722,0,0,.67,'u')
-        m.box(4.51*side,1.58,0,.059,.796,.063,white,P.pole)
+        const x=side*(m.winter?4.99+.166*Math.sin(u):4.51)
+        const height=m.winter?1.634+.089*Math.sin(u*1.81):1.978
+        if(m.winter){
+          m.frustum(x,-1.09,0,.024,.024,height+.711,.93,0xf0822f,0,6)
+          m.frustum(x,height-.619,0,.023,.023,.619,1,white,P.pole,6)
+          m.frustum(x,height,0,.025,.025,.028,0,0x402517,0,6)
+        }else{
+          m.box(x,.303,0,.056,3.28,.058,0xff6722,0,0,.67,'u')
+          m.box(x,1.58,0,.059,.796,.063,white,P.pole)
+        }
       }else{
         m.box(4.6*side,.1,0,.125,1.67,.1,0xe3dbbe,0,0,.54,'u')
         m.front(4.6*side,.802,.051,.123,.234,0x202126)
@@ -99,7 +112,13 @@ export function scene(grade,compact,tile){
   const m=masonry(grade,compact)
   wayfinding(m,grade)
   guard(m,grade.line,grade.pass)
-  if(grade.pass)refuge(m,grade.line)
+  if(grade.pass){
+    if(!compact){
+      windrows(m,grade.line)
+      cutbank(m,tile)
+    }
+    refuge(m,grade.line,tile)
+  }
   else{
     const ground=footing(tile.ground,tile.id)
     palazzi(m,grade.line,ground)

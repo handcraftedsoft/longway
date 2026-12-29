@@ -359,6 +359,7 @@ export function makeTile(id,local=false,delta,compact=false,grade){
   }
   riverside(id,base,contact,conifers,shrubs,scrub,plant)
   oldGrowth(id,base,contact,plant,conifers)
+  grade?.trees?.(base,contact,plant,shrubs,marks)
   const pine=resolve(conifers)
   // Shade-loving undergrowth collects at the foot of the slope.
   if(mid.wood>.05){
@@ -410,6 +411,7 @@ export function makeTile(id,local=false,delta,compact=false,grade){
   strandline(id,base,contact,blocks,scrub,shrubs,marks)
   foreshore(id,base,contact,delta,blocks,scrub,shrubs,marks)
   const debris=drift(id,ground,marks)
+  grade?.talus?.(contact,marks,debris)
   let fringe=grass.length
   terraces(id,base,contact,grass,scrub,shrubs,debris,marks)
   trimScrub(base,scrub,shrubs,marks,start)

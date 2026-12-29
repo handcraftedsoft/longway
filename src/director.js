@@ -249,6 +249,18 @@ export class Director {
       shot.height=Math.min(shot.height,shot.boom?8.3:4.26-r.lamps*1.17)-this.nose*shot.back*.79
       shot.back+=(forward?1:-1)*clamp((this.rise-18)*.066,-.48,.61)+(v.surge||0)*1.4
       shot.tilt-=this.nose*.79
+      if(forward&&v.branch==='pass'&&!shot.tracking){
+        // The top of the spire reaches the high windscreen well before
+        // the summit. Pan up with it, keeping the rear tyres in frame
+        // by lowering the boom. Let it pass overhead beyond the hut.
+        const approach=smooth(1051,1396,v.u)*smooth(1796,1448,v.u)
+        const tall=smooth(2.51,3.86,shot.height+this.nose*shot.back*.79)
+        const cold=smooth(753,956,v.u)*smooth(1730,1364,v.u)
+        shot.fov+=6.7*approach+3.17*cold*tall
+        shot.tilt-=(.081+.071*tall)*approach+.039*cold*tall
+        shot.height-=(.326+.992*tall)*approach+.374*tall*cold
+        shot.back+=.42*approach
+      }
       // At the foot of a climb the lens can dip below the rear valance.
       // Ease into a minimum height, holding the aim point on the car.
       if(shot.height<.96){

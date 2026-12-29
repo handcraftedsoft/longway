@@ -187,7 +187,11 @@ function createView(world,width,height){
       world.pavementCache.update(v.s)
       await drainView(renderer)
     }
-    world.update(v,v.time,still&&sunSample(still.index),preflight?'preflight':refresh?'start':null)
+    // A seek while paused skips the moving frame. Start at the centre
+    // of the solar disc so the new weather field, probe and mirrors
+    // agree, then keep that field fixed across the remaining samples.
+    const jitter=still&&sunSample(still.index-1)
+    world.update(v,v.time,jitter,preflight?'preflight':refresh?'start':null)
     // A short exposure catches the passing driver's hand or the
     // orange lining of the first upstroke. Ease back to the 180°
     // shutter as the lens returns to the road.

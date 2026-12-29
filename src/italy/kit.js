@@ -144,13 +144,29 @@ export function masonry(works,compact=false){
       return [p[0]+ux*c+vx*s,p[1]+uy*c+vy*s,p[2]+uz*c+vz*s,col]
     })
   }
+  // An open grid shares the normals at the joins. The caller owns the
+  // world-space end rows, including the duplicate at a tile boundary.
+  function grid(rows,cols,slot,point){
+    const stride=cols+1,size=(rows+1)*stride
+    if(size>65535)throw Error('District patch exceeds 16-bit indices')
+    let buf=batches[layer]??=batch()
+    if(buf.p.length/3+size>65535){save(layer);buf=batches[layer]}
+    const first=buf.p.length/3
+    for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
+      const [xyz,u,v,col]=point(i,j)
+      vertex(buf,xyz,u,v,col,slot)
+      if(j===cols||i===rows)continue
+      const q=first+i*stride+j
+      buf.idx.push(q,q+1,q+stride,q+stride,q+1,q+stride+1)
+    }
+  }
   function lathe(x,y,z,profile,col,n=10,cell=0){
     rings(profile.length-1,n,cell,1,(t,a)=>{
       const [r,h,c]=profile[Math.round(t*(profile.length-1))]
       return [x+r*cos(a),y+h,z+r*sin(a),c??col]
     })
   }
-  return {compact,origin,face,front,box,beam,frustum,poly,coords,rings,pipe,lathe,
+  return {compact,winter:works.pass&&!compact,origin,face,front,box,beam,frustum,poly,coords,rings,pipe,lathe,grid,
     owns:s=>s>=start&&s<start+TILE,
     set layer(name){layer=name},get layer(){return layer},
     finish(){for(const name of Object.keys(batches))save(name);return results}}

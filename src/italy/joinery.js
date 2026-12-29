@@ -3,7 +3,7 @@
 import {pattern as P} from './patterns.js'
 import {dim} from './kit.js'
 const olive=0x2c4837,ivory=0xe3cba9,bronze=0x55483b
-function pane(m,x,y,z,w,h,room,light){
+export function pane(m,x,y,z,w,h,room,light){
   m.front(x,y,z-.011,w+.031,h+.042,0x1a1915)
   const prior=m.layer
   m.layer='glazing'

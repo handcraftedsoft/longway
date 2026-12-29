@@ -135,6 +135,47 @@ close-ups use the ordinary Portrait controls.
 The opening film has two short recordings of its own, `detents.mp3`
 and `turnover.mp3`. See [the film notes](INTRO.md) for timing.
 
+## Italian side roads
+
+Build the regional print sheets and local LiDAR inset independently of
+the larger terrain recipe below. These are offline steps. Each script
+caches its own source inputs under `.cache/v3/`. The printed sheets use
+the fonts available on the build machine. The texture and survey licences
+are recorded in [CREDITS](../public/CREDITS.txt).
+
+```sh
+node tools/italian-atlas.mjs
+node tools/italian-surfaces.mjs
+node tools/italian-rooms.mjs
+node tools/italian-canopy.mjs
+node tools/italian-craft.mjs
+node tools/alpine-print.mjs
+.venv/bin/python tools/torri-download.py
+.venv/bin/python tools/torri.py
+node --test tests/pass-survey.test.mjs tests/district.test.mjs
+```
+
+The national archive prepares the requested survey asynchronously.
+`torri-download.py` checks the job every fifteen seconds. The elevation
+builder reads the national tiles at their actual angular pixel centres,
+uses the 5 m regional DTM where the national heights are missing, then
+relocates the summits around the fictional road. Embree casts rays into
+the combined triangulation to record narrow cavity, sky and sun visibility.
+The packer writes positions and material data into `terrain/gusela.bin`.
+Its decoder runs in the terrain worker when nearing the pass.
+
+The two more distant ridges are part of the main surface. The relief
+build downloads the regional blocks for Tofana di Rozes and Civetta
+into `.cache/v3/alps/mosaics`. Changes to placement in `backdrop.py`
+require a full relief export. Keep the masks, gradients, visibility table
+and geometry together. Changes to the light angles in `src/daylight.json`
+require fresh occlusion in all three terrain builds.
+
+To review the desktop cameras against a running production build, set
+`URL_BASE` to its local address and run `node tools/desktop-views.mjs`.
+Repeat with `WEBKIT=1` or `CAR=spyder`. Use `LIVE=4000` for a timed
+four-second run per view. The default captures settled stills.
+
 ## Land, water and vegetation
 
 These commands fetch and process several gigabytes of survey data. They

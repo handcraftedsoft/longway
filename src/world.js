@@ -22,7 +22,7 @@ import * as T from 'three/webgpu'
 import {assets,releaseMaps} from './assets.js'
 import {regional,regionsAt,sharedLoad,surveyLayers,nearFalls,waterReach,terrainReach,imminent} from './route-assets.js'
 import { lighting } from './light.js'
-import {pinnacles} from './limestone.js'
+import {limestone,pinnacles} from './limestone.js'
 import { massif } from './massif.js'
 import { outcrops,simplifierReady } from './outcrops.js'
 import { nature,woodland } from './nature.js'
@@ -100,9 +100,13 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   let torri
   const request=requests(worker,buf=>{
     if(buf.torri){
-      torri=pinnacles(buf.mesh,a,light)
-      scene.add(torri)
-      return
+      const install=material=>{
+        signal.throwIfAborted()
+        torri=pinnacles(buf.mesh,material)
+        scene.add(torri)
+      }
+      if(compact)return install(limestone(a,light,true))
+      return import('./italy/dolomite.js').then(({dolomite})=>install(dolomite(a,light)))
     }
     if(buf.bore!==undefined){
       if(!a['powder-n'])return regions.pass().then(()=>cuttings.install(buf))
@@ -283,14 +287,23 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     props.camera(camera,target,encoder,light.detail)
     device.queue.submit([encoder.finish()])
   }
+  const fittings=sharedLoad(()=>library.load(compact?['borghi']:['borghi','intonaco','intonaco-n','saloni']))
+  // The harbour needs printed linens and leafy crowns. The pass uses
+  // snow and exposed stone already on hand in the winter corridor.
   const towns=sharedLoad(async()=>{
-    const maps=compact?['borghi']:['borghi','intonaco','intonaco-n','saloni','fronde','botteghe']
-    const [{district},finish]=await Promise.all([import('./italy/district.js'),library.load(maps)])
+    const [{district},base,port]=await Promise.all([import('./italy/district.js'),fittings(),
+      compact?null:library.load(['fronde','botteghe'])])
     signal.throwIfAborted()
-    return district(finish,light,cube.texture)
+    return district({...base,...port},light,cube.texture)
+  })
+  const highlands=compact?towns:sharedLoad(async()=>{
+    const [{district},base,signs]=await Promise.all([import('./italy/district.js'),fittings(),
+      library.load(['albergo']),regions.pass()])
+    signal.throwIfAborted()
+    return district({...base,...signs,powder:a.powder,drift:a['powder-n'],shale:a.shale,rock:a['rock-n']},light,cube.texture)
   })
   async function addTile(buf){
-    const district=buf.italy?.length?buf.italy.map(await towns()):[]
+    const district=buf.italy?.length?buf.italy.map(await (buf.snowy?highlands:towns)()):[]
     const group=new T.Group()
     // The next world update places the tile relative to the car and
     // opens it only when it has entered the visible corridor.
@@ -303,7 +316,11 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     if(road.userData.damp)road.material=mats.damp
     group.add(road,ground)
     const slip=buf.slip&&surface(buf.slip,mats.road)
-    if(slip)group.add(slip)
+    if(slip){
+      slip.userData.damp=buf.slip.state.some((v,i)=>i%4===0&&v>0)
+      if(slip.userData.damp)slip.material=mats.damp
+      group.add(slip)
+    }
     for(const mesh of district)group.add(mesh)
     scene.add(group)
     const items=props.collect(buf)
@@ -357,18 +374,19 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
   }
   function approach(s,enqueue,cold){
+    // A first jump to the port also brings the first waterfall into
+    // range. The mist and plunge-pool shaders can take hundreds of
+    // milliseconds on a cold Metal cache. Finish that *resident* group
+    // while the cut is covered. Do not fetch a waterfall to warm it.
+    if(cascade&&nearFalls(s))cascade.prepare(mod(s,LENGTH),(mesh,d)=>{
+      if(d>=0)enqueue(mesh)
+    })
     // A folded lamp is invisible during preflight, but a player can
     // flash it on the very first driving frame. Warm both lenses as
     // part of the covered arrival on phones, without raising the lids.
     if(compact){
       auto.popups?.traverse(o=>{if(o.isMesh)enqueue(o)})
-      // WebKit can stop presentation while Metal creates a pipeline,
-      // even through its async API. Finish the local waterfall set as
-      // a unit and borrow the current grid for the first two incoming
-      // strips. Never load the pass or the falls just to compile them.
-      if(cascade&&nearFalls(s))cascade.prepare(mod(s,LENGTH),(mesh,d)=>{
-        if(d>=0)enqueue(mesh)
-      })
+      // Borrow the resident grid for the incoming terrain strips.
       const tile=Math.floor(s/TILE)
       const ground=corridor.get(tile)?.ground
       if(ground)for(const ahead of [11,12,13]){
@@ -379,7 +397,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       }
     }
     landmarks(s,(mesh,distance)=>{if(imminent(distance,cold||compact))enqueue(mesh)})
-    for(const [id,{ground,road,items,district}] of corridor){
+    for(const [id,{ground,road,items,district,slip}] of corridor){
       if(!imminent((id+.5)*TILE-s-terrainReach))continue
       enqueue(ground)
       enqueue(road)
@@ -391,6 +409,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         }
       }
       if(road.userData.damp)enqueue(road,false,true,mats.road)
+      if(slip?.userData.damp)enqueue(slip)
       props.prepare(items,enqueue,true)
     }
   }
@@ -407,7 +426,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // with a cached pipeline. Keep one resident tile per material and
     // leave the other leading tiles to stageTerrain's paced uploads.
     for(const [material,mesh] of representatives)if(!mesh.parent?.parent)representatives.delete(material)
-    for(const [id,{ground,road,items,district}] of corridor){
+    for(const [id,{ground,road,items,district,slip}] of corridor){
       // The trailing tile at station zero belongs to the previous
       // coastline. Its shaders can never enter the travelling view.
       const distance=(id+.5)*TILE-s
@@ -418,6 +437,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       if(!representatives.has(ground.material))representatives.set(ground.material,ground)
       if(!representatives.has(mats.road))representatives.set(mats.road,road)
       if(road.userData.damp&&!representatives.has(mats.damp))representatives.set(mats.damp,road)
+      if(slip?.userData.damp&&!representatives.has(mats.damp))representatives.set(mats.damp,slip)
     }
     for(const [material,mesh] of representatives){
       const queue=mesh.parent.visible?enqueue:leading
@@ -526,7 +546,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     auto.car.visible=reflection.group.visible=!active
     // The road can reflect this probe, so it must use its uncoated
     // chip seal while the sky and the waterfall are being captured.
-    for(const {road,district} of corridor.values()){
+    for(const {road,district,slip} of corridor.values()){
+      if(slip?.userData.damp)slip.material=active?mats.road:mats.damp
       if(road.userData.damp)road.material=active?mats.road:mats.damp
       // Keep the embedded sash and the dark opening in the probe. Its
       // own glazing reads this cube and cannot render into it as well.

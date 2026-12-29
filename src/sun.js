@@ -349,6 +349,7 @@ export function sunMaps(renderer,light,quality='film'){
   const levels=[layer(renderer,size*.75,3.2625,0),layer(renderer,Math.min(3072,size),49,1.7),layer(renderer,far,325,12)]
   const nodes=levels.map(l=>l.node),maps=levels.map(l=>l.projected)
   const horizon=ridgeShadow(renderer,light,layer(renderer,far,extent,142))
+  light.ridgeVisibility=horizon.factor
   const daylight=p=>light.direct(p).mul(horizon.factor(p))
   const visibility=(p,n)=>cascades(p,n,light.dir,...nodes,...maps)
   const primary=visibility(positionWorld,normalWorld).toVar()

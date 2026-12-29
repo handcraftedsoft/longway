@@ -33,7 +33,7 @@ export function fir(type){
 }
 
 const backlit=wgslFn(`
-fn branchLighting(tex:vec4f,form:vec4f,p:vec3f,local:vec3f,n:vec3f,eye:vec3f,dir:vec3f,light:vec3f,sky:vec3f,lit:f32,gold:f32)->vec4f{
+fn branchLighting(tex:vec4f,form:vec4f,p:vec3f,local:vec3f,n:vec3f,eye:vec3f,dir:vec3f,light:vec3f,sky:vec3f,lit:f32,gold:f32,winter:f32)->vec4f{
   let isWood=1.-step(.5,form.z);
   let colour=clamp(tex.g*2.22-.154,.036,1.28);
   let onTip=.37+form.y*.81;
@@ -45,7 +45,12 @@ fn branchLighting(tex:vec4f,form:vec4f,p:vec3f,local:vec3f,n:vec3f,eye:vec3f,dir
   let patina=mix(vec3f(.172,.128,.089),vec3f(.266,.248,.181),form.w);
   let bark=tex.g*tex.g*(patina+vec3f(.087,.082,.066)*tex.g);
   let ao=mix(.27,1.06,smoothstep(.15,1.,form.x));
-  let plant=mix(needles,bark,isWood)*(.76+.29*form.x);
+  // Coarse ice catches on the upward fans of a bough, leaving dark
+  // needles below. The last few firs stay legible against the snow.
+  let exposed=.26*local.y+.233*form.y+.115*form.w+.276*tex.g+.419*tex.b+.119*n.y;
+  let snow=winter*smoothstep(98.,167.,p.y)*smoothstep(.725,.91,exposed);
+  let frost=mix(needles,vec3f(.643,.757,.916)*(.51+.34*form.x),snow);
+  let plant=mix(frost,bark,isWood)*(.76+.29*form.x);
   let scatter=pow(max(dot(dir,normalize(p-eye)),0.),5.);
   let star=clamp(.49+.37*form.y+.27*local.y+.096*tex.g,.11,1.1);
   let facing=abs(dot(dir,n));
@@ -85,7 +90,7 @@ export function firMaterial(a,l){
   const sun=l.foliage(point,up)
   const local=normalGeometry.add(attribute('tipNormal','vec4').xyz.mul(pose[0].w.mul(2)))
   const normal=varying(transformNormal(local,pose)).normalize().mul(faceDirection)
-  const color=backlit(high,twig,point,varying(positionGeometry.add(slide.xyz)),normal,cameraPosition,l.dir,l.sunColor,l.local(up),sun,l.gold)
+  const color=backlit(high,twig,point,varying(positionGeometry.add(slide.xyz)),normal,cameraPosition,l.dir,l.sunColor,l.local(up),sun,l.gold,l.highland)
   m.colorNode=color.rgb
   m.opacityNode=color.a
   return m

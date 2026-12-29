@@ -3,8 +3,25 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three/webgpu'
 import {Director,lenses} from '../src/director.js'
 import {frameCar} from '../src/lens.js'
-import {initial} from '../src/drive.js'
+import {Drive,initial} from '../src/drive.js'
 import {route,frame,section,tunnels,LENGTH} from '../src/route.js'
+
+test('On the summit approach the three exterior tracking lenses hold both the 912 and Ra Gusela',()=>{
+  const car=new Drive(),cam=new PerspectiveCamera(40,16/9,.059,41000)
+  for(const mode of [1,4,6]){
+    const director=new Director(mode)
+    for(let u=1210;u<=1390;u+=5){
+      car.place('pass',u)
+      const {shot}=director.frame(car.state,1/24,cam.aspect)
+      frameCar(cam,car.state,shot)
+      const top=new Vector3(3464,600.56,-14853).project(cam)
+      const {x,s,h,nx,ns}=car.road,offset=car.state.offset
+      const contact=new Vector3(x+offset*nx,h,-s-offset*ns).project(cam)
+      assert.ok(Math.abs(top.x)<.94&&top.y>.22&&top.y<.976,lenses[mode]+' cuts the crown at '+u)
+      assert.ok(Math.abs(contact.x)<.82&&contact.y<.04&&contact.y>-.89,lenses[mode]+' loses the driver at '+u)
+    }
+  }
+})
 
 test('The drone sees the car over the winding road, stays under the arches and returns through the lap seam',()=>{
   const drone=lenses.indexOf('Drone')

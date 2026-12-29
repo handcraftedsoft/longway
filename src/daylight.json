@@ -1,4 +1,6 @@
 {
   "azimuth": -0.795,
-  "elevation": 0.5
+  "elevation": 0.5,
+  "passAzimuth": -3.429,
+  "passElevation": 0.581
 }

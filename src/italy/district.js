@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
+import {positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalFlat,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
 import {air} from '../light.js'
 import {windows} from './rooms.js'
 import {pattern as P} from './patterns.js'
@@ -70,6 +70,43 @@ export function district(maps,l,cube){
     material.roughnessNode=painted.select(.323,material.roughnessNode)
     // Preserve the weave in the transmitted light under awnings.
     material.emissiveNode=slot.equal(P.linen).select(transfer.rgb.mul(tint).mul(.136),vec3(0))
+  }
+  if(maps.powder){
+    const snow=slot.equal(P.firn),zinc=slot.equal(P.zinc),slate=slot.equal(P.schist)
+    const crust=texture(maps.powder,uv()).rgb
+    const bank=texture(maps.drift,uv().mul(1.91)).rg
+    const rock=texture(maps.shale,uv()).rgb
+    const vein=texture(maps.rock,uv()).rg
+    // Salt and exposed gravel collect in narrow horizontal bands
+    // where the plough slices the face of the drift.
+    const cut=texture(maps.shale,uv().mul(vec2(1.21,5.32))).rgb
+    const veins=cut.r.sub(.421).mul(1.447).add(rock.r.sub(.51).mul(.856))
+    const colour=crust.g.mul(1.061).add(.279).add(veins).clamp(.19,1.22).mul(vec3(.95,1.05,1.181))
+    const flake=rock.r.sub(.51).mul(3.9).add(cut.r.sub(.51).mul(3.72))
+      .add(vein.r.sub(.5).mul(1.24)).add(.961).clamp(.122,1.89)
+    material.colorNode=snow.select(tint.mul(colour),slate.select(tint.mul(flake),
+      zinc.select(tint.mul(crust.r.add(.273)),material.colorNode)))
+    const n=slate.select(vein,bank)
+    const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
+    const slateN=normalMap(vec3(n,z),vec2(2.32))
+    const facet=mix(slateN,normalFlat,.514).normalize()
+    material.normalNode=slate.select(facet,snow.select(slateN,material.normalNode))
+    material.roughnessNode=zinc.select(crust.r.mul(.205).add(.214),snow.select(.693,material.roughnessNode))
+    material.metalnessNode=zinc.select(.552,0)
+    // Weathered zinc has a broad skylight highlight between the folds.
+    material.emissiveNode=zinc.select(tint.mul(vec3(.074,.099,.133)).mul(crust.r.add(.27)),vec3(0))
+    const posters=maps.albergo
+    posters.colorSpace=T.SRGBColorSpace
+    posters.flipY=false
+    posters.anisotropy=8
+    const card=slot.sub(P.title).clamp(0,7),paper=vec2(4,2)
+    const corner=vec2(card.mod(4),card.div(4).floor())
+    const st=corner.add(range.fract().mul(31/32).add(1/64)).div(paper)
+    const scale=range.mul(31/32).div(paper)
+    const print=texture(posters,st).grad(dFdx(scale),dFdy(scale))
+    const letters=slot.equal(P.title)
+    material.maskNode=letters.select(print.r.greaterThan(.248),material.maskNode)
+    material.colorNode=slot.greaterThanEqual(P.title).select(letters.select(tint,print.rgb.mul(tint)),material.colorNode)
   }
   // Thin leaves transmit sky light even on the lee of an evergreen.
   // Keep the glancing specular term on the stonework and painted boats.

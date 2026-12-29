@@ -101,18 +101,19 @@ for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and p
   for(const key of ['structure','watercraft','trim'])assert.ok(seen.has(key))
   for(const key of ['arrival','summit','cafe','porto','torri','clock','left','right','rose','leaves'])
     assert.ok(cells.has(pattern[key]),key)
-  assert.ok(Math.max(...cells)<=(compact?31:pattern.hull))
-  for(const k of compact?['glicine','shutter']:['tidal','bark','setts','louvre','portone','hull','lavagna','registration','timetable','piazza'])
+  assert.ok(Math.max(...cells)<=(compact?31:pattern.spruce))
+  for(const k of compact?['glicine','shutter']:['tidal','bark','setts','louvre','portone','hull','lavagna','registration','timetable','piazza','zinc','menu','title','firn','spruce'])
     assert.ok(cells.has(pattern[k]),k)
   assert.deepEqual([...canopy].sort(),compact?[]:[0,1,2,3,4,5,6,7])
   assert.deepEqual([...rooms].sort(),compact?[]:[0,1,2,3])
-  const pinnacles=torri(compact)
-  validate(pinnacles)
+  const pinnacles=compact?torri(true):null
+  if(pinnacles)validate(pinnacles)
   // The full-size district carries physical joinery, reflection panes,
   // leaf silhouettes, pier fittings and rigging. Keep the original
   // compact ceiling and bound each transfer above, as well as the sum.
   assert.ok(totals.harbour<(compact?5.4:26)*1048576)
-  assert.ok(totals.pass+bytes(pinnacles)<(compact?3.4:4.6)*1048576)
+  // The full survey travels separately and has its own decoder test.
+  assert.ok(totals.pass+(pinnacles?bytes(pinnacles):0)<(compact?3.4:13.5)*1048576)
 })
 test('Manual steering clears the right lane to park at the summit and the taper returns smoothly',()=>{
   for(const park of [true,false]){

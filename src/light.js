@@ -221,6 +221,7 @@ export function lighting(scene,a,renderer,quality){
   // UVs have their own datum. The view and all four shadow cascades
   // stay near zero, while texture coordinates stay fixed to the terrain.
   l.chart=uniform(0)
+  l.highland=uniform(0)
   l.reeds=uniform(new T.Vector4())
   const survey=uniform(0)
   l.wave=uniform(0)
@@ -273,8 +274,10 @@ export function lighting(scene,a,renderer,quality){
     // Follow the shoulder of the cirque into afternoon sunlight. Hold
     // the direction across both switchbacks (station can run backwards).
     const high=smooth(10200,13320,r.d)*smooth(17560,14505,r.d)
-    const angle=mix(daylight.azimuth,-2.12,Math.max(high,smooth(16400,25200,r.d)*smooth(32400,28600,r.d)))
-    const elevation=mix(daylight.elevation,.063,g)+jitter[1]
+    const late=mix(daylight.azimuth,-2.12,smooth(16400,25200,r.d)*smooth(32400,28600,r.d))
+    l.highland.value=high
+    const angle=mix(late,daylight.passAzimuth,high)
+    const elevation=mix(mix(daylight.elevation,daylight.passElevation,high),.063,g)+jitter[1]
     l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
     if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work)
     l.sunColor.value.set(1.59+.19*g,1.33-.71*g,1.1-.84*g)

@@ -1,14 +1,14 @@
 // Frost-shattered dolomite. The normal and horizon atlases are measured
 // from the same surface as the silhouette (tools/dolomites.py).
 import * as T from 'three/webgpu'
-import {texture,positionWorld,cameraPosition,uv,wgslFn,vec3,normalWorld} from 'three/tsl'
+import {texture,positionWorld,cameraPosition,uv,wgslFn,vec2,mix,normalWorld} from 'three/tsl'
 import {planes} from './materials.js'
 import {fissures} from './fissures.js'
 import {air} from './light.js'
 
 const cliff=wgslFn(`
 fn dolomite(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,marble:vec3f,granite:vec3f,face:vec3f,rib:vec3f,
-  cloud:vec3f,fine:vec3f,light:vec3f,sun:vec3f,gold:f32)->vec3f{
+  cloud:vec3f,fine:vec3f,bed:vec3f,joint:vec3f,gravel:vec3f,light:vec3f,sun:vec3f,gold:f32)->vec3f{
   let grit=1.04*(granite.r-.414)+.931*(marble.r-.546)+.646*(fine.b-.431);
   let weather=weathering(p*.109,marble,granite,cloud,1.);
   let faceNormal=normalize(cross(dpdx(p),dpdy(p)));
@@ -19,22 +19,36 @@ fn dolomite(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,marble:vec3f,granite:vec3f,face:
   let bands=.5+.5*sin(border+.52*sin(border*2.1));
   let limestone=mix(vec3f(.042,.044,.053),vec3f(.288,.262,.242),
     saturate(.189+1.21*grit+.645*(cloud.g-.42)+.24*bands))*mix(.54,1.,chamber)*weather;
-  let edge=1.22*face+1.35*rib;
+  // Horizontal bedding survives even where the steepest faces only
+  // occupy a thin strip of the plan-view survey. The joint map follows
+  // the local tangent plane and breaks up the last vertical smears.
+  let dipping=p.y+.084*p.x-.043*p.z+1.75*(fine.g-.48)+11.*(cloud.r-.45);
+  let bench=.202*sin(.786*dipping-1.394*granite.r)+.139*sin(.139*dipping+.419*marble.g);
+  let planes=clamp(1.21*(bed.r-.516)+1.96*(joint.r-.496)+.592*(gravel.g-.45)+bench,-.75,.85);
+  let plates=vec3f(.522*(joint.g-.5),.734*(bed.b-.5)+.694*(joint.b-.5),.28*(bed.g-.46));
+  let relief=1.19*face+1.04*rib+plates;
+  let edge=relief-dot(relief,rock)*rock;
   let scarp=normalize(rock+edge);
-  let ledge=.508*rock.y+.492*scarp.y;
-  let powder=smoothstep(.465,.759,ledge-.088*rock.x-.056*rock.z+grit*.83+fine.r*.28-.17);
+  let ledge=.493*rock.y+.351*scarp.y+.156*n.y;
+  let worn=.126*planes+.116*(gravel.r-.465)+.269*(bed.r-.51);
+  let powder=smoothstep(.541,.701,ledge-.067*rock.x-.053*rock.z+grit*.545+.19*(fine.r-.47)+worn);
   let drift=smoothstep(118.,311.,p.y+117.*cloud.g-51.);
-  let path=smoothstep(.37,.78,(1.-sky.r)*.67+ledge*.693-.323+grit*.734);
-  let ice=max(powder,path*.74)*drift;
-  let white=vec3f(.826,.872,.917)*(.74+.24*marble.r+.231*fine.g);
-  let albedo=mix(limestone,white,ice);
+  let path=smoothstep(.297,.682,(1.-sky.r)*.526+ledge*.741-.352+grit*.641+worn);
+  let ice=max(powder,path*.868)*drift;
+  let white=vec3f(.699,.813,.925)*(.726+.224*marble.r+.17*fine.g+.099*gravel.r);
+  let rockTone=mix(limestone,vec3f(.122,.103,.096)*weather,.194);
+  let broken=rockTone*clamp(1.+.849*planes+.65*(gravel.r-.48),.275,1.795);
+  let albedo=mix(broken,white,ice);
   let normal=normalize(rock+edge*(1.-.8*ice));
   let ao=mix(.24,1.,saturate(sky.r*1.54));
-  let vis=smoothstep(.19,.89,sky.g);
+  let vis=smoothstep(.239,.778,sky.g+.127*planes)*smoothstep(-.13,.21,dot(rock,sun));
   let diffuse=light*max(.0,dot(normal,sun))*vis;
   let bounce=(vec3f(.148,.206,.349)*(.42+.67*saturate(normal.y))+vec3f(.075,.06,.046))*ao;
   let reach=clamp(1.+(grit-.08)*1.76,.42,1.236);
-  return aerial(albedo*(bounce+diffuse)*mix(reach,1.,ice*.734),p,eye,sun,gold);
+  let d=distance(p,eye);
+  let surface=albedo*(bounce+diffuse)*mix(reach,1.,ice*.734);
+  let veil=(1.-exp(-.000108*max(0.,d-633.)))*mix(.87,.632,smoothstep(240.,690.,p.y));
+  return aerial(mix(surface,vec3f(.113,.176,.328),veil),p,eye,sun,gold);
 
 }`,[air,fissures])
 
@@ -42,20 +56,26 @@ export function limestone(a,l,local=false){
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
   const p=l.ridgePoint(positionWorld),st=uv()
   const n=local?normalWorld:texture(a.karst,st).bias(-.51).rgb.mul(2).sub(1).normalize()
-  const horizon=local?st:texture(a.gorge,st).rg
+  let horizon=st
+  if(!local){
+    const sky=texture(a.gorge,st)
+    horizon=vec2(sky.r,mix(sky.g,a.gorge.isCompressedTexture?sky.a:sky.b,l.highland))
+  }
   const tri=planes(local?p.mul(2.3):p,n)
   mat.colorNode=cliff(p,l.ridgePoint(cameraPosition),n,horizon,tri(a.rock,.0032),tri(a.shale,.0061),
     tri(a['rock-n'],.0032,true).mul(local?.64:1),tri(a['shale-n'],.0061,true).mul(local?.51:1),
-    tri(a.clouds,.00062),tri(a.clouds,.0041),l.sunColor.mul(l.direct(positionWorld)),l.dir,l.gold)
+    tri(a.clouds,.00062),tri(a.clouds,.0041),tri(a.beds,.027),tri(a.splits,.056),tri(a.scree,.021),
+    l.sunColor.mul(l.direct(positionWorld)),l.dir,l.gold)
   return mat
 }
 
-export function pinnacles(data,a,l){
+export function pinnacles(data,material){
   const geo=new T.BufferGeometry()
   for(const [key,k,count] of [['position','p',3],['normal','n',3],['uv','uv',2]])
     geo.setAttribute(key,new T.BufferAttribute(data[k],count))
+  if(data.stone)geo.setAttribute('stone',new T.BufferAttribute(data.stone,4,true))
   geo.setIndex(new T.BufferAttribute(data.idx,1))
-  const mesh=new T.Mesh(geo,limestone(a,l,true))
+  const mesh=new T.Mesh(geo,material)
   mesh.castShadow=true
   mesh.name='Le Torri'
   mesh.visible=false

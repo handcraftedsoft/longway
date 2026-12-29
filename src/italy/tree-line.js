@@ -1,0 +1,40 @@
+import {rng,TILE,route,noise,smooth,band} from '../route.js'
+
+// The last clusters of mountain pines lean out of the drifts below
+// the wind-exposed crest. Keep avalanches and convex rock shelves open.
+// Route-space coordinates would make the trees line up with the rail.
+export function treeLine(start,base,contact,plant,clear,shrubs,marks){
+  const random=rng(Math.imul(start/TILE,17639027))
+  for(let i=0;i<146;i++){
+    const x=3146+random()*391,d=start+random()*TILE
+    const shoulder=band(13266,13421,14462,14611,d%32400)
+    const spur=noise(x*.027,d*.013)
+    const lee=.593*noise(x*.0163+d*.005,d*.033)+.407*spur
+    const apron=band(13734,13834,14165,14300,d%32400)*band(3422,3444,3498,3520,x)
+    if(shoulder*lee+.245*apron<.512+.259*random())continue
+    const count=3+Math.floor(5*random()+3*spur)
+    for(let j=0;j<count;j++){
+      const u=j?(random()-.5)*28:0,z=d+u*.641+(random()-.5)*11
+      if(z<=start||z>=start+TILE)continue
+      const off=x+u-route(z).x
+      if(off<15.47||off>421)continue
+      const root=contact(z,off)
+      const grade=Math.hypot(root.y-contact(z,off+1).y,root.y-contact(z+1,off).y)
+      if(grade>.894||root.y<94)continue
+      const rim=211+56*noise(root.x*.026,z*.021)+18*spur+29*apron
+      const covered=smooth(rim+11,rim-53,root.y)*smooth(.91,.43,grade)
+      if(random()>.057+.921*covered||root.y>rim+14)continue
+      const height=(1.376+7.53*random()**1.39)*(.53+.67*covered)*(1.-.224*apron)
+      if(clear(root.x,z,height*.527+2.31))continue
+      if(random()<.33||height<1.57){
+        // Clumps crawling across the ground instead of a forest of
+        // straight, postage-stamp silhouettes along the skyline.
+        const h=.317+.947*random(),w=h*(1.57+random()*.87)
+        shrubs.push(root.x,root.y-h*.39,base-z,w,h,6,random(),.423)
+        marks.push(off,z-start,w*.48,.825)
+      }else{
+        plant(root.x,root.y-.169-grade*.29,z,off,height,random(),random(),height*.262,.756)
+      }
+    }
+  }
+}

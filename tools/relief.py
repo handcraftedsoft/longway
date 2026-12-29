@@ -182,6 +182,8 @@ def bake():
         for a in (h,masks):a[-18+i]=a[-18+i]*(1-k)+a[0]*k
     from moraine import basins
     basins(h,masks,OUT)
+    from skyline import saddle
+    saddle(h)
     from channels import bake
     bake(h,OUT)
     from icefields import generate

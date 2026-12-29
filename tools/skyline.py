@@ -91,6 +91,30 @@ def inset(levels):
             level=np.maximum(level,refine*(n+1))
     return level
 
+def saddle(h):
+    """Seat the two measured towers in a secondary cirque to the east.
+
+    Change the high-resolution master once, before either the triangles
+    or the material channels are sampled. Otherwise the original divide
+    still appears in the ice, the self-shadowing and the plan normals.
+    """
+    def fade(a,b,t):
+        k = np.clip((t-a)/(b-a), 0., 1.)
+        return k*k*(3.-2.*k)
+    rect = np.s_[3792:5240,1960:2470]
+    x = np.arange(1960,2470)*7.03125-10800.
+    s = np.arange(3792,5240)[:, None]*5.2734375-8100.
+    height = h[rect]
+    weight = fade(11900,13615,s)*fade(19500,16236,s)
+    weight = weight*fade(3060,3350,x)*fade(6500,4050,x)
+    t = fade(3334,4220,x)
+    g = fade(14175,15727,s)
+    grade = .112+.104*g+.151*t+.071*fade(16100,16817,s)
+    height -= np.maximum(height-30.,0.)*weight*(1.-grade)
+    from backdrop import survey
+    survey(h)
+
+
 def quadtree(h,out):
     from scipy.ndimage import map_coordinates
     from outwash import refine

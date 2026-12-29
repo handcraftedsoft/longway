@@ -3,6 +3,8 @@
 // which can cross a row of that grid three times in opposite directions.
 import {TILE,route,smooth,band,noise,mix,clamp} from '../route.js'
 import {turnForTile,path,lanePosition,layby} from '../turnoffs.js'
+import {treeLine} from './tree-line.js'
+import {scree} from './scree.js'
 import {sealHeight} from '../road-profile.js'
 import {normals} from '../normals.js'
 import {extent} from '../extent.js'
@@ -161,6 +163,14 @@ export function earthworks(id,compact=false){
         const view=band(1287,1331,1413,1457,near.u)
         const apron=smooth(near.side<0?19:39,near.side<0?13:24,e)
         y=mix(y,pad+max(0,e-6)*.012,view*apron)
+        if(!compact&&near.side>0&&view){
+          // Above the car park the snow line is cut by short flutes.
+          // Use an asymmetric edge so the hut sits below a natural
+          // shoulder rather than a single continuous vertical wall.
+          const flutes=2.1*(noise(e*.078,r.s*.099)-.42)+
+            1.13*(noise(e*.249+r.s*.185,r.s*.309)-.49)
+          y+=view*band(23,29,48,58,e)*flutes*1.67
+        }
       }
       q.rock=mix(q.rock,pass?.51:.28,t)
       q.wet*=1-t
@@ -171,11 +181,11 @@ export function earthworks(id,compact=false){
     // Retire overhang displacements together with their old height.
     return dx*(1-strength)
   }
-  function clear(x,s,margin=0){
+  function clear(x,s,margin=0,apron=32){
     const p=closest(x,s)
     if(!p)return false
     if(!pass&&p.u>365&&p.u<798&&p.dist<(p.side<0?81:18)+margin)return true
-    if(pass&&p.u>1310&&p.u<1415&&p.dist<(p.side>0?32:14)+margin)return true
+    if(pass&&p.u>1310&&p.u<1415&&p.dist<(p.side>0?apron:14)+margin)return true
     return p.dist<5.85+margin+(pass&&p.side>0?layby(p.u):0)
   }
   function mouth(s){
@@ -209,7 +219,9 @@ export function earthworks(id,compact=false){
       }
     }
   }
-  return {line,start,pass,grade,clear,mouth,offsets,seam}
+  const talus=pass&&!compact?(contact,marks,debris)=>scree(start,contact,clear,marks,debris):null
+  const trees=pass&&!compact?(base,ground,plant,shrubs,marks)=>treeLine(start,base,ground,plant,clear,shrubs,marks):null
+  return {line,start,pass,grade,clear,mouth,offsets,seam,talus,trees}
 }
 
 const lanes=[-6.15,-4.21,-3.65,-3.47,-3.25,-1.63,0,1.63,3.12,3.25,3.47,3.65,4.21,6.15]
@@ -234,7 +246,9 @@ function row(p,line,buffer,base){
     }
   }
   const start=buffer.p.length/3
-  const bay=line.turn.id==='pass'?layby(p.u):0
+  const pass=line.turn.id==='pass',bay=pass?layby(p.u):0
+  const thaw=pass?smooth(37,98,end):0
+  const runoff=.16+.65*noise(p.u*.036,5.72)+.25*noise(p.u*.236,4.52)
   const village=line.turn.id==='harbour'?band(350,378,773,808,p.u):0
   for(const off of lanes){
     const x=max(off,boundary),extra=off>=3.25?bay:0,at=lanePosition(p,x+extra)
@@ -247,7 +261,11 @@ function row(p,line,buffer,base){
     buffer.p.push(at.x,y,base-at.s)
     buffer.uv.push(x+extra,p.u)
     const fork=max(village,smooth(x<0?12:6.4,x<0?6:2.2,separation))
-    buffer.state.push(0,off>0?-bay:0,0,-fork)
+    // Ploughed snow melts at the edge and runs downhill in short
+    // ribbons across the seal. Preserve an independent, signed width.
+    const distance=abs(x)-extra
+    const water=thaw*runoff*(.335+.585*smooth(2.49,3.69,distance))
+    buffer.state.push(water,(pass?-8:0)-(off>0?bay:0),0,-fork)
   }
   return start
 }
