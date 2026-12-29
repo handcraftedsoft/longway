@@ -17,14 +17,17 @@ function shelter(d){
 export function flight(v,r,aspect){
   if(v.branch){
     const line=path(v.branch,v.s),pass=v.branch==='pass'
-    const dist=pass?46:34
+    // Out over the lake the view should include the complete shore
+    // and bell tower. Ease out and back before the forested exit.
+    const cove=pass?0:band(344,506,691,843,v.u)
+    const dist=pass?46:34+4*cove
     const a=lanePosition(r,v.offset),p=line.at(max(0,v.u-dist))
-    const shift=(pass?-6:15)+6*sin(v.u*.009)
+    const shift=(pass?-6:15)+6*sin(v.u*.009)+cove*(39+6*cos(.039*v.u))
     const from=lanePosition(p,shift)
     const carry=max(0,dist-v.u)
     const dx=from.x-a.x+carry*sin(p.yaw),dz=a.s-from.s+carry*cos(p.yaw)
     return {drone:true,side:dx*cos(r.yaw)-dz*sin(r.yaw),back:dx*sin(r.yaw)+dz*cos(r.yaw),
-      height:(pass?39:21)+4*cos(v.u*.013)+p.h-r.h,aim:0,focusY:5,fov:44+17*smooth(1.53,.49,aspect),aperture:0}
+      height:(pass?39:21)+4*cos(v.u*.013)+p.h-r.h-1.91*cove,aim:0,focusY:5+cove*4.1,fov:44+3*cove+17*smooth(1.53,.49,aspect),aperture:0}
   }
   const phase=TAU*v.s/1800
   const woods=band(14200,15100,21700,22400,r.d)

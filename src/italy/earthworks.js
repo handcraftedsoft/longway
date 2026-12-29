@@ -104,7 +104,11 @@ function shore(main,off,bank,q){
   // margin between the village and the main road.
   const terrace=5.94+4.31*smooth(14,20,-side)+5.31*smooth(28,34,-side)+
     5.4*smooth(43,49,-side)+6.97*smooth(61,72,-side)+rock*.25
-  const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-83,-62,side))
+  // Low ridges catch late light behind the stepped roofs. Let the
+  // ground fall away again before the through road at the back.
+  const grove=(9.14+5.82*noise(main.s*.031,off*.027)+3.03*Math.sin(main.s*.076))*
+    band(28,68,78,111,-side)*waterfront*smooth(6,29,off)
+  const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-83,-62,side))+grove
   const outer=5+waterfront*3.15
   const bed=mix(bank.h-.37,-5,smooth(outer,outer+max(8,(bank.h-4.1)*1.68),side))
   const h=mix(fill,bed,smooth(-5,4,side))

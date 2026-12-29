@@ -1,3 +1,5 @@
+import {riva,supported} from './riva.js'
+import {terrace} from './terrace.js'
 import {band} from '../route.js'
 import {pattern as P} from './patterns.js'
 import {besideLane,dim} from './kit.js'
@@ -29,11 +31,24 @@ function waterside(m,line){
       const far=side>0?quayWidth(u+step):-6.21-4.9*band(380,412,739,771,u+step)
       ribbon(edge,-.451,edge,top,stone,P.wall,2.417,-.451,edge,after,edge,.59)
       ribbon(edge,top,cap,top,marble,P.plaster,1.68,after,edge,after,cap)
-      ribbon(cap,top,verge,top-.025,side>0?0xddc7ae:0xdcd4c9,P.paving,2.972,after,cap,after-.025,far)
-      ribbon(verge,top-.025,verge,side>0?-3.428:-1.21,stone,P.wall,2.914,after-.025,far,side>0?-3.428:-1.21,far,1.26)
-      if(side<0)continue
-      ribbon(verge-.436,top+.011,verge,top+.011,marble,P.paving,2.381,after+.011,far,after+.011,far)
+      ribbon(cap,top,verge,top-.025,side>0?0xdfd4c2:0xebddd2,side>0?P.paving:P.setts,2.5,after,cap,after-.025,far)
+      if(side<0){
+        ribbon(verge,top-.025,verge,-1.21,stone,P.wall,2.914,after-.025,far,-1.21,far)
+        continue
+      }
+      // Upper coping, a run of split granite, tide stain and toe.
+      // Give the wall a slight batter and a projecting drip edge.
+      ribbon(verge+.041,top+.009,verge+.041,top-.176,stone,P.plaster,1.755,
+        after+.009,far+.041,after-.176,far+.041,.91)
+      ribbon(verge+.041,top-.176,verge-.044,top-.201,0x504739,P.wall,1.5,
+        after-.176,far+.041,after-.201,far-.044)
+      ribbon(verge-.044,top-.201,verge+.038,-1.69,0xc5baa8,P.wall,2.005,
+        after-.201,far-.044,-1.69,far+.038,.887)
+      ribbon(verge+.038,-1.69,verge+.18,-3.428,0x9b9477,P.tidal,2.005,
+        -1.69,far+.038,-3.428,far+.18,.836)
+      ribbon(verge-.436,top+.011,verge+.041,top+.011,marble,P.plaster,2.381,after+.011,far-.436,after+.011,far+.041)
       if(u<380||u>=767||u>=500&&u<520||u>=569&&u<583||u>=658&&u<674)continue
+      if(!m.compact&&(supported(u)||[433,552,643,732].some(j=>u>=j-3&&u<j+3)))continue
       // Oxide-red balustrade modelled after a lakeside passerella.
       m.layer='trim'
       const x=verge-.237,r=far-.237
@@ -182,7 +197,12 @@ function caffe(m,line){
     for(let i=0;i<count;i++){
       const p=line.at(u+i*4.117)
       if(!m.owns(p.s))continue
-      m.origin(besideLane(p,7.58+.21*Math.sin(u+i),.16,i*.34+Math.sin(u*.76)*.54))
+      const depth=m.compact?7.58:7.074+.697*Math.sin(u*4+i*1.52)
+      m.origin(besideLane(p,depth+.21*Math.sin(u+i),.137,i*.34+Math.sin(u*.76)*.54))
+      if(!m.compact){
+        terrace(m,brand,u+i,(u===474||u===553||u===693)&&i===0)
+        continue
+      }
       m.layer='trim'
       parasol(m,brand,canvas,i*.33)
       m.layer='detail'
@@ -194,6 +214,7 @@ function caffe(m,line){
 const white=0xffffff
 export function promenade(m,line){
   waterside(m,line)
+  riva(m,line,quayWidth)
   piazza(m,line)
   alleys(m,line)
   for(let u=389;u<765;u+=23.4){

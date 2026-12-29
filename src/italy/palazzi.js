@@ -1,9 +1,12 @@
+import {signwriting,canvas,plumbing} from './botteghe.js'
+import {pergola,boxFlowers,puff,spray} from './boughs.js'
+import {sash,shopfront} from './joinery.js'
 import {pattern as P} from './patterns.js'
 import {besideLane,dim} from './kit.js'
 import {rng,route} from '../route.js'
 
 const plaster=[0xd88b64,0xf7d899,0xf6bd67,0xffe1aa,0xe79a86,0xffebb9,0xdc7754,0xe3bda2,0xc69f86,0xc87554,0xddd8b7,0xeac897]
-const roofs=[0xe8ba98,0xcdb6ae,0xf7be92,0xecaf8a,0xfbdfc3,0xd19f78]
+const roofs=[0xe8ba98,0xcdb6ae,0xf7be92,0xbf967d,0xfae1c3,0xac8875]
 const shutters=[P.olive,P.olive,P.ocean,P.oxblood,P.olive,P.hotel]
 const white=0xffffff,ivory=0xf8e6c9,iron=0x303530,pietra=0xc9b7a0
 const pick=(list,r)=>list[Math.floor(r()*list.length)]
@@ -13,8 +16,8 @@ function roof(m,w,d,y,rise,tint,hip){
   const a=w/2+.47,b=d/2+.458,top=y+rise
   const ridge=Math.max(.18,a-hip*b)
   for(const s of [-1,1]){
-    m.face([-a,y,s*b],[a,y,s*b],[ridge,top,0],[-ridge,top,0],tint,P.coppi,w/2.4,d/4)
-    if(hip>0)m.face([a*s,y,b],[a*s,y,-b],[ridge*s,top,0],null,tint,P.coppi,d/2.4,w/4)
+    m.face([-a,y,s*b],[a,y,s*b],[ridge,top,0],[-ridge,top,0],tint,P.coppi,2*a/2.5,Math.hypot(b,rise)/2.5)
+    if(hip>0)m.face([a*s,y,b],[a*s,y,-b],[ridge*s,top,0],null,tint,P.coppi,2*b/2.5,Math.hypot(a-ridge,rise)/2.5)
     else m.face([(w/2)*s,y,d*.5],[(w/2)*s,y,-d*.5],[(w/2)*s,top,0],null,0xd8ba91,P.plaster,2,1)
   }
   m.box(0,y-.08,0,a*2,.155,b*2,0x6a4b34,P.timber,2,1,'t')
@@ -22,6 +25,7 @@ function roof(m,w,d,y,rise,tint,hip){
 }
 
 function awning(m,x,y,z,w,tint){
+  if(!m.compact)return canvas(m,x,y,z,w,tint)
   const n=9
   for(let i=0;i<n;i++){
     const a=x-w*.5+i*w/n,b=a+w/n,k=i%2?ivory:tint
@@ -46,6 +50,7 @@ function balcony(m,x,y,z,w,flowers){
   if(flowers){
     m.box(x,y+.793,z+.958,w*.724,.248,.257,0xb66346)
     m.box(x,y+.953,z+.961,w*.75,.188,.32,0x63803d,P.leaves,.71,.57)
+    if(!m.compact)return boxFlowers(m,x,y+.991,z+1.04,w,x+y)
     for(let j=0;j<9;j++){
       const X=x+w*(j-4)*.087
       m.front(X,y+.989+.073*Math.sin(j*4),z+1.126,.119,.095,j%3?0xc92742:0xf0a2b6)
@@ -55,29 +60,98 @@ function balcony(m,x,y,z,w,flowers){
 // An open persiana is two hinged leaves, a little proud of the wall.
 // Their shadows break up the rows of painted, more distant windows.
 function persiane(m,x,y,z,w,h,cell,f){
-  const col=cell===P.olive?0x3d5444:cell===P.oxblood?0x884733:0x445d67
+  const col=cell===P.olive?0x456155:cell===P.oxblood?0x844b37:0x48616a
   const hinge=w*.236
   const gap=Math.min(.62,w*.26)
   for(const sign of [-1,1]){
     const tip=hinge+gap*Math.cos(f)
     const edge=x+hinge*sign,lip=x+sign*tip,k=z+gap*Math.sin(f)
     const t=y+h*.5,b=y-h*.5
-    m.face([edge,b,z],[lip,b,k],[lip,t,k],[edge,t,z],col,P.shutter)
+    m.face([edge,b,z],[lip,b,k],[lip,t,k],[edge,t,z],col,m.compact?P.shutter:P.louvre)
+    if(!m.compact){
+      const X=gap*Math.cos(f)*sign,Y=gap*Math.sin(f)
+      const bar=dim(col,.82)
+      for(const y of [b+.039,t-.039]){
+        m.face([edge,y-.039,z+.006],[lip,y-.039,k+.006],[lip,y+.039,k+.006],[edge,y+.039,z+.006],bar)
+      }
+      for(const side of [0,.898]){
+        const a=edge+X*side,e=z+Y*side+.004
+        m.face([a,b,e],[a+.101*X,b,e+.101*Y],[a+.101*X,t,e+.101*Y],[a,t,e],bar)
+      }
+    }
     if(!m.compact)m.face([lip,b,k],[lip-.042*sign,b,k-.022],[lip-.042*sign,t,k-.022],[lip,t,k],dim(col,.84))
+  }
+}
+function upperWindow(m,x,y,z,w,h,cell,light,r){
+  const a=.248*w
+  const shade=cell===P.olive?0x42584d:cell===P.ocean?0x4b6870:0x884f42
+  m.front(x,y,z+.021,w*.572,h+.148,dim(ivory,.84))
+  m.front(x,y,z+.026,w*.507,h,dim(white,light*.758),P.hotel)
+  m.box(x,y-h*.5-.045,z+.123,w*.65,.095,.29,pietra,0,0,.769,'b')
+  // Mix folded leaves with a few almost closed against the sun.
+  if(cell!==P.hotel)for(const side of [-1,1]){
+    const angle=.174+r()**4*2.587
+    const edge=x+a*side
+    const tip=edge+side*a*Math.cos(angle)
+    const out=z+.062+a*Math.sin(angle)
+    const u=y+h*.5,b=y-h*.5
+    m.face([edge,b,z+.059],[tip,b,out],[tip,u,out],[edge,u,z+.059],shade,P.louvre)
+  }
+}
+// Build a small garden on the lip of each bench. The return walls are
+// deep enough for the courses to meet the ground below a corner lot.
+function belvedere(m,w,d,seed,trim){
+  const r=rng(seed+777),reach=2.273+r()*.568
+  const front=.5*d+reach,extra=.826+r()*.803,span=w+extra
+  const tibur=dim(0xbab0a2,.87+.13*r())
+  m.box(0,-3.637,front-.5*(reach+.5),span,7.458,reach+.5,tibur,P.wall,2.44,.636,'bu')
+  m.box(0,.228,front-.112,span+.114,.166,.449,trim,P.plaster,1.7,.77,'bu')
+  const head=seed%4===2
+  m.front(0,.687,front-.221,span,.739,tibur,P.wall,span/1.745,.417,.74)
+  m.box(0,1.061,front-.221,span,.116,.368,trim,P.plaster,1.472,.819,'bu')
+  for(const side of [-1,1]){
+    const x=side*(span-.393)*.5
+    m.box(x,.579,front-.237,.392,1.147,.375,tibur,P.plaster,.881,.554,'bu')
+    m.box(x,1.237,front-.237,.535,.196,.528,trim,P.wall,1.581)
+    if(r()<.467)m.box(x,1.525,front-.235,.376,.444,.379,dim(0x984e38,r()*.318+.762),P.plaster,1.46)
+    if(r()<.766){
+      const width=.866+r()*1.376,h=width*(1.758+r())
+      const g=dim(0xb1cba9,.693+r()*.271)
+      puff(m,r,2,x,h*.074,front-1.137,width,h,g,12)
+    }
+  }
+  const n=1+(w/1.841|0)
+  for(let i=0;i<n;i++){
+    const x=span*((i+.5)/n-.5)
+    if(r()<.791){
+      const v=1.65+r()*.968
+      spray(m,5,x,1.168-v*.832,front+.267,v*1.241,v,0,1.761,.235*r(),0xb1c6a9,.83)
+      spray(m,5,x,.164,front+.14,v,v*.65,0,1.867,.093-r()*.274,0xb7c7a9,.875)
+      if(head)spray(m,6,x,.018,front+.231,1.441,1.423,0,1.678,.063,white,.844)
+    }
+    if(r()<.846)puff(m,r,2,x,.642,front-.841,1.253,1.346+r(),0xb9cbad,7)
   }
 }
 function villa(m,origin,opts){
   const {w,d,levels,color,tint,cell,bays,cellar,seed,near,cafe}=opts
   const H=levels*3.04+.361,r=rng(seed)
+  const carpentry=rng(seed+371)
   const variation=rng(seed+8117)
-  const flowering=cafe||variation()<.292
+  const details=rng(seed+142081)
+  const flowering=cafe||variation()<(m.compact?.292:.112)
   const trim=dim(ivory,.91+r()*.09)
   const rise=1.29+r()*.749
   m.origin(origin)
+  if(!near&&!m.compact)belvedere(m,w,d,seed,trim)
   m.box(0,-cellar*.5,0,w+.14,cellar+.425,d+.17,pietra,P.wall,2.68,.67,'ut')
-  m.box(0,H*.5,0,w,H,d,color,P.plaster,4.17,.813,'ut')
+  m.box(0,H*.5,0,w,H,d,color,P.plaster,3.149,.781,'ut')
   m.box(0,H-.249,0,w+.263,.21,d+.245,trim,P.plaster,4)
   roof(m,w,d,H,rise,tint,r()>.269?.692:0)
+  if(!m.compact){
+    m.box(0,H-.064,d*.5+.484,w+.998,.105,.12,0x554335,P.boards,1.41,.664,'bu')
+    if(near)for(let i=-w*.5;i<=w*.5;i+=.598)
+      m.box(i,H-.213,d*.5+.184,.079,.148,.442,0x5e402a,P.boards,1.245,.64,'but')
+  }
   for(let i=0;i<(near?2:1);i++){
     const x=(w*.321)*(i===0?-1:1)
     const z=(r()-.42)*d*.607
@@ -94,10 +168,11 @@ function villa(m,origin,opts){
     const n=j===0?bays:Math.max(2,Math.round(a/3.42))
     const pitch=(a-.391)/n
     const portal=j===0?Math.floor(n*.5):-1
-    const hasShop=cafe||r()>.31
+    const hasShop=(cafe||r()>.31)&&(near||m.compact)
     const wing=j!==0
     const style=Math.floor(r()*4)
-    if(near&&j===0&&flowering){
+    if(near&&j===0&&flowering&&!m.compact)pergola(m,carpentry,a,z)
+    if(near&&j===0&&flowering&&m.compact){
       for(let k=0;k<n;k++){
         // The vine grows along a wire above the shopfronts and
         // trails down the piers, leaving the glass itself clear.
@@ -117,17 +192,21 @@ function villa(m,origin,opts){
     if(near&&j<3){
       for(const sign of [-1,1]){
         m.front(sign*(a*.5-.153),H/2,z+.018,.294,H,trim,P.plaster,.27,4)
-        if(!m.compact)m.box(sign*(a/2-.165),H/2,z+.088,.058,H,.07,0x695745)
+        if(!m.compact&&j===0&&sign===1)plumbing(m,sign*(a/2-.233),z,H)
       }
       m.front(0,.471,z+.022,a,.76,pietra,P.wall,a/3.1,.3)
       m.front(0,3.29,z+.015,a,.142,trim)
     }
     for(let y=0;y<levels;y++)for(let col=0;col<n;col++){
       const x=(col-(n-1)/2)*pitch,h=.18+3.04*y
-      const show=near&&j<=1,store=y===0&&hasShop&&j===0
+      const show=near&&(m.compact?j<=1:j<3),store=y===0&&hasShop&&j===0
       const door=col===portal&&y===0&&!cafe
       if(door||store){
-        const width=door?1.52:Math.min(pitch-.296,2.37)
+        const width=door?1.52:Math.min(pitch-.407,2.37)
+        if(near&&!m.compact){
+          shopfront(m,x,h+1.211,z,width,2.456,door,trim,seed,cafe,carpentry)
+          continue
+        }
         m.front(x,h+1.253,z+.037,width+.18,2.683,trim)
         m.front(x,h+1.182,z+.043,width,2.464,white,door?P.door:P.arcade)
         if(door)m.box(x,h-.057,z+.24,width+.249,.201,.531,pietra,P.paving,1.4)
@@ -138,14 +217,27 @@ function villa(m,origin,opts){
       const paneH=tall?2.186:1.583
       const cy=h+(tall?1.182:1.501)
       const light=.641+.396*variation()
-      const relief=show&&cell!==P.hotel&&(j===0||!m.compact)&&variation()>.167
+      const relief=show&&cell!==P.hotel&&(j===0||!m.compact)&&(variation()>.167||!m.compact)
       const width=relief?w0*.503:w0
-      if(show)m.front(x,cy,z+.021,width+.119,paneH+.162,trim)
-      m.front(x,cy,z+.038,width,paneH,dim(white,light),relief?P.hotel:cell)
+      if(!near&&!m.compact&&j===0){
+        upperWindow(m,x,cy,z,w0,paneH,cell,light,details)
+        if(y===1&&col===style%3&&details()<.372){
+          m.layer='trim'
+          balcony(m,x,cy-paneH/2,z+.026,w0+.036,false)
+          m.layer='structure'
+        }
+        continue
+      }
+      const joinery=show&&!m.compact&&(relief||cell===P.hotel)
+      if(joinery)sash(m,x,cy,z,width,paneH,trim,seed,carpentry())
+      else{
+        if(show)m.front(x,cy,z+.021,width+.119,paneH+.162,trim)
+        m.front(x,cy,z+.038,width,paneH,dim(white,light),relief?P.hotel:cell)
+      }
       if(show){
         if(relief){
           const fold=variation()
-          persiane(m,x,cy,z+.064,w0,paneH,cell,fold>.875?2.17+fold*.58:.131+fold*.709)
+          persiane(m,x,cy,z+(joinery?.154:.064),w0,paneH,cell,fold>.875?2.17+fold*.58:.131+fold*.709)
         }
         m.layer='trim'
         m.box(x,cy-paneH/2-.054,z+.127,width+.223,.101,.319,trim,0,0,.91,'b')
@@ -155,11 +247,17 @@ function villa(m,origin,opts){
     }
     if(!wing&&near){
       m.layer='trim'
+      if(!m.compact)signwriting(m,a,z,seed,n,pitch,hasShop,cafe,flowering,details)
       if(cafe){
         m.box(0,2.998,z+.141,5.37,.86,.186,iron)
         m.front(0,2.998,z+.238,5.211,.8,white,P.cafe)
         awning(m,0,2.598,z+.119,a-.47,0x276451)
-      }else if(hasShop&&r()>.31)awning(m,-pitch/2,2.76,z+.1,a-pitch-.21,r()>.53?0xaf432e:0xd79035)
+      }else if(hasShop&&r()>.31){
+        const color=r()>.53?0xaf432e:0xd79035
+        if(m.compact)awning(m,-pitch/2,2.76,z+.1,a-pitch-.21,color)
+        else if(!flowering&&(n>2||seed%2))awning(m,-pitch*.52,2.768,z+.291,a-pitch-.274,
+          [color,0x8e3c31,0xdec8a3,0x2f5945,0x385367,0xebd7b9][seed%6])
+      }
       m.layer='structure'
     }
   }
@@ -178,6 +276,19 @@ function campanile(m,p){
   for(let i=0;i<4;i++){
     m.origin({...p,yaw:p.yaw+half*i})
     m.front(0,23.877,3.228,3.319,3.319,white,P.clock)
+    if(!m.compact){
+      const hoop=Array.from({length:33},(_,j)=>[1.68*Math.cos(j*Math.PI/16),23.877+1.68*Math.sin(j*Math.PI/16),3.253])
+      m.pipe(hoop,.085,trim,5)
+      for(const k of [-1,1]){
+        m.box(2.28*k,22.675,3.431,.093,2.199,.12,0x4b3d33)
+        m.box(2.28*k,21.554,3.539,.418,.211,.341,trim)
+      }
+      for(const X of [-2.216,0,2.216]){
+        m.box(X,28.246,3.092,.274,3.768,.317,trim,P.plaster,1.645,.799,'b')
+        m.box(X,29.095,3.113,.412,.17,.412,ivory)
+        m.box(X,26.445,3.112,.462,.233,.438,ivory)
+      }
+    }
     for(const side of [-1,1]){
       m.box(side*2.952,10.75,3.145,.367,21.507,.129,trim,P.plaster,4,.84,'b')
       m.front(side*1.098,28.522,2.961,2.035,3.949,white,P.arch)
@@ -211,6 +322,21 @@ function chiesa(m,p){
   }
   m.front(0,2.612,9.648,3.433,4.664,white,P.door)
   m.front(0,7.706,9.647,2.87,2.87,white,P.rose)
+  if(!m.compact){
+    const ring=(r,z)=>Array.from({length:33},(_,i)=>[r*Math.cos(i*Math.PI/16),7.706+r*Math.sin(i*Math.PI/16),z])
+    m.pipe(ring(1.43,9.716),.129,pietra,7)
+    m.pipe(ring(1.61,9.702),.064,rose,5)
+    m.front(-6.27,2.393,9.688,1.523,.633,white,P.piazza)
+    m.front(0,2.586,9.711,3.34,4.593,0xe6d2bb,P.portone)
+    for(const side of [-1,1]){
+      for(const y of [.714,2.284,3.839]){
+        const x=.817*side
+        m.box(x,y,9.754,1.282,.644,.091,0x6d4123,P.boards,1.251,.818,'b')
+        m.box(x,y,9.809,1.103,.49,.048,0x755033,P.boards,1.283,.812,'b')
+      }
+      m.box(.147*side,1.879,9.824,.046,.376,.079,0xc69954)
+    }
+  }
   for(const side of [-1,1]){
     m.box(1.81*side,2.65,9.756,.231,4.691,.235,pietra)
     m.beam([side*2.11,5.163,9.88],[0,5.914,9.88],.156,rose)
@@ -254,7 +380,10 @@ export function palazzi(m,line,ground){
         const seat=besideLane(p,-setback)
         x.h=Math.max(p.h,ground(seat.s,seat.x-route(seat.s).x).y)+.62
       }
-      villa(m,x,{levels:floors,w,d,color,tint,cell,bays,cellar:near?1.786:6.98,seed,near,cafe})
+      const style=!m.compact&&tier>0
+      const hue=style&&seed%8===2?0xc3c8be:style&&seed%9===1?0xeab34f:color
+      const levels=tier===3&&style?Math.min(3,floors):floors
+      villa(m,x,{levels,w,d,color:hue,tint,cell,bays,cellar:near?1.786:6.98,seed,near,cafe})
     }
   }
 }

@@ -91,6 +91,29 @@ followed by these identifiers.
   snow_01                 pine_bark               forrest_ground_01
   kloofendal_38d_partly_cloudy_puresky
 
+Lakeside masonry and timber, CC0 photographs from Poly Haven
+  red_plaster_weathered and wood_shutter by Rob Tuytel
+  patterned_cobblestone by Rob Tuytel
+  rustic_stone_wall and bark_platanus by Dimitrios Savva
+  clay_roof_tiles_02 and mossy_stone_wall by Amal Kumar
+  pavement_05 by Jan Burghardt
+
+Street materials, from Poly Haven CC0 photographs
+  rough_linen by colormass and Rico Cilliers
+  old_planks_02 by Rob Tuytel
+  rough_pine_door and worn_shutter by Dimitrios Savva
+  The lettering, painted shopfronts and menus are original designs.
+
+Quay planting, from Poly Haven CC0 foliage scans
+  shrub_01 and shrub_04 by Rico Cilliers
+  island_tree_02 and jacaranda_tree by Rob Tuytel and Rico Cilliers
+  Assembled into new sprays, flowering vines and pollarded plane trees.
+
+Window interiors, from Poly Haven CC0 radiance surveys
+  comfy_cafe and decor_shop by Sergej Majboroda
+  warm_restaurant by Greg Zaal and Jarod Guest
+  wooden_lounge by Greg Zaal
+
 ambientCG supplied the displacement and fracture maps used in the cuttings.
 https://ambientcg.com/view?id=Rock027
 https://ambientcg.com/view?id=Rock051

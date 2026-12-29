@@ -1,6 +1,7 @@
 // Worker-side kit. Model in metres, local +Z out of the façade. Bake
 // its instances into a small number of indexed, tile-relative batches
 // (including the shadow draw). A single batch never promotes indices.
+import {pattern as P} from './patterns.js'
 import {normals} from '../normals.js'
 import {extent} from '../extent.js'
 import {TILE} from '../route.js'
@@ -36,6 +37,7 @@ export function masonry(works,compact=false){
   function vertex(buf,M,u,v,col,i){
     buf.p.push(M[0],M[1],M[2])
     buf.uv.push(u,v)
+    if(compact&&i>=32)i=i===P.tidal?P.wall:i===P.bark?P.timber:P.paving
     buf.ink.push(col>>16&255,col>>8&255,col&255,i)
   }
   function poly(a,b,f,g,col=white,i=0,u=1,v=1,shade=1,t=0,phase=0){
@@ -116,7 +118,39 @@ export function masonry(works,compact=false){
       }
     }
   }
-  return {compact,origin,face,front,box,beam,frustum,poly,coords,rings,
+  // A parallel-transport frame keeps bentwood, fenders, coiled line
+  // and chrome rails round through a bend, including a vertical end.
+  function pipe(points,radius,col,n=5,cell=0){
+    const rows=points.length-1
+    let ux=1,uy=0,uz=0,vx,vy,vz,rad
+    rings(rows,n,cell,1,(t,a)=>{
+      const j=Math.round(t*rows)
+      const p=points[j]
+      if(a===0){
+        const q=points[max(0,j-1)],r=points[Math.min(rows,j+1)]
+        let x=r[0]-q[0],y=r[1]-q[1],z=r[2]-q[2]
+        const k=hypot(x,y,z)||1
+        x/=k;y/=k;z/=k
+        if(Math.abs(ux*x+uy*y+uz*z)>.978){
+          ux=0;uy=Math.abs(y)>.75?0:1;uz=1-uy
+        }
+        vx=uy*z-uz*y;vy=uz*x-ux*z;vz=ux*y-uy*x
+        const length=hypot(vx,vy,vz)||1
+        vx/=length;vy/=length;vz/=length
+        ux=y*vz-z*vy;uy=z*vx-x*vz;uz=x*vy-y*vx
+        rad=p[3]??radius
+      }
+      const c=cos(a)*rad,s=sin(a)*rad
+      return [p[0]+ux*c+vx*s,p[1]+uy*c+vy*s,p[2]+uz*c+vz*s,col]
+    })
+  }
+  function lathe(x,y,z,profile,col,n=10,cell=0){
+    rings(profile.length-1,n,cell,1,(t,a)=>{
+      const [r,h,c]=profile[Math.round(t*(profile.length-1))]
+      return [x+r*cos(a),y+h,z+r*sin(a),c??col]
+    })
+  }
+  return {compact,origin,face,front,box,beam,frustum,poly,coords,rings,pipe,lathe,
     owns:s=>s>=start&&s<start+TILE,
     set layer(name){layer=name},get layer(){return layer},
     finish(){for(const name of Object.keys(batches))save(name);return results}}

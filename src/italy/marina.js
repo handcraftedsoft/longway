@@ -1,3 +1,5 @@
+import {boarding} from './boarding.js'
+import {flotilla} from './boatyard.js'
 import {pattern as P} from './patterns.js'
 import {besideLane,dim} from './kit.js'
 import {quayWidth} from './promenade.js'
@@ -104,6 +106,10 @@ export function marina(m,line){
     const p=line.at(u)
     if(!m.owns(p.s))continue
     const random=rng(246953+u)
+    if(!m.compact){
+      boarding(m,p,quayWidth(u),L,flip)
+      continue
+    }
     landing(m,p,L,flip)
     for(let i=0;i<(u===576?6:3);i++){
       const side=i%2===0?1:-1
@@ -114,6 +120,11 @@ export function marina(m,line){
       m.origin(besideLane(berth,side*(length*.5+1.86),0,turn+random()*.334-.17))
       lucia(m,paint[(u+i*3)%paint.length],length,i%3===0)
     }
+  }
+  if(!m.compact){
+    flotilla(m,line)
+    m.layer='structure'
+    return
   }
   // Sailing club, a few day boats further out and an empty mooring.
   m.layer='watercraft'

@@ -50,7 +50,7 @@ function validate({p,idx,n,uv,bounds,ink}){
 const bytes=mesh=>Object.values(mesh).reduce((n,arr)=>n+arr.byteLength,0)
 for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and pass use indexed batches within the tile and vegetation budgets',()=>{
   const totals={pass:0,harbour:0},seen=new Set(),cells=new Set()
-  const belt=[]
+  const belt=[],rooms=new Set(),canopy=new Set()
   for(let id=19;id<=84;id++){
     const turn=turnForTile(id)
     if(!turn&&id>46)continue
@@ -80,17 +80,38 @@ for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and p
     for(const {layer,data} of parts){
       validate(data)
       seen.add(layer)
-      for(let i=3;i<data.ink.length;i+=4)cells.add(data.ink[i])
+      const painted=layer==='glazing'?rooms:layer==='canopy'?canopy:cells
+      for(let i=3;i<data.ink.length;i+=4)painted.add(data.ink[i])
+      if(layer==='canopy'){
+        assert.ok(data.uv.every(x=>x>=0&&x<=1))
+        // Every twig must address the same cell in the raw depth
+        // pass and in Three's double-sided colour pass.
+        for(let i=0;i<data.uv.length;i+=8){
+          const slot=data.ink[i*2+3]
+          assert.equal(data.uv[i],(slot%4)*.25)
+          assert.equal(data.uv[i+1],((slot>>2)+1)*.5)
+          assert.equal(data.uv[i+4],(slot%4+1)*.25)
+          assert.equal(data.uv[i+5],(slot>>2)*.5)
+        }
+      }
+      assert.ok(bytes(data)<3.23*1048576)
       totals[turn.id]+=bytes(data)
     }
   }
   for(const key of ['structure','watercraft','trim'])assert.ok(seen.has(key))
-  for(const key of ['arrival','summit','cafe','porto','torri','clock','left','right','shutter','rose','glicine','leaves'])
+  for(const key of ['arrival','summit','cafe','porto','torri','clock','left','right','rose','leaves'])
     assert.ok(cells.has(pattern[key]),key)
-  assert.ok(Math.max(...cells)<32)
+  assert.ok(Math.max(...cells)<=(compact?31:pattern.hull))
+  for(const k of compact?['glicine','shutter']:['tidal','bark','setts','louvre','portone','hull','lavagna','registration','timetable','piazza'])
+    assert.ok(cells.has(pattern[k]),k)
+  assert.deepEqual([...canopy].sort(),compact?[]:[0,1,2,3,4,5,6,7])
+  assert.deepEqual([...rooms].sort(),compact?[]:[0,1,2,3])
   const pinnacles=torri(compact)
   validate(pinnacles)
-  assert.ok(totals.harbour<(compact?5.4:8.1)*1048576)
+  // The full-size district carries physical joinery, reflection panes,
+  // leaf silhouettes, pier fittings and rigging. Keep the original
+  // compact ceiling and bound each transfer above, as well as the sum.
+  assert.ok(totals.harbour<(compact?5.4:26)*1048576)
   assert.ok(totals.pass+bytes(pinnacles)<(compact?3.4:4.6)*1048576)
 })
 test('Manual steering clears the right lane to park at the summit and the taper returns smoothly',()=>{

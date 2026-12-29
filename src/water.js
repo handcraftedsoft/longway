@@ -276,6 +276,26 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   let stream=mix(mix(peak,lake,glacier),vec3f(1.782,1.794,1.88)*(.247+.764*visible),max(glaze*.744,aeration*.654));
   var colourOut=stream+sparkle*vec3f(1.,.82-gold*.37,.55-gold*.33);
   var reflectance=gloss;
+  // The warm, sheltered pocket behind the Porto Lario jetty is outside
+  // the glacial plume. Fine sediment settles between the moorings.
+  // A blue-green return from below carries broken, oblique reflections
+  // of the boats, red roofs and the hill behind the village.
+  let cove=glacier*smoothstep(5210.,5720.,station+37.*(noise.x-.5))*
+    (1.-smoothstep(6170.,6710.,station-49.*(noise.b-.5)))*
+    (1.-smoothstep(376.,755.,site.x+51.*(noise.g-.5)));
+  if(cove>.001){
+    let lightDepth=max(1.97,z)*mix(1.26,.996,viewing);
+    let columnT=exp(-lightDepth*vec3f(.36,.174,.183));
+    let basin=mix(vec3f(.012,.034,.041),vec3f(.092,.128,.115),columnT);
+    let fineWave=dot(wind.xy,vec2f(.556,.83));
+    let backscatter=basin*(.351+.649*visible)*(.826+.298*gust+.255*detail.g+.43*fineWave);
+    let skyLight=pow(max(0.,n.y),48.);
+    let glancing=clamp(.053+.91*pow(1.-viewing,4.33)+.059*skyLight,.018,.94);
+    let glass=mix(backscatter,sheen*vec3f(.845,.912,.942),glancing);
+    let glint=visible*sky*(pow(nl,550.)*2.61+pow(nl,5276.)*48.);
+    colourOut=mix(colourOut,glass+glint*vec3f(1.,.891,.683),cove);
+    reflectance=mix(reflectance,glancing,cove);
+  }
   if(river>.99&&station<${outwash.to+500}.){
     // The jump stands above a submerged sill. The broken white film
     // slides off its upstream lip into the faster, silty channel.

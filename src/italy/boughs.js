@@ -1,0 +1,100 @@
+// A card represents a twig or raceme, rooted with the same transformation
+// as the timber which carries it. Store the atlas UV itself so the main
+// view and the separate WebGPU sun pass sample the same leaf silhouettes.
+import {dim} from './kit.js'
+import {pattern as P} from './patterns.js'
+
+const {PI,cos,sin,hypot}=Math
+export function spray(m,id,x,y,z,w,h,yaw,lift,roll,col,shade=.68){
+  const layer=m.layer
+  m.layer='canopy'
+  const a=cos(yaw),b=sin(yaw),c=cos(lift),d=sin(lift)
+  const k=sin(roll),l=cos(roll)
+  const point=(u,v)=>{
+    const side=w*u*l-h*v*k
+    const up=h*v*l+w*u*k
+    return [x+side*a+up*b*c,y+up*d,z-side*b+up*a*c]
+  }
+  m.face(point(-.5,0),point(.5,0),point(.5,1),point(-.5,1),col,id,.25,-.5,shade,((id>>2)+1)/2,(id%4)/4)
+  m.layer=layer
+}
+
+// Taper a living branch, keeping each ring in the plane normal to
+// its growth. Splitting the elbows avoids rectangular lamp-post limbs.
+export function limb(m,p,q,r1,r2,col,n=6){
+  const [x,y,z]=p,dx=q[0]-x,dy=q[1]-y,dz=q[2]-z
+  const d=hypot(dx,dz),length=hypot(d,dy)
+  if(length<.001)return
+  const a=d?dz/d:1,b=d?-dx/d:0
+  const l=dy/length,t=d/length
+  const circle=(u,base,r)=>{
+    const i=r*cos(u),j=r*sin(u)
+    return [base[0]+a*i+b*l*j,base[1]+t*j,base[2]+b*i-a*l*j]
+  }
+  for(let i=0;i<n;i++){
+    const u=i*2*PI/n,v=(i+1)*2*PI/n
+    m.face(circle(u,p,r1),circle(v,p,r1),circle(v,q,r2),circle(u,q,r2),
+      dim(col,1-.099*cos(u)),P.bark,(r1+r2)*PI/n,length*.837,.91,0,u*r1)
+  }
+}
+
+export function puff(m,r,id,x,y,z,w,h,col,n){
+  // A deep, unlit core isn't visible as cut-out planes from above.
+  // Tilt the outer sprays toward the horizon, then toward the ground.
+  for(let i=0;i<n;i++){
+    const a=i*2.399963+r()*.711
+    const v=(i+r())/n
+    const reach=w*(.23+.207*r())*Math.sqrt(1-v*v)
+    const size=.68+r()*.534
+    const k=.796+v*.161+r()*.154
+    spray(m,id,x+reach*cos(a),y+h*(v*.628-.122),z+reach*sin(a),
+      1.17*w*size,h*size*.764,PI*.5-a,v*1.274-.099+r()*.316,.64*r()-.32,dim(col,k),.526)
+  }
+}
+
+// Glicine climbs the pillars, crosses a wire and trails down the
+// awnings. Individual pendulous flower heads stay vertical.
+export function pergola(m,r,w,z){
+  const layer=m.layer
+  m.layer='trim'
+  const timber=0x8a6641
+  const x=(r()>.5?-1:1)*(w*.5-.37)
+  const jog=(r()-.5)*.18
+  const elbow=[x+jog,1.743,z+.341]
+  const knot=[x-.104,3.625,z+.371]
+  limb(m,[x,.04,z+.141],elbow,.122,.086,timber)
+  limb(m,elbow,knot,.087,.069,timber)
+  const count=Math.ceil(w/.836)
+  let root=knot
+  for(let i=0;i<count;i++){
+    const u=i/count,v=(i+1)/count,span=1.13+r()*.803
+    const tip=[x*(1-v*2),3.47+sin(7*v)*.15+r()*.228,z+.31+r()*.213]
+    limb(m,root,tip,.075-u*.042,.071-v*.047,timber,5)
+    const reach=.41+r()*.447
+    const outer=[tip[0]+.164,tip[1]+.121,tip[2]+reach]
+    limb(m,tip,outer,.041,.024,0x7a6543,4)
+    const tint=dim(0xe5f5e9,.88+r()*.139)
+    for(let j=0;j<7;j++){
+      const a=(r()-.5)*2.184
+      spray(m,5,tip[0]+(r()-.5)*.738,tip[1]+r()*.406,tip[2]+reach*r(),
+        span*.884,span*(.471+r()*.46),a,r()*.762-.234,r()*.6-.32,tint,.592)
+    }
+    if(r()<.912)spray(m,6,outer[0],outer[1]-.716-.364*r(),outer[2]+.24,
+      1.56,1.086+r()*.704,.24*r()-.12,1.77,.124*r()-.068,0xf8f5fc,.964)
+    if(i<2||i===count-1&&r()>.4){
+      for(let j=0,jj=2+Math.floor(r()*4);j<jj;j++)
+        spray(m,j===jj-1?6:5,tip[0]+r()*.14,tip[1]-.508*j-.691,tip[2]+.197+j*.047,
+          .686+r()*.677,.914+r()*.268,0,1.706,r()*.371-.18,0xf5eff5,.86)
+    }
+    root=tip
+  }
+  m.layer=layer
+}
+
+export function boxFlowers(m,x,y,z,w,seed){
+  for(let j=0;j<4;j++){
+    const X=x+w*(j-1.5)*.216,d=.419+.091*sin(seed+j)
+    spray(m,5,X,y-.012,z,.861,.325,j*.731-1,.22,0,0xe3eccf,.734)
+    spray(m,7,X,y-.024,z+.067,.616,d,.36*cos(j),1.132,.152*sin(seed+j),0xfff6f5)
+  }
+}

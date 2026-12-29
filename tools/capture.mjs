@@ -24,7 +24,8 @@ try{
    mkdirSync(dir,{recursive:true})
    const negative=Buffer.from(url.split(',')[1],'base64')
    const name=options.name||options.s
-   writeFileSync(dir+'/'+name+'.png',negative)
+   if(process.env.PROOF)await sharp(negative).jpeg({quality:94,chromaSubsampling:'4:4:4'}).toFile(dir+'/'+name+'.jpg')
+   else writeFileSync(dir+'/'+name+'.png',negative)
    if(publish){
      mkdirSync('film',{recursive:true})
      await sharp(negative).jpeg({quality:95,chromaSubsampling:'4:4:4'}).toFile('film/'+name+'.jpg')

@@ -254,7 +254,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   await loading?.yieldForInput()
   Object.assign(shapes,roadside(a,light))
   const cuttings=portals(scene,a,light,mats)
-  const reflection=water(scene,a,light,cube.texture,renderer,quality==='film',views)
+  const reflection=water(scene,a,light,cube.texture,renderer,quality==='film'||quality==='high',views)
   await loading?.stage('car')
   const auto=automobile(scene,a,cube.texture,light,views,coach)
   if(compact)coachLight(auto.car,light,renderer.library)
@@ -284,9 +284,10 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     device.queue.submit([encoder.finish()])
   }
   const towns=sharedLoad(async()=>{
-    const [{district},{borghi}]=await Promise.all([import('./italy/district.js'),library.load(['borghi'])])
+    const maps=compact?['borghi']:['borghi','intonaco','intonaco-n','saloni','fronde','botteghe']
+    const [{district},finish]=await Promise.all([import('./italy/district.js'),library.load(maps)])
     signal.throwIfAborted()
-    return district(borghi,light)
+    return district(finish,light,cube.texture)
   })
   async function addTile(buf){
     const district=buf.italy?.length?buf.italy.map(await towns()):[]
@@ -382,7 +383,13 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       if(!imminent((id+.5)*TILE-s-terrainReach))continue
       enqueue(ground)
       enqueue(road)
-      if(district.length)enqueue(district[0])
+      if(district.length){
+        enqueue(district[0])
+        for(const layer of ['glazing','canopy']){
+          const mesh=district.find(o=>o.userData.layer===layer)
+          if(mesh)enqueue(mesh)
+        }
+      }
       if(road.userData.damp)enqueue(road,false,true,mats.road)
       props.prepare(items,enqueue,true)
     }
@@ -519,7 +526,12 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     auto.car.visible=reflection.group.visible=!active
     // The road can reflect this probe, so it must use its uncoated
     // chip seal while the sky and the waterfall are being captured.
-    for(const {road} of corridor.values())if(road.userData.damp)road.material=active?mats.road:mats.damp
+    for(const {road,district} of corridor.values()){
+      if(road.userData.damp)road.material=active?mats.road:mats.damp
+      // Keep the embedded sash and the dark opening in the probe. Its
+      // own glazing reads this cube and cannot render into it as well.
+      for(const o of district)if(o.userData.layer==='glazing')o.visible=!active
+    }
   }
   function reflect(face=-1){
     if(refreshCube){face=-1;refreshCube=false}

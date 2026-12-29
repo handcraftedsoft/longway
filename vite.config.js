@@ -66,6 +66,9 @@ export default defineConfig(async({command,isPreview})=>{
         media[variant]=fingerprint(packed)
         continue
       }
+      // The painted sign and window sheet is shared. The large
+      // physical maps are used only in the deferred desktop district.
+      if(/^textures\/(?:intonaco(?:-n)?|saloni|fronde|botteghe)\.webp$/.test(path))continue
       const model=folder==='models'&&!['targa.glb','valdora.glb'].includes(name)&&name.endsWith('.glb')
       if(!model&&!/\.(jpg|webp)$/.test(path))continue
       // Desktop streams the full survey over a medium-detail first

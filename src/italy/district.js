@@ -1,20 +1,24 @@
 import * as T from 'three/webgpu'
-import {positionWorld,cameraPosition,output,attribute,varying,texture,mix,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
+import {positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
 import {air} from '../light.js'
+import {windows} from './rooms.js'
 import {pattern as P} from './patterns.js'
 import {setBounds} from '../relief.js'
 
 // Signs, street furniture, houses and boats have the same surface
 // layout. Passing the *unwrapped* UV gradients avoids blurred mortar
 // seams where a repeat would otherwise select a very low mip.
-export function district(map,l){
+export function district(maps,l,cube){
+  const glaze=maps.saloni&&windows(maps.saloni,cube,l)
+  const map=maps.borghi
   map.flipY=false
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=2
   const material=new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:.84})
+  material.name='Lario / painted façades'
   const ink=varying(attribute('ink','vec4'))
   const slot=ink.w.mul(255).round()
-  const cell=vec2(slot.mod(8),slot.div(8).floor())
+  const cell=vec2(slot.mod(8),slot.div(8).floor().mod(4))
   const divisor=vec2(8,4),range=uv().mul(vec2(1,-1))
   const address=cell.add(range.fract().mul(64/66).add(1/66)).div(divisor)
   const local=range.mul(64/66).div(divisor)
@@ -25,12 +29,67 @@ export function district(map,l){
   const vine=slot.equal(P.glicine)
   const leaf=slot.equal(P.leaves)
   material.maskNode=vine.select(grain.g.lessThan(.562),leaf.select(grain.r.greaterThan(.046),true))
-  material.colorNode=grain.rgb.mul(ink.rgb.pow(2.2))
+  const tint=ink.rgb.pow(2.2)
+  material.colorNode=grain.rgb.mul(tint)
+  if(maps.intonaco){
+    // Full gradients, including under a foreshortened cornice. The
+    // physical shelf has a wrapped gutter on all four sides and uses
+    // the original face tangent, not the discontinuous atlas UV.
+    const base=maps.intonaco,relief=maps['intonaco-n']
+    base.colorSpace=T.SRGBColorSpace
+    base.flipY=relief.flipY=false
+    base.anisotropy=relief.anisotropy=8
+    const arch=slot.greaterThanEqual(P.tidal).and(slot.lessThanEqual(P.setts))
+    const built=slot.greaterThan(.5).and(slot.lessThan(5.5)).or(arch)
+    const id=arch.select(slot.sub(P.tidal-5),slot.sub(1)).clamp(0,7)
+    const delta=vec2(4,2),index=vec2(id.mod(4),id.div(4).floor())
+    const at=index.add(range.fract().mul(31/32).add(1/64)).div(delta)
+    const scale=range.mul(31/32).div(delta)
+    const sample=map=>texture(map,at).grad(dFdx(scale),dFdy(scale)).rgb
+    const rgb=sample(base),bump=sample(relief)
+    const wet=slot.equal(P.tidal).select(positionWorld.y.add(rgb.r.mul(.32)).smoothstep(4.33,4.735).oneMinus(),0)
+    material.colorNode=built.select(rgb.mul(tint).mul(wet.mul(-.522).add(1)),material.colorNode)
+    const n=built.select(bump.rg,vec2(.5))
+    const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
+    material.normalNode=normalMap(vec3(n,z),vec2(1.08))
+    material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).clamp(.22,.965),.768)
+  }
+  if(maps.botteghe){
+    const signs=maps.botteghe
+    signs.colorSpace=T.SRGBColorSpace
+    signs.flipY=false
+    signs.anisotropy=8
+    const graphic=slot.greaterThanEqual(P.linen).and(slot.lessThan(P.hull))
+    const id=slot.sub(P.linen).clamp(0,15)
+    const XY=vec2(id.mod(4),id.div(4).floor())
+    const st=XY.add(range.fract().mul(31/32).add(1/64)).mul(.25)
+    const d=range.mul(31/128)
+    const transfer=texture(signs,st).grad(dFdx(d),dFdy(d))
+    const painted=slot.equal(P.hull)
+    material.colorNode=painted.select(tint,graphic.select(tint.mul(transfer.rgb),material.colorNode))
+    material.roughnessNode=painted.select(.323,material.roughnessNode)
+    // Preserve the weave in the transmitted light under awnings.
+    material.emissiveNode=slot.equal(P.linen).select(transfer.rgb.mul(tint).mul(.136),vec3(0))
+  }
   // Thin leaves transmit sky light even on the lee of an evergreen.
   // Keep the glancing specular term on the stonework and painted boats.
   const scatter=material.colorNode.mul(vec3(.206,.237,.186))
   const surface=mix(output.rgb,output.rgb.min(material.colorNode.mul(2.45)).add(scatter),leaf.select(1,0))
   material.outputNode=vec4(air(surface,positionWorld,cameraPosition,l.dir,l.gold),output.a)
+  let canopy
+  if(maps.fronde){
+    const map=maps.fronde
+    map.flipY=false
+    map.colorSpace=T.SRGBColorSpace
+    map.anisotropy=4
+    canopy=new T.MeshStandardNodeMaterial({map,alphaTest:.377,side:T.DoubleSide,roughness:.912})
+    canopy.name='Lario / backlit foliage'
+    const pigment=texture(map,uv())
+    canopy.colorNode=vec4(pigment.rgb.mul(tint),pigment.a)
+    const backlight=pigment.rgb.mul(tint).mul(vec3(.312,.379,.186))
+    const bounced=output.rgb.min(pigment.rgb.mul(2.18)).add(backlight)
+    canopy.outputNode=vec4(air(bounced,positionWorld,cameraPosition,l.dir,l.gold),1)
+  }
   return function place({layer,data}){
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.BufferAttribute(data.p,3))
@@ -39,9 +98,10 @@ export function district(map,l){
     geo.setAttribute('uv',new T.BufferAttribute(data.uv,2))
     geo.setIndex(new T.BufferAttribute(data.idx,1))
     setBounds(geo,data.bounds)
-    const mesh=new T.Mesh(geo,material)
+    const glass=layer==='glazing'
+    const mesh=new T.Mesh(geo,glass?glaze:layer==='canopy'?canopy:material)
     mesh.name='Hill towns / '+layer
-    mesh.castShadow=mesh.receiveShadow=true
+    mesh.castShadow=mesh.receiveShadow=!glass
     mesh.userData.layer=layer
     return mesh
   }
