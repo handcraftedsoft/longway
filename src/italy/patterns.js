@@ -11,5 +11,5 @@ export const pattern={
   linen:35,boards:36,portone:37,louvre:38,shop:39,lavagna:47,
   number:48,registration:49,timetable:50,piazza:51,hull:52,firn:53,zinc:54,schist:55,
   title:56,albergo:57,caffe:58,menu:59,sos:60,ski:61,hours:62,spruce:63,
-  spremute:64
+  spremute:64,corte:65,lido:66
 }

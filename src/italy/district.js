@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalWorld,normalFlat,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
 import {air} from '../light.js'
+import {berths,pavement} from './berths.js'
 import {windows} from './rooms.js'
 import {pattern as P} from './patterns.js'
 import {setBounds} from '../relief.js'
@@ -39,9 +40,11 @@ export function district(maps,l,cube){
     base.colorSpace=T.SRGBColorSpace
     base.flipY=relief.flipY=false
     base.anisotropy=relief.anisotropy=8
-    const arch=slot.greaterThanEqual(P.tidal).and(slot.lessThanEqual(P.setts))
-    const built=slot.greaterThan(.5).and(slot.lessThan(5.5)).or(arch)
-    const id=arch.select(slot.sub(P.tidal-5),slot.sub(1)).clamp(0,7)
+    const walk=slot.equal(P.corte).or(slot.equal(P.lido))
+    const stone=walk.select(slot.equal(P.corte).select(P.setts,P.paving),slot)
+    const arch=stone.greaterThanEqual(P.tidal).and(stone.lessThanEqual(P.setts))
+    const built=stone.greaterThan(.5).and(stone.lessThan(5.5)).or(arch)
+    const id=arch.select(stone.sub(P.tidal-5),stone.sub(1)).clamp(0,7)
     const delta=vec2(4,2),index=vec2(id.mod(4),id.div(4).floor())
     const at=index.add(range.fract().mul(31/32).add(1/64)).div(delta)
     const scale=range.mul(31/32).div(delta)
@@ -53,6 +56,30 @@ export function district(maps,l,cube){
     const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
     material.normalNode=normalMap(vec3(n,z),vec2(1.08))
     material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).clamp(.22,.965),.768)
+    if(maps.ormeggi){
+      // High-frequency contact against steps, planted beds and café
+      // furniture. In alpha so both light fields travel in one texture.
+      const {from,to,pitch,columns,pad,inshore,outshore,across}=pavement
+      const width=berths.w*4,height=berths.h*4
+      const distance=uv().mul(pitch)
+      const along=distance.x.sub(from).mul(columns/(to-from))
+      const part=along.floor().clamp(0,columns-1)
+      const x=distance.y.mul(across)
+      const acrossWalk=slot.equal(P.lido).select(x.add(outshore),x.negate().add(inshore))
+      const within=along.sub(part).mul(height-2*pad).add(pad)
+      const at=vec2(part.mul(width/columns).add(acrossWalk),within).div(vec2(width,height))
+      const du=distance.y.mul(across/width)
+      const dv=along.mul(1-2*pad/height)
+      const uvGrad=vec2(du,dv)
+      const sky=texture(maps.ormeggi,at).grad(dFdx(uvGrad),dFdy(uvGrad)).a
+      const ambient=sky.mul(sky).clamp(.12,1)
+      material.aoNode=walk.select(ambient,1)
+      // The sheltered joints darken first as water collects at the
+      // base of a wall. Keep the top of a polished sett brighter.
+      const stain=ambient.oneMinus().mul(bump.b.mul(.387).add(.211))
+      const patina=vec3(1).sub(stain.mul(vec3(1,.976,.912)))
+      material.colorNode=walk.select(material.colorNode.mul(patina),material.colorNode)
+    }
   }
   if(maps.botteghe){
     const signs=maps.botteghe

@@ -6,6 +6,10 @@ import {uniform} from 'three/tsl'
 export function horizontalMirror(renderer,rich,views){
   const F=rich?1120:views.compact?448:624
   const image=views.target(F,Math.round(F*9/16))
+  // Sample the existing reverse-Z buffer to resolve short paths near
+  // the quay. The two-output target already exports its depth.
+  if(!image.depthTexture)image.depthTexture=new T.DepthTexture(image.width,image.height,T.FloatType)
+  const eye=uniform(new T.Vector3())
   // Small waves subtend less than a pixel at the opposite shore.
   // Integrate their slope distribution over a footprint in the mirror.
   image.texture.generateMipmaps=true
@@ -21,6 +25,7 @@ export function horizontalMirror(renderer,rich,views){
   function draw(scene,camera,height) {
     view.position.copy(camera.position)
     view.position.y=height*2-camera.position.y
+    eye.value.copy(view.position)
     camera.getWorldDirection(look)
     view.lookAt(look.reflect(normal).add(view.position))
     view.fov=Math.min(121,camera.fov*1.17)
@@ -41,5 +46,5 @@ export function horizontalMirror(renderer,rich,views){
       renderer.render(scene,view)
     })
   }
-  return {draw,projection,image,view}
+  return {draw,projection,image,view,eye}
 }

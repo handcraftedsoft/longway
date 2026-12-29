@@ -1,3 +1,4 @@
+import {pavement} from './berths.js'
 import {riva,supported} from './riva.js'
 import {lampione,panchina} from './lungolago.js'
 import {mercato,sagrato} from './mercato.js'
@@ -16,7 +17,7 @@ const front=(m,p,off,y)=>{
 // sections. V always starts at the previous boundary, including after
 // a road tile changes its origin.
 function waterside(m,line){
-  const start=359,end=791,step=3
+  const {from:start,to:end,pitch}=pavement,step=3
   for(let u=start;u<end;u+=step){
     const a=line.at(u),b=line.at(u+step),middle=(a.s+b.s)*.5
     if(!m.owns(middle))continue
@@ -33,7 +34,18 @@ function waterside(m,line){
       const far=side>0?quayWidth(u+step):-6.21-4.9*band(380,412,739,771,u+step)
       ribbon(edge,-.451,edge,top,stone,P.wall,2.417,-.451,edge,after,edge,.59)
       ribbon(edge,top,cap,top,marble,P.plaster,1.68,after,edge,after,cap)
-      ribbon(cap,top,verge,top-.025,side>0?0xdfd4c2:0xebddd2,side>0?P.paving:P.setts,2.5,after,cap,after-.025,far)
+      const rock=side>0?0xdfd4c2:0xebddd2
+      if(m.compact){
+        ribbon(cap,top,verge,top-.025,rock,side>0?P.paving:P.setts,pitch,after,cap,after-.025,far)
+      }else{
+        // The second UV is perpendicular distance from the kerb.
+        // Carry it through both triangles even where the quay narrows.
+        m.grid(1,1,side>0?P.lido:P.corte,(i,j)=>{
+          const off=i?(j?far:verge):cap
+          return [front(m,j?b:a,off,(j?after:top)-.025*i),
+            (u+j*step)/pitch,Math.abs(off-cap)/pitch,rock]
+        })
+      }
       if(!m.compact){
         const edgeWidth=.116*side
         // Course of contrasting setts and a warm granite arris.

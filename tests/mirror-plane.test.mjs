@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4,PerspectiveCamera,PlaneGeometry,CircleGeometry,Vector3,Vector4} from 'three/webgpu'
+import {Matrix4,RenderTarget,PerspectiveCamera,PlaneGeometry,CircleGeometry,Vector3,Vector4} from 'three/webgpu'
+import {horizontalMirror} from '../src/mirror.js'
 import {mirrorPlane,wing} from '../src/rearview.js'
 
 for(const [name,shape,w,h,yaw] of [
@@ -25,4 +26,31 @@ for(const [name,shape,w,h,yaw] of [
     }
     for(let j of [0,1,2,6,10,14,15,16,17])assert.equal(dst[j],73)
   }
+})
+
+test('An oblique lake mirror recovers distance beyond the reflecting plane at the hull and the ridge',()=>{
+  const reflection=horizontalMirror({setRenderTarget(){},render(){}},true,{
+    target:(w,h)=>new RenderTarget(w,h),draw:expose=>expose()
+  })
+  const camera=new PerspectiveCamera(43,16/9,.05,41000)
+  const water=4.1
+  for(const y of [.44,1.632,16,66])for(const angle of [-.35,-.213,.164]){
+    camera.position.set(413,y+water,815)
+    camera.lookAt(365,water+70*angle,748)
+    reflection.draw(null,camera,water)
+    const M=reflection.projection.value
+    const origin=reflection.eye.value
+    const clip=p=>new Vector4(p.x,p.y,p.z,1).applyMatrix4(M)
+    const O=clip(origin)
+    const surface=new Vector3(365,water,748)
+    const P=clip(surface)
+    const delta=surface.clone().sub(origin)
+    for(const length of [.04,.36,2.043,12,84,5500]){
+      const T=clip(surface.clone().addScaledVector(delta,length/delta.length()))
+      const depth=T.z/T.w
+      const ratio=(P.z-depth*P.w)/(O.z-depth*O.w)
+      assert.ok(Math.abs(ratio-length/(length+delta.length()))<1e-8)
+    }
+  }
+  reflection.image.dispose()
 })

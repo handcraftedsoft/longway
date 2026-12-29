@@ -83,8 +83,24 @@ fn wave(p:vec3f,eye:vec3f,region:vec2f,t:f32,noise:vec3f,detail:vec3f,field:vec4
   }
   return normalize(vec3f(slope.x,1.,slope.y));
 }`)
+// Only the *reflected* part of a light path bends with a ripple. At a
+// waterline that fraction tends to zero. Solve in homogeneous coordinates
+// so the oblique depth plane and camera pitch are both accounted for.
+const reflectionPath=wgslFn(`
+fn reflectedPart(p:vec3f,mirrorEye:vec3f,proj:mat4x4f,z:texture_depth_2d,station:f32)->f32{
+  if(station<5020.||station>6910.||p.x>793.){return 1.;}
+  let hit=proj*vec4f(p,1.);
+  let origin=proj*vec4f(mirrorEye,1.);
+  let at=hit.xy/max(.01,hit.w)*vec2f(.5,-.5)+.5;
+  let extent=vec2f(textureDimensions(z));
+  let texel=vec2i(clamp(at*extent,vec2f(0.),extent-1.));
+  let depth=textureLoad(z,texel,0);
+  let ratio=(hit.z-depth*hit.w)/max(.0001,origin.z-depth*origin.w);
+  let region=smoothstep(5020.,5600.,station)*(1.-smoothstep(6230.,6910.,station))*(1.-smoothstep(510.,793.,p.x));
+  return mix(1.,clamp(ratio,.014,1.),region);
+}`)
 const mirrored=wgslFn(`
-fn projected(p:vec3f,n:vec3f,eye:vec3f,mirror:texture_2d<f32>,sm:sampler,project:mat4x4f,fallback:vec3f,level:f32,gust:f32,region:f32,wind:vec3f)->vec3f{
+fn projected(p:vec3f,n:vec3f,eye:vec3f,mirror:texture_2d<f32>,sm:sampler,project:mat4x4f,fallback:vec3f,level:f32,gust:f32,region:f32,wind:vec3f,travel:f32)->vec3f{
   let v=project*vec4f(p,1.);
   let st=v.xy/max(.01,v.w)*vec2f(.5,-.5)+.5;
   let edge=max(abs(st.x-.5),abs(st.y-.5));
@@ -116,8 +132,9 @@ fn projected(p:vec3f,n:vec3f,eye:vec3f,mirror:texture_2d<f32>,sm:sampler,project
     // Start at the projection of this parcel, even when this mirror
     // was captured one frame earlier. The homogeneous ray offset is
     // independent of translation of the camera and the floating origin.
-    let c=v+project*vec4f((bounce-flat)*d,0.);
-    let slope=project[1]*d;
+    let lengthAfter=d*travel;
+    let c=v+project*vec4f((bounce-flat)*lengthAfter,0.);
+    let slope=project[1]*lengthAfter;
     let r=c.xy/max(.01,c.w);
     let centre=r*vec2f(.5,-.5)+.5;
     let axis=(slope.xy-r*slope.w)*vec2f(.5,-.5)/max(.01,c.w);
@@ -139,7 +156,7 @@ const outwash=crossings.find(c=>c.outwash)
 const glacial=wgslFn(`
 fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:vec3f,noise:vec3f,detail:vec3f,
    depth:f32,sounding:f32,pebbles:vec3f,visible:f32,wind:vec4f,gust:f32,silt:f32,flow:vec4f,breakers:vec4f,raft:vec3f,station:f32,
-   inflow:vec2f,ocean:f32,contact:vec3f,lut:texture_2d<f32>,sm:sampler)->vec3f{
+   inflow:vec2f,ocean:f32,contact:vec3f,travel:f32,lut:texture_2d<f32>,sm:sampler)->vec3f{
   let v=normalize(eye-p);
   let distance=length(eye-p);
   let river=1.-min(1.,abs(site.y));
@@ -281,18 +298,27 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   // the glacial plume. Fine sediment settles between the moorings.
   // A blue-green return from below carries broken, oblique reflections
   // of the boats, red roofs and the hill behind the village.
-  let cove=glacier*smoothstep(5210.,5720.,station+37.*(noise.x-.5))*
-    (1.-smoothstep(6170.,6710.,station-49.*(noise.b-.5)))*
-    (1.-smoothstep(376.,755.,site.x+51.*(noise.g-.5)));
+  let scatterFront=station+139.*(noise.x-.5)+87.*(noise.b-.5)+69.*(raft.r-.5);
+  let cove=glacier*smoothstep(4950.,5670.,scatterFront)*
+    (1.-smoothstep(6230.,6960.,scatterFront))*
+    (1.-smoothstep(442.,1295.,site.x+152.*(noise.g-.5)+71.*(raft.b-.5)));
   if(cove>.001){
-    let lightDepth=max(1.97,z)*mix(1.26,.996,viewing);
-    let columnT=exp(-lightDepth*vec3f(.36,.174,.183));
-    let basin=mix(vec3f(.014,.032,.041),vec3f(.102,.134,.118),columnT);
+    let lightDepth=max(.79,z)*mix(1.291,.996,viewing);
+    let columnT=exp(-lightDepth*vec3f(.474,.213,.184));
+    let basin=mix(vec3f(.006,.032,.041),vec3f(.095,.137,.112),columnT);
     let fineWave=dot(wind.xy,vec2f(.556,.83));
     let backscatter=basin*(.351+.649*visible)*(.826+.298*gust+.255*detail.g+.43*fineWave);
     let skyLight=pow(max(0.,n.y),48.);
-    let glancing=clamp(.077+.923*pow(1.-viewing,3.74)+.081*skyLight,.026,.962);
-    let glass=mix(backscatter,sheen*vec3f(.914,.958,.997),glancing);
+    // Correct for masking between facets when the camera looks along
+    // the lake. Between long crests, short waves return more of the
+    // green column and less of the sunlit façades high on the bank.
+    let slope=abs(dot(wind.xy,v.xz));
+    let nearHorizon=1.-smoothstep(.028,.363,viewing);
+    let masking=mix(1.,clamp(.591+.164*streak-.732*slope+.442*fineWave,.132,.866),nearHorizon);
+    let glancing=clamp(.036+.951*pow(1.-viewing,4.38)+.037*skyLight,.026,.962)*masking;
+    let slip=1.-smoothstep(.039,.302,travel);
+    let sheltered=mix(glancing,.043+.819*pow(1.-viewing,4.013),.883*slip);
+    let glass=mix(backscatter,sheen*vec3f(.706,.891,.969),sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
     let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);
@@ -496,14 +522,15 @@ export function water(scene,a,l,cube,renderer,rich,views){
   }
   const ray=positionWorld.sub(cameraPosition).normalize().reflect(n)
   const env=cubeTexture(cube,ray,1),image=texture(mirror.image.texture)
-  const reflected=mirrored(positionWorld,n,cameraPosition,image,sampler(image),mirror.projection,env.rgb,elevation,gust,st.y,coarse)
+  const travel=views.compact?1:reflectionPath(positionWorld,mirror.eye,mirror.projection,texture(mirror.image.depthTexture),station).toVar()
+  const reflected=mirrored(positionWorld,n,cameraPosition,image,sampler(image),mirror.projection,env.rgb,elevation,gust,st.y,coarse,travel)
   const bed=texture(a.scree,p.xz.mul(.74).add(n.xz.mul(.185))).rgb
   const bankUV=vec2(positionWorld.x.add(450).div(5400).add(.5/768),station.sub(3375).div(8100).add(.5/1536))
   const sounding=texture(a.soundings,bankUV.clamp(.001,.999)).bias(-.6).r
   const barUV=vec2(positionWorld.x.sub(1462.5).div(1350).add(.5/768),station.sub(9112.5).div(2025).add(.5/1536))
   const bar=texture(a.soundings,barUV.clamp(.001,.999)).bias(-.73).gb
   const airMap=texture(l.lut)
-  mat.colorNode=glacial(positionWorld,cameraPosition,st,n,l.dir,l.gold,reflected,coarse,fine,varying(elevationData),sounding,bed,l.visibility(positionWorld,n),wind,gust,silt,flow,vec4(surf,varying(shore).y),raft,station,bar,l.ocean,contact,airMap,sampler(airMap))
+  mat.colorNode=glacial(positionWorld,cameraPosition,st,n,l.dir,l.gold,reflected,coarse,fine,varying(elevationData),sounding,bed,l.visibility(positionWorld,n),wind,gust,silt,flow,vec4(surf,varying(shore).y),raft,station,bar,l.ocean,contact,travel,airMap,sampler(airMap))
   mat.colorNode=l.aerial.mix(vec3(.103,.262,.294),mat.colorNode)
   const patches=new Map()
   function discard(old){

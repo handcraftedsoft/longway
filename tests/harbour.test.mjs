@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import {readFileSync} from 'node:fs'
 import {masonry,besideLane} from '../src/italy/kit.js'
-import {berths} from '../src/italy/berths.js'
+import {berths,pavement} from '../src/italy/berths.js'
 import {marina} from '../src/italy/marina.js'
 import {platanus,promenadeTrees,setback} from '../src/italy/platanus.js'
 import {quayWidth} from '../src/italy/promenade.js'
@@ -67,4 +67,26 @@ test('The plane trees along the quay vary in height and leave room under the bou
   }
   assert.ok(Math.min(...heights)>6.6)
   assert.ok(Math.max(...heights)-Math.min(...heights)>2)
+})
+
+test('Contact light follows the market, stairs and tree grates across both paving seams',async()=>{
+  const file=readFileSync(new URL('../public/textures/ormeggi.webp',import.meta.url))
+  const {data,info}=await sharp(file).extractChannel(3).raw().toBuffer({resolveWithObject:true})
+  const {width,height}=info
+  const {from,to,columns,pad,inshore,outshore,across}=pavement
+  const step=width/columns
+  for(let i=1;i<columns;i++)for(let y=0;y<pad*2;y++){
+    const a=y*width+i*step,b=(y+height-2*pad)*width+(i-1)*step
+    assert.deepEqual(data.subarray(a,a+step),data.subarray(b,b+step))
+  }
+  function light(u,d){
+    const a=(u-from)*columns/(to-from),i=Math.floor(a)
+    const x=(d<0?inshore:outshore)+(d-Math.sign(d)*3.772)*across
+    return data[Math.floor(pad+(a-i)*(height-2*pad))*width+i*step+Math.floor(x)]
+  }
+  for(const u of promenadeTrees.filter(u=>u>417&&u<740)){
+    assert.ok(light(u,setback(u))<91,'Missing grating at '+u)
+  }
+  assert.ok(light(615.7,7.54)+65<light(615.7,6.04),'Pushcart is missing its ground contact')
+  assert.ok(light(565,-7.9)+103<light(565,-5),'The stairs should occlude sky at the foot of the steps')
 })

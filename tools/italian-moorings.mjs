@@ -1,6 +1,7 @@
 // Run after changing quay geometry or berths. Project the lowest part
 // of each boat and the pier foundations, including vertical quaysides,
 // onto a 12.5 cm grid. No screen-space guesses or per-boat draw calls.
+import {paving} from './italian-paving.mjs'
 import sharp from 'sharp'
 import {masonry} from '../src/italy/kit.js'
 import {marina} from '../src/italy/marina.js'
@@ -68,6 +69,10 @@ for(let i=0;i<w*h;i++){
   rgb[i*3+1]=Math.round(255*exp(-.74*a))
   rgb[i*3+2]=Math.round(255*exp(-1.32*b))
 }
-const {size}=await sharp(rgb,{raw:{width:w,height:h,channels:3}}).resize(w/2,h/2)
+const width=w/2,height=h/2
+const mask=await sharp(rgb,{raw:{width:w,height:h,channels:3}}).resize(width,height).raw().toBuffer()
+const light=paving(width,height)
+const {size}=await sharp(mask,{raw:{width,height,channels:3}})
+  .joinChannel(light,{raw:{width,height,channels:1}})
   .webp({lossless:true,effort:5}).toFile('public/textures/ormeggi.webp')
-console.log(size,'bytes of waterline coverage')
+console.log(size,'bytes of waterline coverage and paving visibility')
