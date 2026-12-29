@@ -4,6 +4,8 @@ import sharp from 'sharp'
 import {readFileSync} from 'node:fs'
 import {masonry,besideLane} from '../src/italy/kit.js'
 import {berths,pavement} from '../src/italy/berths.js'
+import {palazzi} from '../src/italy/palazzi.js'
+import {pattern as P} from '../src/italy/patterns.js'
 import {marina} from '../src/italy/marina.js'
 import {platanus,promenadeTrees,setback} from '../src/italy/platanus.js'
 import {quayWidth} from '../src/italy/promenade.js'
@@ -89,4 +91,36 @@ test('Contact light follows the market, stairs and tree grates across both pavin
   }
   assert.ok(light(615.7,7.54)+65<light(615.7,6.04),'Pushcart is missing its ground contact')
   assert.ok(light(565,-7.9)+103<light(565,-5),'The stairs should occlude sky at the foot of the steps')
+})
+
+test('Quay buildings and terraced villas have separate, nonempty indirect-light plates',async()=>{
+  const file=readFileSync(new URL('../public/textures/botteghe.webp',import.meta.url))
+  const {data,info}=await sharp(file).extractChannel(3).raw().toBuffer({resolveWithObject:true})
+  const {width,height}=info
+  assert.equal(width,2048)
+  const line=path('harbour',berths.s),plates=new Set()
+  for(let id=31;id<=34;id++){
+    const m=masonry({start:id*TILE})
+    palazzi(m,line,()=>({y:6.3}))
+    for(const {layer,data:{ink,uv,idx}} of m.finish()){
+      if(layer!=='structure')continue
+      for(let i=0;i<idx.length;i+=3){
+        const k=idx[i]
+        if(ink[4*k+3]!==P.lime)continue
+        const key=[uv[k*2]*width,uv[2*k+1]*height]
+        assert.ok(!plates.has(key.join(',')))
+        plates.add(key.join(','))
+        const [a,b]=key,x=uv[idx[i+2]*2]*width,y=uv[idx[i+2]*2+1]*height
+        assert.ok(a>=3&&x<=width-3&&b>=3&&y<=height-3)
+        let lo=255,hi=0
+        for(let j=b;j<y;j+=3)for(let l=a;l<x;l+=3){
+          lo=Math.min(lo,data[j*width+l])
+          hi=Math.max(hi,data[j*width+l])
+        }
+        assert.ok(hi-lo>8,'Rebake the façade at '+key)
+        i+=3
+      }
+    }
+  }
+  assert.equal(plates.size,21*3+101)
 })

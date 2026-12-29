@@ -1,5 +1,6 @@
 // Street lettering drawn once at print resolution. The town names and
 // firms are fictitious. The upper four cells are photographed materials.
+import {facades} from './italian-light.mjs'
 import sharp from 'sharp'
 import {mkdir,access} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
@@ -104,5 +105,9 @@ const tiles=await Promise.all(panels.map(async(raw,i)=>{
     .extend({top:b,bottom:b,left:b,right:b,extendWith:'repeat'}).png().toBuffer()
   return {input,left,top}
 }))
-await sharp({create:{width:w*4,height:w*4,channels:3,background:'#fff'}})
-  .composite(tiles).webp({quality:93,effort:5}).toFile('public/textures/botteghe.webp')
+const ink=await sharp({create:{width:w*4,height:w*4,channels:3,background:'#fff'}})
+  .composite(tiles).removeAlpha().raw().toBuffer()
+const size={width:w*4,height:w*4}
+const light=facades()
+await sharp(ink,{raw:{...size,channels:3}}).joinChannel(light,{raw:{...size,channels:1}})
+  .webp({quality:93,alphaQuality:96,effort:5}).toFile('public/textures/botteghe.webp')

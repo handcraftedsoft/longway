@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalWorld,normalFlat,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
+import {positionLocal,normalLocal,positionWorld,cameraPosition,output,attribute,varying,texture,mix,normalWorld,normalFlat,normalMap,vec2,vec3,vec4,uv,dFdx,dFdy} from 'three/tsl'
 import {air} from '../light.js'
 import {berths,pavement} from './berths.js'
 import {windows} from './rooms.js'
@@ -19,6 +19,7 @@ export function district(maps,l,cube){
   material.name='Lario / painted façades'
   const ink=varying(attribute('ink','vec4'))
   const slot=ink.w.mul(255).round()
+  const lime=slot.equal(P.lime)
   const cell=vec2(slot.mod(8),slot.div(8).floor().mod(4))
   const divisor=vec2(8,4),range=uv().mul(vec2(1,-1))
   const address=cell.add(range.fract().mul(64/66).add(1/66)).div(divisor)
@@ -41,13 +42,19 @@ export function district(maps,l,cube){
     base.flipY=relief.flipY=false
     base.anisotropy=relief.anisotropy=8
     const walk=slot.equal(P.corte).or(slot.equal(P.lido))
-    const stone=walk.select(slot.equal(P.corte).select(P.setts,P.paving),slot)
+    const stone=lime.select(P.plaster,walk.select(slot.equal(P.corte).select(P.setts,P.paving),slot))
     const arch=stone.greaterThanEqual(P.tidal).and(stone.lessThanEqual(P.setts))
     const built=stone.greaterThan(.5).and(stone.lessThan(5.5)).or(arch)
     const id=arch.select(stone.sub(P.tidal-5),stone.sub(1)).clamp(0,7)
     const delta=vec2(4,2),index=vec2(id.mod(4),id.div(4).floor())
-    const at=index.add(range.fract().mul(31/32).add(1/64)).div(delta)
-    const scale=range.mul(31/32).div(delta)
+    // Wall UVs address the one-off indirect-light plate. Metric
+    // plaster uses an orthogonal projection tied to the tile so the
+    // grain stays put through every floating-origin rebase.
+    const x=positionLocal.x.mul(normalLocal.z).sub(positionLocal.z.mul(normalLocal.x))
+    const coat=vec2(x,positionLocal.y.negate()).mul(vec2(.294,.283))
+    const grainUV=maps.botteghe?lime.select(coat,range):range
+    const at=index.add(grainUV.fract().mul(31/32).add(1/64)).div(delta)
+    const scale=grainUV.mul(31/32).div(delta)
     const sample=map=>texture(map,at).grad(dFdx(scale),dFdy(scale)).rgb
     const rgb=sample(base),bump=sample(relief)
     const wet=slot.equal(P.tidal).select(positionWorld.y.add(rgb.r.mul(.32)).smoothstep(4.33,4.735).oneMinus(),0)
@@ -98,10 +105,28 @@ export function district(maps,l,cube){
     const size=vec2(31/32,narrow.select(15/32,31/32))
     const offset=vec2(1/64,lower.select(33/64,1/64))
     const st=XY.add(range.fract().mul(size).add(offset)).mul(.25)
-    const d=range.mul(size).mul(.25)
-    const transfer=texture(signs,st).grad(dFdx(d),dFdy(d))
-    const painted=slot.equal(P.hull)
-    material.colorNode=painted.select(tint,graphic.select(tint.mul(transfer.rgb),material.colorNode))
+    const d=lime.select(uv(),range.mul(size).mul(.25))
+    const transfer=texture(signs,lime.select(uv(),st)).grad(dFdx(d),dFdy(d))
+    // Slat shadows are too fine to survive the first few mips of the
+    // colour image. Filter the louvre pitch separately from wood grain.
+    const painted=slot.equal(P.hull),shutter=slot.equal(P.louvre)
+    const row=uv().y.mul(32)
+    const weight=dFdx(row).abs().add(dFdy(row).abs()).smoothstep(.192,.721).oneMinus()
+    const seam=row.fract()
+    const blade=seam.smoothstep(.029,.222).mul(.598).add(.456)
+      .add(seam.smoothstep(.841,.936).mul(.218))
+    const slat=weight.mix(1,blade)
+    const enamel=tint.mul(transfer.rgb)
+    const grain=shutter.select(enamel.mul(slat).mul(.812),enamel)
+    material.colorNode=painted.select(tint,graphic.select(grain,material.colorNode))
+    if(maps.ormeggi){
+      const light=transfer.a
+      // The sills hold warmer, softer bounce than the sunlit plaster.
+      const runoff=light.oneMinus()
+      const dirt=vec3(1).sub(runoff.mul(vec3(.367,.452,.539)))
+      material.aoNode=lime.select(light.pow(1.362),material.aoNode)
+      material.colorNode=lime.select(material.colorNode.mul(dirt),material.colorNode)
+    }
     material.roughnessNode=painted.select(.323,material.roughnessNode)
     // Preserve the weave in the transmitted light under awnings.
     material.emissiveNode=slot.equal(P.linen).select(transfer.rgb.mul(tint).mul(.136),vec3(0))

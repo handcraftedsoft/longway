@@ -139,6 +139,25 @@ function belvedere(m,w,d,seed,trim){
     if(r()<.846)puff(m,r,2,x,.642,front-.841,1.253,1.346+r(),0xb9cbad,7)
   }
 }
+// Each limewashed front has its own trace of the shutters, balustrades
+// and eaves. Reserve extra density for the near shopfronts. The three
+// shelves occupy the spare channel of the existing 2048px craft sheet.
+function plastered(m,{w,d,color,near,lot},H){
+  const a=.5*w,b=.5*d
+  m.box(0,H/2,0,w,H,d,color,P.plaster,3.149,.781,near?'utfs':'utf')
+  function panel(i,y,size,cols,rows,x,z,X,Z){
+    if(i>=rows*cols)throw Error('Façade outside its light map shelf')
+    const pad=size===256?6:3,span=(size-2*pad)/2048
+    const u=(pad+i%cols*size)/2048,v=(pad+y+Math.floor(i/cols)*size)/2048
+    m.face([x,0,z],[X,0,Z],[X,H,Z],[x,H,z],color,P.lime,span,span,.902,v,u)
+  }
+  if(near){
+    panel(lot,0,256,8,4,-a,b,a,b)
+    panel(lot*2,1024,128,16,4,-a,-b,-a,b)
+    panel(lot*2+1,1024,128,16,4,a,b,a,-b)
+  }else panel(lot,1536,96,21,5,-a,b,a,b)
+}
+
 function villa(m,origin,opts){
   const {w,d,levels,color,tint,cell,bays,cellar,seed,near,cafe}=opts
   const H=levels*3.04+(m.compact?.361:.103+(seed%83)*.0097),r=rng(seed)
@@ -151,7 +170,8 @@ function villa(m,origin,opts){
   m.origin(origin)
   if(!near&&!m.compact)belvedere(m,opts.party?w-1.44:w,d,seed,trim)
   m.box(0,-cellar*.5,0,w+.14,cellar+.425,d+.17,pietra,P.wall,2.68,.67,'ut')
-  m.box(0,H*.5,0,w,H,d,color,P.plaster,3.149,.781,'ut')
+  if(m.compact)m.box(0,H*.5,0,w,H,d,color,P.plaster,3.149,.781,'ut')
+  else plastered(m,opts,H)
   m.box(0,H-.249,0,w+.263,.21,d+.245,trim,P.plaster,4)
   const hip=r()>.269?.692:0
   if(m.compact)roof(m,w,d,H,rise,tint,hip)
@@ -355,8 +375,9 @@ function chiesa(m,p){
 }
 
 export function palazzi(m,line,ground){
-  // Lay out each terrace along arc distance so subsequent laps survive
-  // the highway's slow lateral variation. Keep setbacks in real metres.
+  // Advance the plate index before the ownership check so separate
+  // tiles agree on the address of every wall in the lighting sheet.
+  let uphill=0,street=0
   const square=565
   const church=line.at(square)
   const tower=line.at(square+10)
@@ -365,6 +386,7 @@ export function palazzi(m,line,ground){
   const levels=[[411,742,6.18]]
   if(m.compact)levels.push([398,751,20.3],[411,724,35.65],[451,699,51.43])
   else terraces(line,(x,plot)=>{
+    const lot=uphill++
     if(!m.owns(x.s))return
     const r=rng(plot.seed+121731)
     const extent=plot.d*.5
@@ -374,7 +396,7 @@ export function palazzi(m,line,ground){
     // descends into a stone cantina behind the next garden.
     x.h=Math.max(x.h,seat.y)+.51
     const color=pick(borgo,r),tint=pick(roofs,r),cell=pick(shutters,r)
-    villa(m,x,{...plot,color,tint,cell,cellar:8.6,near:false,cafe:false})
+    villa(m,x,{...plot,lot,color,tint,cell,cellar:8.6,near:false,cafe:false})
   })
   for(const [tier,[from,to,depth]] of levels.entries()){
     const r=rng(12774+19776*tier),near=tier===0
@@ -393,6 +415,7 @@ export function palazzi(m,line,ground){
       if(reserved)continue
       const cafe=near&&last<469&&here>=469
       last=here
+      const lot=street++
       if(!m.owns(p.s))continue
       const x=besideLane(p,-setback-d*.5,0,half+spin)
       if(!near){
@@ -401,7 +424,7 @@ export function palazzi(m,line,ground){
       }
       const hue=m.compact?color:borgo[seed%borgo.length]
       const form=bays<=3&&seed%3===1?'gable':seed%3?'hip':'ridge'
-      villa(m,x,{levels:floors,w,d,color:hue,tint,cell,bays,cellar:near?1.786:6.98,seed,near,cafe,form})
+      villa(m,x,{lot,levels:floors,w,d,color:hue,tint,cell,bays,cellar:near?1.786:6.98,seed,near,cafe,form})
     }
   }
 }

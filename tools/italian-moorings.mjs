@@ -1,7 +1,7 @@
 // Run after changing quay geometry or berths. Project the lowest part
 // of each boat and the pier foundations, including vertical quaysides,
 // onto a 12.5 cm grid. No screen-space guesses or per-boat draw calls.
-import {paving} from './italian-paving.mjs'
+import {paving} from './italian-light.mjs'
 import sharp from 'sharp'
 import {masonry} from '../src/italy/kit.js'
 import {marina} from '../src/italy/marina.js'

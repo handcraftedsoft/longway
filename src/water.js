@@ -305,7 +305,7 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   if(cove>.001){
     let lightDepth=max(.79,z)*mix(1.291,.996,viewing);
     let columnT=exp(-lightDepth*vec3f(.474,.213,.184));
-    let basin=mix(vec3f(.006,.032,.041),vec3f(.095,.137,.112),columnT);
+    let basin=mix(vec3f(.0095,.028,.034),vec3f(.069,.102,.092),columnT);
     let fineWave=dot(wind.xy,vec2f(.556,.83));
     let backscatter=basin*(.351+.649*visible)*(.826+.298*gust+.255*detail.g+.43*fineWave);
     let skyLight=pow(max(0.,n.y),48.);
@@ -318,7 +318,11 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let glancing=clamp(.036+.951*pow(1.-viewing,4.38)+.037*skyLight,.026,.962)*masking;
     let slip=1.-smoothstep(.039,.302,travel);
     let sheltered=mix(glancing,.043+.819*pow(1.-viewing,4.013),.883*slip);
-    let glass=mix(backscatter,sheen*vec3f(.706,.891,.969),sheltered);
+    // At steeper angles the reflection comes from the deep blue
+    // zenith. Suspended silt softens that blue into a silver-grey.
+    let viewUp=smoothstep(.263,.593,viewing);
+    let skyReturn=mix(sheen,dot(sheen,vec3f(.226,.684,.09))*vec3f(.911,.946,.954),.42*viewUp);
+    let glass=mix(backscatter,skyReturn*vec3f(.698,.855,.936),sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
     let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);
