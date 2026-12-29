@@ -6,7 +6,7 @@ import {generatedInstances,staticVertices,releaseUploads} from '../src/gpu.js'
 import {makeTile} from '../src/tiles.js'
 import {levels} from '../src/relief.js'
 
-function recordingBackend(t){
+function recordingBackend(t,paired=true){
   const rows=new WeakMap(),transfers=[]
   if(!globalThis.GPUBufferUsage){
     globalThis.GPUBufferUsage={VERTEX:1,INDEX:2,STORAGE:4,COPY_DST:8}
@@ -18,7 +18,7 @@ function recordingBackend(t){
     createAttribute(a){transfers.push(a.array.byteLength)},
     createIndexAttribute(a){transfers.push('wide')}
   }
-  releaseUploads(backend)
+  releaseUploads(backend,paired)
   return {backend,transfers}
 }
 
@@ -103,4 +103,17 @@ test('The two-index path preserves every culling quad and LOD tail, keeping larg
     }
     assert.deepEqual(packed,index)
   }
+})
+
+test('Desktop discards static survey arrays without changing the desktop storage index format',t=>{
+  const {backend,transfers}=recordingBackend(t,false)
+  const geo=new BufferGeometry()
+  const a=new BufferAttribute(new Float32Array(9000),3)
+  geo.setAttribute('position',a)
+  staticVertices(geo)
+  backend.createAttribute(a)
+  backend.createIndexAttribute(new StorageBufferAttribute(new Uint16Array(100),1))
+  assert.equal(a.array.byteLength,0)
+  assert.equal(a.count,3000)
+  assert.deepEqual(transfers,[36000,'wide'])
 })

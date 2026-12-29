@@ -546,7 +546,7 @@ export function massif(scene,assets,l,renderer,small=false){
   main.parts=[main.mesh]
   main.install=maps=>{
     if(peaks)return
-    peaks=compact(scene,renderer,maps.needles,limestone(maps,l),l,cull,true,null,null,1,small)
+    peaks=compact(scene,renderer,maps.needles,limestone(maps,l),l,cull,true)
     peaks.mesh.visible=false
     main.parts.push(peaks.mesh)
   }
@@ -687,7 +687,7 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
     index[dst+3u]=c;index[dst+4u]=select(b,a,ridge);index[dst+5u]=d;
   }
 }`
-function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pitch=1,discard=pitch>1){
+function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pitch=1){
   const device=renderer.backend.device
   const {clusters,xyz,uvs,centres,boxes,posts}=mountainGrid(heights,detail,pitch)
   const geo=new T.BufferGeometry()
@@ -695,7 +695,8 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
   if(detail)geo.setAttribute('uv',new T.BufferAttribute(uvs,2))
   else geo.setAttribute('crownShade',new T.BufferAttribute(postShadows(field,{xyz,boxes,posts}),1))
   geo.setAttribute('sector',new T.BufferAttribute(centres,1))
-  if(discard)staticVertices(geo)
+  // The ridge atlas uses the same device buffers as the eye and mirrors.
+  staticVertices(geo)
   // The mobile primary uses the existing reflection topology. Budget
   // the indirect buffer for that exact upper bound, including all tiles.
   const count=clusters*U*V*6/(pitch*pitch)

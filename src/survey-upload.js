@@ -1,3 +1,4 @@
+import {RedFormat} from 'three/webgpu'
 import {reserveDetail} from './gpu.js'
 
 // Pull one strip at a time. This bounds both CPU copies in flight and
@@ -7,6 +8,7 @@ export async function uploadSurvey(renderer,map,blob,signal){
   signal.throwIfAborted()
   const worker=new Worker(new URL('./survey.worker.js',import.meta.url),{type:'module'})
   const {device}=renderer.backend
+  const mask=map.name==='horizon'
   const done=Promise.withResolvers()
   const abort=()=>done.reject(signal.reason)
   signal.addEventListener('abort',abort,{once:true})
@@ -19,6 +21,7 @@ export async function uploadSurvey(renderer,map,blob,signal){
         const {width,height,y,rows,pixels,error}=data
         if(error)throw new Error(error)
         if(!y){
+          if(mask)map.format=RedFormat
           map.image={width,height}
           map.source.dataReady=false
           map.mipmapsAutoUpdate=false
@@ -27,14 +30,14 @@ export async function uploadSurvey(renderer,map,blob,signal){
           signal.throwIfAborted()
         }
         const {texture}=renderer.backend.get(map)
-        device.queue.writeTexture({texture,origin:[0,y]},pixels,{bytesPerRow:4*width},[width,rows])
+        device.queue.writeTexture({texture,origin:[0,y]},pixels,{bytesPerRow:mask?width:4*width},[width,rows])
         if(y+rows===height){
           renderer.backend.generateMipmaps(map)
           done.resolve(device.queue.onSubmittedWorkDone())
         }else timer=setTimeout(()=>worker.postMessage(null),10)
       }catch(error){done.reject(error)}
     }
-    worker.postMessage(blob)
+    worker.postMessage({blob,mask})
     await done.promise
   }catch(error){
     map.dispose()

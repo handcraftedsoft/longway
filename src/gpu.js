@@ -17,13 +17,14 @@ export function staticVertices(geometry,shadows=false){
     if(!a.isInterleavedBufferAttribute&&a.array.byteLength>=8192)transferable.add(a)
   }
 }
-export function releaseUploads(backend){
+export function releaseUploads(backend,pairedIndices=true){
   const upload=backend.createAttribute
   backend.createAttribute=function(a){
     const result=upload.call(this,a)
     if(transferable.delete(a))a.array=new a.array.constructor(0)
     return result
   }
+  if(!pairedIndices)return
   // Three normally widens storage indices to u32. Our grid culler writes
   // three packed words per quad on 16-bit tiles. Keep the native index
   // format and the static LOD tail, including when warmup uploads first.

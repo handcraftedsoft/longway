@@ -103,6 +103,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       const install=material=>{
         signal.throwIfAborted()
         torri=pinnacles(buf.mesh,material)
+        staticVertices(torri.geometry,true)
         scene.add(torri)
       }
       if(compact)return install(limestone(a,light,true))
@@ -125,9 +126,11 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   // Generate just the opening corridor while its media are in flight.
   const compact=compactGraphics&&quality!=='film'
   const views=secondaryViews(renderer,compact)
+  // Immutable survey channels can shed their host arrays on High too.
+  // Only the compact index culler writes pairs of 16-bit indices.
+  releaseUploads(renderer.backend,compact)
   if(compact){
     transientPrograms(renderer.backend,signal)
-    releaseUploads(renderer.backend)
     worker.postMessage({compact:true})
   }
   if(loading)for(const job of neighborhood(loading.start,true))request.prefetch(job)
@@ -181,7 +184,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   // The original height samples are no longer used once the mountain
   // and shrub grids have been built and the delta sent to the worker.
   const installed=new Set()
-  if(compact)delete a.massif
+  delete a.massif
+  delete a.sight
   for(const [key,files] of Object.entries(regional)){
     if(a[files[0]])installed.add(key)
     regions[key]=sharedLoad(async report=>{
@@ -199,7 +203,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
           Object.assign(shapes,trees)
         }
         if(key==='cirque')peaks.install({...a,...maps})
-        if(compact)delete maps.needles
+        delete maps.needles
         Object.assign(a,maps)
         installed.add(key)
       }catch(error){
@@ -208,7 +212,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       }
     })
   }
-  if(compact)delete a.needles
+  delete a.needles
   let cascade
   const falls=sharedLoad(async()=>{
     const {waterfalls}=await import('./cascades.js')
@@ -311,7 +315,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     group.visible=false
     const material=mats[groundVariant(buf)]
     const ground=terrainLayer(surface(buf.ground,material),buf.ground,compact)
-    if(compact)staticVertices(ground.geometry,true)
+    staticVertices(ground.geometry,true)
     const road=surface(buf.road,mats.road)
     road.userData.damp=buf.road.state.some((v,i)=>i%4===0&&v>0)
     if(road.userData.damp)road.material=mats.damp
@@ -322,7 +326,12 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       if(slip.userData.damp)slip.material=mats.damp
       group.add(slip)
     }
-    for(const mesh of district)group.add(mesh)
+    for(const mesh of district){
+      // Sun passes can first need the position and cut-out UVs long
+      // after a house has appeared in the water. Keep those two inputs.
+      staticVertices(mesh.geometry,mesh.castShadow)
+      group.add(mesh)
+    }
     scene.add(group)
     const items=props.collect(buf)
     corridor.set(buf.id,{group,ground,road,items,slip,district,backdrop:buf.backdrop,grass:buf.grass,tussocks:buf.tussocks,sward:buf.sward,

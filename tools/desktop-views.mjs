@@ -15,6 +15,31 @@ const plan=(SHOTS?JSON.parse(SHOTS):null)??[
   ['switchback','pass',1,464],['pinnacles','pass',4,916],
   ['summit','pass',1,1320],['lookout','pass',2,1345],['descent','pass',6,1640]
 ]
+// A driver can ignore whitespace changes. Specialize the actual fragment
+// result to exercise a cold graphics cache, either at startup or only
+// after the first playable image. Do not save pictures from timing variants.
+const seed=Number(process.env.COLD_BOOT||process.env.COLD_VARIANT)
+if(process.env.COLD_BOOT||process.env.COLD_VARIANT){
+  assert.ok(!(process.env.COLD_BOOT&&process.env.COLD_VARIANT))
+  assert.ok(+LIVE>0&&process.env.TRACE&&Number.isInteger(seed)&&seed>0&&seed<100000)
+}
+function freshPrograms(key){
+  if(!globalThis.GPUDevice)return
+  const b=GPUDevice.prototype,original=b.createShaderModule
+  const multiplier=(1-key*.0000002384).toFixed(8)
+  const cold=window.coldPrograms={newPrograms:0}
+  b.createShaderModule=function(desc){
+    if(desc.code.includes('@fragment')&&desc.code.includes('return output;')){
+      const slot=desc.code.includes('output.m0 =')?'m0':desc.code.includes('output.color =')?'color':null
+      if(slot){
+        cold.newPrograms++
+        desc={...desc,code:desc.code.replace('return output;','output.'+slot+'=output.'+slot+'*'+multiplier+';return output;')}
+      }
+    }
+    return original.call(this,desc)
+  }
+}
+
 const browser=await (WEBKIT?webkit.launch():chromium.launch({channel:'chrome',args:['--mute-audio']}))
 try{
   const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1})
@@ -27,27 +52,20 @@ try{
   p.on('crash',()=>errors.push('Page crashed'))
   p.setDefaultTimeout(85000)
   try{
+    if(process.env.COLD_BOOT)await p.addInitScript(freshPrograms,seed)
     const beforeStart=Date.now()
     await p.goto(URL_BASE+'?clean&intro=0&quality='+QUALITY+'&car='+CAR+'&view=1&s=305'+(LIVE?'':'&paused'))
     await p.waitForFunction(()=>window.endlessRoad?.started)
     await p.waitForFunction(()=>endlessRoad.settled||!endlessRoad.paused)
     assert.equal(await p.evaluate(()=>endlessRoad.quality),QUALITY)
-    if(LIVE)console.log('startup',Date.now()-beforeStart+'ms')
-    // Timing runs can force a new fragment specialization after the
-    // opening road, independent of the Metal driver cache. Never use
-    // the resulting pictures for look development or the gallery.
-    if(process.env.COLD_VARIANT){
-      assert.ok(LIVE&&process.env.TRACE)
-      await p.evaluate(key=>{
-        const b=GPUDevice.prototype,original=b.createShaderModule
-        const multiplier=(1-key*.0000002384).toFixed(8)
-        b.createShaderModule=function(desc){
-          if(desc.code.includes('@fragment')&&desc.code.includes('output.m0 ='))
-            desc={...desc,code:desc.code.replace('return output;','output.m0=output.m0*'+multiplier+';return output;')}
-          return original.call(this,desc)
-        }
-      },+process.env.COLD_VARIANT)
+    const startup=Date.now()-beforeStart
+    if(LIVE){
+      const {visible,programs}=await p.evaluate(()=>({visible:document.visibilityState,programs:window.coldPrograms?.newPrograms}))
+      console.log('startup',startup+'ms',visible,programs??'')
+      assert.equal(visible,'visible')
+      if(process.env.COLD_BOOT)assert.ok(programs>0,'No shader variants compiled')
     }
+    if(process.env.COLD_VARIANT)await p.evaluate(freshPrograms,seed)
     if(process.env.TRACE)await p.evaluate(()=>{
       const b=endlessRoad.rt.world.renderer.backend
       const old=b.createRenderPipeline
@@ -58,6 +76,36 @@ try{
         }).observe({type:'longtask'})
       }
       const frame=()=>endlessRoad.rt.profile.frame
+      // Attribute stalls to actual queue fences. A long completion
+      // can come from work scheduled between two driving exposures.
+      const marker=(type,fields)=>{
+        const now=performance.now()
+        const entry={event:type,time:Math.round(now),n:frame(),...fields}
+        events.push(entry)
+        return ()=>entry.fence=Math.round((performance.now()-now)*10)/10
+      }
+      const {device}=b,queue=device.queue
+      const mip=b.generateMipmaps
+      b.generateMipmaps=function(map,...args){
+        const done=marker('mips',{map:map.name,size:[map.image.width,map.image.height]})
+        const result=mip.call(this,map,...args)
+        queue.onSubmittedWorkDone().then(done,()=>{})
+        return result
+      }
+      const finish=GPUCommandEncoder.prototype.finish
+      const surveys=new WeakSet()
+      GPUCommandEncoder.prototype.finish=function(desc){
+        const result=finish.call(this,desc)
+        if(this.label==='Film / surfaces')surveys.add(result)
+        return result
+      }
+      const submit=queue.submit
+      queue.submit=function(batch){
+        const done=surveys.has(batch[0])&&marker('compress')
+        const result=submit.call(this,batch)
+        if(done)this.onSubmittedWorkDone().then(done,()=>{})
+        return result
+      }
       b.createRenderPipeline=function(object,pending){
         const start=performance.now(),n=frame(),count=pending?.length
         const result=old.call(this,object,pending)
@@ -87,7 +135,11 @@ try{
           const sample={when:performance.now(),ms,cpu:profile.cpu}
           trace.frames.push(sample)
           // This submission's timestamp is assigned just after ms.
-          queueMicrotask(()=>{sample.gpu=profile.gpu})
+          queueMicrotask(()=>{
+            sample.gpu=profile.gpu
+            if(window.roadTrace&&ms>=55)roadTrace.push({event:'long exposure',time:Math.round(sample.when),
+              n:profile.frame,ms:Math.round(ms),cpu:Math.round(sample.cpu),gpu:Math.round(sample.gpu)})
+          })
         }})
     })
     if(process.env.AFTER_SURVEY)await p.evaluate(()=>endlessRoad.detail)
@@ -96,7 +148,7 @@ try{
         const a=endlessRoad
         window.roadTrace?.push({time:Math.round(performance.now()),event:'seek',n:a.rt.profile.frame})
         if(a.director.mode!==view)a.camera(view)
-        await (typeof id==='number'?a.seek(id):a.seek(0,id,u))
+        if(id!=='drive')await (typeof id==='number'?a.seek(id):a.seek(0,id,u))
         const trace=window.frameCompletions
         if(trace){
           trace.frames.length=0
@@ -133,12 +185,12 @@ try{
         return {quality,s,u,branch,view:director.mode,width,height,w,h,draws,scale,
           ...(delay?{arrival,...segment(trace.frames,start,performance.now(),cadence.drops-drops)}:{})}
       },LIVE?+LIVE:0)
-      if(typeof where!=='number')assert.equal(report.branch,where)
+      if(typeof where!=='number'&&where!=='drive')assert.equal(report.branch,where)
       if(LIVE)assert.ok(report.frames>0,'No completed exposures at '+name)
       assert.deepEqual(errors,[])
-      if(!process.env.COLD_VARIANT)await p.screenshot({path:OUT+'/'+name+'.jpg',quality:97})
+      if(!seed)await p.screenshot({path:OUT+'/'+name+'.jpg',quality:97})
       if(process.env.TRACE)await writeFile(OUT+'/'+name+'-timing.json',JSON.stringify(await p.evaluate(()=>roadTrace.splice(0)),null,1))
-      reports.push({name,...report})
+      reports.push({name,...report,...(reports.length?{}:{startup})})
       console.log(name,report.branch??'main',Math.round(report.u||report.s),report.view,report.w,report.h,report.scale,report.fps??'',report.p95?.toFixed(1)??'')
     }
   }finally{

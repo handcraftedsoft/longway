@@ -186,8 +186,21 @@ refuge, snowbanks and outcrops receive the same sun at runtime.
 
 To review the desktop cameras against a running production build, set
 `URL_BASE` to its local address and run `node tools/desktop-views.mjs`.
-Repeat with `WEBKIT=1` or `CAR=spyder`. Use `LIVE=4000` for a timed
-four-second run per view. The default captures settled stills.
+The default captures settled stills of the Spyder on High. Repeat with
+`WEBKIT=1` or `CAR=targa`. Use `LIVE=4000` to measure four moving seconds per
+view after a separate 1.2-second arrival sample. `SHOTS='[["start","drive",1]]'`
+measures the handoff into the chase camera without seeking a second time.
+
+For a timing trace, add `TRACE=1`. Each JSON file records the observed
+pipeline work and the completion of large mip and terrain uploads. Fences
+include earlier work in the queue. A long wait does not establish that
+the upload itself was slow. Compare these times with the GPU timestamps,
+missed exposures and start of the full terrain survey.
+
+With `LIVE` and `TRACE`, set `COLD_BOOT` to a new integer from 1 to 99999
+to specialize the fragment programs on a machine with a warm driver
+cache. `COLD_VARIANT` does this only for programs made after startup.
+These synthetic timing runs deliberately skip all photographs.
 
 ## Land, water and vegetation
 
