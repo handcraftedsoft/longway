@@ -26,7 +26,15 @@ try{
   await page.addInitScript(()=>{
     const params=new URLSearchParams(location.search)
     const mode=params.get('fault'),retry=params.has('gpuRetry')
-    if(mode==='missing')return Object.defineProperty(navigator,'gpu',{value:undefined})
+    if(mode==='missing'){
+      Object.defineProperty(navigator,'gpu',{value:undefined})
+      const get=HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        if(type==='webgl2'&&this.id==='road')return null
+        return get.call(this,type,...args)
+      }
+      return
+    }
     if(mode==='empty')Object.defineProperty(window,'sessionStorage',{
       get(){throw new DOMException('Tab storage blocked','SecurityError')}
     })
@@ -149,7 +157,7 @@ try{
     await page.waitForFunction(()=>endlessRoad.drive.state.s>720)
   }
   for(const [mode,title,detail] of [
-    ['missing','WebGPU needed',/WebGPU/],
+    ['missing','Graphics unavailable',/WebGL 2 and WebGPU/],
     ['empty','Graphics unavailable',/adapter/i],
     ['denied','Graphics unavailable',/Driver rejected this device/],
     ['chained','Graphics unavailable',/adapter[\s\S]*D3D device removed/i],

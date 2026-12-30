@@ -1,3 +1,4 @@
+import {deferred,clockOrigin,listeners} from '../platform.js'
 import {icon} from '../icons.js'
 import {compactGraphics} from '../picture.js'
 import {titleReel} from './title-reel.js'
@@ -47,12 +48,12 @@ export function screening({prefs,sound,params,quality,select,traffic,resume,comm
   const pace=!resume&&select&&!params.has('rehearse')?new IntroPace(compactGraphics?1.8:0):null
   eta.hidden=!pace
   const abort=new AbortController(),{signal}=abort
-  const done=Promise.withResolvers()
+  const done=deferred()
   const measure=params.has('rehearse')||params.has('introStats')
   let clock=0,motion=0,progress=0,prior,raf,synced=-1,serial=-1
   let scene,preparing,prepared=false,ready=false,leaving=false,closed=false
   let survey,prepareAfter=0
-  const exit=Promise.withResolvers()
+  const exit=deferred()
   const inFlight=new Set()
   let painted=-Infinity,shown=false,paused=!resume&&params.has('rehearse'),resized=true
   let wakeAt=0,completed=-Infinity,timer,deadline=Infinity
@@ -84,10 +85,11 @@ export function screening({prefs,sound,params,quality,select,traffic,resume,comm
     audio.title=title+' (M)'
     audio.innerHTML=icon(on?'sound':'mute')+'<span>Sound '+(on?'on':'off')+'</span>'
   }
+  const listen=listeners(signal)
   const mix=soundtrack(sound,signal,label)
   label()
   if(!prefs.muted&&(!resume||resume==='key'))mix.permitted()
-  if(select){
+  if(select&&!select.disabled){
     const qualityMenu=select.cloneNode(true)
     format.append(qualityMenu)
     function pick(){
@@ -97,7 +99,7 @@ export function screening({prefs,sound,params,quality,select,traffic,resume,comm
       select.dispatchEvent(new Event('change'))
     }
     qualityMenu.value=quality
-    qualityMenu.addEventListener('change',pick,{signal})
+    listen(qualityMenu,'change',pick)
     pick()
   }else format.remove()
 
@@ -151,7 +153,7 @@ export function screening({prefs,sound,params,quality,select,traffic,resume,comm
     const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt((compactGraphics?540000:2304000)/Math.max(1,innerWidth*innerHeight)))
     const hidden=document.hidden||clock>=modern
     const painted=reel.sync({t:Math.min(clock,modern),motion,width:Math.max(1,Math.round(innerWidth*ratio)),
-      height:Math.max(1,Math.round(innerHeight*ratio)),at:performance.timeOrigin+now,
+      height:Math.max(1,Math.round(innerHeight*ratio)),at:clockOrigin+now,
       limit:projectionLimit(clock,progress,ready,prepared),rate:pace?.rate??1,
       hold:hidden||paused,hidden},wait&&!hidden)
     resized=false
@@ -328,7 +330,6 @@ export function screening({prefs,sound,params,quality,select,traffic,resume,comm
     style(clock)
     mix.mix(clock,motion)
   }
-  const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal})
   listen(audio,'click',()=>{mix.toggle();wake()})
   listen(skip,'click',()=>depart(false,true))
   listen(window,'pointermove',wake)

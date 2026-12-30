@@ -20,7 +20,7 @@ export async function coachwork(name){
     }))
   }
   const bounds=name=>new Box3().setFromPoints(vertices(name).map(v=>v.p))
-  return {model,node,vertices,bounds}
+  return {io,model,node,vertices,bounds}
 }
 
 export function checkFaces(model){

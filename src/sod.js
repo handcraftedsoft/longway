@@ -13,10 +13,11 @@ export function soilLayout(compact){
 // follows the original road. The upper half reaches all four turns.
 export const passSoil={from:73*TILE,to:81*TILE,left:24,span:414,seam:32}
 export function imprint(stamps,compact=false,id=0){
-  const {width,height}=soilLayout(compact)
+  const explicit=typeof compact==='number'
+  const {width,height}=explicit?{width:compact,height:id}:soilLayout(compact)
   const data=new Uint8Array(width*height*2)
-  const s=mod(id*TILE,LENGTH)
-  const split=!compact&&s>=passSoil.from&&s<passSoil.to
+  const s=explicit?-1:mod(id*TILE,LENGTH)
+  const split=!explicit&&!compact&&s>=passSoil.from&&s<passSoil.to
   const rows=split?height/2:height
   stamp(stamps,data,width,rows,0,-SPAN/2,SPAN)
   if(split)stamp(stamps,data,width,rows,rows,passSoil.left,passSoil.span)

@@ -1,3 +1,4 @@
+import {lastMatch} from '../platform.js'
 // Edit points in the 24 fps master. Only the historical pictures can
 // stretch. The disk, lens detents and cabin use real seconds.
 export const boot=2.5
@@ -62,10 +63,10 @@ export function nextExposure(t,painted,pending){
   const fresh=t-current<.35/fps
   return due===2&&(!pending||fresh)?current-1/fps:current
 }
-export const chapter=t=>eras.findLastIndex(c=>t>=c.at)
-export const layer=t=>glass.findLastIndex(c=>t>=c.at)+1
+export const chapter=t=>lastMatch(eras,c=>t>=c.at)
+export const layer=t=>lastMatch(glass,c=>t>=c.at)+1
 export function caption(t){
-  const index=captions.findLastIndex(c=>t>=c.at)
+  const index=lastMatch(captions,c=>t>=c.at)
   if(index<0)return {index,title:'',year:'',opacity:0}
   const card=captions[index],age=t-(card.ink??card.at)
   const [fade,hold,end]=card.number?[.1,1.44,1.57]:

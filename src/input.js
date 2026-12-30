@@ -1,3 +1,4 @@
+import {focusSelector,listeners} from './platform.js'
 import {clamp} from './route.js'
 import {mobile} from './picture.js'
 const driving=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyX'])
@@ -5,7 +6,7 @@ const dead=(v,d=.109)=>Math.sign(v)*clamp((Math.abs(v)-d)/(1-d))
 
 export function input(canvas,action,gesture,look){
   const down=new Set(),subs=new AbortController()
-  const on=(node,event,fn)=>node.addEventListener(event,fn,{signal:subs.signal})
+  const on=listeners(subs.signal)
   const pointer={id:null,start:0,y:0,x:0,speed:0}
   const gaze={id:null,x:0,y:0}
   const centre=()=>{
@@ -25,7 +26,7 @@ export function input(canvas,action,gesture,look){
   on(window,'keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey)return
     if(e.target.matches('input,select,textarea')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))return
-    if(e.code==='Space'&&e.target.matches('button,summary')&&e.target.matches(':focus-visible'))return
+    if(e.code==='Space'&&e.target.matches('button,summary')&&e.target.matches(focusSelector))return
     if(driving.has(e.code)){
       e.preventDefault()
       if(!e.repeat)action('driving')
@@ -82,9 +83,13 @@ export function input(canvas,action,gesture,look){
   const sample={steering:0,brake:0,throttle:0,clutch:0}
   const last=[]
   const mapping=Object.entries({...buttons,10:'KeyL',11:'KeyB'})
+  let gamepads=!!navigator.getGamepads
   function read(){
     let pad
-    for(const p of navigator.getGamepads?.()||[])if(p?.connected){pad=p;break}
+    // A host app can deny Gamepad access even when touch is allowed.
+    if(gamepads)try{
+      for(const p of navigator.getGamepads())if(p?.connected){pad=p;break}
+    }catch{gamepads=false}
     let horizontal=0,accel=0,brake=0,clutch=0
     if(pad){
       const button=i=>pad.buttons[i]?.value||0

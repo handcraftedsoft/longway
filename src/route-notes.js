@@ -1,3 +1,4 @@
+import {listeners} from './platform.js'
 import {chapters,chapterAt,mod} from './route.js'
 import {turns} from './turnoffs.js'
 
@@ -16,6 +17,7 @@ export const still=name=>new URL(`./stills/${name}.webp`,import.meta.url).href
 const arrow='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>'
 
 export function routeNotes(root,start,signal,point,car){
+  const on=listeners(signal)
   const part=chapterAt(start)
   const first=notes.findIndex(n=>point?n.id===point.branch:n.part===part)
   const landscape=root.querySelector('#landscape'),cover=root.querySelector('#cover')
@@ -31,7 +33,7 @@ export function routeNotes(root,start,signal,point,car){
     image.alt=''
     image.src=still(id+'-small')
     button.append(image)
-    button.addEventListener('click',()=>select(i),{signal})
+    on(button,'click',()=>select(i))
     strip.append(button)
     return button
   })
@@ -67,25 +69,25 @@ export function routeNotes(root,start,signal,point,car){
   for(const [id,inc] of [['previous-note',-1],['next-note',1]]){
     const button=root.querySelector('#'+id)
     button.innerHTML=arrow
-    button.addEventListener('click',()=>step(inc),{signal})
+    on(button,'click',()=>step(inc))
   }
-  window.addEventListener('keydown',e=>{
+  on(window,'keydown',e=>{
     if(e.target.matches('select')||e.ctrlKey||e.metaKey||e.altKey)return
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       e.preventDefault()
       step(e.key==='ArrowRight'?1:-1)
       if(strip.contains(e.target))buttons[current].focus({preventScroll:true})
     }
-  },{signal})
-  root.addEventListener('pointerdown',e=>{
+  })
+  on(root,'pointerdown',e=>{
     if(e.isPrimary&&e.pointerType!=='mouse'&&!e.target.closest('button,label'))touch=e
-  },{signal})
-  root.addEventListener('pointerup',e=>{
+  })
+  on(root,'pointerup',e=>{
     if(touch?.pointerId!==e.pointerId)return
     const dx=e.clientX-touch.clientX,dy=e.clientY-touch.clientY
     if(Math.abs(dx)>45&&Math.abs(dx)>1.5*Math.abs(dy))step(dx<0?1:-1)
     touch=null
-  },{signal})
-  root.addEventListener('pointercancel',()=>{touch=null},{signal})
+  })
+  on(root,'pointercancel',()=>{touch=null})
   select(Math.max(0,first))
 }

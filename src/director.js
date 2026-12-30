@@ -1,3 +1,4 @@
+import {lastMatch} from './platform.js'
 // Static lenses and travelling shots use the same rig as the film.
 import {roadFrame,path} from './turnoffs.js'
 import {mod,clamp,mix,smooth,relax,LENGTH,hash} from './route.js'
@@ -139,10 +140,10 @@ function cinema(v,r){
       [0,opening],[.168,driver],[.287,touring],[.41,{...chase,side:-2.32,aim:.72,tilt:.012}],
       [.566,driver],[.67,trail],[.748,bonnet],[.859,touring],[.95,chase]
     ]
-    const [at,view]=takes.findLast(([at])=>at<=f)
+    const [at,view]=takes[lastMatch(takes,([at])=>at<=f)]
     return [v.branch+at,view]
   }
-  const i=reel.findLastIndex(([s])=>s<=r.d)
+  const i=lastMatch(reel,([s])=>s<=r.d)
   const [start,take,alternate]=reel[i]
   const end=reel[i+1]?.[0]??LENGTH
   const lap=Math.floor(v.s/LENGTH)

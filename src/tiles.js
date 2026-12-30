@@ -57,7 +57,7 @@ function strip(offsets,steps){
   return {p,uv,idx,state}
 }
 
-export function makeTile(id,local=false,delta,compact=false,grade){
+export function makeTile(id,local=false,delta,compact=false,grade,webgl=false){
   const start=id*TILE,road=strip(ribbon,90)
   const mid=route(start+TILE*.5)
   const base=local?start:0
@@ -141,7 +141,9 @@ export function makeTile(id,local=false,delta,compact=false,grade){
   const marks=[],scrub=[],grass=[],shrubs=[],conifers=[],boulders=[],posts=[],fences=[],rails=[]
   const {plant,resolve}=woodland(id,base,marks,!!grade?.trees)
   const rand=rng(Math.imul(id,0x369dea0f))
-  for(let i=0;i<37800;i++){
+  // The compatibility drive uses individual tufts and no compute sward.
+  const seeds=webgl?4200:37800
+  for(let i=0;i<seeds;i++){
     const s=start+rand()*TILE, r=route(s)
     const side=rand()>.5?1:-1
     const off=side*(4.19+Math.pow(rand(),1.391)*31),a=abs(off)
@@ -411,10 +413,10 @@ export function makeTile(id,local=false,delta,compact=false,grade){
   shelfRocks(id,base,blocks)
   strandline(id,base,contact,blocks,scrub,shrubs,marks)
   foreshore(id,base,contact,delta,blocks,scrub,shrubs,marks)
-  const debris=drift(id,ground,marks)
-  grade?.talus?.(contact,marks,debris)
+  const debris=webgl?[]:drift(id,ground,marks)
+  if(!webgl)grade?.talus?.(contact,marks,debris)
   let fringe=grass.length
-  terraces(id,base,contact,grass,scrub,shrubs,debris,marks)
+  if(!webgl)terraces(id,base,contact,grass,scrub,shrubs,debris,marks)
   trimScrub(base,scrub,shrubs,marks,start)
   if(grade){
     for(const rows of [grass,shrubs,conifers]){
@@ -432,6 +434,6 @@ export function makeTile(id,local=false,delta,compact=false,grade){
     }
   }
   const roots=new Float32Array(grass)
-  return {id,base,road,ground,openCountry,snowy,debris,fallen,blocks,points:lightGrid(id),sod:imprint(marks,compact,id),scrub:new Float32Array(scrub),grass:roots,
+  return {id,base,road,ground,openCountry,snowy,debris,fallen,blocks,points:webgl?null:lightGrid(id),sod:webgl?imprint(marks,128,256):imprint(marks,compact,id),scrub:new Float32Array(scrub),grass:roots,
     tussocks:roots.subarray(fringe),shrubs:new Float32Array(shrubs),conifers:new Float32Array(conifers),pine,boulders,posts,fences,rails}
 }

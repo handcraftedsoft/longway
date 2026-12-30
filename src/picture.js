@@ -1,3 +1,5 @@
+import {webgl} from './render-path.js'
+
 // A rotated phone can have a wider viewport than a laptop window. Pick
 // one memory budget for the entire drive, including landscape and iPadOS
 // with a trackpad. Never swap the terrain set on a live quality change.
@@ -14,7 +16,7 @@ export const mobile=typeof window!=='undefined'&&touchDevice(
 
 // Keep a reduced memory budget for this device's whole lifetime, even
 // after the loader clears the retry marker. Input still follows mobile.
-export const compactGraphics=mobile||new URLSearchParams(globalThis.location?.search).has('gpuRetry')
+export const compactGraphics=webgl||mobile||new URLSearchParams(globalThis.location?.search).has('gpuRetry')
 
 // Limit both the display history and the primary colour, motion and depth
 // buffers. Still photographs use every display pixel even at reduced scale.

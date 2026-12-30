@@ -1,8 +1,10 @@
+import {listeners} from './platform.js'
 import {icon} from './icons.js'
 
 // A browser can leave resume() pending until a gesture. Observe a silent
 // context first, without starting a download or waiting on it to boot.
 export function loadingRadio(root,sound,autoplay,signal){
+  const bind=listeners(signal)
   const listen=root.querySelector('#listen'),label=listen.querySelector('span')
   const next=root.querySelector('#tune-next')
   next.innerHTML=icon('next')
@@ -45,18 +47,18 @@ export function loadingRadio(root,sound,autoplay,signal){
       check()
     }catch{} // A gesture may still allow creation on this device.
   }
-  listen.addEventListener('click',()=>{
+  bind(listen,'click',()=>{
     if(sound.enabled&&sound.ctx.state==='running'){
       sound.toggle(false)
       show()
     }else play()
-  },{signal})
-  next.addEventListener('click',()=>sound.next(),{signal})
-  document.addEventListener('visibilitychange',()=>{
+  })
+  bind(next,'click',()=>sound.next())
+  bind(document,'visibilitychange',()=>{
     sound.pause(document.hidden)
     if(!document.hidden)attempt()
     show()
-  },{signal})
+  })
   attempt()
   return function release(){
     if(candidate){

@@ -1,18 +1,14 @@
 import {appleSystem} from './picture.js'
 
-// Only an absent API belongs here. Let graphics startup report a blocked
-// getter, a rejected adapter or a lost device with its actual diagnostic.
-export function webGPUMissing(browser){
-  try{return browser.gpu==null}catch{return false}
-}
+export {webGPUMissing} from './render-path.js'
 
 export function browserAdvice({userAgent:agent,maxTouchPoints,platform,standalone},secure=true){
   const os=appleSystem(agent,maxTouchPoints,platform)
   const embedded=/Twitter|\bX\/\d|Telegram|Instagram|FBAN|FBAV|MicroMessenger|Line\/|TikTok|; wv\b/i.test(agent)||
     os&&!standalone&&/AppleWebKit/i.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS/i.test(agent)
   if(!secure)return {
-    label:'Secure connection',title:'WebGPU needed',
-    detail:'WebGPU needs a secure connection. Open the HTTPS link in a current version of Chrome or Safari.'
+    label:'Secure connection',title:'Open over HTTPS',
+    detail:'WebGL 2 couldn’t start. WebGPU needs a secure connection. Open the HTTPS link in a current version of Chrome or Safari.'
   }
   if(os){
     // Safari 26 freezes the OS token at 18.6.x. A Safari sheet can also
@@ -20,21 +16,21 @@ export function browserAdvice({userAgent:agent,maxTouchPoints,platform,standalon
     const version=Number(agent.match(/\bVersion\/(\d+)/i)?.[1])
     const [,major,minor]=agent.match(/\bOS (\d+)(?:[_.](\d+))?/i)||[]
     const outdated=version?version<26:+major<18||+major===18&&+minor<6
+    const flags='If listed, enable WebGPU in Safari → Advanced → Feature Flags → WebGPU.'
     if(outdated)return {
-      label:'Browser update',title:'Update '+os,safari:!!embedded,
-      detail:'WebGPU requires '+os+' 26 or later. Go to Settings → General → Software Update, then reopen the link in Safari. Or try Chrome or Safari on another device.'
+      label:'Browser update',title:'Update '+os,safari:true,
+      detail:'WebGL 2 couldn’t start. For WebGPU, update to '+os+' 26 or later in Settings → General → Software Update. '+flags+' Or try Chrome or Safari on another device.'
     }
     return {
       label:os+' 26 or later',title:'Drive in Safari',safari:true,
-      detail:embedded?
-        'This in-app browser doesn’t offer WebGPU. Tap the compass icon in the toolbar or copy the link and paste it into Safari.':
-        'WebGPU isn’t available in this window. If you see a compass in the toolbar, tap it to open Safari. Already in Safari? Check for a software update or try another device.'
+      detail:(embedded?'This in-app browser can’t start the drive.':'WebGL 2 and WebGPU are unavailable here.')+
+        ' Tap the compass in the toolbar or open the link in Safari. Already there? Update to '+os+' 26 or later. '+flags
     }
   }
   return {
-    label:'Browser support',title:'WebGPU needed',
-    detail:embedded?'This in-app browser doesn’t offer WebGPU. Copy the link and open it in Chrome.':
-      'This browser isn’t offering WebGPU. Open the link in the latest Chrome or Safari on a device that supports WebGPU.'
+    label:'Browser support',title:'Graphics unavailable',
+    detail:embedded?'This in-app browser can’t run WebGL 2 or WebGPU. Copy the link and open it in Chrome.':
+      'WebGL 2 and WebGPU are unavailable in this window. Try the latest Chrome or Safari with hardware acceleration enabled.'
   }
 }
 
@@ -44,6 +40,7 @@ export function driveLink(href){
   url.username=url.password=''
   url.searchParams.delete('gpuRetry')
   url.searchParams.delete('gpuCut')
+  url.searchParams.delete('renderer')
   return url.href
 }
 
@@ -86,7 +83,7 @@ export function showBrowserHelp(){
   address.value=link
   address.onclick=()=>address.select()
   journal.replaceChildren(folio,heading,problem,actions,feedback,address)
-  document.querySelector('#leader').remove()
+  document.querySelector('#leader')?.remove()
   cover.src=cover.dataset.src
 
   // A custom scheme has no success callback. Cancel the fallback when

@@ -1,4 +1,5 @@
 import {turnForTile} from './turnoffs.js'
+import {deferred} from './platform.js'
 import {lakes} from './basin.js'
 import {LENGTH,TILE,tunnels,mod} from './route.js'
 import {waterReach} from './route-assets.js'
@@ -81,7 +82,7 @@ export function requests(worker,install){
     const key=data.key??data
     let job=pending.get(key)
     if(!job){
-      job=Promise.withResolvers()
+      job=deferred()
       job.wanted=wanted
       pending.set(key,job)
       try{worker.postMessage(data)}

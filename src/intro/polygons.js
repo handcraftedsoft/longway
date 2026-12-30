@@ -54,7 +54,7 @@ export async function polygons(canvas,compact=false,report){
     let seen=0
     function count(bytes,finished=false){
       const now=performance.now()
-      const cached=finished&&!seen&&performance.getEntriesByName(url.href).at(-1)?.transferSize===0
+      const cached=finished&&!seen&&performance.getEntriesByName(url.href).pop()?.transferSize===0
       loaded+=bytes-seen
       if(!cached)transferred+=bytes-seen
       seen=bytes

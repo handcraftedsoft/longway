@@ -1,3 +1,4 @@
+import {lastMatch} from './platform.js'
 import {capes,strand,inlet} from './littoral.js'
 import {smooth,clamp,mod,band,mix,noise,hash} from './math.js'
 export * from './math.js'
@@ -56,7 +57,7 @@ export const chapters = [
   {name:'Silver Forest',start:16200, altitude:775},
   {name:'West Coast',start:21600, altitude:27}
 ]
-export const chapterAt=s=>chapters.findLastIndex(c=>mod(s,LENGTH)>=c.start)
+export const chapterAt=s=>lastMatch(chapters,c=>mod(s,LENGTH)>=c.start)
 export const TAU=2*Math.PI
 // Nine kilometres is both a whole number of 1.8 km rebases and
 // an integer repeat for all scales specified in cycles per km.

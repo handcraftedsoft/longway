@@ -1,4 +1,6 @@
 import {test} from 'node:test'
+import {readFile} from 'node:fs/promises'
+import {webGLCar} from '../tools/compact-model.mjs'
 import assert from 'node:assert/strict'
 import {coachwork,checkFaces} from './coachwork.mjs'
 import {Box3,Euler,Matrix4,Vector3,Ray} from 'three'
@@ -7,10 +9,20 @@ import dimensions from '../src/coachwork.json' with {type:'json'}
 import {across,up as lampUp,scale as lampScale} from '../src/headlamp.js'
 import {gripLimit,wheelAngle} from '../src/steering.js'
 
-const {model,node,vertices,bounds}=await coachwork('targa')
+const {io,model,node,vertices,bounds}=await coachwork('targa')
 
-test('Packing preserves the winding and area of every face, including the small castings',()=>{
-  checkFaces(model)
+test('Packing preserves the winding and area of every face, including the small castings',()=>checkFaces(model))
+
+test('WebGL trim preserves named moving parts, pivots and triangle winding in a smaller body',async()=>{
+  const bytes=await webGLCar(await readFile('public/models/targa.glb'))
+  const compact=(await io.readBinary(bytes)).getRoot()
+  assert.ok(bytes.byteLength<2_000_000)
+  const parts=root=>root.listNodes().map(n=>[n.getName(),n.getTranslation()]).sort()
+  assert.deepEqual(parts(compact),parts(model))
+  const triangles=compact.listMeshes().flatMap(m=>m.listPrimitives())
+    .reduce((sum,part)=>sum+part.getIndices().getCount()/3,0)
+  assert.ok(triangles>80000&&triangles<140000)
+  checkFaces(compact)
 })
 
 test('The shipped shell has plain trim and independent articulated wipers',()=>{

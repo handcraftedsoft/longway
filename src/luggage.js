@@ -74,7 +74,7 @@ export function edging(load,section){
     const [nx,,nz]=points[(i+1)%4]
     const bow=i===2&&section===load.base&&load.bow
     const n=bow?bow.length-1:i%2?13:8
-    const [sx,,sz]=rail.at(-1)
+    const [sx,,sz]=rail[rail.length-1]
     for(let k=1;k<n;k++)rail.push([sx+(nx-cx)*k/n+(bow?bow[k]:0),y,sz+(nz-cz)*k/n])
   }
   return rail

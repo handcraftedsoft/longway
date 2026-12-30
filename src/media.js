@@ -1,3 +1,4 @@
+import {checkAbort} from './platform.js'
 import {allocationFailure} from './gpu-allocation.js'
 
 // Only the build's versioned media may enter this cache. The browser
@@ -58,7 +59,7 @@ function download(path,progress,signal){
 }
 export async function media(path,decode,progress,signal){
   const cache=await (storage??=openCache())
-  signal?.throwIfAborted()
+  checkAbort(signal)
   if(cache){
     try{
       const hit=await cache.match(url(path))
@@ -70,14 +71,14 @@ export async function media(path,decode,progress,signal){
         }
       }
     }catch(error){
-      signal?.throwIfAborted()
+      checkAbort(signal)
       if(allocationFailure(error))throw error
       // Even a full-length entry may be corrupt. Try a fresh copy once.
       progress?.(0)
       await cache.delete(url(path)).catch(()=>{})
     }
   }
-  signal?.throwIfAborted()
+  checkAbort(signal)
   const blob=await download(path,progress,signal)
   progress?.(blob.size)
   const result=await decode(blob)

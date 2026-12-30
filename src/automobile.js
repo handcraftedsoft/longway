@@ -43,9 +43,9 @@ export function block(g,m,x,y,z,w,h,d,r=.003){
 }
 // Silver on black, the Targa's original registration and year.
 // The stamping is drawn in millimetres for a slightly rounded 14" plate.
-function numberPlate(){
+export function numberPlate(flat=false){
   const canvas=document.createElement('canvas')
-  const scale=compactGraphics?2:4
+  const scale=flat?1:compactGraphics?2:4
   canvas.width=356*scale;canvas.height=122*scale
   const g=canvas.getContext('2d')
   g.scale(scale,scale)
@@ -64,7 +64,10 @@ function numberPlate(){
     g.lineWidth=r;g.strokeStyle=ink
     for(const p of dies)g.stroke(p)
     g.lineWidth=r*.296
-    g.beginPath();g.roundRect(3,3,350,116,5);g.stroke()
+    g.beginPath()
+    if(g.roundRect)g.roundRect(3,3,350,116,5)
+    else g.rect(3,3,350,116)
+    g.stroke()
     g.restore()
   }
   for(const x of [83,273])for(const y of [13,109]){
@@ -73,6 +76,7 @@ function numberPlate(){
     g.fillStyle='#272523';g.fillRect(x-2,y-.52,4,1.04)
   }
   const map=new T.CanvasTexture(canvas)
+  if(flat)return map
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   const press=document.createElement('canvas')
@@ -108,7 +112,7 @@ export function sweep(group,material,points,r=.008,n=12,loop=false){
   const rail=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),loop)
   piece(group,new T.TubeGeometry(rail,n,r,9,loop),material,0,0,0)
 }
-function luggage(body,a,{rail:trim,brass,oak},cube){
+export function luggage(body,a,{rail:trim,brass,oak},cube){
   const rack=new T.Group(), bags=new T.Group()
   body.add(rack,bags)
   // Four gutter clamps on the windscreen surround and steel hoop.
@@ -175,7 +179,7 @@ function luggage(body,a,{rail:trim,brass,oak},cube){
       finish.metalness=.115
       finish.roughness=.686
       finish.normalScale.set(1.29,1.29)
-      if(finish.metalnessMap){
+      if(cube&&finish.metalnessMap){
         // The claret scan distinguishes the plated corner guards from
         // leather in the blue channel of the metal/roughness atlas.
         const mask=texture(finish.metalnessMap).b.smoothstep(.31,.84)
@@ -278,28 +282,13 @@ function luggage(body,a,{rail:trim,brass,oak},cube){
   consolidate(bags)
   return {rack,bags}
 }
-export function automobile(scene,a,cube,light,views,coach) {
-  const spec=coach?.spec??dimensions
+// The two renderers share the real wheel pivots, contact geometry and suspension.
+export function chassis(scene,original,spec=dimensions){
   const {hub,tread,frontTrack,rearTrack,rollingRadius,wheelbase}=spec
-  const car=new T.Group(),body=new T.Group()
+  const car=new T.Group(),body=new T.Group(),wheels=[]
   scene.add(car)
   car.add(body)
-  const finish=finishes(a,cube,light,body.matrixWorld,coach)
-  const {mat,ivory,braking,beam}=finish
-  const original=coach?a.valdora:a.targa
   body.add(original)
-  const wipers=linkage(original,!!coach)
-  const raiseLights=coach?.linkHeadlamps(original)
-  const wheels=[]
-  original.traverse(o=>{
-    if(o.isMesh){
-      const m=mat[o.material.name]
-      if(!m)throw new Error('Unknown finish '+o.material.name)
-      o.material=m
-      o.receiveShadow=true;o.castShadow=!m.transparent
-      if(m.transparent)o.renderOrder=14
-    }
-  })
   for(const side of [-1,1])for(const d of [-1,1]){
     const steering=new T.Group(),pivot=new T.Group(),front=d<0
     const corner=(side<0?'L':'R')+(front?'F':'B')
@@ -315,6 +304,44 @@ export function automobile(scene,a,cube,light,views,coach) {
     upright.traverse(o=>{if(o.isMesh)o.userData.upright=wheels.length})
     wheels.push({pivot,steering,front})
   }
+  const contact=new T.Vector3()
+  function position(state,r){
+    const {s,offset=0,steer=0,roll=0,bob=0,nod=0}=state
+    const plane=stance(r,offset,steer,spec)
+    const at=lanePosition(r,offset)
+    car.position.set(at.x,plane.base,(state.origin||0)-at.s)
+    car.rotation.set(plane.pitch,plane.yaw,plane.bank,'YXZ')
+    body.position.y=bob
+    body.rotation.set(nod,0,roll)
+    for(const {pivot,steering,front} of wheels){
+      const {x,z}=steering.position
+      contact.set(x,hub-tread,z).applyEuler(car.rotation)
+      steering.position.y=uprightHeight(plane,contact,spec)
+      steering.rotation.y=front?wheelAngle(state.wheel||0,steering.position.x,spec):0
+      pivot.rotation.x=-(state.travel??s)/rollingRadius
+    }
+    return plane
+  }
+  return {car,body,wheels,position}
+}
+export function automobile(scene,a,cube,light,views,coach) {
+  const spec=coach?.spec??dimensions
+  const {rollingRadius}=spec
+  const original=coach?a.valdora:a.targa
+  const {car,body,wheels,position}=chassis(scene,original,spec)
+  const finish=finishes(a,cube,light,body.matrixWorld,coach)
+  const {mat,ivory,braking,beam}=finish
+  const wipers=linkage(original,!!coach)
+  const raiseLights=coach?.linkHeadlamps(original)
+  car.traverse(o=>{
+    if(o.isMesh){
+      const m=mat[o.material.name]
+      if(!m)throw new Error('Unknown finish '+o.material.name)
+      o.material=m
+      o.receiveShadow=true;o.castShadow=!m.transparent
+      if(m.transparent)o.renderOrder=14
+    }
+  })
   // Black enamel plate with a fine pressed surround.
   const plate=numberPlate()
   const plates=coach?[[2.425,.566],[-2.211,.301]]:[[2.024,.456],[-1.988,.256]]
@@ -347,15 +374,9 @@ export function automobile(scene,a,cube,light,views,coach) {
   // The optional passengers can join after the driving view is compiled.
   const coachwork=new WeakSet()
   car.traverse(o=>coachwork.add(o))
-  const contact=new T.Vector3()
   return {car,body,passenger,cell,dash,popups:raiseLights?.units,occupant,coachwork,rollingRadius,paintColor:ivory,wheels,bags,rack,deck,panel,update(state,r){
-    const {s,offset=0,steer=0,roll=0,bob=0,nod=0}=state
-    const plane=stance(r,offset,steer,spec)
-    const at=lanePosition(r,offset)
-    car.position.set(at.x,plane.base,(state.origin||0)-at.s)
-    car.rotation.set(plane.pitch,plane.yaw,plane.bank,'YXZ')
-    body.position.y=bob
-    body.rotation.set(nod,0,roll)
+    const {s,offset=0,nod=0}=state
+    const plane=position(state,r)
     light.axle.value.copy(car.position)
     light.axes.value.set(Math.cos(car.rotation.y),Math.sin(car.rotation.y))
     light.grade.value.set(Math.cos(plane.pitch+nod),Math.sin(plane.pitch+nod))
@@ -385,12 +406,5 @@ export function automobile(scene,a,cube,light,views,coach) {
     raiseLights?.(level,state.time??0,state.visits?.flashed)
     beam.value=Math.max(level,flash)
     light.lamps.value=Math.max(beam.value,flash*2.8)
-    for(const {pivot,steering,front} of wheels){
-      const {x,z}=steering.position
-      contact.set(x,hub-tread,z).applyEuler(car.rotation)
-      steering.position.y=uprightHeight(plane,contact,spec)
-      steering.rotation.y=front?wheelAngle(state.wheel||0,steering.position.x,spec):0
-      pivot.rotation.x=-(state.travel??s)/rollingRadius
-    }
   }}
 }

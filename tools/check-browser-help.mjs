@@ -27,6 +27,11 @@ async function check(mode,userAgent,width,height){
     window.matchMedia=q=>q==='(pointer: coarse)'?{matches:false}:media(q)
     if(mode==='drive')return
     Object.defineProperty(navigator,'gpu',{value:undefined})
+    const get=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+      if(this.id==='road'&&type==='webgl2')return null
+      return get.call(this,type,...args)
+    }
     if(mode==='old')Object.defineProperty(Promise,'withResolvers',{value:undefined})
     window.copies=[]
     Object.defineProperty(navigator,'clipboard',{value:{async writeText(url){
@@ -68,11 +73,11 @@ async function check(mode,userAgent,width,height){
       })),mode+' touch controls')
       await snap(mode)
       url.protocol='https:'
+      assert.match(hint,/Advanced.*Feature Flags.*WebGPU/)
+      assert.equal(await open.getAttribute('href'),url.href.replace(/^https:/,'x-safari-https:'))
       if(mode==='old'){
-        assert.equal(await open.count(),0)
         await copy.tap()
       }else{
-        assert.equal(await open.getAttribute('href'),url.href.replace(/^https:/,'x-safari-https:'))
         // Leaving for Safari must not overwrite the clipboard.
         await open.tap()
         await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))

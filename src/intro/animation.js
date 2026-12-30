@@ -1,3 +1,4 @@
+import {clockOrigin} from '../platform.js'
 import {projector} from './projector.js'
 import {projectTitle,nextTitleDeadline} from './timeline.js'
 import {wakeClock} from './clock.js'
@@ -8,7 +9,7 @@ import {wakeClock} from './clock.js'
 export function animator({plot,solid,compact},notify){
   let display=projector(plot,solid,undefined,compact,data=>notify({type:'artwork',...data}))
   let clock,exposure,due=0,frame,version=null,tail,width,height,stopped=false
-  const elapsed=()=>performance.timeOrigin+performance.now()
+  const elapsed=()=>clockOrigin+performance.now()
   const cadence=wakeClock(pulse)
   let lastBeat=-Infinity
   async function paint(msg,t,motion,hold){

@@ -117,6 +117,7 @@ body{margin:0;background:#141815;color:#faf8f1;overflow:hidden}
 #load-detail:not(:empty)::before{content:'·';margin-right:16px}
 #eta{margin-left:auto;color:var(--ivory)}
 #loader #retry{margin-top:20px;border:1px solid #fff9ec96;padding:0 20px}
+#loader #try-webgl{margin:20px 0 0 10px;padding:0 16px;background:var(--ivory);color:#202922}
 #loader.failed :is(#departure,#tuner,#picture){visibility:hidden}
 #journal #problem{position:static;transform:none;background:none;font:inherit;line-height:1.55;width:100%;padding:0;margin:0;text-align:left;max-height:26vh;overflow:auto}
 @media(hover:hover){

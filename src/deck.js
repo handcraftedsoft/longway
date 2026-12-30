@@ -146,7 +146,7 @@ function binding(rack,leather,welt,brass,x,cross=false){
   if(x>0){
     // Subdivide just the flexible span on the exposed rear belt. The
     // bill and mesh use this same tangent, in the carrier's local frame.
-    const [z0,y0,u,v]=path.at(-1)
+    const [z0,y0,u,v]=path[path.length-1]
     const y1=h+R*v
     const depth=y=>z0+(y0-y)*v/u
     const bite=.108

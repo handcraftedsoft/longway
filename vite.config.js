@@ -5,7 +5,7 @@ import {readdirSync,readFileSync,statSync} from 'node:fs'
 import sharp from 'sharp'
 import {gzipSync} from 'node:zlib'
 import {packPosts} from './src/elevation.js'
-import {compactModel} from './tools/compact-model.mjs'
+import {compactModel,webGLCar} from './tools/compact-model.mjs'
 import {districtSheet} from './tools/italian-pocket.mjs'
 import {surveyMaps} from './src/route-assets.js'
 import {mediaPath} from './src/media.js'
@@ -71,7 +71,14 @@ export default defineConfig(async({command,isPreview})=>{
       // The painted sign and window sheet is shared. The large
       // physical maps are used only in the deferred desktop district.
       if(/^textures\/(?:intonaco(?:-n)?|saloni|fronde|botteghe)\.webp$/.test(path))continue
-      const model=folder==='models'&&!['targa.glb','valdora.glb'].includes(name)&&name.endsWith('.glb')
+      if(path==='models/targa.glb'||path==='models/valdora.glb'){
+        const variant='models/webgl/'+name
+        const car=await webGLCar(data)
+        variants.set(variant,car)
+        media[variant]=fingerprint(car)
+        continue
+      }
+      const model=folder==='models'&&name.endsWith('.glb')
       if(!model&&!/\.(jpg|webp)$/.test(path))continue
       // Desktop streams the full survey over a medium-detail first
       // exposure. Keep the smaller, permanent phone atlas independent.
@@ -146,6 +153,8 @@ export default defineConfig(async({command,isPreview})=>{
       }
     ]}}}},
     build:{
+      // Safari 15 introduced WebGL 2, years before WebGPU.
+      target:['safari15','ios15','chrome96','firefox97'],
       copyPublicDir:false,
       // Avoid embedding unused route notes in the opening JavaScript and
       // keep each photograph individually reviewable in the release.

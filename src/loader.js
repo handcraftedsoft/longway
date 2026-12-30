@@ -1,3 +1,4 @@
+import {checkAbort,listeners} from './platform.js'
 import {screening} from './intro/screening.js'
 import {wantsIntro,resumeOpening} from './intro/timeline.js'
 import {Sound} from './audio.js'
@@ -12,6 +13,7 @@ import {path} from './turnoffs.js'
 import {chooseCar} from './garage.js'
 
 const stages={
+  webgl:[1,'Initializing WebGL 2'],
   webgpu:[1,'Initializing WebGPU'],
   landscape:[51,'Raising the mountains'],
   lighting:[57,'Setting the valley light'],
@@ -37,23 +39,25 @@ function memory(){
 }
 export const valid=q=>['high','medium','low'].includes(q)
 
-export function loader(params){
+export function loader(params,context){
   const root=document.querySelector('#loader')
   const get=selector=>root.querySelector(selector)
   const status=get('#loadstatus'),detail=get('#load-detail'),eta=get('#eta')
   const percent=get('#percent'),line=get('#loadingline'),select=get('#picture select')
   const events=new AbortController(),{signal}=events
+  const on=listeners(signal)
   const prefs=memory()
   const car=chooseCar(params,prefs)
-  const trial=highTrial()
+  const trial=highTrial(context?null:undefined)
   // A retry can carry the preference that failed. Older links use 1.
   const recovering=document.documentElement.classList.contains('recovering')&&(params.get('gpuRetry')||'1')
   const previousFailure=recovering&&previousGraphicsFailure()
-  const selected=trial.interrupted||recovering?'low':params.get('quality')||prefs.quality
+  const selected=context||trial.interrupted||recovering?'low':params.get('quality')||prefs.quality
   let quality=valid(selected)?selected:mobile?'low':'high'
-  if(recovering)select.disabled=true
+  if(recovering||context)select.disabled=true
+  if(context)get('#picture').hidden=true
   // Timings from the former five-view preflight are not comparable.
-  const historyKey=()=>'longway.opening.'+quality
+  const historyKey=()=>'longway.opening.'+(context?'webgl':quality)
   function previous(){
     try{return Number(localStorage.getItem(historyKey()))}catch{return 0}
   }
@@ -64,12 +68,13 @@ export function loader(params){
     get('#picture span').textContent=quality[0].toUpperCase()+quality.slice(1)
   }
   showQuality()
-  select.addEventListener('change',()=>{
+  on(select,'change',()=>{
+    if(context)return
     quality=select.value
     showQuality()
     estimate.setPrior(previous())
     try{localStorage.setItem('longway.prefs',JSON.stringify({...prefs,quality}))}catch{}
-  },{signal})
+  })
   let start=clamp(+params.get('s')||0,0,LENGTH*10)
   const turn=path(params.get('branch'),start)
   const point=turn?.at(+params.get('u')||0)
@@ -95,10 +100,10 @@ export function loader(params){
   // Exclude background time from both the live prediction and future runs.
   let hidden=document.hidden?performance.now():null,away=0,lastPaint=0,lastStage=''
   const now=()=>((hidden??performance.now())-away)/1000
-  document.addEventListener('visibilitychange',()=>{
+  on(document,'visibilitychange',()=>{
     if(document.hidden)hidden=performance.now()
     else if(hidden!==null){away+=performance.now()-hidden;hidden=null}
-  },{signal})
+  })
   // Coalesce bursts of byte and material callbacks. Flush any final
   // sample on the clock even if there is a long wait for the next one.
   let pending,preparedAt,lakeBytes
@@ -147,16 +152,16 @@ export function loader(params){
   // or shader. Leave a paint opportunity before the next batch starts.
   let lastYield=0
   async function yieldForInput(){
-    signal.throwIfAborted()
+    checkAbort(signal)
     if(performance.now()-lastYield<12||document.hidden)return
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(()=>{
       lastYield=performance.now()
       resolve()
     },0)))
-    signal.throwIfAborted()
+    checkAbort(signal)
   }
   function stage(name){
-    signal.throwIfAborted()
+    checkAbort(signal)
     if(name==='ready')preparedAt=now()
     if(name==='webgpu'&&recovering)return show(1,'Retrying graphics in Low quality')
     if(name==='car')show(stages.car[0],'Assembling the '+car.label)
@@ -169,7 +174,7 @@ export function loader(params){
       if(phase==='shaders')estimate.compile(n,total,now())
       const unit=phase==='chunks'?' sections':' objects'
       const count=total?'  ·  '+n+' / '+total+unit:''
-      show(viewProgress(shot.cockpit,phase,n,total),work[phase],place+count)
+      show(viewProgress(shot.cockpit,phase,n,total,!!context),work[phase],place+count)
       if(n===undefined)return yieldForInput()
     }
   }
@@ -179,9 +184,9 @@ export function loader(params){
     releaseRadio?.()
     intro?.close()
   }
-  window.addEventListener('pagehide',event=>{
+  on(window,'pagehide',event=>{
     if(!event.persisted)stop()
-  },{signal})
+  })
   function dismiss(){
     // Exclude any time the player spends watching the rest of the film.
     const duration=(preparedAt??now())-estimate.warmAt
@@ -214,6 +219,23 @@ export function loader(params){
     }
     get('#journal').replaceChildren(heading,document.querySelector('#problem'),retry)
     retry.setAttribute('aria-describedby','problem')
+    // Some browsers expose WebGPU but cannot grant any adapter. Keep
+    // the driver diagnostic and let the player request a fresh GL canvas.
+    if(!context&&(title.startsWith('Graphics')||title==='WebGPU needed')){
+      const alternate=document.createElement('button')
+      alternate.id='try-webgl'
+      alternate.type='button'
+      alternate.textContent='Try WebGL 2'
+      alternate.onclick=()=>{
+        presented?.allowRetry()
+        const url=new URL(location.href)
+        url.searchParams.set('renderer','webgl2')
+        url.searchParams.delete('gpuRetry')
+        url.searchParams.delete('gpuCut')
+        location.replace(url)
+      }
+      retry.after(alternate)
+    }
     retry.focus({preventScroll:true})
   }
   function retryGraphics(error,preference){
@@ -236,5 +258,5 @@ export function loader(params){
     if(error instanceof GraphicsError)fail('Graphics unavailable',reason)
     else fail('Graphics interrupted','Graphics setup stopped in Low quality. '+reason)
   }
-  return {start,point,sound,car,prefs,trial,signal,intro,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
+  return {start,point,sound,car,prefs,trial,signal,intro,context,stop,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
 }

@@ -29,7 +29,7 @@ function crags(b,points,layer,epoch){
       crags.push([x+(X-x)*r,y+(Y-y)*r+(j?dice(i*19+j)-.5:0)*.017])
     }
   }
-  crags.push(points.at(-1))
+  crags.push(points[points.length-1])
   let previous
   for(const [i,[x,y]] of crags.entries()){
     const z=dice(i+164*layer)
@@ -141,7 +141,7 @@ export function* landscape(epoch,atlas){
       offset(-32+8*dice(i*2),11+9*dice(i+4)),
       offset(-16-6*dice(i),3.8+dice(i+2)*5),
       offset(-10,1+dice(i+6)*.66),
-      r[0],r.at(-1),offset(7+dice(i+15),-.29),offset(14,-4-dice(i)*2),offset(26,-25)]
+      r[0],r[r.length-1],offset(7+dice(i+15),-.29),offset(14,-4-dice(i)*2),offset(26,-25)]
     if(prior){
       for(let k=0;k<bands.length-1;k++){
         b.quad(bands[k][1],bands[k][2],prior.r[k],prior.r[k+1],r[k+1],r[k])
