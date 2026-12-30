@@ -26,12 +26,13 @@ struct LightPoint {@builtin(position) pos:vec4f,@location(0) sky:f32};
   if(point.sky>=.556){discard;}
 }`
 
-// Keep sub-texel contact detail in the three local cascades. Only much
-// larger separations should contribute at this scale. A four-point test
-// is sufficient in uniform areas. Search a disc where blockers far from
-// the receiver produce a visible solar penumbra.
-const filter=wgslFn(`
-fn horizonLight(world:vec3f,projection:mat4x4f,depth:texture_depth_2d,weight:f32)->f32{
+export function ridgeShadow(renderer,light,view,{type,read,compare,parameter,argument,samplers}){
+  // Keep sub-texel contact detail in the three local cascades. Only much
+  // larger separations should contribute at this scale. A four-point test
+  // is sufficient in uniform areas. Search a disc where blockers far from
+  // the receiver produce a visible solar penumbra.
+  const filter=wgslFn(`
+fn horizonLight(world:vec3f,projection:mat4x4f,depth:${type},weight:f32)->f32{
   if(weight<=.0001){return 1.;}
   let p=(projection*vec4f(world,1.)).xyz;
   let edge=max(abs(p.x),abs(p.y));
@@ -39,8 +40,8 @@ fn horizonLight(world:vec3f,projection:mat4x4f,depth:texture_depth_2d,weight:f32
   let res=f32(textureDimensions(depth).x);
   let uv=(p.xy*vec2f(.5,-.5)+.5)*res-.5;
   let cell=vec2i(uv);
-  let hit=vec4f(textureLoad(depth,cell,0),textureLoad(depth,cell+vec2i(1,0),0),
-                textureLoad(depth,cell+vec2i(0,1),0),textureLoad(depth,cell+vec2i(1),0));
+  let hit=vec4f(sunDepth(depth,cell),sunDepth(depth,cell+vec2i(1,0)),
+                sunDepth(depth,cell+vec2i(0,1)),sunDepth(depth,cell+vec2i(1)));
   let line=(hit-vec4f(p.z))*${extent*6}.;
   let far=max(max(line.x,line.y),max(line.z,line.w));
   if(far<4.){return 1.;}
@@ -54,22 +55,21 @@ fn horizonLight(world:vec3f,projection:mat4x4f,depth:texture_depth_2d,weight:f32
     var sum=0.;
     for(var i=0;i<12;i++){
       let q=vec2i(uv+.5+arc*sqrt((f32(i)+.47)/12.)*radius);
-      sum+=smoothstep(4.,17.,(textureLoad(depth,q,0)-p.z)*${extent*6}.);
+      sum+=smoothstep(4.,17.,(sunDepth(depth,q)-p.z)*${extent*6}.);
       arc=vec2f(-.737369*arc.x-.67549*arc.y,.67549*arc.x-.737369*arc.y);
     }
     shade=mix(shade,sum/12.,.84*smoothstep(1.,3.,radius));
   }
   return 1.-shade*(1.-smoothstep(.69,.979,edge));
-}`)
+}`,[read])
 
-// A single filtered tap on the shared atlas covers the car. A texel
-// at this scale is larger than the wheelbase on a phone.
-const tap=wgslFn(`
-fn ridgeAtCar(centre:vec3f,m:mat4x4f,d:texture_depth_2d,s:sampler_comparison)->f32{
+  // A single filtered tap on the shared atlas covers the car. A texel
+  // at this scale is larger than the wheelbase on a phone.
+  const tap=wgslFn(`
+fn ridgeAtCar(centre:vec3f,m:mat4x4f,d:${type}${parameter})->f32{
   let p=(m*vec4f(centre,1.)).xyz;
-  return textureSampleCompareLevel(d,s,p.xy*vec2f(.5,-.5)+.5,p.z+.00078);
-}`)
-export function ridgeShadow(renderer,light,view){
+  return sunCompare(d,p.xy*vec2f(.5,-.5)+.5,p.z+.00078${argument});
+}`,[compare])
   const device=renderer.backend.device
   const module=device.createShaderModule({code:shader})
   const pipeline=device.createRenderPipeline({
@@ -125,5 +125,5 @@ export function ridgeShadow(renderer,light,view){
     pass.end()
     return count
   }
-  return {factor,draw,atCar:s=>tap(light.axle,view.projected,view.node,s)}
+  return {factor,draw,atCar:()=>tap(light.axle,view.projected,view.node,...samplers)}
 }
