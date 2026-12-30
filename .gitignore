@@ -37,3 +37,5 @@ recordings/
 # Only the developed JPEG gallery belongs in the repository.
 film/*.mp4
 film/*.png
+.vercel
+.env*
