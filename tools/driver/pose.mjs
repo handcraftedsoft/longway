@@ -166,8 +166,8 @@ for(let j=0;j<count;j++){
       target.points[j]={p,n}
     }
   }
-  if(p.y>1.009&&face>.12||p.y>1.064)drop[j]=1
-  // Relax the high collar to clear the neck and chin.
+  if(face>.35||p.y>1.035)drop[j]=1
+  // Relax the high collar to clear the neck and chin cleanly without jagged triangles.
   const collar=Math.min(1,Math.max(0,(p.y-.817)/.226))*(1-grip)
   p.y-=collar*.048
   p.x=(p.x+.333)*(1-collar*.108)-.333
@@ -175,6 +175,18 @@ for(let j=0;j<count;j++){
   // Weight each bend in the fitted pose. The original bind pose is
   // straight, and its sharp elbow weights split when folded and twisted.
   const x=j*4,total=arms[x]
+  if(total===0&&grip<.05&&p.y>.925){
+    const rNeck=Math.hypot(p.x+.333,p.z-.230)
+    if(rNeck<.115){
+      const nape=ease(.22,.30,p.z)
+      const capY=.966-.006*nape
+      const tCol=ease(.925,1.015,p.y)
+      p.y=.925+tCol*(capY-.925)
+      const kIn=1-.10*ease(.935,.966,p.y)
+      p.x=-.333+(p.x+.333)*kIn
+      p.z=.230+(p.z-.230)*kIn
+    }
+  }
   if(total){
     const {e,h,elbowAxis,gloveAxis,line}=chains[arms[x+3]/255]
     if(grip>.15){

@@ -114,20 +114,22 @@ export function plated(light,lean){
 // reflection, so the outside edge can fall into the black retaining lip.
 export function hornCap(light){
   const m=new T.MeshPhysicalNodeMaterial({
-    metalness:.19,roughness:.296,clearcoat:1,clearcoatRoughness:.091
+    metalness:.14,roughness:.24,clearcoat:.85,clearcoatRoughness:.16
   })
   const p=positionGeometry.xy.mul(1000)
   const radius=p.length()
-  const glow=radius.smoothstep(11,23.7).oneMinus().mul(.728).add(.272)
-  const turned=radius.mul(9.612).sin().mul(.054).add(.974)
+  const glow=radius.smoothstep(10,23.7).oneMinus().mul(.68).add(.32)
+  const turned=radius.mul(9.612).sin().mul(.048).add(.976)
   const sky=p.y.negate().add(22).mul(1/44).clamp()
-  const colour=mix(vec3(.0012,.0087,.0165),vec3(.0031,.091,.158),sky)
-  const edge=radius.smoothstep(22.08,22.28).sub(radius.smoothstep(22.58,22.76))
+  // Deep translucent cobalt-navy dome with clean de-badged metallic inner ring (no snowglobe!)
+  const colour=mix(vec3(.0020,.011,.028),vec3(.0055,.068,.145),sky)
+  const outerRing=radius.smoothstep(21.9,22.15).sub(radius.smoothstep(22.55,22.8))
+  const innerRing=radius.smoothstep(12.2,12.55).sub(radius.smoothstep(13.15,13.45))
   const pigment=colour.mul(glow).mul(turned)
-  m.colorNode=pigment.add(edge.mul(vec3(.281,.253,.192)))
-  const bright=light.polish(.331,.053,.318)
+  m.colorNode=pigment.add(outerRing.add(innerRing.mul(.55)).mul(vec3(.34,.31,.26)))
+  const bright=light.polish(2.4,.016,.085)
   const inside=reflectedTrim(positionWorld,reflectVector,light.frame)
   const cabin=inside.mul(light.window.oneMinus()).mul(light.bounce)
-  m.emissiveNode=bright.add(cabin.mul(.116)).add(light.bounce.mul(pigment).mul(.599))
+  m.emissiveNode=bright.add(cabin.mul(.025)).add(light.bounce.mul(pigment).mul(.42))
   return m
 }

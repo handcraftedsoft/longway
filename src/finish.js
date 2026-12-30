@@ -2,6 +2,7 @@ import dimensions from './coachwork.json' with {type:'json'}
 import {normal as lampAxis,across as lampRight,up as lampUp,scale as lampScale} from './headlamp.js'
 import {compactGraphics} from './picture.js'
 import {coachPrograms} from './coach-program.js'
+import {triplanarSample,emboss} from './trim.js'
 import {glassRain} from './glass-rain.js'
 import {swatches,available} from './paint.js'
 import {cameraProjectionMatrix,cameraViewMatrix,normalView,viewportSize,output} from 'three/tsl'
@@ -400,15 +401,20 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     // Rolled saddle leather with a lighter welt around each bolster.
     const tan=metal('tan',0xd79447,.017,.51,.0136)
     coach.dress(tan,a,relative,light,body)
-    const welt=metal('welt',0xebb776,.025,.41,.015,true)
-    // At 2 mm radius the cord sees warm reflected light on both sides
-    // of the return, even when the two folded edges mask the sky.
-    welt.colorNode=welt.colorNode.add(vec3(.203,.112,.044).mul(occlusion.oneMinus()))
+    const welt=metal('welt',0xd69756,.02,.46,.012,true)
+    // At 2 mm radius the cord sees subtle warm bounce without washing out into bright yellow piping.
+    welt.colorNode=welt.colorNode.add(vec3(.09,.048,.018).mul(occlusion.oneMinus()))
     mat.grille.outputNode=null
     coach.wireScreen(mat.grilleSilver,relative)
   }
   metal('shut',0x070708,.04,.84)
-  metal('leather',0x1b1816,.02,.57,0,true)
+  const targaHide=metal('leather',0x0e0e10,.01,.58,0,false)
+  const hideSample=triplanarSample(a.hide,positionGeometry,4.2).toVar()
+  const hideFleck=hideSample.r.add(hideSample.g).sub(1)
+  targaHide.colorNode=vec3(new T.Color(0x0e0e10)).mul(occlusion).mul(hideFleck.mul(.85).add(1))
+  targaHide.normalNode=emboss(hideFleck.mul(.00038))
+  targaHide.roughnessNode=hideFleck.mul(-.26).add(.58).clamp(.28,.88)
+  targaHide.emissiveNode=reflection(3.4).mul(.014).add(light.indirect(normalWorld).mul(.0035)).mul(occlusion).mul(hideFleck.mul(.65).add(1))
   metal('hide',0x262323,.01,.65,0,true)
   metal('wood',0x9a4d21,.09,.24,.025,true)
   metal('top',0x232121,.01,.68,.012,true)

@@ -34,7 +34,7 @@ const aBuf=new Float32Array(SW*SH)
 
 function drawStrand(colIdx,cfg){
   const x0=colIdx*COL
-  const margin=14 // strict column bleed guard in supersampled px
+  const margin=24 // generous column bleed guard in supersampled px
   const rootY=cfg.rootY*SH
   const tipY=cfg.tipY*SH
   const yStart=Math.max(0,Math.floor(rootY))
@@ -43,35 +43,36 @@ function drawStrand(colIdx,cfg){
 
   for(let y=yStart;y<=yEnd;y++){
     const t=(y-rootY)/len // 0 root -> 1 tip
-    // Cohesive lock S-wave + gentle natural curl + tip taper pull toward clump centerline
-    const lockWave=Math.sin(t*cfg.lockFreq*Math.PI*2+cfg.lockPhase)*cfg.lockAmp*COL*(0.15+0.85*t)
+    // Cohesive S-wave / loose-ringlet curl with subtle organic secondary wobble
+    const ampEnv=0.22+0.78*Math.pow(t,0.75)
+    const lockWave=Math.sin(t*cfg.lockFreq*Math.PI*2+cfg.lockPhase)*cfg.lockAmp*COL*ampEnv
+    const curlLoop=Math.cos(t*cfg.lockFreq*Math.PI*4+cfg.lockPhase*1.3)*cfg.lockAmp*0.26*COL*ampEnv
     const subWave=Math.sin(t*cfg.waveFreq*Math.PI*2+cfg.wavePhase)*cfg.waveAmp*COL*(0.2+0.8*t)
-    // Natural lock convergence toward pointed tip (strands softly gather instead of fanning out like a box!)
-    const converge=1-cfg.converge*Math.pow(t,1.5)
+    // Natural lock convergence toward curled pointed tips (never straight broom columns)
+    const converge=1-cfg.converge*Math.pow(t,1.35)
     const localU=cfg.clumpCenter+(cfg.uOffset*converge)+cfg.drift*t*t
-    let cx=x0+localU*COL+lockWave+subWave
-    // Smoothly soft-clamp inside column margin so ZERO strands are ever cut mid-curve
-    const lo=x0+margin,hi=x0+COL-margin
-    if(cx<lo)cx=lo+(cx-lo)*0.12
-    if(cx>hi)cx=hi+(cx-hi)*0.12
-    if(cx<x0+4||cx>x0+COL-4)continue
+    let cx=x0+localU*COL+lockWave+curlLoop+subWave
+    // C-infinity smooth tanh clamp keeps every curly strand inside column margins with zero elbow kinks
+    const colMid=x0+COL*0.5
+    const colHalf=COL*0.5-margin
+    cx=colMid+Math.tanh((cx-colMid)/colHalf)*colHalf
 
-    const rootFade=Math.min(1,t/0.065)
-    const tipFade=Math.min(1,(1-t)/0.09)
-    const tipTaper=1-Math.pow(Math.max(0,(t-0.48)/0.52),1.6)
-    const halfW=Math.max(0.55,cfg.width*SS*(0.65+0.35*Math.sin(t*Math.PI*0.85))*tipTaper)
+    const rootFade=Math.min(1,t/0.09)
+    const tipFade=Math.min(1,(1-t)/0.14)
+    const tipTaper=1-Math.pow(Math.max(0,(t-0.42)/0.58),1.45)
+    const halfW=Math.max(0.45,cfg.width*SS*(0.65+0.35*Math.sin(t*Math.PI*0.85))*tipTaper)
     const covY=rootFade*tipFade*cfg.opacity
-    // Natural blonde melanin gradient: warmer deeper honey near root, brighter golden toward tips
-    const colTone=Math.min(1,cfg.shade*(0.76+0.28*Math.pow(t,0.75)))
+    // Natural blonde melanin gradient: deeper warm honey root -> sunlit champagne tips
+    const colTone=Math.min(1,cfg.shade*(0.72+0.32*Math.pow(t,0.72)))
 
-    const xi0=Math.max(x0+2,Math.floor(cx-halfW-1.5))
-    const xi1=Math.min(x0+COL-3,Math.ceil(cx+halfW+1.5))
+    const xi0=Math.max(x0+4,Math.floor(cx-halfW-1.5))
+    const xi1=Math.min(x0+COL-5,Math.ceil(cx+halfW+1.5))
     for(let x=xi0;x<=xi1;x++){
       const d=Math.abs(x-cx)
-      const profile=Math.max(0,1-Math.pow(d/(halfW+0.75),2.0))
+      const profile=Math.max(0,1-Math.pow(d/(halfW+0.7),2.0))
       if(profile<=0.002)continue
       const a=Math.min(1,profile*covY)
-      const cyl=0.84+0.16*(1-Math.min(1,d/Math.max(0.45,halfW)))
+      const cyl=0.80+0.20*(1-Math.min(1,d/Math.max(0.4,halfW)))
       const idx=y*SW+x
       const prevA=aBuf[idx]
       const outA=a+prevA*(1-a)
@@ -88,14 +89,14 @@ function drawStrand(colIdx,cfg){
 }
 
 const specs=[
-  // Col 0: Dense silky volume lock (~96 fine strands across 3 tight coherent sub-bundles)
-  {count:96,clumps:3,spread:0.20,baseW:1.85,wVar:0.85,lockAmp:0.042,lockFreq:0.85,waveAmp:0.018,converge:0.42,tipMin:0.72,tipMax:0.99,rootMax:0.04,opMin:0.72,opMax:0.98,flyaways:10},
-  // Col 1: Mid flowing wavy curly lock (~72 fine strands, pronounced graceful S-wave + wispy tips)
-  {count:72,clumps:3,spread:0.18,baseW:1.65,wVar:0.75,lockAmp:0.068,lockFreq:1.10,waveAmp:0.025,converge:0.48,tipMin:0.62,tipMax:0.98,rootMax:0.06,opMin:0.68,opMax:0.96,flyaways:12},
-  // Col 2: Airy wind-separated sunlit lock (~52 fine strands, clean sky slits between 3 airy sub-wisps)
-  {count:52,clumps:3,spread:0.15,baseW:1.40,wVar:0.65,lockAmp:0.072,lockFreq:1.15,waveAmp:0.032,converge:0.35,tipMin:0.55,tipMax:0.98,rootMax:0.09,opMin:0.64,opMax:0.94,flyaways:12},
-  // Col 3: Ultra-fine backlit flyaway halo wisps (~28 delicate sunlit hairs)
-  {count:28,clumps:2,spread:0.24,baseW:1.05,wVar:0.45,lockAmp:0.065,lockFreq:1.05,waveAmp:0.042,converge:0.18,tipMin:0.42,tipMax:0.97,rootMax:0.14,opMin:0.55,opMax:0.88,flyaways:12}
+  // Col 0: Dense curly volume lock (~96 fine strands across 3 sinuous ringlet sub-bundles)
+  {count:96,clumps:3,spread:0.17,baseW:1.35,wVar:0.55,lockAmp:0.088,lockFreq:1.30,waveAmp:0.028,converge:0.48,tipMin:0.62,tipMax:0.98,rootMax:0.06,opMin:0.78,opMax:0.98,flyaways:10},
+  // Col 1: Mid curly S-wave ringlet lock (~72 fine strands, pronounced curls + wispy staggered tips)
+  {count:72,clumps:3,spread:0.15,baseW:1.15,wVar:0.48,lockAmp:0.112,lockFreq:1.45,waveAmp:0.036,converge:0.52,tipMin:0.54,tipMax:0.98,rootMax:0.08,opMin:0.74,opMax:0.96,flyaways:12},
+  // Col 2: Airy wind-separated curly lock (~48 fine strands, sunlit sky slits between ringlet wisps)
+  {count:48,clumps:3,spread:0.12,baseW:0.95,wVar:0.42,lockAmp:0.122,lockFreq:1.50,waveAmp:0.042,converge:0.42,tipMin:0.48,tipMax:0.97,rootMax:0.10,opMin:0.70,opMax:0.94,flyaways:12},
+  // Col 3: Ultra-fine backlit curly flyaway halo wisps (~26 delicate hairs)
+  {count:26,clumps:2,spread:0.18,baseW:0.72,wVar:0.32,lockAmp:0.125,lockFreq:1.55,waveAmp:0.048,converge:0.25,tipMin:0.45,tipMax:0.97,rootMax:0.14,opMin:0.62,opMax:0.90,flyaways:12}
 ]
 
 for(let c=0;c<4;c++){

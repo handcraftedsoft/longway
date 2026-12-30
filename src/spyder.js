@@ -95,6 +95,9 @@ function timberWheel(a,trim,light){
     for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)+.015*(.178-pos.getX(i))/.155)
     plate.computeVertexNormals()
     piece(wheel,plate,satin,0,0,-.002).rotation.z=angle
+    // Molded black ferrule collar where each alloy spoke seats into the walnut rim
+    const collar=piece(wheel,new T.BoxGeometry(.009,.044,.0095),bakelite,.169*cos(angle),.169*sin(angle),-.0015)
+    collar.rotation.z=angle
     for(const offset of [-.076,.076]){
       const a=angle+offset
       turned(wheel,metal,.184*cos(a),.184*sin(a),0,[[0,12],[2.1,13],[2.2,13.54],[0,14.1]],12)

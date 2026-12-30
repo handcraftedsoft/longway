@@ -126,9 +126,9 @@ function detail(renderer,scene,camera,geometry){
   // The rigs are posed in car space. Their origin is on the floor,
   // well away from the face in a portrait window close-up.
   const n=geometry.userData.fullCount
-  // In directional shadow-map passes (orthographic camera), use the core hair volume LOD
-  // so 4096 shadow maps stay fast without alpha-testing fine flyaway wisps!
-  if(this.name==='SofiaHair'&&!camera.isPerspectiveCamera){
+  // Use core volume LOD in orthographic sun shadows AND planar mirror passes
+  // so mirrors/shadows never waste GPU time on fine flyaway strands.
+  if(renderer?.getRenderTarget?.()?.isPlanar||(this.name==='SofiaHair'&&!camera.isPerspectiveCamera)){
     geometry.setDrawRange(0,n)
     return
   }

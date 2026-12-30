@@ -346,12 +346,16 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
     const source=renderer.backend.get(map).texture
     const texture=renderer.backend.get(compressed).texture
     if(background){
+      // Bound every background compression slice by pixel area (BC7 is ~4x
+      // heavier per block than BC5) and fence periodically so background
+      // survey refinement finishes well inside 30 s without stalling 24 fps.
+      const maxPixels=pipeline===colour||pipeline===masks?262144:524288
       for(const [i,size] of mips.entries()){
         const view={baseMipLevel:i,mipLevelCount:1}
         const entries=[{binding:0,resource:source.createView(view)},{binding:1,resource:{buffer}},{binding:5,resource:{buffer:stripBuf}}]
         if(name==='horizon')entries.push({binding:4,resource:topo.createView(view)})
         const bg=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})
-        const sliceH=size.width>=2048?128:Math.min(256,size.height)
+        const sliceH=Math.min(bandHeight,size.height,Math.max(32,Math.floor(maxPixels/Math.max(4,size.width)/4)*4))
         for(let y=0;y<size.height;y+=sliceH){
           signal?.throwIfAborted()
           const rows=Math.min(sliceH,size.height-y)
@@ -365,8 +369,13 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
           pass.end()
           enc.copyBufferToTexture({buffer,bytesPerRow:Math.ceil(size.width/64)*256},{texture,mipLevel:i,origin:[0,y,0]},{width:size.width,height:rows})
           device.queue.submit([enc.finish()])
-          if(size.width>=2048)await new Promise(resolve=>setTimeout(resolve,42))
-          else if(size.width>=1024)await new Promise(resolve=>setTimeout(resolve,24))
+          if(size.width>=2048){
+            await device.queue.onSubmittedWorkDone()
+            signal?.throwIfAborted()
+            await new Promise(resolve=>setTimeout(resolve,44))
+          }else if(size.width>=1024){
+            await new Promise(resolve=>setTimeout(resolve,24))
+          }
         }
       }
     }else{

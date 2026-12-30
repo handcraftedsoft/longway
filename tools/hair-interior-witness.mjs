@@ -40,22 +40,22 @@ const CAMERAS={
     car:'spyder',s:25250,wishes:true,speed:24,wishTime:1.2,
     cockpit:false,
     // Rear-right 3/4 behind quarter-window looking forward-left into low golden coastal sun (-0.75, +0.09, -0.65)
-    shot:{side:0.68,height:0.97,back:0.60,target:[0.35,0.90,0.30],fov:32,aperture:0},
+    shot:{side:0.72,height:0.99,back:0.56,target:[0.36,0.93,0.28],fov:32,aperture:0},
     label:'Hair Backlit Golden Hour (24 m/s)'
   },
   'profile-neck':{
-    car:'spyder',s:23500,wishes:true,speed:22,wishTime:1.4,
+    car:'spyder',s:23500,wishes:true,speed:22,wishTime:4.2,
     cockpit:true,
-    // Cockpit close-up from front-left looking back-right at Sofia's 3/4 face, eyes, skin & neck
-    shot:{cockpit:true,...aimCockpit([-0.03,1.02,-0.12],[0.388,0.985,0.145]),fov:32,aperture:0},
+    // 3/4 side profile clear of harness showing eye, nose, relaxed closed mouth, cheek blush & neck SSS
+    shot:{cockpit:true,...aimCockpit([-0.04,0.985,-0.14],[0.37,0.96,0.15]),fov:30,aperture:0},
     label:'Profile, Face, Eyes & Neck Close-up'
   },
   'hair-macro':{
     car:'spyder',s:25250,wishes:true,speed:24,wishTime:1.2,
     cockpit:true,
-    // Adversarial tight close-up (~0.35 m) on temple/crown/side hair locks & eyes
-    shot:{cockpit:true,...aimCockpit([0.09,1.06,0.03],[0.395,1.015,0.165]),fov:29,aperture:0},
-    label:'Hair Macro / Card Edge Check (0.35 m)'
+    // Adversarial tight close-up (~0.32 m) on crown/temple hair curls, eyes & card edges
+    shot:{cockpit:true,...aimCockpit([0.10,1.09,0.06],[0.405,1.045,0.175]),fov:28,aperture:0},
+    label:'Hair Macro / Card Edge Check (0.32 m)'
   },
   'cabin-wide':{
     car:'spyder',s:24500,wishes:true,speed:24,wishTime:2.0,
@@ -72,8 +72,8 @@ const CAMERAS={
   'driver-gesture':{
     car:'spyder',branch:'harbour',u:525,wishes:false,speed:18,wheel:0.0,gesture:'tune',
     cockpit:true,
-    // Clear of driver chest: positioned slightly right-forward looking at right gloved hand on radio & shift gaiter
-    shot:{cockpit:true,...aimCockpit([0.22,0.90,0.08],[-0.01,0.62,-0.19]),fov:44,aperture:0},
+    // Forward-right angle breaks shift-shaft occlusion tangent so knob contact & gaiter clearance read cleanly
+    shot:{cockpit:true,...aimCockpit([0.14,0.80,-0.02],[-0.02,0.63,-0.22]),fov:44,aperture:0},
     label:'Driver Glove Radio Reach & Shift Boot'
   },
   'targa-dash':{
@@ -93,14 +93,14 @@ const CAMERAS={
     car:'spyder',branch:'harbour',u:525,wishes:false,speed:14,
     cockpit:false,
     // Behind A-pillar above right sill looking cleanly onto pleated tan saddle leather seat bolster, piping & door card
-    shot:{side:0.86,height:1.18,back:0.28,target:[0.36,0.48,0.28],fov:40,aperture:0},
+    shot:{side:0.88,height:1.24,back:0.50,target:[0.34,0.52,0.24],fov:38,aperture:0},
     label:'Spyder Seat Leather, Pleats & Piping'
   },
   'targa-sheepskin':{
     car:'targa',s:24500,wishes:false,open:true,speed:18,
-    cockpit:false,
-    // Open-top golden-hour close-up over right door looking at Targa black leather bolster + curly Merino sheepskin insert
-    shot:{side:0.78,height:1.32,back:-0.08,target:[0.33,0.62,0.18],fov:42,aperture:0},
+    cockpit:true,
+    // Interior cockpit shot across open cabin directly onto passenger black leather bolster & Merino sheepskin pelt (0 glass/pillar)
+    shot:{cockpit:true,...aimCockpit([-0.08,1.16,-0.20],[0.34,0.58,0.16]),fov:46,aperture:0},
     label:'Targa Leather Seat & Sheepskin Wool Insert'
   }
 }
@@ -112,6 +112,9 @@ const metricsPath=`${OUT}/metrics.json`
 const metrics=existsSync(metricsPath)?JSON.parse(readFileSync(metricsPath,'utf8')):{}
 
 if(!process.env.SKIP_CAPTURE){
+  if(TAG==='00-before-62b9868'&&existsSync(`${OUT}/metrics.json`)&&!process.env.FORCE_OVERWRITE){
+    throw new Error('Refusing to overwrite locked baseline 00-before-62b9868 (set FORCE_OVERWRITE=1 to override)')
+  }
   // Group entries by car so we reuse one WebGPU page per car (2 loads instead of 9!)
   const byCar=new Map()
   for(const e of entries){
@@ -124,22 +127,19 @@ if(!process.env.SKIP_CAPTURE){
     const context=await browser.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1})
     for(const [car,carEntries] of byCar){
       const first=CAMERAS[carEntries[0].id]
-      const needsWishes=carEntries.some(e=>CAMERAS[e.id].wishes)
       const page=await context.newPage()
       page.setDefaultTimeout(120000)
       const errors=[]
       page.on('pageerror',e=>errors.push(e.message))
       page.on('console',m=>{if(m.type()==='error'||/WebGPU Validation/.test(m.text()))errors.push(m.text().slice(0,300))})
-      await page.addInitScript(({wishes,open})=>{
-        localStorage.setItem('longway.prefs',JSON.stringify({muted:true,wishes:!!wishes,open:open!==false,color:0}))
-      },{wishes:needsWishes,open:first.open})
+      await page.addInitScript(({open})=>{
+        localStorage.setItem('longway.prefs',JSON.stringify({muted:true,wishes:true,open:open!==false,color:0}))
+      },{open:first.open})
       const loc=first.branch?`branch=${first.branch}&u=${first.u}`:`s=${first.s}`
       const url=`${URL_BASE}?car=${car}&${loc}&view=2&quality=high&intro=0&paused&clean&rolling`
       await page.goto(url,{waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>window.endlessRoad?.started&&!document.querySelector('#loader')&&window.endlessRoad.settled,null,{timeout:90000})
-      if(needsWishes){
-        await page.waitForFunction(()=>window.endlessRoad?.rt?.world?.auto?.companions?.ready,null,{timeout:60000})
-      }
+      await page.waitForFunction(()=>window.endlessRoad?.rt?.world?.auto?.companions?.ready,null,{timeout:60000})
       for(const entry of carEntries){
         const cfg=CAMERAS[entry.id]
         const errStart=errors.length

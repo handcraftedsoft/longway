@@ -634,10 +634,9 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     applyPicture()
     const first=director.frame(v,0,profile.width/profile.height).shot
     await rt.preflight({...v},first,loading.view(v.s,first))
-    // A stored opt-in is the only case where mobile needs to prepare
-    // the passengers before driving. Do it after the core view is ready.
-    // Four cold Metal programs can otherwise freeze the first 3 seconds.
-    if(v.wishes&&world.views.compact)await board(rt.underCover)
+    // A stored opt-in prepares passengers under the loading cover on both
+    // desktop and mobile so hair/skin pipelines never compile mid-drive.
+    if(v.wishes)await board(rt.underCover)
     await loading.stage('first')
     do{
       applyPicture()

@@ -20,16 +20,16 @@ const {sin,cos,PI}=Math
 // An irregular set of folds under compression with a double return
 // below the retaining band. Last column is skylight inside each crease.
 const sections=[
-  [63,.91,0,.19],[62,1.85,0,.27],[58,2.46,.03,.31],[56,2.67,.073,.34],
-  [53,2.85,.12,.53],[49,3,.22,.608],[46,3.2,.31,.333],[41,4,.23,.184],
-  [37,4.3,.26,.12],[35,5,.34,.091],[34.2,6,.64,.17],[35,7.4,.73,.3],
-  [37,8.1,.795,.42],[41,9.6,.85,.67],[43.5,11,.89,.89],[44.8,12.6,.91,1],
-  [44.9,14.8,.95,1],[44,17,.98,.964],[41,19,1,.947],[37,20.6,1,.89],
-  [32,21.2,1,.775],[29,21.7,1,.63],[27,22.6,1,.53],[26.4,23.8,1,.51],
-  [26.6,25,.978,.55],[28,27,.926,.68],[30,29,.891,.87],[31,31,.848,.96],
-  [30.5,34,.806,1],[28.4,37.2,.769,1],[25.4,41.5,.73,1],[23,45,.689,.92],
-  [21.5,50,.63,.97],[20.4,55,.536,1],[19.4,60,.437,1],[17.9,65.2,.344,.993],
-  [15.4,71,.265,.964],[13.2,75,.116,.937],[12.7,77,.05,.96],[11.9,78,0,.74],
+  [63,.91,0,.19],[62.2,1.85,0,.27],[60.6,2.46,.02,.31],[59.4,2.85,.045,.34],
+  [58.2,3.4,.075,.48],[56.5,4.1,.13,.56],[53.5,5.0,.18,.38],[49.0,6.2,.20,.24],
+  [45.5,7.4,.24,.18],[42.5,8.6,.32,.16],[40.8,9.8,.48,.24],[40.5,11.2,.56,.36],
+  [41.0,12.8,.62,.48],[42.0,14.6,.68,.68],[42.5,16.4,.72,.88],[42.2,18.2,.75,.98],
+  [40.8,20.0,.78,.99],[38.5,22.0,.80,.95],[35.2,24.0,.82,.91],[31.8,26.0,.82,.84],
+  [29.0,27.8,.80,.74],[27.6,29.4,.76,.62],[26.8,30.8,.72,.56],[26.6,32.2,.68,.54],
+  [26.9,33.8,.66,.58],[27.9,35.8,.64,.70],[28.8,38.0,.62,.86],[28.4,40.4,.60,.94],
+  [27.2,43.0,.58,.98],[25.6,46.0,.56,.99],[23.8,49.5,.52,.97],[22.2,53.2,.46,.93],
+  [20.6,57.2,.40,.96],[19.0,61.2,.34,.98],[17.6,65.2,.28,.98],[16.0,69.2,.22,.96],
+  [14.4,72.8,.16,.95],[13.1,75.6,.09,.94],[12.5,77.2,.04,.95],[11.9,78,0,.74],
   [11.9,79,0,.593],[12.3,79.5,0,.89],[12.1,82,0,1],[11.65,84.2,0,1],
   [10.3,85.6,0,.98],[8,86,0,.81],[7,85.6,0,.53]
 ]
@@ -81,10 +81,8 @@ export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam,lean}){
   rim.position.copy(base)
   rim.rotation.x=-PI*.5
   dash.add(rim)
-  // Warm recessed saddle leather skirt under the chrome retaining bezel (replaces dark brown donut ring;
-  // plain MeshStandardMaterial avoids compiling an extra tri-planar hide shader pipeline!)
-  const skirt=new T.MeshStandardMaterial({color:0x9c622c,roughness:.52})
-  turned(rim,skirt,0,0,0,[[0,-2],[67.6,-2],[67.6,-.2],[66.8,.42],[0,.42]],64)
+  // Reuse cord material for recessed leather skirt under the chrome retaining bezel
+  turned(rim,cord,0,0,0,[[0,-2],[67.6,-2],[67.6,-.2],[66.8,.42],[0,.42]],64)
   turned(rim,black,0,0,0,[[0,-.4],[67.15,0],[66.95,.42],[62,.16],[0,.16]],64)
   turned(rim,metal,0,0,0,[[59,-2],[64,-2],[66.85,.139],
     [67.39,.63],[67.5,1.3],[67.11,1.76],[66.89,2.07],[66.82,6.47],[66.49,7.61],
@@ -100,15 +98,17 @@ export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam,lean}){
   boot.name='Shift gaiter'
   boot.matrixAutoUpdate=false
   const {geo,dart}=folds()
-  // Pass base.y (0.578 m) so cavity shading evaluates at real console height instead of pinned dark footwell!
-  const leather=hide(a,light,0xd88d42,.38,1.52,base.y)
+  // Pass base.y (0.578 m) so cavity shading evaluates at real console height instead of pinned dark footwell.
+  // Calmer matte-satin calfskin finish and softer tonal dart stitching (replaces glossy blobby plastic).
+  const leather=hide(a,light,0xcf873e,.56,1.35,base.y)
   const openness=uv().y
-  const creases=openness.smoothstep(.40,.94)
-  const shine=light.polish(4.4,.024,.185)
-  leather.colorNode=leather.colorNode.mul(openness.mul(.78).add(.22))
-  leather.emissiveNode=leather.emissiveNode.mul(openness.mul(.78).add(.22)).add(shine.mul(creases))
+  const creases=openness.smoothstep(.45,.95)
+  const shine=light.polish(4.8,.008,.062)
+  leather.colorNode=leather.colorNode.mul(openness.mul(.72).add(.28))
+  leather.emissiveNode=leather.emissiveNode.mul(openness.mul(.72).add(.28)).add(shine.mul(creases))
   piece(boot,geo,leather,0,0,0)
-  sweep(boot,cord,dart,.000398,69)
+  const dartStitch=new T.MeshStandardMaterial({color:0xb57b42,roughness:.72})
+  sweep(boot,dartStitch,dart,.00028,69)
   piece(boot,new T.TorusGeometry(.01197,.00033,6,36),seam,0,.0792,0).rotation.x=-PI*.5
   // The handle's top is stippled phenolic, the stem is polished
   // smooth. positionGeometry lies in the handle frame after turning.

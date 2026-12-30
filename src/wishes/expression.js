@@ -73,8 +73,8 @@ export function expression(v,play){
   const blink=max(band(1.94,2.017,2.047,2.168,beat),band(6.31,6.392,6.413,6.56,beat))
   const drowse=rest*(.32+.68*band(17.34,17.85,18.52,19.15,t))
   const lid=min(1,max(blink,drowse,.211*laugh+.109*chuckle))
-  const smile=clamp(.77+.175*sin(time*.901)+.15*dog+.39*laugh-.59*surprise-.93*rest)
-  const jaw=4.77*laugh+2.02*chuckle+6.84*surprise-2.56*(1-smile)-1.52*rest
+  const smile=clamp(.26+.11*sin(time*.901)+.16*dog+.82*laugh-.42*surprise-.65*rest)
+  const jaw=4.77*laugh+2.02*chuckle+6.84*surprise-2.45*(1-smile)-1.45*rest
   const brow=3.49*surprise-1.46*rest+1.69*laugh
   const saccade=.34*sin(time*3.49)+.258*sin(time*1.63)
   const glanceAhead=band(.064,.467,.927,1.375,age)*(glance>0?1:0)

@@ -49,27 +49,33 @@ function recess(skin){
 
 export function furniture(a,light,trim){
   const saddle=hide(a,light,0xc88238,.48)
-  const upholstery=hide(a,light,0xcf873e,.44,.95)
+  const upholstery=hide(a,light,0xcf873e,.46,.95)
   const cord=hide(a,light,0x794627,.68)
-  const pad=hide(a,light,0x121213,.90,1.29)
+  // Ultra-matte velvety pitch-black suede/Alcantara crash pad (zero sky glare / clipping!)
+  const pad=new T.MeshStandardNodeMaterial({roughness:.96,metalness:0})
+  const padTex=texture(a.hide,positionGeometry.xz.add(positionGeometry.xy.mul(.35)).mul(5.2)).r.sub(.5)
+  pad.colorNode=vec3(new T.Color(0x0b0b0c)).mul(padTex.mul(.45).add(1))
+  pad.roughnessNode=padTex.mul(-.08).add(.95).clamp(.86,.99)
+  pad.emissiveNode=light.bounce.mul(vec3(.0042,.0040,.0038)).mul(padTex.mul(.3).add(1))
   const black=new T.MeshStandardMaterial({color:0x080808,roughness:.94})
   const seam=new T.MeshStandardMaterial({color:0xead2a8,roughness:.72})
   const broad=light.bounce.dot(vec3(.314,.579,.107))
-  const brushed=texture(a.hide,positionGeometry.xy.mul(vec2(.29,13.1)))
+  // Directional machined brushed aluminum spokes (lengthwise fine streaks, neutral metallic gleam!)
+  const brushed=texture(a.hide,positionGeometry.xy.mul(vec2(.22,18.5)))
   function makeAlloy(withHubShadow){
-    const m=bright(light,0xd2cfc5,.372,.207)
-    m.metalness=.734
-    const baseEm=m.emissiveNode.mul(.734).add(broad.mul(vec3(.741,.654,.551)))
-    const col=vec3(new T.Color(0xcac8c1)).mul(brushed.g.sub(.5).mul(2.01).add(1))
+    const m=bright(light,0xdad8d2,.28,.24)
+    m.metalness=.88
+    const baseEm=m.emissiveNode.mul(.88).add(broad.mul(vec3(.18,.175,.17)))
+    const col=vec3(new T.Color(0xd6d4cf)).mul(brushed.g.sub(.5).mul(1.35).add(1))
     if(withHubShadow){
-      const centre=positionGeometry.xy.length().smoothstep(.037,.064).mul(.411).add(.589)
+      const centre=positionGeometry.xy.length().smoothstep(.037,.064).mul(.36).add(.64)
       m.colorNode=col.mul(centre)
       m.emissiveNode=baseEm.mul(centre)
     }else{
       m.colorNode=col
       m.emissiveNode=baseEm
     }
-    m.roughnessNode=brushed.g.sub(.5).mul(.5).add(.338).clamp(.226,.5)
+    m.roughnessNode=brushed.g.sub(.5).mul(.30).add(.26).clamp(.18,.40)
     return m
   }
   const alloy=makeAlloy(true)

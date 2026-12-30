@@ -40,17 +40,15 @@ fn tailoredPanels(q:vec3f)->vec4f{
     let join=min(binding,mix(rib,abs(radius-151.),outer));
     let fold=sqrt(join*join+1.13)-1.063;
     let phi=seed+select(1.,15.,back);
-    // Crossfade heights, never phases. A phase blend creates dozens of
-    // false ridges where the lengthwise and radial grain come together.
-    let bias=1.23*sin(.112*x+.052*z+phi)+phi;
-    let ripple=mix(sin(x*.217+z*.153+bias),sin(x*.076-z*.202+bias),outer);
-    let root=exp(-.059*fold)*(.6+.4*cos(.044*z+.076*x+phi));
-    let stress=exp(-.066*stop)*(.55+.45*sin(.149*x+phi))*smoothstep(25.,63.,z);
-    let creases=stress*sin(.237*x+phi-.211*z+sin(.083*x-z*.073));
-    let pucker=ripple*(.35+.65*ripple*ripple)*root+.69*creases;
-    height+=crown*(.43*pucker-.54*exp(-.472*fold));
-    dye-=crown*(.171*exp(-.373*fold)+.041*exp(-.09*fold)+.068*stress-.057*pucker);
-    burnish+=crown*(.34+.39*smoothstep(2.,28.,fold)+.11*cos(x*.066+z*.019+phi));
+    // Keep leather gathering strictly localized next to seams & pleat roots (fold < 14 mm);
+    // eliminates diagonal 45-degree sine striping sweeping across the cushions.
+    let nearSeam=1.-smoothstep(0.,14.,fold);
+    let root=exp(-.21*fold)*nearSeam*(.65+.35*cos(.052*z+phi));
+    let stress=exp(-.16*stop)*(1.-smoothstep(0.,16.,stop))*(.55+.45*cos(.18*x+phi))*smoothstep(25.,63.,z);
+    let gather=sin(.31*z+.12*sin(.09*x+phi))*root+.45*stress*sin(.29*x+phi);
+    height+=crown*(.24*gather-.48*exp(-.472*fold));
+    dye-=crown*(.145*exp(-.373*fold)+.028*exp(-.14*fold)+.028*stress-.022*gather);
+    burnish+=crown*(.30+.34*smoothstep(2.,24.,fold)+.06*cos(x*.066+z*.019+phi));
     // A diagonal join between the boxing and the long side panel. Run
     // the lock-stitch over the top and around the rounded outer return.
     seam=dot(arc,vec2f(.802,-.597));

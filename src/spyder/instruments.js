@@ -201,8 +201,8 @@ export function instruments(dash,interior,{metal,bakelite,pad},light){
   rim.emissiveNode=light.polish(1.71,.033,.221)
   const glass=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false})
   const nv=normalView.dot(positionViewDirection).abs().clamp(0,1)
-  glass.opacityNode=nv.oneMinus().pow(2.1).mul(.18).add(.058)
-  glass.colorNode=light.polish(.62,.28,.96)
+  glass.opacityNode=nv.oneMinus().pow(2.4).mul(.08).add(.03)
+  glass.colorNode=light.polish(.85,.12,.42)
   const enamel=new T.MeshBasicMaterial({color:0xdccfba})
   const scarlet=new T.MeshBasicMaterial({color:0xd73b21})
   const pivots=[]

@@ -1,21 +1,14 @@
 import * as T from 'three/webgpu'
-import {normalGeometry,positionGeometry,texture,vec3} from 'three/tsl'
+import {positionGeometry,vec3} from 'three/tsl'
 import {block,piece,sweep} from '../automobile.js'
-import {turned,emboss} from '../trim.js'
+import {turned,emboss,triplanarSample} from '../trim.js'
 import {threadLine} from './dashboard.js'
 
 const centre=.039
 function moquette(a){
   const m=new T.MeshStandardNodeMaterial({roughness:.962})
   const p=positionGeometry
-  // Tri-planar carpet pile eliminates vertical stretching along footwell walls & tunnel sides
-  const a1=normalGeometry.abs()
-  const a2=a1.mul(a1)
-  const an=a2.mul(a2)
-  const w=an.div(an.x.add(an.y).add(an.z).max(.001))
-  const pile=texture(a['valdora-saddle'],p.yz.mul(3.9)).rgb.mul(w.x)
-    .add(texture(a['valdora-saddle'],p.xz.mul(3.9)).rgb.mul(w.y))
-    .add(texture(a['valdora-saddle'],p.xy.mul(3.9)).rgb.mul(w.z))
+  const pile=triplanarSample(a['valdora-saddle'],p,3.9).toVar()
   const grain=pile.r.sub(.5).mul(2.4).add(pile.b.sub(.5).mul(.465))
   const edge=p.x.sub(centre).abs().sub(.401).abs().smoothstep(.167,.286)
   const shade=p.z.smoothstep(-.629,.048).mul(.59).add(.332)

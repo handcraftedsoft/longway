@@ -86,11 +86,9 @@ function createView(world,width,height){
     // Even an async pipeline can block WebKit's GPU process for several
     // frames on a cold Metal cache. Measure compilation, not the download.
     profile.cold=compactGraphics&&count>0&&performance.now()-start>count*150
-    // On a cold Metal compiler even this one asynchronous pipeline can
-    // stop presentation for ~400 ms. Prime it under cover before Skip.
-    // The travelling queue cannot run until resume(), so use the same
-    // detached camera pass directly, with no concurrent scene draws.
-    if(profile.cold)await stageTraces(prepareVisitor)
+    // Pre-warm optional spray/contact traces under the loading cover so
+    // they never stall the live drive with mid-run async pipeline builds.
+    await stageTraces(prepareVisitor)
     return count
   }
   // Compact views share the driving lens's velocity layout. Desktop
@@ -205,6 +203,13 @@ function createView(world,width,height){
     // would skip cube faces must populate it before painting the dash.
     const staging=compactGraphics&&(preflight||refresh)
     if(staging)await drainView(renderer)
+    const reuse=!still&&meter.view.reuse(frame,plan.full||cut,v.speed,dt)
+    // Defer a single cube-probe face when the planar water reflection is due
+    // so the 512px probe and 1120x630 water mirror never stack on one frame.
+    if(!still&&!plan.full&&!world.needsProbe&&!preflight&&plan.water&&!reuse&&meter.view.area>0&&plan.face!==null){
+      budget.face=(budget.face+5)%6
+      plan.face=null
+    }
     if(plan.full||world.needsProbe){
       world.reflect()
       if(staging)await drainView(renderer)
@@ -220,7 +225,6 @@ function createView(world,width,height){
       world.auto.dash.reflect(renderer,scene,true,false)
       if(staging)await drainView(renderer)
     }else if(plan.mirror||plan.wing)world.auto.dash.reflect(renderer,scene,plan.wing,plan.mirror)
-    const reuse=!still&&meter.view.reuse(frame,plan.full||cut,v.speed,dt)
     // Only terrain and sky are reflected at eye level on the road.
     // Avoid compiling the whole cockpit for the distant water plane.
     const car=world.auto.car,visible=car.visible
