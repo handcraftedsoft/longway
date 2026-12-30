@@ -125,7 +125,8 @@ function gable(m,w,d,H,rise,tint,trim,paint,lean){
     m.face([e,H,b],[e,H,-b],[ridge,top,-b],[ridge,top,b],tint,P.coppi,b*.772,hypot(e-ridge,rise)*.394)
     gutter(m,[e,H-.04,-b],[e,H-.04,b])
   }
-  m.box(ridge,top+.046,0,.158,.129,2*b+.15,dim(cotto,.806),P.coppi,1.22,.61,'u')
+  // Sun-bleached pale Lombardy terracotta half-round ridge colmo
+  m.box(ridge,top+.06,0,.24,.18,2*b+.18,dim(0xc89a78,.90),P.coppi,1.22,.72,'u')
   if(!lean&&rise>1.171){
     // A pair of attic vents cut into the limewash under the ridge.
     for(const s of [-1,1]){
@@ -144,15 +145,15 @@ function padiglione(m,w,d,H,rise,tint,hip,paint,side){
     m.face([-a,H,s*b],[a,H,s*b],[ridge,top,0],[-ridge,top,0],tint,P.coppi,2*a/2.5,hypot(b,rise)/2.5)
     if(hip){
       m.face([a*s,H,b],[a*s,H,-b],[ridge*s,top,0],null,dim(tint,.94),P.coppi,2*b/2.5,hypot(a-ridge,rise)/2.5)
-      // The overlapping cap rolls cast a thin broken line along the hip.
-      for(const z of [b,-b])m.beam([a*s,H+.021,z],[ridge*s,top+.035,0],.154,dim(cotto,.874),P.coppi,.119)
+      // Sun-bleached terracotta hip colmi rolls breaking the clean diagonal roof fold.
+      for(const z of [b,-b])m.beam([a*s,H+.03,z],[ridge*s,top+.05,0],.21,dim(0xc89a78,.92),P.coppi,.16)
     }else{
       const x=w*.5*s
       m.face([x,H,d*.5],[x,H,-d*.5],[x,top,0],null,paint,P.plaster,2,1)
     }
     if(s===1||side)gutter(m,[-a,H-.042,s*b],[a,H-.042,s*b])
   }
-  m.box(0,top+.036,0,2*ridge+.154,.115,.19,dim(cotto,.87),P.coppi,1.071,.8,'u')
+  m.box(0,top+.055,0,2*ridge+.18,.17,.25,dim(0xc89a78,.92),P.coppi,1.071,.82,'u')
   return (x,z)=>H+rise*min(1-abs(z)/b,(a-abs(x))/(a-ridge||1e-4))
 }
 
@@ -204,8 +205,9 @@ export function tetto(m,opts,H,trim,seed){
     for(const s of [-1,1]){
       m.face([xHi-aH,H+lift,s*bH],[xHi+aH,H+lift,s*bH],[xHi+ridgeH,topH,0],[xHi-ridgeH,topH,0],tint,P.coppi,2*aH/2.5,hypot(bH,riseA)/2.5)
       m.face([xHi+aH*s,H+lift,bH],[xHi+aH*s,H+lift,-bH],[xHi+ridgeH*s,topH,0],null,dim(tint,.93),P.coppi,2*bH/2.5,hypot(aH-ridgeH,riseA)/2.5)
+      for(const z of [bH,-bH])m.beam([xHi+aH*s,H+lift+.03,z],[xHi+ridgeH*s,topH+.05,0],.20,dim(0xc89a78,.90),P.coppi,.16)
     }
-    m.box(xHi,topH+.03,0,2*ridgeH+.14,.11,.18,dim(cotto,.87),P.coppi,1,.8,'u')
+    m.box(xHi,topH+.05,0,2*ridgeH+.18,.16,.24,dim(0xc89a78,.92),P.coppi,1,.82,'u')
     // Lower wing contrasting hip/shed roof
     const tintLo=dim(tint,.88+r()*.22)
     m.box(xLo,H-.07,0,wLo+.62,.14,d+.84,eaves,P.timber,2,1,'t')
@@ -213,8 +215,9 @@ export function tetto(m,opts,H,trim,seed){
     for(const s of [-1,1]){
       m.face([xLo-aL,H,s*bL],[xLo+aL,H,s*bL],[xLo+ridgeL,topL,0],[xLo-ridgeL,topL,0],tintLo,P.coppi,2*aL/2.5,hypot(bL,riseB)/2.5)
       m.face([xLo+aL*s,H,bL],[xLo+aL*s,H,-bL],[xLo+ridgeL*s,topL,0],null,dim(tintLo,.94),P.coppi,2*bL/2.5,hypot(aL-ridgeL,riseB)/2.5)
+      for(const z of [bL,-bL])m.beam([xLo+aL*s,H+.03,z],[xLo+ridgeL*s,topL+.05,0],.20,dim(0xc89a78,.90),P.coppi,.16)
     }
-    m.box(xLo,topL+.03,0,2*ridgeL+.14,.11,.18,dim(cotto,.87),P.coppi,1,.8,'u')
+    m.box(xLo,topL+.05,0,2*ridgeL+.18,.16,.24,dim(0xc89a78,.92),P.coppi,1,.82,'u')
     flue(m,xHi+(r()-.5)*wHi*.35,H+lift+riseA*.65,(r()-.5)*d*.3,trim,seed+191)
     return
   }

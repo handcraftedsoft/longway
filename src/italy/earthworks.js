@@ -136,23 +136,22 @@ function shore(main,off,bank,q){
 // Monte di Vezio, cut by narrow horizontal vegetated shelves so craggy pale-grey
 // strata read clearly across the wooded slope (matching Varenna_view_from_Lake_Como.jpg).
 const vezioScars=[
-  // Prominent mid-right horizontally bedded limestone cliff band right of campanile
-  [6035,-122,62,24,.04],
-  // Broad lower-right Como limestone cliff scar sweeping visibly above the right
-  // quarter of Varenna (matching Varenna_view_from_Lake_Como.jpg pale right cliff)
-  [6085,-92,48,19,-.08],
+  // Rugged mid-right vertical limestone escarpment right of campanile
+  [6035,-122,38,24,.04],
+  // Lower-right broken Como dolomite crag ledges sweeping above right Varenna
+  [6085,-92,34,18,-.08],
   // Upper-right stepped cliff strata on right shoulder
-  [6170,-174,56,22,-.05],
-  // Mid-left fractured limestone bluff below Castello knoll
-  [5780,-124,52,22,.03],
+  [6170,-174,40,21,-.05],
+  // Mid-left fractured limestone drop-off below Castello knoll
+  [5780,-124,34,22,.03],
   // Upper Castello di Vezio knoll rocky crest face
-  [5850,-210,42,19,-.03],
-  // Mid-center broken rock ribs above upper villas
-  [5935,-150,44,18,.02],
-  // Far-right hillside bedded cliff ledges
-  [6255,-122,46,20,-.04],
+  [5850,-210,36,19,-.03],
+  // Mid-center narrow rock ribs above upper villas
+  [5935,-150,32,17,.02],
+  // Far-right steep fractured rock drop-off
+  [6255,-122,30,19,-.04],
   // Lower-left rock step above terraced villas
-  [5695,-90,38,16,.04]
+  [5695,-90,28,15,.04]
 ]
 export function vezioCrag(s,off){
   if(off>-42||off<-350||s<5560||s>6320)return 0
@@ -162,15 +161,16 @@ export function vezioCrag(s,off){
     const d2=ds*ds+doff*doff
     if(d2>=2.4)continue
     const dist=Math.sqrt(d2)
-    // Broad geological crag fracturing + stepped horizontal shrub-bearing ledges
-    // (Nyquist-safe wavelength so 6.7 m terrain triangles never crease into facets;
-    // preserves rock crest anchors at (6035,-122), (5850,-210), and (5780,-124)).
-    const jag=((noise(s*.032,off*.038)-.5)*.74+(noise(s*.042,off*.046)-.5)*.26)*smooth(.10,.42,dist)
-    const face=smooth(1.06,.16,dist+jag)
+    // Jagged vertical limestone drop-offs sliced by green tree/shrub chutes &
+    // stepped horizontal bedding ledges (breaks up oval blisters while preserving
+    // rock crest anchors at (6035,-122), (5850,-210), and (5780,-124)).
+    const jag=((noise(s*.038,off*.042)-.5)*.78+(noise(s*.064,off*.052)-.5)*.32)*smooth(.10,.40,dist)
+    const face=smooth(1.04,.16,dist+jag)
     if(face<=0)continue
-    const benchPhase=Math.sin((off+122)*.24+noise(s*.026,off*.030)*2.8)
-    const ledgeCut=smooth(.42,.88,benchPhase)*smooth(.16,.48,dist)
-    const v=face*(1-.54*ledgeCut)
+    const benchPhase=Math.sin((off+122)*.26+noise(s*.028,off*.032)*3.0)
+    const ledgeCut=smooth(.40,.86,benchPhase)*smooth(.14,.46,dist)
+    const chute=smooth(.34,.78,Math.sin(s*.115+off*.03)*.55+noise(s*.058,off*.042)*.75)*smooth(.10,.36,dist)
+    const v=face*(1-.50*ledgeCut)*(1-.68*chute)
     if(v>peak)peak=v
   }
   return peak
@@ -240,9 +240,10 @@ export function earthworks(id,compact=false){
         const outerRidge=midFoothill*(306+gentlePeak+softWave+hillNoise*.55)*
           smooth(-430,-720,off)*smooth(-1580,-1040,off)
         const scar=vezioCrag(r.s,off)
-        // Smooth Nyquist-safe geological rib relief (prevents sharp 69° single-cell
-        // triangle facets on the 6.7 m terrain mesh while keeping broad bedded ledges).
-        const cragRib=scar*(4.8+2.4*(noise(r.s*.026,off*.030)-.35))*smooth(-225,-175,off)
+        // Asymmetric stepped cliff escarpment (lifts upper brow, drops lower toe so
+        // limestone faces tilt steeply lakeward instead of puffing out like convex blisters).
+        const stepBias=smooth(-128,-178,off)-.55*smooth(-108,-68,off)
+        const cragRib=scar*(2.8+2.2*(noise(r.s*.026,off*.030)-.35))*stepBias
         const sculpted=r.h+primaryRidge+knoll+outerRidge+cragRib
         q.y=mix(q.y,sculpted,baySpan*westSlope)
         const cover=baySpan*smooth(-14,-42,off)*smooth(-1480,-880,off)

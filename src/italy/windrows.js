@@ -9,13 +9,13 @@ import {dim} from './kit.js'
 import {pattern as P,pocket} from './patterns.js'
 
 // Distance from the cut, fraction of peak thickness, response to salt/grit.
-// Narrow cool-grey road-salt slush toe right at the asphalt contact (k=0..1)
-// transitioning rapidly into crisp, clean neutral white-grey ploughed snow (k=2..10).
+// Exactly 11 sections (0 extra bytes on Pass!) packing k=1..4 into a sharp ~82°
+// snowplough-sheared vertical wall rising straight above a dark gritty slush toe.
 const sections=[
-  [-.32,-.142,0x7c7975],[-.17,.058,0xa8a7a5],[-.062,.195,0xd4d6da],
-  [.002,.465,0xe4e6e8],[.054,.825,0xededef],[.158,.985,0xf2f3f4],
-  [.385,1.,0xf5f6f7],[.72,.735,0xf4f5f6],[1.16,.415,0xf5f6f7],
-  [1.72,.145,0xf6f7f7],[2.47,-.235,0xf7f8f8]
+  [-.22,-.142,0x5c5a57],[-.052,.025,0x8e8d8a],[-.018,.365,0xd4d6da],
+  [.006,.785,0xe6e8ea],[.034,.985,0xf1f2f4],[.135,1.,0xf4f5f6],
+  [.38,.915,0xf5f6f7],[.74,.685,0xf5f6f7],[1.18,.385,0xf6f7f7],
+  [1.76,.125,0xf6f7f7],[2.48,-.235,0xf7f8f8]
 ]
 
 // The blade leaves a fairly regular kerb on the lane side. Behind it
@@ -75,15 +75,15 @@ export function windrows(m,line,tile){
       const dirty=noise(.622*u,k*1.14+inner)
       const seam=noise(4.87*u,inner*.081+k)*2-1
       const flake=noise(2.63*u+inner*1.3,k*1.71)-.5
-      // Break the extruded snowbank tube with irregular plough-shear bites
-      // along the vertical cut and uneven chunky crust along the ridge lip.
-      const shearBite=k>=2&&k<=6?.14*flake+.09*(chunk-.5):0
-      const chaos=.34*(chunk-.46)+.052*seam+shearBite
+      // Crisp plough-sheared inner blade face (k=2..4) with subtle horizontal
+      // scrape ribs & irregular chunky crest bites along the top cornice (k=5..6).
+      const shearBite=k>=2&&k<=4?.055*flake+.04*(chunk-.5):k>=5&&k<=6?.14*flake+.10*(chunk-.5):0
+      const chaos=(k<=4?.12:.34)*(chunk-.46)+.038*seam+shearBite
       const lateral=x+off*spread+chaos*smooth(-.02,.92,off)
       const churn=noise(3.27*u+inner,k*.74)
-      const ledge=k>=4?.215*(dirty-.44)+.095*flake:.115*(dirty-.54)
+      const ledge=k>=5?.215*(dirty-.44)+.095*flake:k>=2?.045*(dirty-.50):.085*(dirty-.54)
       const dome=v+.42*(chunk-.5)+.31*(dirty-.5)+.13*seam+.12*flake
-      const face=mix(v+.068*seam,dome,smooth(-.091,.576,off))
+      const face=mix(v+.048*seam,dome,smooth(.02,.52,off))
       const salt=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
       const y=h*face+salt+.095*(churn-.5)+ledge
       const merge=smooth(.541,1.712,off+.184*(chunk-.39)+.172*(dirty-.5))

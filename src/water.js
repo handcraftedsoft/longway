@@ -313,7 +313,11 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     (1.-smoothstep(6350.,7150.,scatterFront))*
     (1.-smoothstep(950.,2250.,site.x+152.*(noise.g-.5)+71.*(raft.b-.5))));
   if(cove>.001){
-    let lightDepth=max(.79,z)*mix(1.36,1.04,viewing);
+    // On high-aerial hillside views looking past unloaded southern tiles (s<5220),
+    // bypass Lake Pukaki's phantom alluvial-fan depth so no bright shallow band
+    // stamps across the deep Lake Como basin.
+    let southDeep=highAerial*(1.-smoothstep(5180.,5280.,station));
+    let lightDepth=mix(max(.79,z)*mix(1.36,1.04,viewing),24.,southDeep);
     let columnT=exp(-lightDepth*vec3f(.52,.34,.28));
     // Lake Como deep slate-teal water: dark muted slate-green-grey at low ferry
     // angles (G/B ~ 1.0, low saturation) transitioning to deep cool Como navy-slate
@@ -348,23 +352,27 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let rim=max(0.,max(contact.g,contact.b)-1.04*contact.r);
     let crest=smoothstep(.219,.911,.847*raft.r+.561*detail.g+fineWave*.926-.321);
     let splash=vec3f(.107,.118,.112)*rim*crest*crest*crest*(.45+.55*visible);
-    // Footprint-filtered high-angle backlit capillary sparkle (zero extra fetches,
-    // factored powers save ALU): crisp fine silver diamond glints dancing across
-    // sunlit quay-drone water while staying calm on high-aerial hillside views.
+    // Footprint-filtered high-angle backlit wind-streaked silver sheen & bay-wide
+    // capillary diamond sparkle (zero extra fetches, factored powers save ALU):
+    // spreads sunlit shimmer across >60% of quay-drone's bay while staying calm
+    // on high-aerial hillside and low-angle lake-vista views.
     let droneView=viewUp*(1.-highAerial);
-    let aaGlint=1.-smoothstep(.45,5.2,area);
-    let nl2=nl*nl;let nl4=nl2*nl2;let nl8=nl4*nl4;let nl16=nl8*nl8;
-    let sunBand=smoothstep(.46,.84,nl);
-    let capSeed=detail.g*.46+raft.r*.34+abs(fineWave)*.42;
-    let capSpark=pow(smoothstep(.60,.89,capSeed),3.8);
-    let fineSpark=pow(smoothstep(.68,.93,detail.g*.54+raft.r*.30-fineWave*.32),4.2);
-    let capGlint=visible*droneView*aaGlint*(sunBand*capSpark*(.44+1.9*nl16)+smoothstep(.34,.70,nl)*fineSpark*.42);
-    let glintMask=smoothstep(.38,.86,detail.g*.52+raft.r*.34+fineWave*.24);
+    let aaGlint=1.-smoothstep(.55,6.4,area);
+    let hDir=normalize(light.xz+v.xz+vec2f(.0001,0.));
+    let waveTilt=dot(n.xz,hDir);
+    let glintNl=saturate(nl+max(0.,waveTilt)*1.45*droneView);
+    let windBand=smoothstep(.24,.78,gust*.65+detail.g*.45+streak*.35);
+    let g2=glintNl*glintNl;let g4=g2*g2;let g8=g4*g4;let g10=g8*g2;let g32=g8*g8*g8*g8;
+    let broadSheen=visible*droneView*aaGlint*(g10*.22*windBand+g32*.34*(.45+.55*windBand));
+    let diamond=pow(smoothstep(.54,.82,detail.g*.42+raft.r*.38+saturate(waveTilt*3.8+.25)*.36),2.4);
+    let fineRip=pow(smoothstep(.58,.85,detail.b*.48+raft.g*.42+abs(fineWave)*1.2),2.8);
+    let capGlint=visible*droneView*aaGlint*(smoothstep(.60,.94,glintNl)*diamond*(1.05+2.1*g8)+smoothstep(.52,.88,glintNl)*fineRip*.58);
+    let glintMask=smoothstep(.36,.86,detail.g*.52+raft.r*.34+fineWave*.24);
     let p140=pow(nl,140.);
     let p560=p140*p140*p140*p140;
     let p2800=p560*p560*p560*p560*p560;
-    let glint=visible*sky*glintMask*(p140*.30*droneView+p560*(.48+1.15*droneView)+p2800*(5.0+6.8*droneView))+capGlint;
-    let moorings=glass*(1.-.883*cavity)+splash+glint*vec3f(1.,.96,.88);
+    let sunGlint=visible*sky*glintMask*(p140*.30*droneView+p560*(.48+1.15*droneView)+p2800*(4.2+5.2*droneView));
+    let moorings=glass*(1.-.883*cavity)+splash+broadSheen*vec3f(.96,.98,1.02)+(sunGlint+capGlint)*vec3f(1.,.98,.93);
     colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);
   }

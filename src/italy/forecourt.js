@@ -199,7 +199,7 @@ export function forecourt(m,tile,rnd,line){
   function parkedCar(bodyCol,style,hasSkis){
     const L=style===1?4.30:style===2?3.86:4.02
     const W=style===2?1.64:1.58,hw=W*.5,hl=L*.5
-    const dark=0x1c2024,glass=0x3a4e62,chrome=0xc8cac4,snowCap=0xedf1f4
+    const dark=0x1c2024,glass=0x485b6e,chrome=0xc8cac4,snowCap=0xedf1f4
     const belt=style===2?.90:.80,roofH=style===2?1.52:1.30
     // Grounded underbody shadow + 4 cylindrical 8-sided winter tyres w/ steel hubcaps
     m.box(0,.17,0,W-.20,.10,L-.42,0x16181a,0,0,.5,'t')
@@ -385,20 +385,37 @@ export function forecourt(m,tile,rnd,line){
       m.beam([ax+.12,0,rz+.24],[ax-.06,1.22,rz-.02],.012,0x9fa2a0)
     }
   }
-  // 7 smoothly curved period winter cars fanned diagonally across the chalet
-  // forecourt (all clearly unobstructed to the right of the brown pass sign &
-  // snug up to Rifugio le Torri; every corner >= 7.8 m > 6.8 m driving lane!).
+  // 7 smoothly curved period winter cars in varied glossy alpine paints
+  // (glacier white, metallic silver, warm ochre, burgundy, slate blue, pine green,
+  // pale ivory — cleanly separated across the forecourt & snug to Rifugio le Torri).
   for(const [u,off,yawOff,col,style,skis] of [
-    [1331.5,10.4,.54,0xbcc3c9,0,true],
-    [1336.5,12.6,.50,0xe2ddd0,1,true],
-    [1341.8,14.8,.46,0x8c2e28,0,true],
-    [1347.2,17.0,.42,0x4c6276,2,false],
-    [1334.5,16.8,.48,0xc2ae88,0,true],
-    [1340.5,19.0,.44,0x4d5e52,1,true],
-    [1347.0,21.2,.40,0xd4ccb8,2,true]
+    [1331.5,10.4,.54,0xebeae4,0,true],
+    [1336.5,12.6,.50,0xc0c7ce,1,true],
+    [1341.8,14.8,.46,0x912d26,0,true],
+    [1347.2,17.0,.42,0x496177,2,false],
+    [1334.5,16.8,.48,0xc99c4a,0,true],
+    [1340.5,19.0,.44,0x4c6252,1,true],
+    [1347.0,21.2,.40,0xdfd6c3,2,true]
   ]){
     placeAt(u,off,yawOff)
     parkedCar(col,style,skis)
+  }
+  // Grounded slushy tyre tracks & low ploughed snow berms weaving between the
+  // parked cars so vehicles sit in a churned winter car park rather than bare tarmac.
+  if(!m.compact){
+    m.origin(line.at(1340))
+    m.grid(16,8,P.firn,(i,j)=>{
+      const t=i/16,sOff=j/8
+      const u=mix(1328.5,1350.5,t),off=mix(8.6,22.4,sOff)
+      const p=besideLane(line.at(u),off)
+      const gY=contact(p.s,p.x-route(p.s).x).y
+      const rut=Math.sin(off*2.8+noise(u*.4,off*.3)*2.2)
+      const drift=noise(u*.35,off*.42)
+      const edge=band(0,.12,.88,1,t)*band(0,.12,.88,1,sOff)
+      const h=(.05+.14*drift+.06*rut)*edge-.06*(1-edge)
+      const col=dim(rut<-.35?0xb4b1a9:0xeceff2,.80+.18*drift)
+      return [[p.x,gY+h,start-p.s],t*14,sOff*10,col]
+    })
   }
   // Varied posed skiers & hikers grouped naturally around the chalet entry & parked cars
   for(const [u,off,yawOff,jacket,hat,pose,scale] of [

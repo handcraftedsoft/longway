@@ -122,9 +122,10 @@ function upperWindow(m,x,y,z,w,h,cell,light,r,toneSeed=0){
 function belvedere(m,w,d,seed,trim,row=0){
   const r=rng(seed+777),reach=2.273+r()*.568
   const front=.5*d+reach,extra=.826+r()*.803,span=w+extra
-  const tibur=dim(0xbab0a2,.87+.13*r())
-  m.box(0,-4.8,front-.5*(reach+.5),span,9.8,reach+.5,tibur,P.wall,2.44,.636,'bu')
-  m.box(0,.228,front-.112,span+.114,.166,.449,trim,P.plaster,1.7,.77,'bu')
+  // Weathered dark Lombardy grey-brown rubble stone retaining terrace walls
+  const tibur=dim(0x746d62,.86+.14*r())
+  m.box(0,-4.8,front-.5*(reach+.5),span,9.8,reach+.5,tibur,P.wall,2.44,.58,'bu')
+  m.box(0,.228,front-.112,span+.114,.166,.449,dim(trim,.86),P.wall,1.7,.74,'bu')
   const head=seed%4===2
   m.front(0,.687,front-.221,span,.739,tibur,P.wall,span/1.745,.417,.74)
   m.box(0,1.061,front-.221,span,.116,.368,trim,P.plaster,1.472,.819,'bu')
@@ -183,11 +184,16 @@ function villa(m,origin,opts){
   const rise=1.29+r()*.749
   m.origin(origin)
   if(!near&&!m.compact)belvedere(m,opts.party?w-1.44:w,d,seed,trim,opts.row||0)
-  m.box(0,-cellar*.5,0,w+.14,cellar+.425,d+.17,pietra,P.wall,2.68,.67,'ut')
+  // Ground hillside villas on weathered dark Lombardy rubble-stone retaining plinths
+  // rising +0.92 m above terrain contact (strictly P.wall, zero P.lime plate change!).
+  const cellarCol=!near&&!m.compact?0x6c665c:pietra
+  const socleLift=!near&&!m.compact?.92:0
+  m.box(0,(socleLift-cellar)*.5,0,w+.16,cellar+socleLift+.425,d+.18,cellarCol,P.wall,2.68,!near?.58:.67,'ut')
   if(m.compact)m.box(0,H*.5,0,w,H,d,color,P.plaster,3.149,.781,'ut')
   else plastered(m,opts,H)
-  const cornice=seed%3===0?pietra:dim(trim,.80+(seed%7)*.03)
-  m.box(0,H-.249,0,w+.263,.21,d+.245,cornice,P.plaster,4)
+  // Projecting dark eaves-soffit shadow fascia under hillside cornices
+  const cornice=!near&&!m.compact?0x413226:seed%3===0?pietra:dim(trim,.80+(seed%7)*.03)
+  m.box(0,H-.249,0,w+(!near&&!m.compact?.44:.263),.21,d+(!near&&!m.compact?.44:.245),cornice,P.plaster,4,!near&&!m.compact?.62:1)
   const hip=r()>.269?.692:0
   if(m.compact)roof(m,w,d,H,rise,tint,hip)
   else tetto(m,opts,H,trim,seed)
@@ -443,7 +449,19 @@ function chiesa(m,p){
   m.origin(p)
   const whitewash=0xf7e2bd,rose=0xd5a078
   m.box(0,3.5,0,15.45,14.64,19.27,whitewash,P.plaster,4,.71,'ut')
-  roof(m,15.44,19.25,10.824,3.7,0xcba687,0)
+  // Weathered Lombardy grey-slate church nave roof with bold stone ridge spine
+  // & raking gable verge coping (matching San Giorgio in Varenna_elevated_from_Vezio.jpg).
+  {
+    const a=15.44*.5+.52,b=19.25*.5+.50,y=10.824,rise=3.7,top=y+rise
+    for(const s of [-1,1]){
+      m.face([-a,y,s*b],[a,y,s*b],[a,top,0],[-a,top,0],0x6e6a63,P.slate,2*a/2.8,Math.hypot(b,rise)/2.8)
+      m.face([a*s,y,b],[a*s,y,-b],[a*s,top,0],null,0xd8ba91,P.plaster,2,1)
+      m.beam([a*s,y+.04,b],[a*s,top+.06,0],.26,0xbdb5a6,P.wall,.20)
+      m.beam([a*s,y+.04,-b],[a*s,top+.06,0],.26,0xbdb5a6,P.wall,.20)
+    }
+    m.box(0,y-.10,0,a*2,.20,b*2,0x493524,P.timber,2,.8,'t')
+    m.box(0,top+.06,0,a*2+.24,.24,.34,0xc4bbb0,P.wall,1.6,.86,'u')
+  }
   m.face([-7.727,10.798,9.64],[7.727,10.798,9.64],[0,14.36,9.64],null,whitewash,P.plaster,2,1)
   m.box(0,10.648,9.816,15.992,.426,.932,rose)
   m.box(0,.031,9.786,15.665,.63,.948,pietra)

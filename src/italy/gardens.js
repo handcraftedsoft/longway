@@ -292,8 +292,9 @@ export function gardens(m,line,seat,tile){
       cypress(m,site,u*131+Math.round(d*10),h)
     }
     // Broad dense 3D holm-oak & stone-pine crowns billowing over the northern promontory
-    // (pure crisp 3D canopy — zero close octahedral impostor blur near the headland!)
+    // (pure crisp 3D canopy in cool olive-slate matching Monte di Vezio impostors!)
     const headGroveRng=rng(831947)
+    const headTints=[0x394840,0x425148,0x34433c,0x48564b]
     for(const [u,d,h,yLift,id] of [
       [750,12.2,17.5,2.8,1],[754,16.4,19.2,3.3,0],[759,15.2,21.4,3.5,1],[764,19.8,18.8,2.8,2],
       [769,21.5,17.2,2.0,1],[776,22.0,16.4,1.8,0],[784,21.2,18.2,2.2,0],[789,16.6,21.8,3.4,1],
@@ -303,7 +304,7 @@ export function gardens(m,line,seat,tile){
       const p=line.at(u)
       if(!m.owns(p.s))continue
       const site=besideLane(p,d,yLift)
-      groveTree(m,site,id,h,h*1.16,(u*1.7)%6.28,[0x526550,0x495e4c,0x5a6c55][id%3])
+      groveTree(m,site,id,h,h*1.12,(u*1.7)%6.28,headTints[id%3])
     }
     for(let i=0;i<44;i++){
       const u=742+headGroveRng()*112,d=7.4+headGroveRng()*17.5
@@ -313,72 +314,108 @@ export function gardens(m,line,seat,tile){
       const frontVilla=u>763&&u<792&&d>15.5
       const site=besideLane(p,d,u>756&&u<802&&d<19?2.8:1.2)
       const h=frontVilla?8.5+headGroveRng()*4.5:13.5+headGroveRng()*9.5
-      groveTree(m,site,i%3,h,h*1.15,headGroveRng()*6.28,[0x4c604b,0x566951,0x435645,0x617356][i%4])
+      groveTree(m,site,i%3,h,h*1.08,headGroveRng()*6.28,headTints[i%4])
     }
-    // Crisp 3D woodland belt clothing the |off| < 80 m corridor behind Porto Lario
-    // (s=5585..6340) plus southern inland hillside (s=5225..5585, off=-28..-84)
-    // and coastal shoulder strictly BEHIND targa-cabin (s=5225..5380) so hillside.jpg
-    // reads as one continuous dark-emerald Como forest while targa-cabin (s=5400)
-    // stays 100% open & crisp with zero impostors within 80 m of the main highway!
+    // Dense cool olive-slate 3D woodland clothing the |off|<80 m corridor behind
+    // Porto Lario (s=5640..6340), leaving targa-cabin's forward corridor (s<5640)
+    // wide open (|off|>=24 m) while overhanging the inland bypass behind Varenna
+    // without weakening |off|>=80 m impostors or splitting T32's canopy batch!
     const beltRng=rng(714829)
-    const groveTints=[0x3e4537,0x464d3e,0x363d31,0x4d5444,0x3b4235,0x525848]
-    for(let i=0;i<780;i++){
-      const s=5585+beltRng()*755
+    const groveTints=[0x3a4538,0x424d3e,0x333f34,0x485342,0x374337,0x4d5846]
+    for(let i=0;i<840;i++){
+      const s=5640+beltRng()*700
       if(!m.owns(s))continue
-      // Inland & village-brow flanks on both sides of the main highway (|off| in 14.5..82 m)
-      const side=i<410?-1:1
-      const off=side*(14.8+beltRng()*67.0)
+      // Inland & village-brow flanks on both sides of the main highway (|off| in 12..82 m)
+      const side=i<440?-1:1
+      const off=side*(12.0+beltRng()*70.0)
       if(side>0){
-        // Stay uphill behind the harbour village roofs (never overlap quay houses or quay-drone brow)
-        const uApprox=Math.max(150,Math.min(920,(s-5460)*1.08))
+        const uApprox=Math.max(180,Math.min(920,(s-5460)*1.08))
         const hp=line.at(uApprox)
+        const hOff=hp.x-route(hp.s).x
+        // Clear both the village rooftops AND the harbour slip lane (|x - hp.x| >= 9.2 m)
         const dFromHarbour=(route(s).x+off)-hp.x
-        if(dFromHarbour>-48)continue
+        if(uApprox>=340&&dFromHarbour>-48)continue
+        if(uApprox<340&&Math.abs(off-hOff)<9.2)continue
         if(uApprox>492&&uApprox<622&&dFromHarbour>-74)continue
       }else if(vezioCrag(s,off)>.30){
         continue
       }
       const root=seat(s,off)
       if(!Number.isFinite(root.y)||root.y<5.8)continue
+      const nearRoad=Math.abs(off)<22
       const sunnyPatch=noise(s*.015,off*.018)>.58
       const col=sunnyPatch?groveTints[i%2===0?3:5]:groveTints[i%3]
-      const h=13.5+beltRng()*11.0
-      const w=h*(.84+beltRng()*.18)
+      const h=nearRoad?(16.5+beltRng()*7.0):(14.5+beltRng()*10.5)
+      const w=Math.min(h*(.92+beltRng()*.18),Math.max(8.5,2*(Math.abs(off)-6.2)))
       groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
     }
-    // Southern inland slope (s=5225..5585, off=-28..-84) & south-of-targa coastal
-    // slope (s=5225..5375, off=+11..+38, strictly behind s=5400 camera!) in 3D groveTrees.
-    for(let i=0;i<240;i++){
-      const s=5225+beltRng()*360
+    // Tall overarching 3D canopies flanking the Porto Lario bypass strictly past
+    // s>=5665 (hidden around the headland from targa-cabin s=5400!) while closing
+    // the hillside.jpg bypass corridor seamlessly; T32 throttled to stay 1 batch.
+    const archRng=rng(549811)
+    for(let i=0;i<200;i++){
+      const s=5665+archRng()*615
       if(!m.owns(s))continue
-      const off=-28-beltRng()*56
+      if(s>=5760&&s<5940&&i%3!==0)continue
+      const side=i%2===0?-1:1
+      const off=side*(10.8+archRng()*6.5)
+      if(side>0){
+        const uApprox=Math.max(210,Math.min(920,(s-5460)*1.08))
+        const hp=line.at(uApprox)
+        const hOff=hp.x-route(hp.s).x
+        if(Math.abs(off-hOff)<9.2)continue
+        if(uApprox>=350&&(route(s).x+off)-hp.x>-48)continue
+      }
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<5.8)continue
+      const h=18.5+archRng()*6.5
+      const w=h*(.98+archRng()*.16)
+      groveTree(m,{x:root.x,s,h:root.y,yaw:archRng()*6.28},i%3,h,w,archRng()*6.28,groveTints[i%4])
+    }
+    // Southern inland hillside (s=5225..5640, strictly off in [-84, -30] so
+    // targa-cabin's left highway shoulder & alpine peak silhouette stay 100% open!).
+    for(let i=0;i<290;i++){
+      const s=5225+beltRng()*415
+      if(!m.owns(s))continue
+      const off=-30-beltRng()*54
       const root=seat(s,off)
       if(!Number.isFinite(root.y)||root.y<6.0)continue
       const col=groveTints[i%4]
-      const h=14.0+beltRng()*11.0
-      const w=h*(.84+beltRng()*.18)
+      const h=13.0+beltRng()*9.5
+      const w=h*(.88+beltRng()*.18)
       groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
     }
-    for(let i=0;i<90;i++){
-      const s=5225+beltRng()*150
+    // Continuous cliff-tapered coastal woodland along the steep lakeside drop
+    // (s=5225..5655, off=+22..+46): heights naturally follow the cliff elevation
+    // strictly below the 35.8 m highway guardrail (zero obstruction in targa-cabin
+    // forward OR rearview mirror, continuous coastal foliage in hillside.jpg!).
+    for(let i=0;i<180;i++){
+      const s=5225+beltRng()*430
       if(!m.owns(s))continue
-      const off=11.0+beltRng()*26.0
+      const off=22.0+beltRng()*24.0
+      if(s>=5445){
+        const uApprox=Math.max(10,Math.min(350,(s-5460)*1.08))
+        const hp=line.at(uApprox)
+        const hOff=hp.x-route(hp.s).x
+        if(off<hOff+11.0)continue
+      }
+      const rRoad=route(s)
       const root=seat(s,off)
-      if(!Number.isFinite(root.y)||root.y<4.5)continue
-      const col=groveTints[i%3]
-      const h=13.5+beltRng()*10.0
-      const w=h*(.85+beltRng()*.16)
-      groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
+      if(!Number.isFinite(root.y)||root.y<4.5||root.y>rRoad.h-7.5)continue
+      const maxCrown=Math.min(12.5,Math.max(4.8,(rRoad.h-3.2)-root.y))
+      const h=maxCrown*(.76+beltRng()*.24)
+      const w=h*(.92+beltRng()*.20)
+      groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,groveTints[i%4])
     }
     // Crisp 3D southern headland grove (u=245..375, s>=5655 — well clear of targa-cabin s=5400)
-    for(let i=0;i<46;i++){
+    for(let i=0;i<52;i++){
       const u=245+headGroveRng()*130,d=8.5+headGroveRng()*22.5
       const p=line.at(u)
       if(!m.owns(p.s)||p.s<5655)continue
       const site=ground(p,d)
       if(!Number.isFinite(site.h)||site.h<4.6)continue
-      const h=11.5+headGroveRng()*8.5
-      groveTree(m,site,i%3,h,h*.88,headGroveRng()*6.28,[0x3e4537,0x464d3e,0x363d31,0x4d5444][i%4])
+      const h=12.0+headGroveRng()*9.0
+      groveTree(m,site,i%3,h,h*.95,headGroveRng()*6.28,headTints[i%4])
     }
     for(let i=0;i<36;i++){
       const u=748+headRng()*68,d=7.8+headRng()*16.5
@@ -582,8 +619,8 @@ function hillsideImpostors(m,line,seat,tile){
     const off=-445-r()**1.04*435
     const k=noise(s*.016,off*.018)
     const sp=pickSpecies(r,true)
-    const baseH=sp===43?17.0+r()*8.0:sp===42?12.0+r()*6.0:18.0+r()*11.0
-    const h=Math.min(29.0,baseH*(.88+k*.26))
+    const baseH=sp===43?13.5+r()*6.5:sp===42?10.0+r()*5.0:14.0+r()*8.5
+    const h=Math.min(21.5,baseH*(.88+k*.24))
     addAt(s,off,sp,h,r(),.26+r()*.70)
   }
   // 3. Left approach hillside & rocky shore headland (u=155..405) — keeps a clean
@@ -624,13 +661,13 @@ function hillsideImpostors(m,line,seat,tile){
     const h=Math.max(9.0,Math.min(29,speciesHeight(sp,r)*1.08))
     addAt(s,off,sp,h,r(),.22+r()*.64)
   }
-  // Organic olive/holm-oak shrub tufts tucked into the margins of the mid-slope
-  // dolomite bluffs (only where scar <= 0.34 so exposed cliff faces stay open).
-  for(let i=0;i<160;i++){
-    const s=5740+r()*360,off=-88-r()*75
+  // Organic olive & holm-oak shrub tufts overhanging the carved vertical chutes
+  // and margins of the dolomite cliffs (only scar <= 0.34 so steep rock stays open).
+  for(let i=0;i<260;i++){
+    const s=5690+r()*580,off=-84-r()*95
     const sc=vezioCrag(s,off)
-    if(sc<.16||sc>.34)continue
-    addAt(s,off,42,4.4+r()*3.2,r(),.24+r()*.42)
+    if(sc<.14||sc>.34)continue
+    addAt(s,off,i%3===0?41:42,4.6+r()*3.6,r(),.20+r()*.42)
   }
   // 7. Mid/upper-terrace Italian Cypress accents (d <= -25) rendered as
   //    2048px TreeGen impostors (sp === 43); near-road accents (d > -25) are
@@ -717,7 +754,7 @@ function hangingGardens(m,line,ground){
     const pick=s(),id=pick<.29?0:pick<.73?1:pick<.876?2:3
     const h=(9.8+10.5*s())*(.913+k*.32)*(id===3?.869:1)
     const w=h*(.96+s()*.52)*(id===2?.811:1.)
-    const tint=[0x748672,0x7b8c76,0x88947a,0x708482,0x6a7c6e,0x8e967e]
+    const tint=[0x394840,0x425148,0x34433c,0x48564b,0x374744,0x4c584c]
     const yaw=s()*6.28,color=tint[s()*6|0]
     if(!m.compact)groveTree(m,a,id,h,w,yaw,color)
     else{

@@ -62,15 +62,15 @@ function catwalk(m,line,width){
     face(.013,.148,span,.148,0xb79b82,P.boards,2.155)
     face(span,.154,span,-.071,0x7f6752,P.boards,2.439,.743)
     face(span,-.07,.003,-.072,0x534233,P.boards,1.23)
-    for(const y of [.275,.731,1.013]){
-      const h=y===1.013?.074:.051
+    for(const y of [.245,.625,.915]){
+      const h=y===.915?.068:.048
       face(span-.097,y,span-.097,y+h,red)
       face(span-.097,y+h,span-.17,y+h,dim(red,1.17))
     }
     const fixed=q=>m.origin(besideLane(q,width(q.u),0,half))
     fixed(a)
     const column=()=>{
-      m.box(0,.494,span-.119,.081,1.186,.087,red)
+      m.box(0,.454,span-.119,.081,1.086,.087,red)
       m.box(0,.174,span-.119,.143,.247,.153,bronze)
     }
     column()
@@ -84,16 +84,17 @@ function catwalk(m,line,width){
         fixed(b)
         column()
       }
-      for(const h of [.288,.767,1.047])m.box(0,h,.58,.062,.062,1.301,red)
+      for(const h of [.255,.655,.945])m.box(0,h,.58,.062,.062,1.301,red)
     }
     // The upper rail throws a thin broken shadow on the baulks.
     for(let j=1;j<12;j++){
       fixed(line.at(u+j*.25))
-      m.face([-.015,.294,span-.101],[.018,.294,span-.101],[.018,1.065,span-.101],[-.015,1.065,span-.101],red)
+      m.face([-.015,.264,span-.101],[.018,.264,span-.101],[.018,.965,span-.101],[-.015,.965,span-.101],red)
     }
     fixed(line.at(u+1.47))
-    if(u%15===5)preserver(m,0,.665,span+.022)
-    if(r()<.41)planter(m,0,.933,span+.193,r,1.439+r()*.579)
+    if(u%15===5)preserver(m,0,.605,span+.022)
+    // Leave foreground quay-street railing (u=455..490) open to moored hulls below
+    if(r()<.41&&(u<455||u>490))planter(m,0,.845,span+.193,r,1.439+r()*.579)
     if(r()<.81)for(let j=0;j<4;j++){
       spray(m,5,(r()-.5)*2.28,-1.123-r()*.89,.692,.927+r(),1.169+r()*.703,0,1.838,r()*.32-.16,0x829669,.662)
     }

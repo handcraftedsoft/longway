@@ -22,9 +22,16 @@ export function preAlpineHeight(x,y,s){
   const p=(az-PRE_ALPINE.azPeak)/PRE_ALPINE.azWidth
   const tanAng=PRE_ALPINE.baseTan+PRE_ALPINE.peakTan*Math.exp(-p*p)+
     .007*Math.sin(az*5.0+.5)+.004*Math.cos(az*11.0-.6)
-  const ceilY=22+dist*tanAng
+  // Keep western lake-vista skyline (x<=-700, s<=7800) exact while sculpting
+  // northern & eastern peaks (quay-street distant crest) into organic sloping
+  // alpine ridges rather than a flat dx=550 tabletop cut.
+  const westW=smooth(-100,-700,x)*smooth(9200,7800,s)
+  const eastDrop=(1-westW)*Math.max(0,(x+250)*.28)
+  const northWave=(1-westW)*(58*Math.sin(x*.0024+s*.0009)+32*Math.cos(x*.0051-s*.0016))
+  const exc=PRE_ALPINE.excess+(1-westW)*.14
+  const ceilY=22+dist*tanAng-eastDrop+northWave
   const h=Math.max(PRE_ALPINE.smoothK-Math.abs(y-ceilY),0)/PRE_ALPINE.smoothK
-  const capped=Math.min(y,ceilY)-h*h*PRE_ALPINE.smoothK*.25+Math.max(0,y-ceilY)*PRE_ALPINE.excess
+  const capped=Math.min(y,ceilY)-h*h*PRE_ALPINE.smoothK*.25+Math.max(0,y-ceilY)*exc
   return Math.min(y,Math.max(PRE_ALPINE.floorY,capped))
 }
 const preAlpineY=wgslFn(`
@@ -36,9 +43,13 @@ fn preAlpineY(x:f32,y:f32,s:f32)->f32{
   let az=ds/dx;
   let p=(az-${PRE_ALPINE.azPeak})/${PRE_ALPINE.azWidth};
   let tanAng=${PRE_ALPINE.baseTan}+${PRE_ALPINE.peakTan}*exp(-p*p)+.007*sin(az*5.+.5)+.004*cos(az*11.-.6);
-  let ceilY=22.+dist*tanAng;
+  let westW=smoothstep(-100.,-700.,x)*smoothstep(9200.,7800.,s);
+  let eastDrop=(1.-westW)*max(0.,(x+250.)*.28);
+  let northWave=(1.-westW)*(58.*sin(x*.0024+s*.0009)+32.*cos(x*.0051-s*.0016));
+  let exc=${PRE_ALPINE.excess}+(1.-westW)*.14;
+  let ceilY=22.+dist*tanAng-eastDrop+northWave;
   let h=max(${PRE_ALPINE.smoothK}.-abs(y-ceilY),0.)/${PRE_ALPINE.smoothK}.;
-  let capped=min(y,ceilY)-h*h*${PRE_ALPINE.smoothK}.*.25+max(0.,y-ceilY)*${PRE_ALPINE.excess};
+  let capped=min(y,ceilY)-h*h*${PRE_ALPINE.smoothK}.*.25+max(0.,y-ceilY)*exc;
   return min(y,max(${PRE_ALPINE.floorY}.,capped));
 }`)
 const veil=wgslFn(marineVeil)
@@ -522,34 +533,34 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
     // Tighten near ramp (380..820 m) so elevated hillside views never leak bare
     // pale-grey NZ alpine rock through the saddle behind Castello di Vezio.
     let backMask=larioView*smoothstep(380.,820.,eyeDist);
-    // Sculpted pre-Alpine ravine/spur normal relief & multi-scale woodland canopy
-    // clumping (reusing existing leaves/scrub/bank/shoal/weather/breakup/land/nrm
-    // registers — zero extra samplers!) so the far range reads as forested ridges
-    // & deep gullies rather than a smooth matte blanket.
-    let gully=saturate(ravine*1.45+(1.-nrm.b)*.95);
-    let spurNorm=normalize(mix(base,n,.74));
+    // Soft, atmospheric cool blue-slate Lombard pre-Alpine backdrop (zero extra
+    // samplers!): gentle low-contrast ravine modulation & cool woodland foliage
+    // receding into luminous Lake Como haze (keeping high-aerial hillside crisp).
+    let gully=saturate(ravine*1.05+(1.-nrm.b)*.65);
+    let spurNorm=normalize(mix(base,n,.32));
     let spurSun=shadow*max(0.,dot(spurNorm,sun));
-    let ravineAO=pow(max(.10,nrm.b),1.65)*(1.-.54*gully);
-    let microCanopy=clamp(.52+1.45*(leaves.r-.44)+1.15*(scrub.g-.44)+1.05*(bank.g-.49)+.80*(shoal.g-.48),.18,1.58);
-    let woodHue=smoothstep(.16,.84,weather.g*.48+breakup.r*.36+gully*.28);
-    let preForest=mix(vec3f(.010,.025,.014),vec3f(.048,.072,.034),woodHue)*microCanopy;
-    let cliffBand=smoothstep(.52,.86,1.-base.y+.24*(fissure-.08));
-    let preLime=mix(vec3f(.054,.060,.062),vec3f(.134,.140,.138),smoothstep(.25,.82,sediment+.25*breakup.r))*(.62+.65*fissure);
-    let preAlbedo=mix(preForest,preLime,cliffBand*.32);
-    let preLight=(sky*.78+vec3f(.020,.032,.042))*(.28+.72*ravineAO)+radiance*spurSun*(1.18-.36*gully);
+    let ravineAO=pow(max(.22,nrm.b),.85)*(1.-.22*gully);
+    let microCanopy=clamp(.66+.72*(leaves.r-.44)+.55*(scrub.g-.44)+.52*(bank.g-.49)+.40*(shoal.g-.48),.48,1.18);
+    let woodHue=smoothstep(.18,.84,weather.g*.48+breakup.r*.36+gully*.22);
+    let preForest=mix(vec3f(.016,.028,.030),vec3f(.036,.054,.044),woodHue)*microCanopy;
+    let cliffBand=smoothstep(.56,.88,1.-base.y+.22*(fissure-.08));
+    let preLime=mix(vec3f(.058,.066,.074),vec3f(.124,.134,.144),smoothstep(.25,.82,sediment+.25*breakup.r))*(.72+.45*fissure);
+    let preAlbedo=mix(preForest,preLime,cliffBand*.26);
+    let preLight=(sky*1.05+vec3f(.036,.052,.072))*(.48+.52*ravineAO)+radiance*spurSun*(.68-.14*gully);
     let preShaded=preAlbedo*preLight;
-    // Transparent layered Lake Como aerial perspective (tightened for high aerial
-    // hillside views so southern far-terrain slopes match Tile 29/30 woodland cleanly).
+    // Layered cool blue-slate Lake Como aerial perspective on low lake views;
+    // tightened on high-aerial hillside views so near slopes match Tiles 29-30.
     let hiAir=smoothstep(140.,280.,eye.y);
-    let layer1=smoothstep(mix(1050.,1850.,hiAir),mix(3000.,4400.,hiAir),eyeDist);
-    let layer2=smoothstep(2600.,6200.,eyeDist);
+    let layer1=smoothstep(mix(950.,1850.,hiAir),mix(2750.,4400.,hiAir),eyeDist);
+    let layer2=smoothstep(2400.,5800.,eyeDist);
     let valleyMist=smoothstep(150.,320.,p.y)*(1.-smoothstep(400.,920.,p.y))*smoothstep(1050.,2500.,eyeDist)*(1.-.78*hiAir);
     let mistWave=.72+.28*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
-    let mistTone=mix(vec3f(.092,.146,.212),vec3f(.138,.196,.268),layer2);
-    let ribbonTone=vec3f(.195,.252,.322);
-    let preRidge=mix(mix(preShaded,mistTone,saturate(mix(.06,.02,hiAir)+.14*layer1+.12*layer2)),ribbonTone,valleyMist*mistWave*.20);
+    let mistTone=mix(vec3f(.128,.198,.295),vec3f(.165,.242,.352),layer2);
+    let ribbonTone=vec3f(.215,.278,.365);
+    let mistAmt=saturate(mix(.26,.03,hiAir)+mix(.28,.12,hiAir)*layer1+mix(.18,.10,hiAir)*layer2);
+    let preRidge=mix(mix(preShaded,mistTone,mistAmt),ribbonTone,valleyMist*mistWave*.22);
     finalShore=mix(shore,preRidge,backMask);
-    airWeight=atmosphere*(1.-mix(.42,.68,hiAir)*backMask);
+    airWeight=atmosphere*(1.-mix(.18,.68,hiAir)*backMask);
   }
   return mix(finalShore,aerial(finalShore,p,eye,sun,gold),airWeight);
 }`,[air,alluvium])

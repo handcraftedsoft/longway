@@ -309,12 +309,12 @@ export function flotilla(m,line){
     float(m,besideLane({...at,yaw:at.yaw+half,nx:cos(at.yaw+half),ns:sin(at.yaw+half)},-L*.5-1.684),
       m.coords(...tie),u%3?white:0xd88459,.176)
   }
-  // Moored covered tenders & hooped Como lucia launches anchored directly below
-  // the foreground red passerella railing (u=466..474) and flanking the u=476
-  // stone water-landing steps so boats sit unmistakably in view below the rail.
+  // Moored covered tenders & hooped Como lucia launches anchored cleanly outside
+  // the 1.29 m catwalk overhang (u=466..490) so painted hulls & bow lines float
+  // unmistakably in full view below the red railing from quay-street.
   for(const [u,extra,isLucia,yawOff,tarpIdx] of [
-    [466.5,4.2,true,.18,0],[470.5,5.0,false,-.32,2],[473.8,4.3,true,.26,1],
-    [478.8,5.4,true,.22,0],[483.8,8.6,false,-.40,3],[490.5,9.8,true,.22,1]
+    [466.5,5.6,true,.22,0],[470.5,6.4,false,-.28,2],[473.8,5.8,true,.26,1],
+    [478.8,6.8,true,.22,0],[483.8,8.8,false,-.38,3],[490.5,9.8,true,.22,1]
   ]){
     const p=line.at(u)
     if(!m.owns(p.s))continue
