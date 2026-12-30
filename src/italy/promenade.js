@@ -31,8 +31,8 @@ function waterside(m,line){
     }
     for(const side of [-1,1]){
       const edge=3.527*side,cap=edge+.245*side
-      const verge=side>0?quayWidth(u):-6.21-4.9*band(380,412,739,771,u)
-      const far=side>0?quayWidth(u+step):-6.21-4.9*band(380,412,739,771,u+step)
+      const verge=side>0?quayWidth(u):-6.21-5.1*band(380,412,739,771,u)
+      const far=side>0?quayWidth(u+step):-6.21-5.1*band(380,412,739,771,u+step)
       ribbon(edge,-.451,edge,top,stone,P.wall,2.417,-.451,edge,after,edge,.59)
       ribbon(edge,top,cap,top,marble,P.plaster,1.68,after,edge,after,cap)
       const rock=side>0?0xc9beb0:0xd8cbbd
@@ -115,6 +115,121 @@ function waterside(m,line){
     m.origin(p)
     m.front((5.2+3.52)*.5,-1.756,0,1.68,3.46,stone,P.wall)
     m.front(-(6.21+3.52)*.5,-.634,0,2.69,1.195,stone,P.wall)
+  }
+}
+
+// Recessed vaulted stone boat-arches (voltoni), stepped projecting seawall
+// bastions, and wooded cypress headland retaining terraces breaking up the
+// straight quay waterline into an organic Lake Como / Varenna shoreline.
+function waterfrontMasonry(m,line){
+  if(m.compact)return
+  const half=Math.PI*.5
+  const darkVault=0x161411,ashlar=0x9c9282,tidalStone=0x5e5d4a,coping=0xd6cab6
+  // 1. Stone boat-arches (voltoni) recessed along the seawall face at waterline,
+  //    spaced strictly between the 3 piers (509, 576, 666) and 4 landings (433, 552, 643, 732).
+  const archStations=[
+    448,456,464,472,480,488,
+    524,532,540,
+    594,602,610,618,626,
+    684,692,700,708,716
+  ]
+  for(const u of archStations){
+    const p=line.at(u)
+    if(!m.owns(p.s))continue
+    m.origin(besideLane(p,quayWidth(u)+.04,0,half))
+    // Flanking projecting dressed stone piers with dark tidal footing
+    for(const side of [-1,1]){
+      m.box(side*2.15,-.84,.36,.92,1.58,.86,ashlar,P.wall,1.9,.80,'u')
+      m.box(side*2.15,-2.52,.42,.98,1.82,.98,tidalStone,P.tidal,1.9,.70,'u')
+      m.box(side*2.15,-.03,.42,1.02,.14,.94,coping,P.plaster,1.6,.88,'u')
+    }
+    // Deep recessed dark vaulted boathouse interior & stone lintel/spandrel
+    m.front(0,-1.68,.12,3.44,2.52,darkVault,0,1,1,.32)
+    m.box(0,-.17,.36,3.44,.32,.76,ashlar,P.wall,2.0,.78,'u')
+    // Semicircular stone voussoir archivolt (8 dressed wedge blocks)
+    const rIn=1.34,rOut=1.74,cy=-1.58
+    for(let j=0;j<8;j++){
+      const a=Math.PI*j/8,b=Math.PI*(j+1)/8
+      const tint=dim(ashlar,.86+.09*(j%3))
+      const p0=[Math.cos(a)*rIn,cy+Math.sin(a)*rIn,.76]
+      const p1=[Math.cos(a)*rOut,cy+Math.sin(a)*rOut,.76]
+      const p2=[Math.cos(b)*rOut,cy+Math.sin(b)*rOut,.76]
+      const p3=[Math.cos(b)*rIn,cy+Math.sin(b)*rIn,.76]
+      m.face(p0,p1,p2,p3,tint,P.wall,.5,.5,.84)
+      m.face(p3,[p3[0],p3[1],.12],[p0[0],p0[1],.12],p0,dim(tint,.48),P.wall,.5,.5,.62)
+    }
+    // Dark recessed arch soffit shadows on the left/right reveals
+    for(const side of [-1,1]){
+      m.box(side*1.58,-1.95,.36,.28,1.9,.68,dim(tidalStone,.52),P.tidal,1.4,.55,'u')
+    }
+  }
+  // 2. Stepped projecting stone seawall bastions & lowered landing terraces
+  //    jutting irregularly out into the lake to break the flat shoreline shelf.
+  for(const [u,len,reach,drop] of [
+    [398,11.5,3.2,-.52],
+    [496,9.5,2.8,-.68],
+    [560,10.5,3.4,-.48],
+    [650,11.0,3.1,-.62],
+    [742,10.8,3.6,-.55]
+  ]){
+    const p=line.at(u)
+    if(!m.owns(p.s))continue
+    m.origin(besideLane(p,quayWidth(u),0,half))
+    // Upper stone bastion deck + lower stepped water-edge ledge
+    m.box(0,drop-1.45,reach*.48,len,2.9,reach,ashlar,P.wall,2.2,.78,'u')
+    m.box(0,-2.62,reach*.52,len+.32,1.65,reach+.26,tidalStone,P.tidal,2.2,.68,'u')
+    m.box(0,drop+.02,reach*.48,len+.18,.14,reach+.16,coping,P.paving,2.4,.86,'u')
+    // Lowered stepped water apron on one half of the bastion
+    m.box(len*.22,drop-.82,reach+.72,len*.52,2.1,1.52,tidalStone,P.tidal,2.0,.72,'u')
+    m.box(len*.22,drop-.66,reach+.72,len*.54,.12,1.58,stone,P.setts,1.8,.84,'u')
+    // Low weathered masonry parapet & corner stone bollards
+    m.box(-len*.24,drop+.46,reach-.22,len*.50,.76,.42,ashlar,P.wall,1.8,.82,'u')
+    m.box(-len*.24,drop+.88,reach-.22,len*.54,.11,.50,coping,P.plaster,1.8,.90,'u')
+    for(const sx of [-len*.44,len*.44]){
+      m.box(sx,drop+.32,reach-.24,.38,.58,.38,0x706a5f,P.wall,1.2,.78,'u')
+    }
+  }
+  // 3. Wooded northern lakeside villa headland (u=758..808) — Villa Cipressi /
+  //    Villa Monastero style stepped stone promontory jutting 16 m into Lake Como.
+  const north=line.at(778)
+  if(m.owns(north.s)){
+    m.origin(besideLane(north,14.2,0,half-.12))
+    // Massive battered stone retaining bastion + tidal cliff base
+    m.box(0,-1.05,0,38.0,3.6,15.4,0x8c8273,P.wall,2.6,.76,'u')
+    m.box(0,-2.65,.2,38.8,1.85,16.2,tidalStone,P.tidal,2.6,.66,'u')
+    // Stepped upper villa garden terrace & warm ochre parapet walls
+    m.box(0,.78,-.8,34.0,.28,13.0,stone,P.paving,3.0,.82,'u')
+    m.box(0,1.28,5.65,34.2,.82,.48,0xcbb797,P.plaster,2.4,.84,'u')
+    m.box(0,1.74,5.65,34.6,.12,.58,coping,P.plaster,2.4,.90,'u')
+    // Stone garden pilasters along the lakefront balustrade
+    for(let sx=-16;sx<=16;sx+=4){
+      m.box(sx,1.38,5.65,.54,1.12,.62,coping,P.plaster,1.5,.88,'u')
+    }
+    // Lower stepped stone water terrace + 3 vaulted lakeside boathouse arches
+    m.box(0,-1.55,8.4,24.0,2.7,3.4,ashlar,P.wall,2.2,.76,'u')
+    m.box(0,-.16,8.4,24.4,.14,3.6,coping,P.paving,2.4,.86,'u')
+    for(const sx of [-7.2,0,7.2]){
+      m.front(sx,-1.72,10.14,3.2,2.4,darkVault,0,1,1,.30)
+      m.box(sx,-.32,10.02,3.7,.42,.62,ashlar,P.wall,1.6,.80,'u')
+      for(const s of [-1,1])m.box(sx+s*1.85,-1.58,10.05,.62,2.7,.68,tidalStone,P.tidal,1.6,.72,'u')
+    }
+    // Curved terraced garden steps descending from the villa terrace to the landing
+    for(let i=0;i<7;i++){
+      m.box(-12.8+i*.42,.62-i*.18,6.7+i*.22,1.6,.22,.44,coping,P.paving,1.5,.85,'u')
+    }
+  }
+  // 4. Southern cypress rocky headland terrace (u=342..374) framing the bay entry.
+  const south=line.at(356)
+  if(m.owns(south.s)){
+    m.origin(besideLane(south,11.6,0,half+.10))
+    m.box(0,-1.18,0,22.0,3.4,10.6,0x8a8072,P.wall,2.4,.75,'u')
+    m.box(0,-2.65,.2,22.8,1.8,11.4,tidalStone,P.tidal,2.4,.65,'u')
+    m.box(0,.56,-.3,19.8,.22,9.2,stone,P.paving,2.6,.82,'u')
+    m.box(0,.98,4.25,20.0,.76,.44,0xb8a890,P.wall,2.2,.80,'u')
+    m.box(0,1.40,4.25,20.4,.11,.54,coping,P.plaster,2.2,.88,'u')
+    // Single stone boathouse arch recessed at the base of the southern headland
+    m.front(0,-1.72,5.36,3.1,2.3,darkVault,0,1,1,.30)
+    for(const s of [-1,1])m.box(s*1.82,-1.55,5.32,.64,2.6,.72,tidalStone,P.tidal,1.6,.72,'u')
   }
 }
 function piazza(m,line){
@@ -278,6 +393,7 @@ function caffe(m,line){
 const white=0xffffff
 export function promenade(m,line){
   waterside(m,line)
+  waterfrontMasonry(m,line)
   if(!m.compact)gutter(m,line)
   riva(m,line,quayWidth)
   piazza(m,line)

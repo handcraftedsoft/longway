@@ -17,7 +17,7 @@ export function shadowStreams(renderer){
     if(!renderer._geometries.has(geo))renderer._geometries.initGeometry(geo)
     const {position,uv}=geo.attributes
     const {shadowIndices,armPose,joints,fullCount}=geo.userData
-    const info={size:fullCount||geo.index?.count||position.count,generation:-1}
+    const info={size:shadowIndices?.length||fullCount||geo.index?.count||position.count,generation:-1}
     const owned=[]
     function vertex(data){
       const buffer=upload(data,GPUBufferUsage.VERTEX)

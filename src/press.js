@@ -351,7 +351,7 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
         const entries=[{binding:0,resource:source.createView(view)},{binding:1,resource:{buffer}},{binding:5,resource:{buffer:stripBuf}}]
         if(name==='horizon')entries.push({binding:4,resource:topo.createView(view)})
         const bg=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})
-        const sliceH=Math.min(256,size.height)
+        const sliceH=size.width>=2048?128:Math.min(256,size.height)
         for(let y=0;y<size.height;y+=sliceH){
           signal?.throwIfAborted()
           const rows=Math.min(sliceH,size.height-y)
@@ -365,7 +365,8 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
           pass.end()
           enc.copyBufferToTexture({buffer,bytesPerRow:Math.ceil(size.width/64)*256},{texture,mipLevel:i,origin:[0,y,0]},{width:size.width,height:rows})
           device.queue.submit([enc.finish()])
-          if(size.width>=1024)await new Promise(resolve=>setTimeout(resolve,42))
+          if(size.width>=2048)await new Promise(resolve=>setTimeout(resolve,42))
+          else if(size.width>=1024)await new Promise(resolve=>setTimeout(resolve,24))
         }
       }
     }else{

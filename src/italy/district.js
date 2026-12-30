@@ -74,16 +74,24 @@ export function district(maps,l,cube){
       const sample=map=>texture(map,at).grad(dFdx(scale),dFdy(scale)).rgb
       const rgb=sample(base),bump=sample(relief)
       const wet=slot.equal(P.tidal).select(positionWorld.y.add(rgb.r.mul(.32)).smoothstep(4.33,4.735).oneMinus(),0)
-      // Subtle per-tile weathering variation on terracotta coppi roofs so
-      // large hillside roof clusters break up organically.
+      // Multi-scale mottled moss, lichen & weathered patina on terracotta roofs,
+      // plus subtle patchy stucco wear and damp plinths on plastered side walls.
       const coppi=slot.equal(P.coppi)
-      const tilePatch=positionWorld.x.mul(.27).sin().mul(positionWorld.z.mul(.23).cos()).mul(.11).add(.96)
-      const roofTone=coppi.select(rgb.mul(tint).mul(tilePatch),rgb.mul(tint))
+      const tilePatch=positionWorld.x.mul(.24).sin().mul(positionWorld.z.mul(.21).cos()).mul(.14)
+        .add(positionWorld.x.mul(.71).cos().mul(positionWorld.z.mul(.63).sin()).mul(.08)).add(.93)
+      const plasterWall=slot.equal(P.plaster)
+      const stuccoBroad=positionWorld.x.mul(.17).sin().mul(positionWorld.y.mul(.23).cos()).add(positionWorld.z.mul(.19).sin().mul(.5)).mul(.085)
+      const stuccoFine=positionWorld.x.mul(.63).cos().mul(positionWorld.y.mul(.79).sin()).mul(.055)
+      const sideWear=stuccoBroad.add(stuccoFine).add(.965).clamp(.78,1.10)
+      const dampWave=positionWorld.x.mul(.85).sin().mul(.34).add(positionWorld.z.mul(.73).cos().mul(.28))
+      const sidePlinth=positionWorld.y.sub(6.2).add(dampWave).smoothstep(2.4,0.).mul(.26)
+      const agedWall=rgb.mul(tint).mul(sideWear).mul(vec3(1).sub(sidePlinth.mul(vec3(.58,.64,.70))))
+      const roofTone=coppi.select(rgb.mul(tint).mul(tilePatch),plasterWall.select(agedWall,rgb.mul(tint)))
       material.colorNode=built.select(roofTone.mul(wet.mul(-.522).add(1)),material.colorNode)
       const n=built.select(bump.rg,vec2(.5))
       const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
       material.normalNode=normalMap(vec3(n,z),vec2(1.08))
-      material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).clamp(.22,.965),.768)
+      material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).add(plasterWall.select(sidePlinth.mul(.25),0)).clamp(.22,.965),.768)
       if(maps.ormeggi){
         const {from,to,pitch,columns,pad,inshore,outshore,across}=pavement
         const width=berths.w*4,height=berths.h*4
@@ -138,10 +146,17 @@ export function district(maps,l,cube){
       if(maps.ormeggi){
         const light=transfer.a
         const runoff=light.oneMinus()
-        const plinth=positionWorld.y.sub(6.2).smoothstep(1.8,0.).mul(.18)
-        const blotch=positionWorld.x.mul(.43).sin().mul(positionWorld.y.mul(.61).cos()).mul(.075).add(.99)
-        const dirt=vec3(1).sub(runoff.mul(vec3(.46,.54,.62)).add(plinth.mul(vec3(.64,.70,.74)))).mul(blotch)
-        material.aoNode=lime.select(light.pow(1.48),material.aoNode)
+        // Uneven capillary damp rising-moisture plinth + multi-scale faded stucco
+        // patches + dark rain-streak runoff under eaves, cornices, and sills.
+        const dampWave=positionWorld.x.mul(.83).sin().mul(.36).add(positionWorld.z.mul(.71).cos().mul(.30))
+        const plinth=positionWorld.y.sub(6.2).add(dampWave).smoothstep(2.5,0.).mul(.32)
+        const broadPatch=positionWorld.x.mul(.16).sin().mul(positionWorld.y.mul(.21).cos())
+          .add(positionWorld.z.mul(.18).cos().mul(.55)).mul(.105)
+        const finePatch=positionWorld.x.mul(.57).sin().mul(positionWorld.y.mul(.73).cos()).mul(.065)
+        const blotch=broadPatch.add(finePatch).add(.97).clamp(.76,1.12)
+        const rainStreak=runoff.mul(positionWorld.x.mul(1.7).sin().mul(.18).add(.94))
+        const dirt=vec3(1).sub(rainStreak.mul(vec3(.56,.62,.68)).add(plinth.mul(vec3(.68,.72,.78)))).mul(blotch)
+        material.aoNode=lime.select(light.pow(1.56),material.aoNode)
         material.colorNode=lime.select(material.colorNode.mul(dirt),material.colorNode)
       }
       material.roughnessNode=painted.select(.323,material.roughnessNode)
@@ -213,16 +228,17 @@ export function district(maps,l,cube){
     // A grazing slice tends to integrate all of its leaves into one
     // thin line. Let the perpendicular samples carry the crown here.
     const alpha=face.smoothstep(.047,.319).mul(.863).add(.137)
-    // Add per-crown world-space variation so hillside trees break up into
-    // distinct olive, cypress, and plane tones rather than a uniform carpet.
+    // Muted cool olive, cypress, and slate-green variation on near-brow 3D trees
+    // calibrated to match the luminance of the cooled Monte di Vezio impostor forest
+    // (avoiding dark ink-blot patches above the upper village roofs).
     const crownVar=positionWorld.x.mul(.13).sin().mul(positionWorld.z.mul(.11).cos()).mul(.5).add(.5)
-    const leafTint=tint.mul(mix(vec3(.78,.86,.74),vec3(1.06,1.02,.84),crownVar))
+    const leafTint=tint.mul(mix(vec3(.88,.94,.86),vec3(1.06,1.02,.88),crownVar))
     canopy.colorNode=vec4(pigment.rgb.mul(leafTint),pigment.a.mul(volume.or(narrow).select(alpha,1)))
     const sunDot=normalWorld.dot(l.dir).max(0)
-    const backlight=pigment.rgb.mul(leafTint).mul(vec3(.19,.24,.11)).mul(sunDot.mul(.65).add(.35))
+    const backlight=pigment.rgb.mul(leafTint).mul(vec3(.18,.21,.15)).mul(sunDot.mul(.65).add(.35))
     const twig=output.rgb.min(pigment.rgb.mul(2.35)).add(backlight)
     const grove=output.rgb.min(pigment.rgb.mul(leafTint).mul(2.65))
-      .mul(vec3(.62,.74,.58)).add(backlight.mul(.68))
+      .mul(vec3(.92,.98,.92)).add(backlight.mul(.68))
     const bounced=volume.select(grove,twig)
     canopy.outputNode=vec4(air(bounced,positionWorld,cameraPosition,l.dir,l.gold),1)
   }

@@ -116,12 +116,42 @@ function shore(main,off,bank,q){
   const spur=comb*band(50,86,106,142,-side)*band(240,365,765,885,bank.u)*smooth(14,44,off)
   q.grove=band(18,38,132,172,-side)*band(180,305,800,925,bank.u)*smooth(8,22,off)
   const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-88,-64,side))+grove+spur
-  const outer=5+waterfront*3.15
+  // Projecting wooded rocky headlands at the northern villa point (u=754..816)
+  // and southern cypress bluff (u=328..378), extending out over the water without
+  // touching the road at side=0.
+  const northPoint=band(746,766,798,822,bank.u)*smooth(5.5,11.5,side)*smooth(29,21,side)
+  const southPoint=band(320,342,368,386,bank.u)*smooth(5.5,11.,side)*smooth(22,15,side)
+  const outer=5+waterfront*3.15+northPoint*16.5+southPoint*9.5
   const bed=mix(bank.h-.37,-5,smooth(outer,outer+max(8,(bank.h-4.1)*1.68),side))
-  const h=mix(fill,bed,smooth(-5,4,side))
+  const headlandH=bank.h+.95+northPoint*(1.9+1.3*noise(main.s*.06,off*.06))+southPoint*(1.4+1.1*noise(main.s*.08,off*.08))
+  const h=max(mix(fill,bed,smooth(-5,4,side)),mix(-5,headlandH,max(northPoint,southPoint)))
   const wet=smooth(5.47,2.5,h)
   q.wet=mix(q.wet,wet,approach)
   return mix(q.y,h,approach*smooth(66,24,side))
+}
+
+// Deterministic fractured pale limestone cliff scars breaking through the steep
+// Monte di Vezio wooded wall: narrow jagged diagonal bedding ledges (not oval blobs),
+// shared by earthworks terrain rock mask & gardens impostor clearing.
+const vezioScars=[
+  [5750,-130,44,18,.34],
+  [5925,-168,54,20,-.24],
+  [6095,-144,46,19,.30],
+  [5840,-245,58,18,-.20],
+  [6040,-232,52,17,.25]
+]
+export function vezioCrag(s,off){
+  if(off>-48||off<-360||s<5580||s>6280)return 0
+  let peak=0
+  for(const [cs,co,rs,ro,tilt] of vezioScars){
+    const ds=(s-cs)/rs,doff=(off-co+(s-cs)*tilt)/ro
+    const d2=ds*ds+doff*doff
+    if(d2>=2.6)continue
+    const jag=(noise(s*.048,off*.055)-.5)*.78+(noise(s*.13,off*.14)-.5)*.46
+    const v=smooth(1.12,.18,Math.sqrt(d2)+jag)
+    if(v>peak)peak=v
+  }
+  return peak
 }
 function saddle(main,off,q,profile){
   // Regrade the cirque into a sloping amphitheatre. Eroded spurs and
@@ -168,15 +198,17 @@ export function earthworks(id,compact=false){
         const hillNoise=noise(r.s*.0065,off*.0072)*44+noise(r.s*.018,off*.019)*18+
           Math.sin(r.s*.0076+1.15)*26
         const primaryRidge=(128+hillNoise)*smooth(-18,-235,off)*smooth(-510,-300,off)
-        const northShoulder=smooth(5880,6260,r.s)*68
-        const outerRidge=(198+northShoulder+hillNoise*1.12)*smooth(-250,-560,off)*smooth(-1320,-780,off)
-        q.y+=baySpan*westSlope*(primaryRidge+outerRidge)
-        const cover=baySpan*smooth(-14,-44,off)*smooth(-1180,-700,off)
-        q.grove=max(q.grove||0,cover)
-        // Keep the forested mountain floor dark mossy woodland humus, leaving
-        // natural limestone rock outcrops only on steep crag noise bands.
-        const crag=smooth(.58,.76,noise(r.s*.024,off*.029))
-        q.rock=mix(q.rock,min(q.rock,.18+.52*crag),cover)
+        const northShoulder=smooth(5880,6280,r.s)*78
+        const southShoulder=smooth(5760,5440,r.s)*54
+        const outerRidge=(216+northShoulder+southShoulder+hillNoise*1.15)*smooth(-240,-560,off)*smooth(-1360,-790,off)
+        const scar=vezioCrag(r.s,off)
+        q.y+=baySpan*westSlope*(primaryRidge+outerRidge)+baySpan*scar*5.2
+        const cover=baySpan*smooth(-14,-44,off)*smooth(-1200,-720,off)
+        q.grove=max(q.grove||0,cover*(1-smooth(.30,.62,scar)))
+        // Keep the forested mountain floor dark mossy woodland humus, while
+        // crisp pale-gray Lombardy limestone cliff scars break through the canopy.
+        const crag=max(smooth(.60,.78,noise(r.s*.024,off*.029))*.7,smooth(.24,.58,scar))
+        q.rock=mix(q.rock,max(min(q.rock,.16+.52*crag),smooth(.26,.56,scar)*.96),cover)
       }
       return dx
     }

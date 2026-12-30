@@ -3,6 +3,7 @@ import {meadowPerTile} from '../plant-pages.js'
 import {limb,puff,spray,groveTree} from './boughs.js'
 import {platanus,promenadeTrees,setback} from './platanus.js'
 import {quayWidth} from './promenade.js'
+import {vezioCrag} from './earthworks.js'
 import {besideLane,dim} from './kit.js'
 import {pattern as P,pocket as Q} from './patterns.js'
 
@@ -179,8 +180,8 @@ export function gardens(m,line,seat,tile){
     m.frustum(0,.523,0,.509,.491,.131,1,0xbe7057,P.plaster)
     shrub(m,{...site,h:site.h+.66},u*114,.981)
   }
-  // Rocky coastal shrubs and cypresses clothing the southern shore bluff
-  // outside the reclaimed quay wall where the hillside meets the lake.
+  // Rocky coastal shrubs and cypresses clothing BOTH wooded lakeside headlands
+  // (southern cypress spur u=315..388 + northern Villa Cipressi promontory u=748..818).
   if(!m.compact){
     const shoreRng=rng(771341)
     for(let i=0;i<84;i++){
@@ -192,6 +193,39 @@ export function gardens(m,line,seat,tile){
       if(site.h<4.15)continue
       if(i%10===0)cypress(m,site,u*19+i,7.5+shoreRng()*4.5)
       else shrub(m,site,u*37+i,1.35+shoreRng()*1.75)
+    }
+    // Wooded cypress & laurel garden wrapping the northern headland villa (u=752..814)
+    const headRng=rng(819437)
+    for(const [u,d,h] of [
+      [755,10.5,14.5],[759,15.5,16.8],[762,19.2,13.2],[765,11.2,17.4],
+      [767,18.8,15.2],[770,20.4,12.8],[774,21.0,11.5],[784,20.6,14.2],
+      [787,19.4,16.5],[790,14.8,18.2],[792,19.8,14.8],[795,11.5,17.0],
+      [797,17.4,15.6],[800,13.6,16.2],[803,18.0,13.4],[806,12.2,14.6],
+      [761,8.6,12.4],[793,8.8,13.8]
+    ]){
+      const p=line.at(u)
+      if(!m.owns(p.s))continue
+      const site=besideLane(p,d,.72)
+      cypress(m,site,u*131+Math.round(d*10),h)
+    }
+    for(let i=0;i<26;i++){
+      const u=754+headRng()*56,d=7.8+headRng()*14.5
+      // Keep the footprint of the northern headland villa itself clear
+      if(u>769&&u<787&&d>9.5&&d<18.5)continue
+      const p=line.at(u)
+      if(!m.owns(p.s))continue
+      const site=besideLane(p,d,.65)
+      shrub(m,site,77000+i*19,1.8+headRng()*2.6)
+    }
+    // Tall dark cypresses framing the southern headland pavilion (u=340..374)
+    for(const [u,d,h] of [
+      [343,10.2,13.8],[346,14.8,15.6],[349,15.4,12.6],[362,15.0,14.8],
+      [365,11.4,16.4],[368,14.2,13.2],[371,9.8,14.0]
+    ]){
+      const p=line.at(u)
+      if(!m.owns(p.s))continue
+      const site=besideLane(p,d,.55)
+      cypress(m,site,u*107+Math.round(d*10),h)
     }
   }
   m.layer='structure'
@@ -247,10 +281,14 @@ function hillsideImpostors(m,line,seat,tile){
     return v<.48?41:v<.78?40:v<.89?42:43
   }
   const speciesHeight=(sp,r)=>{
-    if(sp===43)return 11.5+r()*8.0
-    if(sp===42)return 7.0+r()*4.2
-    if(sp===41)return 9.6+r()*6.8
-    return 10.5+r()*7.5
+    if(sp===43)return 14.0+r()*11.0
+    if(sp===42)return 5.8+r()*4.6
+    // Bimodal old-growth & understory crown scale variation breaks uniform stipple:
+    // compact 6-10 m scrub/understory, 11-17 m oaks, and 19-28 m broad emergents.
+    const tier=r()
+    if(tier<.28)return 6.0+r()*3.8
+    if(tier<.78)return (sp===41?10.5:11.5)+r()*6.5
+    return 18.5+r()*9.5
   }
   // 1. Dense continuous mountainside brow directly behind the 3-6 storey
   //    stacked village (u=330..850, d=-50..-128) — replaces 1,300 heavy 3D
@@ -266,17 +304,22 @@ function hillsideImpostors(m,line,seat,tile){
   }
   // 2. Continuous unbroken forested Monte di Vezio mountainside climbing right
   //    up west of the highway to the ~250 m foreground crest and ~360 m outer
-  //    ridgeline (s=5360..6580, off=-16..-660 m).
+  //    ridgeline (s=5360..6580, off=-16..-660 m), opening cleanly around
+  //    fractured pale limestone cliff scars.
   for(let i=0;i<12400;i++){
     const s=5360+r()*1220
     const off=-16-r()**1.05*644
     const k=noise(s*.018,off*.020)
-    // Preserve crisp rocky limestone crag pockets only on small steep cliff bands.
+    // Carve fractured openings for pale limestone cliff ledges while letting
+    // sparse scrub & dwarf olive cling to crevices inside the rock bands.
+    const scar=vezioCrag(s,off)
+    if(scar>.42&&i%5!==0)continue
     if(k<.05&&off<-160&&i%4===0)continue
     const sp=pickSpecies(r,true)
-    const lift=1.34+Math.min(.64,-off/660*.64)
-    const h=speciesHeight(sp,r)*lift*(.92+k*.28)
-    addAt(s,off,sp,h,r(),.30+r()*.70)
+    const lift=1.28+Math.min(.62,-off/660*.62)
+    const scarScale=scar>.35?.45:1
+    const h=speciesHeight(sp,r)*lift*(.86+k*.34)*scarScale
+    addAt(s,off,sp,h,r(),.28+r()*.72)
   }
   // 3. Left approach hillside & rocky shore headland (u=155..405) — keeps a clean
   //    corridor over the flanking houses while clothing the southern headland.
@@ -308,12 +351,24 @@ function hillsideImpostors(m,line,seat,tile){
   }
   // 6. Low coastal olives & cypresses along the southern shore road bank
   //    (u=230..365, d=+6..+15) so the left headland meets the lake organically.
+  // 6. Low coastal olives, holm oaks & cypresses along BOTH wooded headlands
+  //    (southern spur u=230..375 & northern villa promontory u=752..825).
   for(let i=0;i<160;i++){
-    const u=230+r()*135
-    const d=6.2+r()*10.5
-    const sp=r()<.35?43:r()<.70?42:41
-    const h=sp===43?(9.0+r()*5.5):(5.5+r()*3.5)
-    addTree(u,d,sp,h,r(),.34+r()*.50)
+    const u=230+r()*145
+    const d=6.2+r()*11.5
+    if(u>350&&u<362&&d>8.2&&d<14.8)continue
+    const sp=r()<.42?43:r()<.74?42:41
+    const h=sp===43?(10.5+r()*6.5):(5.5+r()*4.0)
+    addTree(u,d,sp,h,r(),.30+r()*.52)
+  }
+  for(let i=0;i<220;i++){
+    const u=750+r()*72
+    const d=7.0+r()*16.5
+    // Keep the northern headland villa walls unobstructed while clothing the promontory
+    if(u>769&&u<787&&d>9.4&&d<18.6)continue
+    const sp=r()<.46?43:r()<.76?41:42
+    const h=sp===43?(11.5+r()*7.5):(6.2+r()*4.6)
+    addTree(u,d,sp,h,r(),.28+r()*.54)
   }
   return out
 }
@@ -376,9 +431,9 @@ function hangingGardens(m,line,ground){
   // — cutting ~3 MiB of harbour geometry, ~200k verts/frame, and eliminating
   // the dark 3D-vs-impostor seam behind the village.
   const forest=rng(247136)
-  const trees=m.compact?741:180
+  const trees=m.compact?741:140
   for(let i=0;i<trees;i++){
-    const u=348+forest()*448,d=m.compact?-61.6-forest()**1.52*43.6:-50.0-forest()**1.15*18.
+    const u=356+forest()*430,d=m.compact?-61.6-forest()**1.52*43.6:-48.0-forest()**1.15*9.5
     const a=root(u,d)
     if(!a||route(a.s).x+14.4>a.x)continue
     const k=noise(.034*u,.052*d)
@@ -387,7 +442,7 @@ function hangingGardens(m,line,ground){
     const pick=s(),id=pick<.29?0:pick<.73?1:pick<.876?2:3
     const h=(9.8+10.5*s())*(.913+k*.32)*(id===3?.869:1)
     const w=h*(.96+s()*.52)*(id===2?.811:1.)
-    const tint=[0x58745b,0x617a62,0x728966,0x557474,0x496150,0x8c976b]
+    const tint=[0x748672,0x7b8c76,0x88947a,0x708482,0x6a7c6e,0x8e967e]
     const yaw=s()*6.28,color=tint[s()*6|0]
     if(!m.compact)groveTree(m,a,id,h,w,yaw,color)
     else{

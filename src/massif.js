@@ -479,7 +479,31 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
   // The shallow wash and damp littoral continue under the survey.
   // Above the first bench its actual scree and scrub take precedence.
   let shore=mix(delta,developed,moraine*smoothstep(4.32,19.,p.y));
-  return mix(shore,aerial(shore,p,eye,sun,gold),atmosphere);
+  // When viewing from Porto Lario bay (eyeStation 5460..6440), swap the harsh
+  // snow-capped Southern Alps peaks in the background for misty, layered Lake
+  // Como pre-Alpine ridges (leaving Tasman Valley & Lake Pukaki 100% untouched).
+  let eyeStation=32400.*fract((chart-eye.z)/32400.);
+  let larioView=smoothstep(5300.,5540.,eyeStation)*(1.-smoothstep(6390.,6640.,eyeStation));
+  var finalShore=shore;
+  if(larioView>.001){
+    let eyeDist=length(eye-p);
+    let backMask=larioView*smoothstep(680.,1380.,eyeDist);
+    // Muted blue-slate wooded pre-Alpine flank with subtle pale limestone ledges
+    let ridgeRock=smoothstep(.46,.82,1.-base.y+.24*(breakup.g-.45));
+    let preForest=mix(vec3f(.026,.042,.045),vec3f(.052,.068,.062),smoothstep(.25,.78,weather.g+.3*fissure));
+    let preLime=mix(vec3f(.085,.092,.095),vec3f(.145,.150,.150),smoothstep(.3,.8,sediment+.2*breakup.r));
+    let preAlbedo=mix(preForest,preLime,ridgeRock*.44);
+    let preLight=(sky*.92+vec3f(.035,.046,.060))*(.48+.52*ao)+radiance*shadow*max(0.,dot(faceNormal,sun))*.78;
+    let preShaded=preAlbedo*preLight;
+    // Distinct layered atmospheric haze separating near, mid, and far pre-Alpine ridges
+    let layer1=smoothstep(1050.,3000.,eyeDist);
+    let layer2=smoothstep(2600.,6400.,eyeDist);
+    let valleyFog=(1.-smoothstep(220.,1100.,p.y))*.14;
+    let mistTone=mix(vec3f(.125,.180,.265),vec3f(.215,.285,.395),layer2);
+    let preRidge=mix(preShaded,mistTone,saturate(.24+.28*layer1+.22*layer2+valleyFog));
+    finalShore=mix(shore,preRidge,backMask);
+  }
+  return mix(finalShore,aerial(finalShore,p,eye,sun,gold),atmosphere);
 }`,[air,alluvium])
 // Relief nodes at 7–56 m, with 7 m slope and ice samples. The
 // longitudinal border wraps through a coastal saddle, behind the next range.

@@ -32,9 +32,11 @@ export async function uploadSurvey(renderer,map,blob,signal){
         const {texture}=renderer.backend.get(map)
         device.queue.writeTexture({texture,origin:[0,y]},pixels,{bytesPerRow:mask?width:4*width},[width,rows])
         if(y+rows===height){
+          await new Promise(resolve=>setTimeout(resolve,48))
+          signal.throwIfAborted()
           renderer.backend.generateMipmaps(map)
           done.resolve(device.queue.onSubmittedWorkDone())
-        }else timer=setTimeout(()=>worker.postMessage(null),28)
+        }else timer=setTimeout(()=>worker.postMessage(null),36)
       }catch(error){done.reject(error)}
     }
     worker.postMessage({blob,mask})

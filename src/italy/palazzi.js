@@ -8,15 +8,18 @@ import {besideLane,dim} from './kit.js'
 import {rng,route} from '../route.js'
 
 
-// Weathered Varenna ochres, mustard gold, warm cream, dusty rose, Venetian
-// madder and muted Lombardy stone tones (sRGB tints over scanned plaster).
-const borgo=[0xe5b958,0xdfae4e,0xeed9a8,0xd4845a,0xe3be7c,0xd8a389,
-  0xe9d8bc,0xc88044,0xe8c784,0xc2654c,0xdeb56f,0xd29c7a,
-  0xa44e39,0xe2cca9,0xa3ad9a,0xd8a24e,0xcd8f6e,0xdcc29a]
-const roofs=[0x8e6b54,0x745f53,0xa47757,0x64544a,0xb28361,0x5c5047,
-  0x8b6047,0x7c7063,0x996d50,0x6d5c4e,0xa67c5e,0x584c42]
+// Weathered Varenna ochres, aged mustard gold, warm limewash cream, dusty rose,
+// Venetian madder and muted Lombardy stone tones (sRGB tints over scanned plaster).
+const borgo=[0xddb254,0xd6a54a,0xe6d09e,0xc97b52,0xdbba7a,0xcf9b81,
+  0xe2d0b4,0xbf783f,0xe0be7d,0xb85e47,0xd5ac68,0xc99473,
+  0x9a4936,0xd9c29e,0x9aa390,0xd09a4a,0xc48767,0xd3b990]
+const roofs=[0x86644f,0x6e594d,0x9b6f51,0x5f4f45,0xa87b5a,0x574b42,
+  0x825942,0x74685c,0x91664a,0x665649,0x9d7457,0x53473e]
 const shutters=[P.olive,P.olive,P.ocean,P.oxblood,P.olive,P.hotel]
-const white=0xffffff,ivory=0xf8e6c9,iron=0x303530,pietra=0xc9b7a0
+// Expanded weathered Lombardy shutter paint tones: sage, Lake Como slate-blue,
+// aged chestnut umber, deep oxblood, dark cypress, dusty teal, and worn ochre.
+const shutterTones=[0x41594a,0x455b66,0x5b4234,0x733b30,0x304438,0x556a6c,0x715a41]
+const white=0xffffff,ivory=0xf5e2c2,iron=0x2d322d,pietra=0xc2b098
 const pick=(list,r)=>list[Math.floor(r()*list.length)]
 const half=Math.PI*.5
 
@@ -67,17 +70,21 @@ function balcony(m,x,y,z,w,flowers,sparse=false){
 }
 // An open persiana is two hinged leaves, a little proud of the wall.
 // Their shadows break up the rows of painted, more distant windows.
-function persiane(m,x,y,z,w,h,cell,f){
-  const col=cell===P.olive?0x456155:cell===P.oxblood?0x844b37:0x48616a
+function persiane(m,x,y,z,w,h,cell,f,toneSeed=0){
+  const baseCol=toneSeed?shutterTones[toneSeed%shutterTones.length]:
+    (cell===P.olive?0x456155:cell===P.oxblood?0x844b37:0x48616a)
+  const col=dim(baseCol,.84+.24*((toneSeed*37)%11)/10)
   const hinge=w*.236
   const gap=Math.min(.62,w*.26)
   for(const sign of [-1,1]){
-    const tip=hinge+gap*Math.cos(f)
-    const edge=x+hinge*sign,lip=x+sign*tip,k=z+gap*Math.sin(f)
+    // Vary individual leaf angles slightly (some latched back, some half-ajar)
+    const leafAngle=f+(sign>0?((toneSeed%5)-2)*.07:0)
+    const tip=hinge+gap*Math.cos(leafAngle)
+    const edge=x+hinge*sign,lip=x+sign*tip,k=z+gap*Math.sin(leafAngle)
     const t=y+h*.5,b=y-h*.5
     m.face([edge,b,z],[lip,b,k],[lip,t,k],[edge,t,z],col,m.compact?P.shutter:P.louvre)
     if(!m.compact){
-      const X=gap*Math.cos(f)*sign,Y=gap*Math.sin(f)
+      const X=gap*Math.cos(leafAngle)*sign,Y=gap*Math.sin(leafAngle)
       const bar=dim(col,.82)
       for(const y of [b+.039,t-.039]){
         m.face([edge,y-.039,z+.006],[lip,y-.039,k+.006],[lip,y+.039,k+.006],[edge,y+.039,z+.006],bar)
@@ -90,15 +97,18 @@ function persiane(m,x,y,z,w,h,cell,f){
     if(!m.compact)m.face([lip,b,k],[lip-.042*sign,b,k-.022],[lip-.042*sign,t,k-.022],[lip,t,k],dim(col,.84))
   }
 }
-function upperWindow(m,x,y,z,w,h,cell,light,r){
+function upperWindow(m,x,y,z,w,h,cell,light,r,toneSeed=0){
   const a=.248*w
-  const shade=cell===P.olive?0x42584d:cell===P.ocean?0x4b6870:0x884f42
+  const baseShade=toneSeed?shutterTones[toneSeed%shutterTones.length]:
+    (cell===P.olive?0x42584d:cell===P.ocean?0x4b6870:0x884f42)
+  const shade=dim(baseShade,.80+.32*r())
   m.front(x,y,z+.021,w*.572,h+.148,dim(ivory,.84))
   m.front(x,y,z+.026,w*.507,h,dim(white,light*.758),P.hotel)
   m.box(x,y-h*.5-.045,z+.123,w*.65,.095,.29,pietra,0,0,.769,'b')
-  // Mix folded leaves with a few almost closed against the sun.
+  // Mix wide-open, half-ajar, and tightly closed shutters against the sun.
   if(cell!==P.hotel)for(const side of [-1,1]){
-    const angle=.174+r()**4*2.587
+    const state=r()
+    const angle=state<.24?2.88+r()*.22:state<.52?.85+r()*1.15:.15+r()*.42
     const edge=x+a*side
     const tip=edge+side*a*Math.cos(angle)
     const out=z+.062+a*Math.sin(angle)
@@ -248,7 +258,7 @@ function villa(m,origin,opts){
       const relief=show&&cell!==P.hotel&&(j===0||!m.compact)&&(variation()>.167||!m.compact)
       const width=relief?w0*.503:w0
       if(!near&&!m.compact&&j===0){
-        upperWindow(m,x,cy,z,w0,paneH,cell,light,details)
+        upperWindow(m,x,cy,z,w0,paneH,cell,light,details,seed+y*3+col)
         if((y===1||y===3)&&col===style%3&&details()<.372){
           m.layer='trim'
           balcony(m,x,cy-paneH/2,z+.026,w0+.036,false,(opts.row||0)>=2)
@@ -265,7 +275,7 @@ function villa(m,origin,opts){
       if(show){
         if(relief){
           const fold=variation()
-          persiane(m,x,cy,z+(joinery?.154:.064),w0,paneH,cell,fold>.875?2.17+fold*.58:.131+fold*.709)
+          persiane(m,x,cy,z+(joinery?.154:.064),w0,paneH,cell,fold>.82?2.22+fold*.55:.131+fold*.75,seed+y*5+col)
         }
         m.layer='trim'
         m.box(x,cy-paneH/2-.054,z+.127,width+.223,.101,.319,trim,0,0,.91,'b')
@@ -301,49 +311,60 @@ function villa(m,origin,opts){
   }
 }
 
+// Tall dark weathered Lombardy ashlar-stone campanile (modeled after Varenna's
+// San Giorgio) rising well above the clustered hillside roofs so its tower and
+// weathered terracotta spire anchor the skyline from across Lake Como.
 function campanile(m,p){
-  const ochre=0xe8bc79,trim=0xf9dfbd
+  const darkStone=0x665f55,midStone=0x787064,quoin=0x4c463e,trim=0xc9bda9,belfryStone=0x9d8f7b
   m.origin(p)
-  m.box(0,9.316,0,6.26,30.42,6.26,ochre,P.plaster,4.785,.766,'ut')
-  m.box(0,23.82,0,6.442,4.23,6.442,0xe2a658,P.plaster,4.36)
-  m.box(0,28.43,0,5.91,4.819,5.91,trim,P.plaster,4.336)
-  for(const y of [12.01,17.664,21.842,25.956,30.834]){
-    m.box(0,y,0,6.773,.42,6.773,trim,P.plaster,4)
-    m.box(0,y-.271,0,6.432,.116,6.432,0x8d6e4a)
+  // Deep grounded weathered fieldstone shaft rising to y = 33.4 m
+  m.box(0,13.6,0,6.42,39.2,6.42,darkStone,P.wall,3.8,.74,'ut')
+  // Clock storey in slightly lighter dressed ashlar + upper belfry in weathered sandstone
+  m.box(0,30.2,0,6.54,4.8,6.54,midStone,P.wall,3.6,.76)
+  m.box(0,35.8,0,6.12,6.4,6.12,belfryStone,P.wall,3.2,.80)
+  for(const y of [12.4,19.2,26.0,32.6,39.0]){
+    m.box(0,y,0,6.92,.46,6.92,trim,P.wall,3.2,.82)
+    m.box(0,y-.29,0,6.58,.14,6.58,quoin)
   }
   for(let i=0;i<4;i++){
     m.origin({...p,yaw:p.yaw+half*i})
-    m.front(0,23.877,3.228,3.319,3.319,white,P.clock)
+    // Clock dial set into dark weathered stonework at y = 30.2 m
+    m.front(0,30.2,3.30,3.42,3.42,white,P.clock)
     if(!m.compact){
-      const hoop=Array.from({length:33},(_,j)=>[1.68*Math.cos(j*Math.PI/16),23.877+1.68*Math.sin(j*Math.PI/16),3.253])
-      m.pipe(hoop,.085,trim,5)
+      const hoop=Array.from({length:33},(_,j)=>[1.74*Math.cos(j*Math.PI/16),30.2+1.74*Math.sin(j*Math.PI/16),3.33])
+      m.pipe(hoop,.095,trim,5)
       for(const k of [-1,1]){
-        m.box(2.28*k,22.675,3.431,.093,2.199,.12,0x4b3d33)
-        m.box(2.28*k,21.554,3.539,.418,.211,.341,trim)
+        m.box(2.36*k,28.9,3.48,.10,2.35,.13,0x3d362f)
+        m.box(2.36*k,27.7,3.58,.44,.22,.36,trim)
       }
-      for(const X of [-2.216,0,2.216]){
-        m.box(X,28.246,3.092,.274,3.768,.317,trim,P.plaster,1.645,.799,'b')
-        m.box(X,29.095,3.113,.412,.17,.412,ivory)
-        m.box(X,26.445,3.112,.462,.233,.438,ivory)
+      // Stone belfry piers & capitals framing tall twin bell arches
+      for(const X of [-2.26,0,2.26]){
+        m.box(X,35.6,3.16,.34,5.2,.36,trim,P.wall,1.6,.80,'b')
+        m.box(X,38.1,3.18,.48,.22,.46,trim)
+        m.box(X,33.1,3.18,.52,.26,.48,trim)
       }
     }
+    // Dark ashlar corner quoins running the full stone shaft height
     for(const side of [-1,1]){
-      m.box(side*2.952,10.75,3.145,.367,21.507,.129,trim,P.plaster,4,.84,'b')
+      m.box(side*3.04,16.2,3.24,.44,32.4,.16,quoin,P.wall,3.2,.78,'b')
       m.layer='trim'
-      m.front(side*1.098,28.522,2.961,2.035,3.949,white,P.arch)
+      m.front(side*1.12,35.7,3.08,2.04,4.85,white,P.arch)
       m.layer='structure'
     }
+    // Tall narrow arched slit openings along the weathered stone shaft
     m.layer='trim'
-    m.front(0,19.589,3.149,.872,2.366,white,P.arch)
+    m.front(0,22.4,3.23,.92,2.65,white,P.arch)
+    m.front(0,15.6,3.23,.82,2.25,white,P.arch)
     m.layer='structure'
   }
   m.origin(p)
-  m.frustum(0,30.994,0,4.943,4.943,2.112,.586,0xae5e3a,P.coppi,4,Math.PI*.25)
-  m.frustum(0,33.1,0,2.37,2.37,1.723,.906,trim,P.plaster,8)
-  m.frustum(0,34.821,0,2.594,2.594,8.188,0,0x7e917d,P.slate,8)
-  m.box(0,43.439,0,.143,2.641,.147,iron)
-  m.box(0,44,0,1.442,.104,.126,iron)
-  m.frustum(0,42.818,0,.352,.352,.634,.245,0xbd9b50)
+  // Steep weathered terracotta-brown Lombard conical spire & iron cross (~56 m total)
+  m.frustum(0,39.2,0,5.08,5.08,2.45,.62,0x8a4b35,P.coppi,4,Math.PI*.25)
+  m.frustum(0,41.65,0,2.52,2.52,2.05,.92,trim,P.wall,8)
+  m.frustum(0,43.7,0,2.78,2.78,10.2,0,0x7e4632,P.coppi,8)
+  m.box(0,54.5,0,.15,2.95,.15,iron)
+  m.box(0,55.15,0,1.58,.11,.13,iron)
+  m.frustum(0,53.85,0,.38,.38,.68,.26,0xb38f48)
 }
 // Both side doors have their own entrance. Carry the weight of each
 // arched opening on a continuous lintel with a pair of cut-stone jambs.
@@ -482,15 +503,30 @@ export function palazzi(m,line,ground){
         const here=u+.5*w
         u+=w+1.1+edgeRng()*1.8
         const p=line.at(here)
+        const color=pick(borgo,edgeRng),tint=pick(roofs,edgeRng),cell=pick(shutters,edgeRng)
         const lot=uphill++
         if(!m.owns(p.s))continue
         const x=besideLane(p,-setback-d*.5,0,half+spin)
         const seat=ground(x.s,x.x-route(x.s).x)
         x.h=Math.max(x.h,seat.y)+.25
-        const color=pick(borgo,edgeRng),tint=pick(roofs,edgeRng),cell=pick(shutters,edgeRng)
         const form=['gable','stepped','turret','hip','ridge','dormer'][seed%6]
         villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:14.5,seed,near:false,cafe:false,form,row:0})
       }
+    }
+    // Wooded lakeside headland villas (Villa Cipressi / Monastero style):
+    // 1) Grand cream-ochre 3-storey villa perched on the northern cypress promontory (u=778),
+    // 2) Warm terracotta 2-storey boathouse pavilion on the southern cypress spur (u=356).
+    const northPt=line.at(778)
+    const northLot=uphill++
+    if(m.owns(northPt.s)){
+      const nx=besideLane(northPt,13.6,.92,half-.12)
+      villa(m,nx,{lot:northLot,levels:3,w:15.4,d:8.6,color:0xe2c898,tint:0x865740,cell:P.olive,bays:5,cellar:5.2,seed:77801,near:false,cafe:false,form:'turret',row:0})
+    }
+    const southPt=line.at(356)
+    const southLot=uphill++
+    if(m.owns(southPt.s)){
+      const sx=besideLane(southPt,11.2,.68,half+.10)
+      villa(m,sx,{lot:southLot,levels:2,w:8.8,d:6.2,color:0xcf895e,tint:0x785644,cell:P.ocean,bays:3,cellar:4.8,seed:35601,near:false,cafe:false,form:'hip',row:0})
     }
   }
   const r=rng(12774)
@@ -501,9 +537,11 @@ export function palazzi(m,line,ground){
     // assigns one address to each house in precisely this order.
     r()
     const tint=pick(roofs,r),cell=pick(shutters,r)
-    const levels=m.compact?2+Math.floor(r()*3):3+Math.floor(r()*2.85)
-    const setback=6.18+r()*1.278
-    const seed=r()*1000000|0,spin=(r()-.5)*.082
+    const levels=m.compact?2+Math.floor(r()*3):3+Math.floor(r()*3.1)
+    // Stagger waterfront building depths boldly (5.2..9.3 m) so the quay frontage
+    // steps forward and back organically instead of forming a straight wall.
+    const setback=m.compact?6.18+r()*1.278:5.22+r()*4.05
+    const seed=r()*1000000|0,spin=(r()-.5)*(m.compact?.082:.11)
     const here=u+.5*w
     const pitch=Math.max(.674,1+line.at(here).k*(-setback-.5*d))
     u+=w/pitch+.796+r()**2*4.92
@@ -515,7 +553,8 @@ export function palazzi(m,line,ground){
     if(!m.owns(p.s))continue
     const x=besideLane(p,-setback-d*.5,0,half+spin)
     const color=borgo[seed%borgo.length]
-    const form=bays<=3&&seed%3===1?'gable':seed%3?'hip':'ridge'
+    const form=m.compact?(bays<=3&&seed%3===1?'gable':seed%3?'hip':'ridge'):
+      ['gable','stepped','turret','hip','dormer','ridge'][seed%6]
     villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:1.786,seed,near:true,cafe,form})
   }
 }

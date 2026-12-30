@@ -387,12 +387,32 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
     // Litter and low, broken cover on the terraces. Let a few shelves
     // of grey limestone show through under the denser evergreen crowns.
     let laurel=clamp(1.872*(thicket.g-.43)+.96*(tuft.r-.461)+1.237*(fine.r-.435)+.423,.0,1.);
-    let scrub=mix(vec3f(.011,.021,.009),vec3f(.061,.087,.027),laurel);
-    let bloom=mix(vec3f(.213,.302,.326),vec3f(.317,.374,.279),side);
+    let scrub=mix(vec3f(.010,.017,.011),vec3f(.046,.061,.034),laurel);
+    let bloom=mix(vec3f(.19,.25,.31),vec3f(.25,.30,.28),side);
     let direct=max(.0,dot(normalize(n+.723*face+.423*crag),sun))*visibility;
-    let carpet=scrub*(light*direct*.86+bloom)*(.511+.622*cavity)*(.627+.72*scale.r);
+    let carpet=scrub*(light*direct*.84+bloom)*(.511+.622*cavity)*(.627+.72*scale.r);
     let shaleOutcrop=smoothstep(.428,.77,.729*noise0.g+.36*block.r-.29*scale.b);
     hill=mix(hill,carpet,smoothstep(.0,.792,-biome.g)*(.987-.27*shaleOutcrop));
+  }
+  // Monte di Vezio pale limestone cliff scars & layered Lake Como ridge haze
+  // matching the TreeGen impostor forest aerial perspective (linear radiance).
+  let vezio=smoothstep(5300.,5480.,station)*(1.-smoothstep(6480.,6680.,station))*smoothstep(-16.,-55.,v.x);
+  if(vezio>.001){
+    let scarMask=vezio*smoothstep(.54,.88,biome.r)*(1.-smoothstep(.22,.64,-biome.g));
+    if(scarMask>.001){
+      let strataBand=.5+.5*sin(p.y*.52+p.z*.11+noise0.r*4.4+scale.r*2.2);
+      let vertCrack=smoothstep(.64,.92,sin(p.z*.38+noise0.g*5.2)*.5+.5);
+      let fissureDark=max(smoothstep(.62,.92,strataBand)*smoothstep(.30,.72,scale.r),vertCrack*.55);
+      let limeAlbedo=mix(vec3f(.058,.062,.060),vec3f(.148,.150,.140),clamp(.42+.46*fissure+.26*(marble.r-.45),0.,1.))*(1.-.48*fissureDark);
+      let scarLit=limeAlbedo*(incoming*.28+vec3f(.05,.07,.09)*side+light*max(0.,dot(dn,sun))*visibility*(.74+.26*cavity));
+      hill=mix(hill,scarLit,scarMask*.90);
+    }
+    let distHaze=smoothstep(320.,1480.,d);
+    let elevHaze=smoothstep(75.,390.,p.y);
+    let ridgeGap=smoothstep(680.,1140.,d)*smoothstep(135.,295.,p.y);
+    let mistAmt=saturate(.06*elevHaze+.19*distHaze+.22*ridgeGap)*vezio;
+    let lakeMist=mix(vec3f(.115,.165,.245),incoming*.52+vec3f(.06,.09,.14),.38);
+    hill=mix(hill,lakeMist,mistAmt);
   }
   let delta=outwashPlain(hill,station,p.x,p.y,n,light*visibility,sun,fine,fan,noise0,braid);
   return aerial(delta,p,eye,sun,gold);

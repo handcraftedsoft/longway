@@ -17,6 +17,7 @@ import {grass} from './grass.js'
 import {populations} from './instances.js'
 import {pavement} from './pavement.js'
 import {radiance} from './irradiance.js'
+import {cubeMipmaps} from './cube-mips.js'
 import {sunMaps} from './sun.js'
 import * as T from 'three/webgpu'
 import {assets,releaseMaps} from './assets.js'
@@ -165,7 +166,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     cube.texture.name='output'
     cube.textures.push(path)
   }
-  const changedFaces=new Set()
+  const cubeMips=cubeMipmaps(renderer,cube)
   const probe=new T.CubeCamera(.45,41000,cube)
   const bounce=radiance(renderer,scene,light,cube)
   const crowns=shade(renderer,light,compact)
@@ -236,7 +237,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // survey. Give an active title transfer first use of a slow link.
     await priority?.()
     for(const layer of surveyLayers){
-      await new Promise(resolve=>setTimeout(resolve,320))
+      await new Promise(resolve=>setTimeout(resolve,420))
       if(signal.aborted)return
       let maps
       try{
@@ -605,14 +606,10 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     try{
       views.draw(()=>{
         if(face<0)return probe.update(renderer,scene)
-        // In r188 the default mip builder refreshes every array layer.
-        // Restrict it to the one face that has changed this exposure.
-        changedFaces.clear()
-        changedFaces.add(face)
-        renderer.backend.get(cube.texture).mipmapLayers=changedFaces
         renderer.setRenderTarget(cube,face)
         renderer.render(scene,probe.children[face])
       })
+      cubeMips.update(face)
     }finally{
       probing(false)
     }

@@ -2,6 +2,7 @@
 // the bed between the virtual eye and the air/water boundary.
 import * as T from 'three/webgpu'
 import {uniform} from 'three/tsl'
+import {planarMipmaps} from './cube-mips.js'
 
 export function horizontalMirror(renderer,rich,views){
   const F=rich?1120:views.compact?448:624
@@ -16,6 +17,7 @@ export function horizontalMirror(renderer,rich,views){
   image.texture.minFilter=T.LinearMipmapLinearFilter
   if(!views.compact)image.texture.name='Still water'
   image.isPlanar=true
+  const mips=planarMipmaps(renderer,image)
   const view=new T.PerspectiveCamera()
   view.coordinateSystem=T.WebGPUCoordinateSystem
   view._reversedDepth=true
@@ -45,6 +47,7 @@ export function horizontalMirror(renderer,rich,views){
       renderer.setRenderTarget(image)
       renderer.render(scene,view)
     })
+    mips.update()
   }
   return {draw,projection,image,view,eye}
 }

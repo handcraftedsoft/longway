@@ -148,14 +148,18 @@ fn impostorTone(b:vec4f,site:vec4f,eye:vec3f,quad:vec2f)->vec4f{
   let spruceTint=mix(vec3f(.78,.88,.82),vec3f(.96,.98,.86),fract(seed*7.13));
   let alpineTint=mix(spruceTint,vec3f(.48,.68,.46),isLarch)*(.74+.42*b.w);
   let cypress=step(42.5,b.y);
-  // Deep cool Lake Como Holm-Oak / Chestnut / Cypress mountain forest palette
-  // matching Varenna's dark-emerald wooded slopes, with organic macro slope
-  // sun-and-shadow modulation and blue-green alpine haze on the upper ridgeline.
-  let elev=smoothstep(75.,335.,site.y);
-  let dapple=.82+.28*sin(site.x*.013+site.z*.011)*cos(site.z*.019-site.y*.014);
-  let broadleaf=mix(vec3f(.21,.34,.23),vec3f(.36,.45,.28),fract(seed*7.13))*dapple;
-  let ridgeCool=mix(broadleaf,broadleaf*vec3f(.72,.88,1.02),elev*.58);
-  let larioTint=mix(ridgeCool,vec3f(.17,.28,.20),cypress)*(.74+.48*b.w);
+  // Muted cool Lake Como olive, dark holm-oak, and blue-slate pine mountain
+  // forest palette matching Varenna's slopes (low chroma, zero spring-green),
+  // with multi-scale ridge sun-and-shadow modulation and blue-slate elevation shift.
+  let elev=smoothstep(45.,315.,site.y);
+  let dapple=.74+.26*sin(site.x*.011+site.z*.009)*cos(site.z*.017-site.y*.013)
+    +.12*sin(site.x*.029-site.z*.023+site.y*.011);
+  let olive=vec3f(.215,.236,.178);
+  let holmOak=vec3f(.148,.186,.162);
+  let blueSlate=vec3f(.132,.174,.192);
+  let broadleaf=mix(holmOak,olive,fract(seed*7.13))*dapple;
+  let ridgeCool=mix(broadleaf,blueSlate*dapple,elev*.64);
+  let larioTint=mix(ridgeCool,vec3f(.108,.148,.134),cypress)*(.74+.48*b.w);
   return vec4f(mix(alpineTint,larioTint,lario),fade);
 }`)
 
@@ -196,10 +200,11 @@ export function impostorMat(a,l,albedoKey='impostor-albedo',surfaceKey='impostor
   const metaA=varying(geom)
   const metaB=varying(impostorTone(sprig,site,localEye,geom.xy))
   const lit=l.foliage(positionWorld,vec3(0,1,0))
+  const larioMode=float(albedoKey.startsWith('lario')?1:0)
   const color=octahedralImpostor(
     texture(a[albedoKey]),texture(a[surfaceKey]),sampler(a[albedoKey]),
     uv(),metaA.xy,metaA.zw,centerWorld,cameraPosition,
-    l.dir,l.sunColor,l.local(vec3(0,1,0)),lit,l.gold,metaB.xyz,metaB.w,helper
+    l.dir,l.sunColor,l.local(vec3(0,1,0)),lit,l.gold,metaB.xyz,metaB.w,helper,larioMode
   )
   m.colorNode=color.rgb
   m.opacityNode=color.a

@@ -38,7 +38,7 @@ export const octahedralImpostor=wgslFn(`
 fn impostorShade(
   albedoMap:texture_2d<f32>,surfaceMap:texture_2d<f32>,samp:sampler,
   cardUV:vec2f,quad:vec2f,yawCS:vec2f,p:vec3f,eye:vec3f,
-  sunDir:vec3f,sunColor:vec3f,sky:vec3f,lit:f32,gold:f32,tint:vec3f,fade:f32,helper:f32
+  sunDir:vec3f,sunColor:vec3f,sky:vec3f,lit:f32,gold:f32,tint:vec3f,fade:f32,helper:f32,larioMode:f32
 )->vec4f{
   if(fade>.98){return vec4f(0.,0.,0.,0.);}
   let delta=eye-p;
@@ -125,16 +125,33 @@ fn impostorShade(
   if(alpha<.02){return vec4f(0.,0.,0.,0.);}
   // TreeGen capture encodes sqrt(linearBase); squaring albedo during accumulation
   // already restores true linear reflectance (no second sqrt!).
-  let base=(colSum/max(.0001,cov))*tint;
+  // On Porto Lario / Monte di Vezio, desaturate TreeGen's bright spring-green leaf
+  // atlas before tinting so crowns read as natural muted olive & blue-slate forest.
+  let rawBase=colSum/max(.0001,cov);
+  let lum=dot(rawBase,vec3f(.2126,.7152,.0722));
+  let cleanBase=mix(rawBase,vec3f(lum),.56*larioMode);
+  let base=cleanBase*tint;
   let n=normalize(normSum+vec3f(0.,.001,0.));
   let nl=max(0.,dot(n,sunDir));
   let back=pow(max(dot(sunDir,-toEye),0.),4.);
-  let heightAO=.56+.44*smoothstep(.04,.84,cardUV.y);
+  let heightAO=.52+.48*smoothstep(.04,.86,cardUV.y);
   // Soften shadow-cascade cliff at 325 m so the near village brow and the
   // continuous upper Monte di Vezio forest share one seamless natural value ramp.
   let sunLit=mix(.44,1.,lit);
-  let direct=sunColor*sunLit*(.18+.74*nl+.16*back*(1.-nl));
-  let amb=(sky*.62+vec3f(.038,.058,.044)*(.42+.58*n.y))*heightAO;
-  let shaded=base*(direct+amb);
+  let direct=sunColor*sunLit*(.16+.76*nl+.12*back*(1.-nl));
+  let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.026,.038,.048),larioMode);
+  let amb=(sky*.64+shadowBounce*(.42+.58*n.y))*heightAO;
+  var shaded=base*(direct+amb);
+  // Layered Lake Como aerial haze thickening progressively up the Monte di Vezio
+  // dome and intensifying gently across the valley gap onto the outer ridge
+  // (calibrated in linear radiance so ridges keep crisp olive/blue-slate texture).
+  if(larioMode>.5){
+    let distHaze=smoothstep(320.,1480.,dist);
+    let elevHaze=smoothstep(75.,390.,p.y);
+    let ridgeGap=smoothstep(680.,1140.,dist)*smoothstep(135.,295.,p.y);
+    let mistAmt=saturate(.06*elevHaze+.19*distHaze+.22*ridgeGap);
+    let lakeMist=mix(vec3f(.115,.165,.245),sky*.62+vec3f(.05,.08,.13),.38);
+    shaded=mix(shaded,lakeMist,mistAmt);
+  }
   return vec4f(aerial(shaded,p,eye,sunDir,gold),alpha);
 }`,[air,octBasis,octUnfold,octRotateY,octCoord])

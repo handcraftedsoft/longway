@@ -11,18 +11,47 @@ function gutter(m,a,b){
   m.beam(a,b,.116,lead,0,.121)
 }
 
+// Five distinct weathered Lombardy chimney styles (terracotta pots, gabled
+// Lake Como comignolo, squat stone slab, stepped twin flues, and plastered crown).
 function flue(m,x,y,z,paint,seed){
-  const r=rng(seed+375),w=.39+r()*.24,d=.37+r()*.15
-  // An oversailing rain cap, black air gap and a limewashed lip.
-  const vent=dim(0x251e19,.81+.254*r()),h=.625+r()*.601
+  const r=rng(seed+375),style=Math.abs(seed)%5
+  const w=.38+r()*.28,d=.36+r()*.22
+  const vent=dim(0x211b16,.75+.25*r())
+  const h=(style===0?1.15:style===2?.62:.82)+r()*(style===0?1.15:.75)
   const k=y+h
-  m.box(x,y+h*.5-.325,z,w,h+.65,d,paint,P.plaster,1.861,.731,'ut')
-  m.box(x,k-.004,z,w+.079,.102,d+.072,dim(paint,.784),P.plaster,1.5,1,'ut')
-  if(seed%5!==3){
+  const bodyCol=style===2?0x8a8174:style===0?0x9e5e46:dim(paint,.86+.14*r())
+  const bodyPat=style===2?P.wall:P.plaster
+  m.box(x,y+h*.5-.325,z,w,h+.65,d,bodyCol,bodyPat,1.86,.74,'ut')
+  // Soot-darkened collar right beneath the cap
+  m.box(x,k-.06,z,w+.03,.16,d+.03,dim(bodyCol,.66),bodyPat,1.4,.75,'ut')
+  if(style===0){
+    // Tall slender brick/plaster stack topped with twin clay chimney pots
+    m.box(x,k+.04,z,w+.09,.09,d+.09,0x786d5f,P.wall,1.4,.8,'u')
+    for(const sx of [-w*.24,w*.24]){
+      m.frustum(x+sx,k+.08,z,.11,.11,.42+r()*.18,.78,0xa45c42,0,6)
+    }
+  }else if(style===1){
+    // Traditional pitched Lake Como comignolo with mini terracotta gable cap
+    m.box(x,k+.16,z,w-.05,.24,d-.05,vent,0,0,1,'ut')
+    const rw=w*.5+.14,rd=d*.5+.14
+    m.face([x-rw,k+.28,z+rd],[x+rw,k+.28,z+rd],[x+rw,k+.48,z],[x-rw,k+.48,z],cotto,P.coppi,1,1)
+    m.face([x+rw,k+.28,z-rd],[x-rw,k+.28,z-rd],[x-rw,k+.48,z],[x+rw,k+.48,z],dim(cotto,.90),P.coppi,1,1)
+  }else if(style===2){
+    // Squat stone chimney with wide weathered grey slate rain slab on corner piers
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      m.box(x+sx*(w*.36),k+.13,z+sz*(d*.36),.09,.24,.09,0x6e665c,P.wall)
+    }
+    m.box(x,k+.27,z,w+.24,.08,d+.22,0x5a5d5b,P.slate,1.2,.8,'u')
+  }else if(style===3){
+    // Stepped twin chimney flue with contrasting height companion pot
+    m.box(x+w*.58,y+h*.34-.22,z,w*.68,h*.68+.44,d*.78,dim(paint,.80),P.plaster,1.6,.72,'ut')
+    m.box(x,k+.14,z,w-.04,.20,d-.04,vent,0,0,1,'ut')
+    m.box(x,k+.26,z,w+.16,.09,d+.14,cotto,P.coppi,.95,.72,'u')
+    m.frustum(x+w*.58,y+h*.68,z,.14,.14,.38,.76,0x9b573e,0,6)
+  }else{
+    // Classic plastered stack with louvered vent and oversailing terracotta cap
     m.box(x,k+.145,z,w-.044,.211,d-.035,vent,0,0,1,'ut')
     m.box(x,k+.271,z,w+.171,.107,d+.129,seed%2?cotto:paint,P.coppi,.97,.683,'u')
-  }else{
-    m.frustum(x,k+.043,z,.187,.185,.565,.74,0xac6449,0,7)
   }
 }
 
@@ -183,11 +212,11 @@ export function tetto(m,opts,H,trim,seed){
     padiglione(m,w,d,H,rise,tint,hip,color,near)
   if(!near&&opts.form==='turret'&&w>4.6)torretta(m,w,d,H+rise*.22,dim(tint,.92),color,trim,r)
   else if(!near&&opts.form==='dormer'&&!cross&&w>5.5)dormer(m,w,d,H,rise,tint,color,trim,r)
-  const vents=near&&w>10?2:seed%6===4?0:1
+  const vents=near&&w>9.5?3:w>7.8&&seed%3!==0?2:seed%7===4?0:1
   for(let k=0;k<vents;k++){
-    const x=(k||seed%2&&vents<2?1:-1)*(.083+.237*r())*w
-    const z=(r()-.56)*d*.465
-    flue(m,x,top(x,z),z,(seed+k)%3?trim:color,seed+723*k)
+    const x=(k===2?0:(k||seed%2&&vents<2?1:-1))*(.09+.24*r())*w
+    const z=(r()-.54)*d*.465
+    flue(m,x,top(x,z),z,(seed+k)%3?trim:color,seed+723*k+k*13)
   }
   if(near&&!cross){
     for(let i=-w*.5;i<=w*.5;i+=.598)

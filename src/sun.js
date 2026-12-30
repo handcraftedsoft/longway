@@ -427,7 +427,7 @@ export function sunMaps(renderer,light,quality='film'){
           }
         }else{
           sphere.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld)
-          if(i===0&&sphere.radius<.024&&!geo.userData.armPose&&!geo.userData.joints)return
+          if(i===0&&sphere.radius<(vehicle.cockpit?.024:.045)&&!geo.userData.armPose&&!geo.userData.joints)return
           if(i>0&&sphere.radius<l.r*.0022)return
           if(!l.frustum.intersectsSphere(sphere))return
           if(i>0&&!geo.userData.lod&&sphere.radius>100&&geo.boundingBox){

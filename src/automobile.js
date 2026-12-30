@@ -14,7 +14,32 @@ import * as T from 'three/webgpu'
 import {finishes} from './finish.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js'
 const PI=Math.PI
+
+// Build a shadow-only index topology for dense car meshes (>800 tris) so
+// the 3072px near sun cascade keeps exact silhouettes at ~1/4 the vertex cost.
+function shadowProxy(geo){
+  if(!MeshoptSimplifier.supported||!geo.index||geo.index.count<2400||geo.userData.shadowIndices)return
+  const pos=geo.attributes.position
+  if(!pos)return
+  let verts=pos.array
+  if(pos.isInterleavedBufferAttribute||pos.itemSize!==3||!(verts instanceof Float32Array)){
+    verts=new Float32Array(pos.count*3)
+    for(let i=0;i<pos.count;i++){
+      verts[i*3]=pos.getX(i);verts[i*3+1]=pos.getY(i);verts[i*3+2]=pos.getZ(i)
+    }
+  }
+  try{
+    const arm=!!geo.userData.armPose
+    const raw=geo.userData.fullCount?geo.index.array.subarray(0,geo.userData.fullCount):geo.index.array
+    const indices=new Uint32Array(raw)
+    const target=Math.max(1200,Math.floor(indices.length*(arm?.26:.18)/3)*3)
+    const [reduced]=MeshoptSimplifier.simplify(indices,verts,3,target,arm?.008:.006,['Permissive'])
+    if(!reduced.length||reduced.length>indices.length*.82)return
+    geo.userData.shadowIndices=pos.count<=65535?new Uint16Array(reduced):reduced
+  }catch{}
+}
 function metal(color,metalness=.8,roughness=.26){
   return new T.MeshStandardMaterial({color,metalness,roughness})
 }
@@ -373,8 +398,12 @@ export function automobile(scene,a,cube,light,views,coach) {
   // One membership list for both motion vectors and the car's shadow.
   // The optional passengers can join after the driving view is compiled.
   const coachwork=new WeakSet()
-  car.traverse(o=>coachwork.add(o))
-  return {car,body,passenger,cell,dash,popups:raiseLights?.units,occupant,coachwork,rollingRadius,paintColor:ivory,wheels,bags,rack,deck,panel,update(state,r){
+  car.traverse(o=>{
+    coachwork.add(o)
+    if(o.isMesh&&o.castShadow&&!o.isSkinnedMesh&&!o.geometry.userData.joints)shadowProxy(o.geometry)
+  })
+  const vehicle={car,body,passenger,cell,dash,popups:raiseLights?.units,occupant,coachwork,rollingRadius,paintColor:ivory,wheels,bags,rack,deck,panel,cockpit:false,update(state,r){
+    vehicle.cockpit=!!state.cockpit
     const {s,offset=0,nod=0}=state
     const plane=position(state,r)
     light.axle.value.copy(car.position)
@@ -407,4 +436,5 @@ export function automobile(scene,a,cube,light,views,coach) {
     beam.value=Math.max(level,flash)
     light.lamps.value=Math.max(beam.value,flash*2.8)
   }}
+  return vehicle
 }
