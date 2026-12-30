@@ -39,14 +39,16 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let wet=weather.x*smoothstep(.32,.69,noise0.g+local.r*.144);
   let roadAge=clamp(.79+.354*noise0.r+.091*noise0.b+.31*(local.r-.5),.713,1.27);
   let gravel=mix(vec3f(.115,.139,.152),vec3f(.143,.159,.173),smoothstep(.306,.744,noise0.b));
-  let mineral=mix(gravel,gravel*vec3f(1.157,1.089,1.048),town);
+  let mineral=mix(gravel,gravel*vec3f(1.01,.985,.965),town);
   let bloom=1.-smoothstep(.29,.394,local.r+.108*(grit.g-.51)+.203*(local.a-.51));
   let scuff=bloom*(1.-smoothstep(.108,.283,wheel))*(.5+.409*abrasion);
   let macadam=mineral*fleck*chips*roadAge*(1.-tire*mix(.217,.36,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
-  // Weathered village street: rectangular utility-trench asphalt patches,
+  // Weathered village street: non-periodic utility-trench asphalt patches,
   // centreline oil drip strip, and dusty/damp gutter silt along the limestone kerb.
-  let patchGrid=sin(v.y*.13+noise0.r*2.4)*cos(v.x*.72+noise0.b*1.9);
-  let townPatch=town*smoothstep(.38,.62,patchGrid)*smoothstep(.25,.75,noise0.g);
+  let patchPhase=v.y*.11+v.x*.43+noise0.r*3.1;
+  let patchB=v.y*.07-v.x*.61+noise0.b*2.7;
+  let patchGrid=sin(patchPhase)+.72*cos(patchB);
+  let townPatch=town*smoothstep(.68,1.05,patchGrid)*smoothstep(.28,.72,noise0.g);
   let centreOil=town*(1.-smoothstep(.08,.58,abs(x-1.64)))*(.12+.14*noise0.r);
   let channel=town*smoothstep(2.72,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
   let soot=vec3f(1.)-vec3f(.48,.53,.56)*channel;
@@ -400,7 +402,7 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   }
   // Monte di Vezio deep mossy forest floor, narrow pale limestone cliff ribs,
   // and layered Lake Como ridge haze + mid-valley mist ribbon (linear radiance).
-  let vezio=smoothstep(5300.,5480.,station)*(1.-smoothstep(6480.,6680.,station))*smoothstep(-16.,-55.,v.x);
+  let vezio=smoothstep(5220.,5420.,station)*(1.-smoothstep(6480.,6680.,station))*smoothstep(-12.,-44.,v.x);
   if(vezio>.001){
     let scarMask=vezio*smoothstep(.58,.90,biome.r)*(1.-smoothstep(.18,.56,-biome.g));
     // Keep the steep forested slope beneath the canopy dark mossy woodland
@@ -511,7 +513,7 @@ export function surfaceMaterials(a,l,cube,limited=false) {
   // The broad plaster fronts and limestone kerbs return warm light
   // down to the tar, especially beneath the crowns on the promenade.
   const piazza=weather.w.negate().sub(1).clamp(0,1)
-  const plasterReturn=vec3(.067,.057,.046).mul(piazza)
+  const plasterReturn=vec3(.042,.036,.030).mul(piazza)
   road.emissiveNode=road.colorNode.mul(poolsOfLight(l,weather.z,v.x).add(plasterReturn))
   // Road cuts across distant headlands share the air of their slope.
   // Sample scattering and transmittance on the 2 m grid, then apply

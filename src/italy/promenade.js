@@ -4,7 +4,9 @@ import {lampione,panchina} from './lungolago.js'
 import {gutter} from './gutter.js'
 import {mercato,sagrato} from './mercato.js'
 import {terrace} from './terrace.js'
-import {band} from '../route.js'
+import {menu} from './botteghe.js'
+import {puff,spray} from './boughs.js'
+import {band,rng} from '../route.js'
 import {pattern as P,pocket as Q} from './patterns.js'
 import {besideLane,dim} from './kit.js'
 
@@ -315,6 +317,8 @@ function waterfrontMasonry(m,line){
       const bays=2
       // Stone corner quoins & horizontal string course on side/front elevations
       for(const qSign of [-1,1])m.front(qSign*(faceW*.5-.14),H*.5,fz+.016,.24,H,dim(coping,.88),P.wall,.3,3)
+      m.box(0,2.92,fz+.018,faceW+.08,.12,.12,coping,P.wall,1.8,.82,'b')
+      if(sideFace&&hip===0)m.front(0,H+.58,fz+.022,.48,.58,0x2c322f,P.louvre)
       for(let lv=0;lv<levels;lv++){
         const wy=1.42+lv*2.92,wh=lv===1&&dir===0?1.88:1.42,ww=.92
         // Street side ground level gets a timber doorway instead of windows
@@ -323,8 +327,9 @@ function waterfrontMasonry(m,line){
           m.box(0,2.45,fz+.08,1.54,.16,.18,coping,P.plaster,1.2,.84,'b')
           continue
         }
-        // Skip interior party-wall windows between touching neighbour boathouses
-        const count=sideFace?1:bays
+        // Skip interior party-wall windows between touching neighbour boathouses;
+        // wider gable flanks (>= 5.2 m) show two staggered bays rather than one.
+        const count=sideFace&&d<5.2?1:bays
         for(let c=0;c<count;c++){
           const wx=count===1?0:(c-.5*(count-1))*(faceW*.46)
           m.front(wx,wy,fz+.022,ww+.14,wh+.14,dim(coping,.90))
@@ -358,6 +363,30 @@ function waterfrontMasonry(m,line){
   // 6. Working lakeside clutter along quay bastions & pier aprons:
   //    weathered wooden fish crates, coiled mooring ropes, terracotta amphorae,
   //    and an upturned wooden skiff resting on chocks near the boathouses.
+  function ropeCoil(cx,cy,cz,r0=.14,turns=2.6,col=0xc1af8e){
+    const pts=[]
+    const steps=18
+    for(let i=0;i<=steps;i++){
+      const t=i/steps,a=t*turns*Math.PI*2,rad=r0+t*.18
+      pts.push([cx+Math.cos(a)*rad,cy+.028+.018*Math.sin(t*Math.PI),cz+Math.sin(a)*rad])
+    }
+    m.pipe(pts,.024,col,4)
+  }
+  function dockBollard(u){
+    const p=line.at(u)
+    if(!m.owns(p.s))return
+    m.origin(besideLane(p,quayWidth(u)-.72,.14,half))
+    m.lathe(0,0,0,[[.18,0],[.17,.08],[.11,.13],[.10,.34],[.14,.39],[.13,.46],[0,.47]],0x373c39,8)
+    ropeCoil(.34,0,-.12,.11,2.2,0xbba884)
+  }
+  function woodenCrate(cx,cy,cz,w,h,d,col){
+    m.box(cx,cy+h*.5,cz,w,h,d,col,P.boards,1.2,.78,'u')
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      m.box(cx+sx*(w*.5-.02),cy+h*.5,cz+sz*(d*.5-.02),.045,h+.01,.045,dim(col,.76),P.boards,.8,.72,'u')
+    }
+    m.box(cx,cy+h*.5,cz+d*.5+.008,w,.05,.02,dim(col,.82),P.boards,.8,.76,'b')
+    m.box(cx,cy+h*.5,cz-d*.5-.008,w,.05,.02,dim(col,.82),P.boards,.8,.76,'f')
+  }
   m.layer='detail'
   for(const [u,off,kind] of [
     [400,2.1,'skiff'],[504,1.2,'crates'],[559,2.2,'crates'],[582,1.1,'amphora'],
@@ -373,15 +402,54 @@ function waterfrontMasonry(m,line){
       for(const sx of [-.95,.95])m.box(sx,.04,0,.22,.14,1.28,0x493b2d,P.timber,1.2,.70,'u')
     }else if(kind==='crates'){
       // Stacked wooden dockside crates & coiled hemp mooring line
-      m.box(-.45,.26,0,.76,.52,.54,0x8b6a49,P.timber,1.4,.78,'u')
-      m.box(.26,.22,.12,.64,.44,.48,0x795b3d,P.timber,1.4,.76,'u')
-      m.box(-.36,.68,-.04,.58,.36,.44,0x947350,P.timber,1.4,.80,'u')
-      m.frustum(.72,.02,-.24,.32,.32,.18,.92,0xa69478,P.plaster,8)
+      woodenCrate(-.45,0,0,.76,.52,.54,0x8b6a49)
+      woodenCrate(.26,0,.12,.64,.44,.48,0x795b3d)
+      woodenCrate(-.36,.52,-.04,.58,.36,.44,0x947350)
+      ropeCoil(.74,0,-.24,.12,2.4,0xa69478)
     }else{
       // Pair of weathered terracotta planters & coiled dock line
       m.frustum(-.38,.02,0,.28,.28,.64,1.22,0xa8593c,P.plaster,7)
       m.frustum(.32,.02,.18,.22,.22,.48,1.18,0x984f36,P.plaster,7)
-      m.frustum(.86,.02,-.18,.30,.30,.15,.90,0xa39278,P.plaster,8)
+      ropeCoil(.84,0,-.18,.12,2.3,0xa39278)
+    }
+  }
+  // 7. Grounded quay-edge cast-iron mooring bollards & lived-in foreground
+  //    waterfront clusters right along quay-street (u=455..490) and
+  //    harbour-water (u=582..620), strictly !m.compact on m.layer='detail'.
+  for(const u of [457,463.5,471,479,487,566,584.5,597.5,610,622,648,696]){
+    dockBollard(u)
+  }
+  for(const [u,off,kind] of [
+    [458.5,9.5,'crates-oars'],[462.5,9.6,'urns-rope'],[466.5,8.8,'bistro-mini'],
+    [471.5,9.6,'crates-oars'],[483.0,9.2,'urns-rope'],
+    [585.5,9.4,'urns-rope'],[595.0,9.8,'crates-oars'],[601.5,9.4,'urns-rope'],
+    [609.5,9.2,'crates-oars']
+  ]){
+    const p=line.at(u)
+    if(!m.owns(p.s))continue
+    const cr=rng(Math.round(u*17)+31)
+    m.origin(besideLane(p,off,.14,half+((u%7)-3)*.11))
+    if(kind==='crates-oars'){
+      woodenCrate(-.42,0,.04,.74,.48,.52,0x8d6c4b)
+      woodenCrate(.28,0,.14,.60,.40,.46,0x76573a)
+      woodenCrate(-.32,.48,-.05,.54,.34,.42,0x997856)
+      // Pair of leaning weathered wooden rowing oars resting against the crates
+      for(const [ox,oz,lean] of [[-.82,-.14,.18],[-.68,-.18,.11]]){
+        m.pipe([[ox,0,oz],[ox+lean,1.42,oz+.22]],.022,0xc1905a,5,P.boards)
+        m.box(ox+lean*.28,.22,oz+.04,.13,.42,.028,0xa67642,P.boards,.9,.78,'u')
+      }
+      ropeCoil(.72,0,-.16,.11,2.5,0xbba783)
+    }else if(kind==='urns-rope'){
+      for(const [ux,uz,sc,col] of [[-.34,.04,1,0xb46242],[.30,.16,.78,0x9f5238]]){
+        m.lathe(ux,0,uz,[[.20*sc,0],[.26*sc,.07*sc],[.31*sc,.34*sc],[.27*sc,.56*sc],[.32*sc,.62*sc],[.26*sc,.64*sc],[0,.62*sc,0x493725]],col,10,P.plaster)
+        puff(m,cr,2,ux,.64*sc,uz,.58*sc,.62*sc,0xb9cc9e,8)
+        spray(m,7,ux,.68*sc,uz+.08*sc,.46*sc,.44*sc,cr()*6,.92,.2,0xffe4e4,.72)
+      }
+      ropeCoil(.76,0,-.20,.12,2.2,0xb4a07e)
+    }else if(kind==='bistro-mini'){
+      terrace(m,0x21594b,Math.round(u),false)
+      m.layer='detail'
+      menu(m,-1.18,0,.22)
     }
   }
   m.layer='structure'

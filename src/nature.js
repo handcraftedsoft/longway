@@ -3,7 +3,7 @@ import {thicket} from './scrub.js'
 import {fir,firMaterial,windfall} from './conifers.js'
 import {octahedralImpostor} from './impostor.js'
 import * as T from 'three/webgpu'
-import {uv,texture,sampler,attribute,varying,positionLocal,positionWorld,cameraPosition,wgslFn,vec4,vec3,vec2,cos,sin,float,uniform,modelWorldMatrix} from 'three/tsl'
+import {uv,texture,sampler,attribute,varying,positionLocal,positionWorld,cameraPosition,wgslFn,Fn,If,vec4,vec3,vec2,cos,sin,float,uniform,modelWorldMatrix} from 'three/tsl'
 import {air} from './light.js'
 
 // A gold leaf in a dry hummock and an olive one in a seep must keep
@@ -154,9 +154,9 @@ fn impostorTone(b:vec4f,site:vec4f,eye:vec3f,quad:vec2f)->vec4f{
   let elev=smoothstep(45.,315.,site.y);
   let dapple=.74+.26*sin(site.x*.011+site.z*.009)*cos(site.z*.017-site.y*.013)
     +.12*sin(site.x*.029-site.z*.023+site.y*.011);
-  let olive=vec3f(.215,.236,.178);
-  let holmOak=vec3f(.148,.186,.162);
-  let blueSlate=vec3f(.132,.174,.192);
+  let olive=vec3f(.210,.244,.170);
+  let holmOak=vec3f(.138,.186,.156);
+  let blueSlate=vec3f(.128,.172,.196);
   let broadleaf=mix(holmOak,olive,fract(seed*7.13))*dapple;
   let ridgeCool=mix(broadleaf,blueSlate*dapple,elev*.64);
   let larioTint=mix(ridgeCool,vec3f(.108,.148,.134),cypress)*(.74+.48*b.w);
@@ -195,12 +195,23 @@ export function impostorMat(a,l,albedoKey='impostor-albedo',surfaceKey='impostor
   const origin=modelWorldMatrix.element(3).xyz
   const localEye=cameraPosition.sub(origin)
   m.positionNode=impostorCard(positionLocal,site,sprig,localEye,l.t,l.reeds)
-  const centerWorld=varying(impostorCenter(site,sprig).add(origin))
+  const centerLocal=impostorCenter(site,sprig)
+  const centerWorld=varying(centerLocal.add(origin))
   const geom=impostorGeom(sprig,site,l.highland)
   const metaA=varying(geom)
   const metaB=varying(impostorTone(sprig,site,localEye,geom.xy))
-  const lit=l.foliage(positionWorld,vec3(0,1,0))
-  const larioMode=float(albedoKey.startsWith('lario')?1:0)
+  const isLario=albedoKey.startsWith('lario')
+  const larioMode=float(isLario?1:0)
+  // Skip the 12 shadow-map textureLoads per fragment on helper cameras and on
+  // distant Lario impostors (>=308 m) where impostor.js forces shadowFade = 1.
+  const lit=Fn(()=>{
+    const out=float(1).toVar()
+    const check=isLario?helper.lessThan(.5).and(cameraPosition.distance(centerWorld).lessThan(308)):helper.lessThan(.5)
+    If(check,()=>{
+      out.assign(l.foliage(positionWorld,vec3(0,1,0)))
+    })
+    return out
+  })()
   const color=octahedralImpostor(
     texture(a[albedoKey]),texture(a[surfaceKey]),sampler(a[albedoKey]),
     uv(),metaA.xy,metaA.zw,centerWorld,cameraPosition,

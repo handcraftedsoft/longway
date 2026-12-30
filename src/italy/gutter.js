@@ -62,5 +62,17 @@ export function gutter(m,line){
       curl(m,rng(station*181+j),street,x)
     }
   }
+  // Light organic leaf litter hugging the foreground quay-street and
+  // harbour-water granite kerbs (strictly on the sidewalk; drains untouched).
+  for(const [from,to,count] of [[450,488,48],[582,618,40]]){
+    const lr=rng(9201+from*13)
+    for(let j=0;j<count;j++){
+      const u=from+lr()*(to-from),x=3.85+lr()**1.6*1.75
+      const p=line.at(u)
+      if(!m.owns(p.s))continue
+      m.origin(p)
+      curl(m,rng(from*313+j),false,x)
+    }
+  }
   m.layer='structure'
 }

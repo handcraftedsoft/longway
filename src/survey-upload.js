@@ -2,7 +2,7 @@ import {RedFormat} from 'three/webgpu'
 import {reserveDetail} from './gpu.js'
 
 const mipShaders=new WeakMap()
-function getMipBlitter(device,format){
+async function getMipBlitter(device,format){
   let cache=mipShaders.get(device)
   if(!cache){
     const module=device.createShaderModule({
@@ -25,16 +25,18 @@ function getMipBlitter(device,format){
     cache={module,sampler,pipes:new Map()}
     mipShaders.set(device,cache)
   }
-  let pipe=cache.pipes.get(format)
-  if(!pipe){
-    pipe=device.createRenderPipeline({
+  let pipePromise=cache.pipes.get(format)
+  if(!pipePromise){
+    const desc={
       label:'Survey / mip '+format,
       layout:'auto',
       vertex:{module:cache.module,entryPoint:'vs'},
       fragment:{module:cache.module,entryPoint:'fs',targets:[{format}]}
-    })
-    cache.pipes.set(format,pipe)
+    }
+    pipePromise=device.createRenderPipelineAsync?device.createRenderPipelineAsync(desc):Promise.resolve(device.createRenderPipeline(desc))
+    cache.pipes.set(format,pipePromise)
   }
+  const pipe=await pipePromise
   return {pipe,layout:pipe.getBindGroupLayout(0),sampler:cache.sampler}
 }
 
@@ -43,11 +45,12 @@ function getMipBlitter(device,format){
 async function pacedMipmaps(renderer,map,signal){
   const {device}=renderer.backend
   const gpuTex=renderer.backend.get(map)?.texture
-  if(!gpuTex||gpuTex.mipLevelCount<=1||!device?.createRenderPipeline){
+  if(!gpuTex||gpuTex.mipLevelCount<=1||(!device?.createRenderPipelineAsync&&!device?.createRenderPipeline)){
     renderer.backend.generateMipmaps(map)
     return device.queue.onSubmittedWorkDone()
   }
-  const {pipe,layout,sampler}=getMipBlitter(device,gpuTex.format)
+  const {pipe,layout,sampler}=await getMipBlitter(device,gpuTex.format)
+  signal.throwIfAborted()
   if(gpuTex.width*gpuTex.height>=262144){
     await device.queue.onSubmittedWorkDone()
     signal.throwIfAborted()
@@ -78,7 +81,7 @@ async function pacedMipmaps(renderer,map,signal){
     if(w*h>=524288){
       await device.queue.onSubmittedWorkDone()
       signal.throwIfAborted()
-      await new Promise(resolve=>setTimeout(resolve,28))
+      await new Promise(resolve=>setTimeout(resolve,44))
     }
   }
   return device.queue.onSubmittedWorkDone()
@@ -122,7 +125,7 @@ export async function uploadSurvey(renderer,map,blob,signal){
         }else{
           if((strips&7)===0&&width*height>=262144)await device.queue.onSubmittedWorkDone()
           signal.throwIfAborted()
-          timer=setTimeout(()=>worker.postMessage(null),28)
+          timer=setTimeout(()=>worker.postMessage(null),44)
         }
       }catch(error){done.reject(error)}
     }

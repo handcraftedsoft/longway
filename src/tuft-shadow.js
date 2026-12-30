@@ -3,7 +3,7 @@
 // No readback, matrix expansion or CPU traversal of the individual stems.
 const code=`
 struct Plant {site:vec4f, extra:vec4f};
-struct Sun {projection:mat4x4f, axis:vec4f};
+struct Sun {projection:mat4x4f, axis:vec4f, bounds:vec4f};
 struct Vertex {@builtin(position) clip:vec4f, @location(0) uv:vec2f};
 @group(0) @binding(0) var<uniform> sun:Sun;
 @group(0) @binding(1) var<storage,read> roots:array<Plant>;
@@ -15,7 +15,11 @@ struct Vertex {@builtin(position) clip:vec4f, @location(0) uv:vec2f};
   let root=item.site.xyz;
   let size=item.extra.x;
   let crown=(item.extra.y>=4.&&item.extra.y<8.)||item.extra.y>=39.5;
-  if(size<sun.axis.w||abs(root.z-sun.axis.z)>select(148.,554.,crown)){
+  let dx=abs(root.x-sun.bounds.x);
+  let dz=abs(root.z-sun.bounds.y);
+  let pad=sun.bounds.z+max(size,item.site.w)*1.15;
+  let larioFar=item.extra.y>=39.5&&sun.bounds.w>1.5&&(dx*dx+dz*dz)>295.*295.;
+  if(size<sun.axis.w||dx>pad||dz>pad||larioFar){
     out.clip=vec4f(2.,2.,2.,1.);
     out.uv=vec2f(0.);
     return out;
@@ -45,7 +49,7 @@ export function tuftShadow(renderer,map,roots){
     primitive:{topology:'triangle-strip',cullMode:'none'},
     depthStencil:{depthWriteEnabled:true,depthCompare:'greater',format:'depth32float'}
   })
-  const data=new Float32Array(20)
+  const data=new Float32Array(24)
   const layers=[1,2].map(()=>device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}))
   renderer.initTexture(map)
   const view=renderer.backend.get(map).texture.createView()
@@ -60,6 +64,7 @@ export function tuftShadow(renderer,map,roots){
     const {x,z}=layer.axis,s=Math.hypot(x,z)
     data[16]=z/s;data[17]=-x/s;data[18]=layer.pos.z
     data[19]=cascade===1?.104:1.27
+    data[20]=layer.pos.x;data[21]=layer.pos.z;data[22]=layer.r;data[23]=cascade
     device.queue.writeBuffer(layers[cascade-1],0,data)
     pass.setPipeline(pipe)
     pass.setBindGroup(0,groups[cascade-1])

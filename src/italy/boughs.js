@@ -103,7 +103,7 @@ export function pergola(m,r,w,z){
       1.56,1.086+r()*.704,.24*r()-.12,1.77,.124*r()-.068,0xf8f5fc,.964)
     if(i<2||i===count-1&&r()>.4){
       for(let j=0,jj=2+Math.floor(r()*4);j<jj;j++)
-        spray(m,j===jj-1?6:5,tip[0]+r()*.14,tip[1]-.508*j-.691,tip[2]+.197+j*.047,
+        spray(m,j===jj-1?6:5,tip[0]+r()*.14,Math.max(1.45,tip[1]-.508*j-.691),tip[2]+.197+j*.047,
           .686+r()*.677,.914+r()*.268,0,1.706,r()*.371-.18,0xf5eff5,.86)
     }
     root=tip

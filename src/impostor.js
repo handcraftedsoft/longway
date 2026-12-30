@@ -1,9 +1,19 @@
 import {wgslFn} from 'three/tsl'
 import {air} from './light.js'
+import impostorMeta from './impostor-meta.json' with {type:'json'}
+
+export {impostorMeta}
+export const IMPOSTOR_PACKS=Object.freeze({alpine:'impostor',lario:'lario-impostor'})
+export function impostorPackMeta(pack='lario'){
+  const key=IMPOSTOR_PACKS[pack]??pack
+  const entries=impostorMeta[key]
+  if(!Array.isArray(entries)||!entries.length)throw new RangeError('Unknown impostor pack: '+pack)
+  return entries
+}
 
 // 64-view (8x8) depth-correct octahedral impostor shader (3-view barycentric
 // blend with depth-offset parallax stepping) for TreeGen Studio atlases.
-// Each 1024x1024 sheet packs four 512x512 (8x8 x 64px) tree species quadrants.
+// Each 2048x2048 sheet packs four 1024x1024 (8x8 x 128px) tree species quadrants.
 // Helper cameras (cube probe / planar water reflection) use 1 nearest view
 // with 0 parallax steps to eliminate reflection overdraw without main-view loss.
 const octBasis=wgslFn(`
@@ -27,8 +37,8 @@ fn octRotateY(v:vec3f,c:f32,s:f32)->vec3f{
   return vec3f(v.x*c+v.z*s,v.y,v.z*c-v.x*s);
 }`)
 const octCoord=wgslFn(`
-fn octCoord(quad:vec2f,id:vec2f,xy:vec2f)->vec2f{
-  let cell=clamp(xy*.5+.5,vec2f(.5/128.),vec2f(1.-.5/128.));
+fn octCoord(quad:vec2f,id:vec2f,xy:vec2f,pad:f32)->vec2f{
+  let cell=clamp(xy*.5+.5,vec2f(pad),vec2f(1.-pad));
   let uv=(id+cell)/8.;
   // Atlases are stored top-down (flipY=false), whereas WebGL capture V is bottom-up.
   return (quad+vec2f(uv.x,1.-uv.y))*.5;
@@ -65,6 +75,10 @@ fn impostorShade(
   var normSum=vec3f(0.);
   var cov=0.;
   let isHelper=helper>.5;
+  // Keep main-view 2048px crowns razor-crisp (large Monte di Vezio trees span
+  // 50-120 px even at 500-800 m); only apply gentle anti-shimmer mip beyond ~625 m.
+  let mip=select(clamp(log2(max(1.,dist*.0016)),0.,.75),1.,isHelper);
+  let pad=.5*exp2(mip)/128.;
   let nearSteps=select(select(select(0,1,dist<220.),2,dist<95.),0,isHelper);
   var ids=array<vec2f,3>(id0,id1,id2);
   var ws=array<f32,3>(w0,w1,w2);
@@ -91,30 +105,28 @@ fn impostorShade(
     let q=capFrame*pt;
     let v=capFrame*localEye;
     let denom=max(.35,v.z);
-    let uv0=octCoord(quad,id,q.xy);
-    var c=textureSampleLevel(albedoMap,samp,uv0,0.);
-    var s=textureSampleLevel(surfaceMap,samp,uv0,0.);
+    let uv0=octCoord(quad,id,q.xy,pad);
+    var c=textureSampleLevel(albedoMap,samp,uv0,mip);
+    var s=textureSampleLevel(surfaceMap,samp,uv0,mip);
     // Distance-adaptive depth parallax along baked depth (s.b) to prevent ghosting.
     var probe=q.xy;
     for(var st=0;st<nearSteps;st++){
-      let z=select(0.,1.-2.*s.b/max(.001,c.a),c.a>.06);
+      let z=select(0.,1.-2.*s.b,c.a>.06);
       var nextXY=q.xy+v.xy*(.42*(z-q.z)/denom);
       if(st>0){nextXY=mix(probe,nextXY,.65);}
       probe=nextXY;
-      let uv1=octCoord(quad,id,nextXY);
-      let cc=textureSampleLevel(albedoMap,samp,uv1,0.);
-      let ss=textureSampleLevel(surfaceMap,samp,uv1,0.);
+      let uv1=octCoord(quad,id,nextXY,pad);
+      let cc=textureSampleLevel(albedoMap,samp,uv1,mip);
+      let ss=textureSampleLevel(surfaceMap,samp,uv1,mip);
       if(cc.a<=.05){
         if(st==0){w*=.72;}
         break;
       }
       c=cc;s=ss;
     }
-    if(c.a<.008){continue;}
-    let invA=1./max(.008,c.a);
-    let albedo=c.rgb*invA;
-    let surf=s*invA;
-    let nLocal=octUnfold(surf.rg);
+    if(c.a<.04){continue;}
+    let albedo=c.rgb;
+    let nLocal=octUnfold(s.rg);
     let nWorld=octRotateY(nLocal,cYaw,sYaw);
     let weight=c.a*w;
     colSum+=albedo*albedo*weight;
@@ -129,7 +141,7 @@ fn impostorShade(
   // atlas before tinting so crowns read as natural muted olive & blue-slate forest.
   let rawBase=colSum/max(.0001,cov);
   let lum=dot(rawBase,vec3f(.2126,.7152,.0722));
-  let cleanBase=mix(rawBase,vec3f(lum),.56*larioMode);
+  let cleanBase=mix(rawBase,vec3f(lum),.44*larioMode);
   let base=cleanBase*tint;
   let n=normalize(normSum+vec3f(0.,.001,0.));
   let nl=max(0.,dot(n,sunDir));
@@ -142,13 +154,13 @@ fn impostorShade(
   let shadowFade=smoothstep(170.,305.,dist);
   let larioLit=mix(mix(.68,1.,lit),1.,shadowFade);
   let sunLit=select(mix(.44,1.,lit),larioLit,larioMode>.5);
-  let direct=sunColor*sunLit*(.16+.76*nl+.12*back*(1.-nl));
+  let direct=sunColor*sunLit*(.13+.80*nl+.12*back*(1.-nl));
   let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.026,.038,.048),larioMode);
   let amb=(sky*.64+shadowBounce*(.42+.58*n.y))*heightAO;
   var shaded=base*(direct+amb);
   // Smooth Lake Como aerial haze starting ~415 m back so the brow behind the
   // roofs and lower Monte di Vezio stay crisp, rich olive-slate while haze
-  // builds gently up the mountain and a luminous mist ribbon drifts across
+  // builds gently up the mountain and a subtle mist ribbon drifts across
   // the mid-valley gap in front of the outer pre-Alpine shoulders.
   if(larioMode>.5){
     let distHaze=smoothstep(415.,1860.,dist);
@@ -156,7 +168,7 @@ fn impostorShade(
     let ridgeGap=smoothstep(790.,1340.,dist)*smoothstep(130.,320.,p.y);
     let mistBandY=smoothstep(145.,240.,p.y)*(1.-smoothstep(275.,420.,p.y));
     let mistWave=.68+.32*sin(p.z*.0016+p.x*.0011);
-    let valleyRibbon=smoothstep(760.,1240.,dist)*mistBandY*mistWave*.46;
+    let valleyRibbon=smoothstep(760.,1240.,dist)*mistBandY*mistWave*.28;
     let mistAmt=saturate(.04*elevHaze+.20*distHaze+.22*ridgeGap);
     let lakeMist=mix(vec3f(.125,.175,.255),sky*.62+vec3f(.05,.08,.13),.38);
     shaded=mix(shaded,lakeMist,mistAmt);

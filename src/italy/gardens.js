@@ -6,6 +6,7 @@ import {quayWidth} from './promenade.js'
 import {vezioCrag} from './earthworks.js'
 import {besideLane,dim} from './kit.js'
 import {pattern as P,pocket as Q} from './patterns.js'
+import impostorMeta from '../impostor-meta.json' with {type:'json'}
 
 const {cos,sin,pow,PI}=Math
 const trunk=0x584633
@@ -35,14 +36,14 @@ function cypress(m,site,seed,h){
   const r=rng(seed),w=h*(.088+.048*r())
   m.origin(site)
   m.frustum(0,-1.1,0,w*.125,w*.123,h*.467,.76,trunk,P.timber,5)
-  foliage(m,r,m.compact?0x435537:0x384639,0,h*.094,0,h*.914,w*.86,true)
+  foliage(m,r,m.compact?0x435537:0x384639,0,h*.094,0,h*.89,w*(m.compact?.86:.50),true)
   if(!m.compact){
     for(let j=0;j<47;j++){
       const t=.07+.86*(j+r())/47,a=j*2.374
       // A cypress has tight ascending sprays. Nest the shaded end
       // in the crown and let just the tip catch direct light.
       const radius=w*.414*sin(PI*pow(t,.72))**.573
-      const spread=w*(.679+r()*.413)*(1-.479*t*t)
+      const spread=w*(.78+r()*.44)*(1-.45*t*t)
       const length=h*(.11+r()*.052)*(1-.538*t*t)
       const roll=(r()-.5)*.543,twist=spread*.247*sin(5.71*j+seed)
       spray(m,4,cos(a)*radius,h*t,sin(a)*radius,spread,length,
@@ -174,11 +175,11 @@ export function gardens(m,line,seat,tile){
   for(const u of [413,439,456,479,514,536,546,583,617,651,680,711,729]){
     const p=line.at(u)
     if(!m.owns(p.s))continue
-    const site=besideLane(p,-4.824,.145)
+    const site=besideLane(p,-4.32,.145)
     m.origin(site)
     m.frustum(0,.003,0,.388,.39,.628,1.226,0xad5b3d,P.plaster)
     m.frustum(0,.523,0,.509,.491,.131,1,0xbe7057,P.plaster)
-    shrub(m,{...site,h:site.h+.66},u*114,.981)
+    shrub(m,{...site,h:site.h+.66},u*114,.76)
   }
   // Rocky coastal shrubs and cypresses clothing BOTH wooded lakeside headlands
   // (southern cypress spur u=315..388 + northern Villa Cipressi promontory u=748..818).
@@ -243,6 +244,17 @@ export function gardens(m,line,seat,tile){
       const site=besideLane(p,d,.55)
       cypress(m,site,u*107+Math.round(d*10),h)
     }
+    // Crisp 3D broadleaf crowns on the southern headland directly beneath the
+    // hillside drone camera so foreground foliage has true 3D depth (no magnified impostors).
+    for(const [u,d,h,id] of [
+      [338,10.8,11.5,1],[341,15.6,12.8,0],[347,10.5,10.6,2],[363,10.2,12.0,1],
+      [367,16.4,11.8,0],[373,13.2,11.2,2],[378,10.0,10.8,1],[383,12.4,9.8,0]
+    ]){
+      const p=line.at(u)
+      if(!m.owns(p.s))continue
+      const site=besideLane(p,d,.45)
+      groveTree(m,site,id,h,h*1.12,(u*1.9)%6.28,[0x4f634c,0x455a47,0x586b52][id%3])
+    }
   }
   m.layer='structure'
   bank(m,line,seat,tile,leaf,clumps)
@@ -267,7 +279,7 @@ export function gardens(m,line,seat,tile){
 // paid for with 2048px 64-view depth-correct TreeGen Studio octahedral
 // impostors (32 bytes/tree, 1 GPU-culled indirect draw call).
 // Species IDs: 40 Sweet Chestnut, 41 Holm Oak, 42 Mediterranean Olive, 43 Italian Cypress.
-const larioSphereRatio=[1.50,1.30,1.49,1.07]
+const larioSphereRatio=impostorMeta['lario-impostor'].map(e=>+(2*e.radius/e.height*1.032).toFixed(2))
 function hillsideImpostors(m,line,seat,tile){
   const base=tile.id*TILE
   const out=[]
@@ -327,7 +339,7 @@ function hillsideImpostors(m,line,seat,tile){
     const off=-16-r()**1.02*370
     const k=noise(s*.018,off*.020)
     const scar=vezioCrag(s,off)
-    if(scar>.58&&i%3!==0)continue
+    if(scar>.68&&i%2!==0)continue
     const sp=pickSpecies(r,true)
     const lift=1.34+Math.min(.42,-off/370*.42)
     const scarScale=scar>.46?.48:1
@@ -348,7 +360,7 @@ function hillsideImpostors(m,line,seat,tile){
   //    corridor over the flanking houses while clothing the southern headland.
   for(let i=0;i<1650;i++){
     const u=155+r()*250
-    const minD=u>342?-46:-10
+    const minD=u>350?-38:-10
     const d=minD-r()**1.18*(128+minD)
     const sp=pickSpecies(r,true)
     const h=speciesHeight(sp,r)*(.94+r()*.24)
@@ -372,27 +384,39 @@ function hillsideImpostors(m,line,seat,tile){
     const h=sp===43?(11.0+r()*7.5):sp===42?(6.8+r()*3.6):(8.5+r()*4.2)
     addTree(u,d,sp,h,r(),.32+r()*.54)
   }
-  // 6. Low coastal olives & cypresses along the southern shore road bank
-  //    (u=230..365, d=+6..+15) so the left headland meets the lake organically.
-  // 6. Low coastal olives, holm oaks & cypresses along BOTH wooded headlands
-  //    (southern spur u=230..375 & northern villa promontory u=752..825).
-  for(let i=0;i<240;i++){
-    const u=290+r()*95
+  // 6. Low coastal olives, holm oaks & cypresses along BOTH wooded headlands.
+  //    Southern shore stays west of u=335 so far-left bare cutbanks are clothed
+  //    without placing magnified impostors under the hillside drone camera (u=335..385).
+  for(let i=0;i<140;i++){
+    const u=215+r()*120
     const d=5.8+r()*14.5
-    if(u>350&&u<362&&d>8.2&&d<14.8)continue
     const sp=r()<.44?43:r()<.78?41:42
     const h=sp===43?(12.5+r()*7.5):(7.5+r()*6.5)
     addTree(u,d,sp,h,r(),.28+r()*.52)
   }
-  for(let i=0;i<540;i++){
-    const u=740+r()*88
+  for(let i=0;i<660;i++){
+    const u=740+r()*132
     const d=6.2+r()*19.5
     // Keep the northern headland villa walls unobstructed while building a
     // tall, dense dark-green wooded crown across the entire promontory.
     if(u>769&&u<787&&d>9.4&&d<18.6)continue
     const sp=r()<.42?43:r()<.80?41:40
-    const h=sp===43?(16.0+r()*12.0):(12.5+r()*11.5)
+    const frontVilla=u>763&&u<792&&d>15.5
+    const h=sp===43?(frontVilla?9.0+r()*5.5:16.0+r()*12.0):(frontVilla?7.5+r()*5.0:12.5+r()*11.5)
     addTree(u,d,sp,h,r(),.24+r()*.52)
+  }
+  // 7. Mid/upper-terrace Italian Cypress accents (d <= -25) rendered as
+  //    2048px TreeGen impostors (sp === 43); near-road accents (d > -25) are
+  //    built as full 3D cypress() in hangingGardens().
+  const spireRng=rng(88317)
+  for(let i=0;i<72;i++){
+    const u=328+spireRng()*485,d=-14-spireRng()**1.15*78
+    if(u>552&&u<582&&d>-34)continue
+    if(u>365&&u<775&&d>-20)continue
+    const h=12.5+spireRng()*8.0
+    spireRng()
+    if(d>-25)continue
+    addTree(u,d,43,h,((88317+i*97)%1000)/1000,.28+((i*37)%100)/250)
   }
   return out
 }
@@ -481,18 +505,20 @@ function hangingGardens(m,line,ground){
     }
   }
   if(m.compact)return
-  // Tall dark Italian cypress spires punctuating the villa terraces, approach
-  // hillside and wooded ridge behind Varenna/Porto Lario.
+  // Tall dark Italian cypress spires punctuating the villa terraces near the
+  // road (d > -25) use full 3D cypress(); mid/upper slopes (d <= -25) are
+  // emitted by hillsideImpostors() as 2048px TreeGen impostors (sp === 43).
   const spireRng=rng(88317)
   for(let i=0;i<72;i++){
     const u=328+spireRng()*485,d=-14-spireRng()**1.15*78
     if(u>552&&u<582&&d>-34)continue
     if(u>365&&u<775&&d>-20)continue
+    const h=12.5+spireRng()*8.0
+    spireRng()
+    if(d<=-25)continue
     const a=root(u,d)
     if(!a||route(a.s).x+14.4>a.x)continue
-    const h=12.5+spireRng()*8.0,w=h*(.095+.04*spireRng())
-    m.origin(a)
-    foliage(m,spireRng,0x3c4e3e,0,h*.08,0,h*.92,w*.88,true,true)
+    cypress(m,a,88317+i*97,h)
   }
   // The retaining walls are partly covered by old gardens. Keep
   // growth mostly at the foot, leaving the upper windows clear.

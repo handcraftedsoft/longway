@@ -25,7 +25,7 @@ const ALL_SHOTS=[
   {id:'tower-closeup', query:'car=spyder&branch=pass&u=1240&view=3',   ref:REF+'/italy/pass0.jpg', label:'Passo delle Torri / Tower Close-up', refLabel:'Photo / Passo Giau & Ra Gusela'},
   {id:'forest',        query:'car=targa&s=16600&view=1',               ref:REF2+'/sierra/tioga-pines.jpg', label:'Silver Forest / Alpine Pines', refLabel:'Photo / Tioga Alpine Pine Road'},
   // Sheet 3: Cabins, Gloves & Wood UV Close-ups (4 views)
-  {id:'spyder-cabin',  query:'car=spyder&branch=harbour&u=525&view=2', ref:REF+'/spyder/22.jpg', label:'Spyder Cabin / Driver View', refLabel:'Photo / 1969 Ghibli Spyder Cabin'},
+  {id:'spyder-cabin',  query:'car=spyder&branch=harbour&u=525&view=2', ref:REF+'/spyder/22.jpg', label:'Spyder Cabin / Driver View', refLabel:'Photo / 1969 Italian Spyder Cabin'},
   {id:'targa-cabin',   query:'car=targa&s=5400&view=2',                ref:REF2+'/cockpit/driver-912-1969.webp', label:'Targa Cabin / Driver View', refLabel:'Photo / 1969 912 Driver Cockpit'},
   {id:'glove-closeup', from:'spyder-cabin', crop:{left:430,top:620,width:720,height:405}, ref:REF+'/spyder/28.jpg', label:'Glove-on-Wheel Close-up (1:1 Crop)', refLabel:'Photo / Wheel Rim & Gauges Close-up'},
   {id:'wood-closeup',  from:'spyder-cabin', crop:{left:800,top:580,width:720,height:405}, ref:REF+'/spyder/94.jpg', label:'Wood Rim & Leather Close-up (1:1 Crop)', refLabel:'Photo / Walnut Rim & Saddle Leather'},

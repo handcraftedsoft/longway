@@ -372,11 +372,11 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
           device.queue.submit([enc.finish()])
           sliceIdx++
           if(size.width>=2048){
-            if((sliceIdx&1)===0)await device.queue.onSubmittedWorkDone()
+            await device.queue.onSubmittedWorkDone()
             signal?.throwIfAborted()
-            await new Promise(resolve=>setTimeout(resolve,26))
+            await new Promise(resolve=>setTimeout(resolve,44))
           }else if(size.width>=1024){
-            await new Promise(resolve=>setTimeout(resolve,14))
+            await new Promise(resolve=>setTimeout(resolve,24))
           }
         }
       }

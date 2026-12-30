@@ -17,7 +17,7 @@ const compactBelts=[
   [405,744,35.81],
   [424,723,50.24]
 ]
-const kinds=['hip','gable','stepped','ridge','turret','dormer','lean','altana','stepped','gable','turret','hip']
+const kinds=['hip','gable','stepped','ridge','turret','dormer','lean','altana','stepped','gable','lean','hip']
 export function terraces(line,visit,compact=false){
   const belts=compact?compactBelts:fullBelts
   for(const [row,[first,last,depth]] of belts.entries()){
@@ -44,8 +44,8 @@ export function terraces(line,visit,compact=false){
         }else{
           const roll=r()
           const tallBoost=(bays<=2&&seed%3===0)?1:0
-          const base=roll<.34?3:roll<.68?4:roll<.90?5:6
-          levels=Math.min(6,Math.max(3,base+tallBoost-(row===4&&roll>.78?1:0)))
+          const base=roll<.14&&row<=1?2:roll<.36?3:roll<.69?4:roll<.90?5:6
+          levels=Math.min(6,Math.max(2,base+tallBoost-(row===4&&roll>.78?1:0)))
         }
         const form=kinds[seed%kinds.length]
         const shift=width+w*.5

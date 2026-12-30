@@ -102,8 +102,9 @@ function upperWindow(m,x,y,z,w,h,cell,light,r,toneSeed=0){
   const baseShade=toneSeed?shutterTones[toneSeed%shutterTones.length]:
     (cell===P.olive?0x42584d:cell===P.ocean?0x4b6870:0x884f42)
   const shade=dim(baseShade,.80+.32*r())
-  m.front(x,y,z+.021,w*.572,h+.148,dim(ivory,.84))
-  m.front(x,y,z+.026,w*.507,h,dim(white,light*.758),P.hotel)
+  const surround=dim(ivory,.74+.16*r())
+  m.front(x,y,z+.021,w*.572,h+.148,surround)
+  m.front(x,y,z+.026,w*.507,h,dim(white,light*(.52+.34*r())),P.hotel)
   m.box(x,y-h*.5-.045,z+.123,w*.65,.095,.29,pietra,0,0,.769,'b')
   // Mix wide-open, half-ajar, and tightly closed shutters against the sun.
   if(cell!==P.hotel)for(const side of [-1,1]){
@@ -184,7 +185,8 @@ function villa(m,origin,opts){
   m.box(0,-cellar*.5,0,w+.14,cellar+.425,d+.17,pietra,P.wall,2.68,.67,'ut')
   if(m.compact)m.box(0,H*.5,0,w,H,d,color,P.plaster,3.149,.781,'ut')
   else plastered(m,opts,H)
-  m.box(0,H-.249,0,w+.263,.21,d+.245,trim,P.plaster,4)
+  const cornice=seed%3===0?pietra:dim(trim,.80+(seed%7)*.03)
+  m.box(0,H-.249,0,w+.263,.21,d+.245,cornice,P.plaster,4)
   const hip=r()>.269?.692:0
   if(m.compact)roof(m,w,d,H,rise,tint,hip)
   else tetto(m,opts,H,trim,seed)
@@ -252,18 +254,25 @@ function villa(m,origin,opts){
       }
       const w0=Math.min(pitch*.83,cell===P.hotel?1.455:2.011)
       const tall=y===1&&!wing&&style!==1
-      const paneH=tall?2.186:1.583
-      const cy=h+(tall?1.182:1.501)
+      const attic=!near&&levels>=4&&y===levels-1&&seed%3===0
+      const paneH=attic?1.04:tall?2.186:1.583
+      const cy=h+(attic?1.38:tall?1.182:1.501)
       const light=.641+.396*variation()
       const relief=show&&cell!==P.hotel&&(j===0||!m.compact)&&(variation()>.167||!m.compact)
       const width=relief?w0*.503:w0
-      if(!near&&!m.compact&&j===0){
-        upperWindow(m,x,cy,z,w0,paneH,cell,light,details,seed+y*3+col)
-        if((y===1||y===3)&&col===style%3&&details()<.372){
-          m.layer='trim'
-          balcony(m,x,cy-paneH/2,z+.026,w0+.036,false,(opts.row||0)>=2)
-          m.layer='structure'
+      if(!near&&!m.compact){
+        if(j===0){
+          if(n>=3&&(seed+y*7+col*11)%13===0&&!(col===0&&n===3))continue
+          upperWindow(m,x,cy,z,w0,paneH,cell,light,details,seed+y*3+col)
+          if((y===1||y===3)&&col===style%3&&details()<.372){
+            m.layer='trim'
+            balcony(m,x,cy-paneH/2,z+.026,w0+.036,false,(opts.row||0)>=2)
+            m.layer='structure'
+          }
+          continue
         }
+        if((seed+y*5+col*3+j)%3===0)continue
+        upperWindow(m,x,cy,z,w0*.92,paneH,cell,light*.92,details,seed+y*7+col+j*13)
         continue
       }
       const joinery=show&&!m.compact&&(relief||cell===P.hotel)
@@ -285,7 +294,7 @@ function villa(m,origin,opts){
     }
     if(!wing&&near){
       m.layer='trim'
-      if(!m.compact)signwriting(m,a,z,seed,n,pitch,hasShop,cafe,flowering,details)
+      if(!m.compact)signwriting(m,a,z,seed,n,pitch,hasShop,cafe,flowering,details,opts.lot)
       else if(hasShop&&!cafe){
         const w=Math.min(a-.73,3.46+seed%4*.263),height=w*.19
         m.box(0,3.23,z+.121,w+.139,height+.089,.154,iron,0,0,.876,'b')

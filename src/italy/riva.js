@@ -143,7 +143,7 @@ export function riva(m,line,width){
     m.origin(p)
     landing(m)
   }
-  for(const u of [403,421,495,526,540,567,588,604,650,678,690,737,742]){
+  for(const u of [403,421,448,461,474,486,495,526,540,567,588,604,650,678,690,737,742]){
     const p=root(u)
     if(!m.owns(p.s))continue
     m.origin(p)

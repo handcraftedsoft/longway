@@ -5,7 +5,73 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 
 // Bake 64-view (8x8) depth-correct octahedral impostor atlases from
-// TreeGen Studio (ProcThreeTree, MIT) into 2x2 quadrant 1024x1024 WebP sheets.
+// TreeGen Studio (ProcThreeTree, MIT) into 2x2 quadrant 2048x2048 WebP sheets
+// (each quadrant is 1024x1024 = 8x8 x 128px cells) with straight-alpha RGB
+// and 4-pass per-cell dilation so bilinear filtering & WebP never halo edges.
+function unpremultiplyAndDilate(aRaw,sRaw,quadSize,tile){
+  const mask=new Uint8Array(quadSize*quadSize)
+  const nextMask=new Uint8Array(quadSize*quadSize)
+  const aWork=Buffer.from(aRaw)
+  const sWork=Buffer.from(sRaw)
+  const cells=quadSize/tile
+  for(let cy=0;cy<cells;cy++)for(let cx=0;cx<cells;cx++){
+    const x0=cx*tile,y0=cy*tile,x1=x0+tile,y1=y0+tile
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+      const p=y*quadSize+x,i=p*4,a=aRaw[i+3]
+      if(a>0){
+        const inv=255/a
+        aRaw[i]=Math.min(255,Math.round(aRaw[i]*inv))
+        aRaw[i+1]=Math.min(255,Math.round(aRaw[i+1]*inv))
+        aRaw[i+2]=Math.min(255,Math.round(aRaw[i+2]*inv))
+        sRaw[i]=Math.min(255,Math.round(sRaw[i]*inv))
+        sRaw[i+1]=Math.min(255,Math.round(sRaw[i+1]*inv))
+        sRaw[i+2]=Math.min(255,Math.round(sRaw[i+2]*inv))
+        sRaw[i+3]=Math.min(255,Math.round(sRaw[i+3]*inv))
+        mask[p]=1
+      }else{
+        aRaw[i]=aRaw[i+1]=aRaw[i+2]=0
+        sRaw[i]=sRaw[i+1]=sRaw[i+2]=sRaw[i+3]=0
+      }
+    }
+    for(let pass=0;pass<4;pass++){
+      aRaw.copy(aWork,y0*quadSize*4,y0*quadSize*4,y1*quadSize*4)
+      sRaw.copy(sWork,y0*quadSize*4,y0*quadSize*4,y1*quadSize*4)
+      for(let y=y0;y<y1;y++){
+        const off=y*quadSize
+        nextMask.set(mask.subarray(off+x0,off+x1),off+x0)
+      }
+      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+        const p=y*quadSize+x
+        if(mask[p])continue
+        let ar=0,ag=0,ab=0,sr=0,sg=0,sb=0,sa=0,n=0
+        const ny0=Math.max(y0,y-1),ny1=Math.min(y1-1,y+1)
+        const nx0=Math.max(x0,x-1),nx1=Math.min(x1-1,x+1)
+        for(let ny=ny0;ny<=ny1;ny++)for(let nx=nx0;nx<=nx1;nx++){
+          if(nx===x&&ny===y)continue
+          const np=ny*quadSize+nx
+          if(!mask[np])continue
+          const ni=np*4
+          ar+=aRaw[ni];ag+=aRaw[ni+1];ab+=aRaw[ni+2]
+          sr+=sRaw[ni];sg+=sRaw[ni+1];sb+=sRaw[ni+2];sa+=sRaw[ni+3]
+          n++
+        }
+        if(n){
+          const i=p*4
+          aWork[i]=Math.round(ar/n);aWork[i+1]=Math.round(ag/n);aWork[i+2]=Math.round(ab/n)
+          sWork[i]=Math.round(sr/n);sWork[i+1]=Math.round(sg/n);sWork[i+2]=Math.round(sb/n);sWork[i+3]=Math.round(sa/n)
+          nextMask[p]=1
+        }
+      }
+      for(let y=y0;y<y1;y++){
+        const start=(y*quadSize+x0)*4,end=(y*quadSize+x1)*4
+        aWork.copy(aRaw,start,start,end)
+        sWork.copy(sRaw,start,start,end)
+        const mOff=y*quadSize
+        mask.set(nextMask.subarray(mOff+x0,mOff+x1),mOff+x0)
+      }
+    }
+  }
+}
 const PACKS={
   impostor:[
     {q:[0,0], species:'Norway Spruce', seed:101, height:14},
@@ -90,6 +156,7 @@ try{
 
       const aRaw=Buffer.from(res.albedo,'base64')
       const sRaw=Buffer.from(res.surface,'base64')
+      unpremultiplyAndDilate(aRaw,sRaw,quadSize,tile)
       const [qx,qy]=spec.q
       const ox=qx*quadSize,oy=qy*quadSize
       for(let y=0;y<quadSize;y++){

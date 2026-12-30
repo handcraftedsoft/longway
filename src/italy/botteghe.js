@@ -81,9 +81,9 @@ export function kitchenGarden(m,r,x,y,z,w){
   if(flat)for(let j=0;j<6;j++)spray(m,7,x,y+h,z,.592,.642,j*2.4,.632,.3*r(),0xfdf3f0)
 }
 
-export function signwriting(m,w,z,seed,n,pitch,store,cafe,flower,r){
+export function signwriting(m,w,z,seed,n,pitch,store,cafe,flower,r,lot){
   const wood=[0x4b3728,0x364a42,0x4c2b22,0x334046][seed%4]
-  const shop=P.shop+((seed*301)%8)
+  const shop=lot===undefined?P.shop+((seed*301)%8):P.shop+((lot*3+(seed&1))%8)
   const right=w*.5
   const street=seed%7
   if(!cafe&&store&&!flower){

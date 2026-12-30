@@ -111,7 +111,7 @@ for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and p
           assert.equal(data.uv[i+5],address(row/cols))
         }
       }
-      assert.ok(bytes(data)<(compact?3.23:5.5)*1048576)
+      assert.ok(bytes(data)<3.23*1048576)
       totals[turn.id]+=bytes(data)
     }
   }
