@@ -3,8 +3,8 @@ import {besideLane} from './kit.js'
 import {rng} from '../route.js'
 import {chalet} from './chalet.js'
 
-const stone=0xc7c2b6,snow=0xeaf1fa,pine=0x985835,oak=0x522b1b,brass=0xc8ad75,iron=0x463f3b
-const white=0xffffff,cream=0xeed9b8
+const stone=0xbdb8ac,snow=0xeaf1fa,pine=0x76452a,oak=0x442416,brass=0xbca16b,iron=0x3d3734
+const white=0xffffff,cream=0xdccdb3
 
 // Steep snow roof with a dark bargeboard, a rolled copper gutter and
 // deep eaves. The ridge is parallel to local Z.

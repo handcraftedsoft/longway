@@ -90,15 +90,15 @@ fn silver(p:vec2f,frame:f32)->f32{
 export const response=`
 fn dye(value:vec3f)->vec3f{
   let lum=dot(value,vec3f(.2126,.7152,.0722));
-  let c=(mix(vec3f(lum),value,1.154)-.41)*1.142+.401;
-  let join=.036;
-  let black=.024;
-  let y=sqrt(join*join+.00271);
+  let c=(mix(vec3f(lum),value,1.168)-.41)*1.205+.402;
+  let join=.032;
+  let black=.012;
+  let y=sqrt(join*join+.0022);
   let gradient=join/y;
   let p=max(c,vec3f(join));
   let q=p-c;
-  let toe=sqrt(p*p+.00271)-gradient*q/(1.+gradient/(y-black)*q);
-  return mix(toe,c,smoothstep(.072,.36,lum));
+  let toe=sqrt(p*p+.0022)-gradient*q/(1.+gradient/(y-black)*q);
+  return mix(toe,c,smoothstep(.064,.34,lum));
 }`
 const dye=wgslFn(response)
 export function develop(image,w,h){

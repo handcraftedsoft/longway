@@ -303,26 +303,25 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     (1.-smoothstep(6230.,6960.,scatterFront))*
     (1.-smoothstep(442.,1295.,site.x+152.*(noise.g-.5)+71.*(raft.b-.5)));
   if(cove>.001){
-    let lightDepth=max(.79,z)*mix(1.291,.996,viewing);
-    let columnT=exp(-lightDepth*vec3f(.474,.213,.184));
-    let basin=mix(vec3f(.0095,.028,.034),vec3f(.069,.102,.092),columnT);
+    let lightDepth=max(.79,z)*mix(1.36,1.04,viewing);
+    let columnT=exp(-lightDepth*vec3f(.58,.26,.21));
+    let basin=mix(vec3f(.0055,.0185,.028),vec3f(.036,.066,.062),columnT);
     let fineWave=dot(wind.xy,vec2f(.556,.83));
-    let backscatter=basin*(.351+.649*visible)*(.826+.298*gust+.255*detail.g+.43*fineWave);
-    let skyLight=pow(max(0.,n.y),48.);
+    let backscatter=basin*(.31+.69*visible)*(.78+.34*gust+.28*detail.g+.48*fineWave);
+    let skyLight=pow(max(0.,n.y),56.);
     // Correct for masking between facets when the camera looks along
     // the lake. Between long crests, short waves return more of the
     // green column and less of the sunlit façades high on the bank.
     let slope=abs(dot(wind.xy,v.xz));
     let nearHorizon=1.-smoothstep(.028,.363,viewing);
-    let masking=mix(1.,clamp(.591+.164*streak-.732*slope+.442*fineWave,.132,.866),nearHorizon);
-    let glancing=clamp(.036+.951*pow(1.-viewing,4.38)+.037*skyLight,.026,.962)*masking;
+    let masking=mix(1.,clamp(.64+.18*streak-.68*slope+.46*fineWave,.18,.92),nearHorizon);
+    let glancing=clamp(.042+.948*pow(1.-viewing,4.2)+.04*skyLight,.032,.97)*masking;
     let slip=1.-smoothstep(.039,.302,travel);
-    let sheltered=mix(glancing,.043+.819*pow(1.-viewing,4.013),.883*slip);
-    // At steeper angles the reflection comes from the deep blue
-    // zenith. Suspended silt softens that blue into a silver-grey.
+    let sheltered=mix(glancing,.05+.86*pow(1.-viewing,3.85),.883*slip);
+    // Preserve deeper mountain & sky color in the Como cove reflection.
     let viewUp=smoothstep(.263,.593,viewing);
-    let skyReturn=mix(sheen,dot(sheen,vec3f(.226,.684,.09))*vec3f(.911,.946,.954),.42*viewUp);
-    let glass=mix(backscatter,skyReturn*vec3f(.698,.855,.936),sheltered);
+    let skyReturn=mix(sheen,dot(sheen,vec3f(.226,.684,.09))*vec3f(.86,.92,.96),.18*viewUp);
+    let glass=mix(backscatter,skyReturn*vec3f(.66,.82,.92),sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
     let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);

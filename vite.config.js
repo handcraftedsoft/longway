@@ -70,7 +70,7 @@ export default defineConfig(async({command,isPreview})=>{
       }
       // The painted sign and window sheet is shared. The large
       // physical maps are used only in the deferred desktop district.
-      if(/^textures\/(?:intonaco(?:-n)?|saloni|fronde|botteghe)\.webp$/.test(path))continue
+      if(/^textures\/(?:intonaco(?:-n)?|saloni|fronde|botteghe|impostor-|lario-impostor-).*\.webp$/.test(path))continue
       if(path==='models/targa.glb'||path==='models/valdora.glb'){
         const variant='models/webgl/'+name
         const car=await webGLCar(data)

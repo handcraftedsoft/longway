@@ -36,30 +36,30 @@ fn scarp(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,stone:vec4f,
   let debris=smoothstep(.06,.559,1.-slope)*(1.-smoothstep(304.,514.,p.y+31.*fine.g));
   let stones=mix(dolomite,(vec3f(.119,.106,.097)+.052*shale)*
     clamp(1.+2.31*(scree.r-.57)+2.77*(rubble.r-.498),.106,1.62),.93*debris);
-  let plane=vec3f(.317*(bed.g-.5)+.41*(fracture.g-.5),.71*(bed.b-.5)+.24*(fracture.b-.5),.156*(bed.b-.5));
-  let offset=face*.741+joints*.518+plane;
+  let plane=vec3f(.36*(bed.g-.5)+.46*(fracture.g-.5),.78*(bed.b-.5)+.28*(fracture.b-.5),.19*(bed.b-.5));
+  let offset=face*.92+joints*.68+plane;
   let edge=offset-rock*dot(rock,offset);
   let scarp=normalize(rock+edge);
   // Wind scours the knuckles. Lee-side accumulation is driven by the
   // survey, then broken up below the individual TIN triangles.
   let fall=.38*stone.g+.29*scarp.y+.218*rock.y+.112*stone.a;
   let lee=.113*under-.113*wind+.036*rock.z-.087*rock.x;
-  let drifts=.215*(fine.b-.487)+.243*(broad.r-.49)+.337*(scree.r-.53)+.267*(rubble.r-.48);
-  let depth=fall+lee+drifts+.053*bedrock-.219*steep-.21*slot;
+  let drifts=.25*(fine.b-.487)+.27*(broad.r-.49)+.37*(scree.r-.53)+.31*(rubble.r-.48);
+  let depth=fall+lee+drifts+.062*bedrock-.24*steep-.23*slot;
   let ice=smoothstep(.548,.716,depth);
-  let core=mix(vec3f(.31,.49,.68),vec3f(.771,.836,.89),smoothstep(.466,.784,depth));
-  let firn=core*clamp(.95+.21*(calcite.b-.5)+.31*(fine.r-.51)+.29*(rubble.r-.49),.58,1.17);
+  let core=mix(vec3f(.27,.45,.68),vec3f(.80,.86,.91),smoothstep(.466,.784,depth));
+  let firn=core*clamp(.95+.24*(calcite.b-.5)+.35*(fine.r-.51)+.32*(rubble.r-.49),.54,1.21);
   let albedo=mix(stones,firn,ice);
-  let normal=normalize(rock+edge*(1.-.878*ice));
-  let ao=clamp(1.-under*.729-slot*.681,.109,1.);
+  let normal=normalize(rock+edge*(1.-.82*ice));
+  let ao=clamp(1.-under*.84-slot*.78,.07,1.);
   let opening=smoothstep(-.123,.126,dot(rock,sun)+.156*ice);
   let penumbra=.187*saturate(fwidth(sky.g)*1.55);
   let beam=smoothstep(.316-penumbra,.639+penumbra,sky.g+breakage*.11)*opening;
   let sunlit=beam*saturate(dot(normal,sun));
-  let vault=vec3f(.164,.235,.376)*(.44+.63*normal.y);
-  let reflected=mix(vec3f(.045,.034,.029),vec3f(.069,.09,.133),.36+.53*ice);
+  let vault=vec3f(.128,.198,.362)*(.40+.66*normal.y);
+  let reflected=mix(vec3f(.038,.029,.025),vec3f(.061,.084,.128),.36+.53*ice);
   let bounce=(vault+reflected)*ao;
-  let diffuse=light*sunlit*mix(1.,ao,.34);
+  let diffuse=light*sunlit*1.24*mix(1.,ao,.28);
   let frost=pow(saturate(dot(normalize(normalize(eye-p)+sun),normal)),46.)*.127*ice*beam;
   let net=albedo*(bounce+diffuse)+light*frost;
   // Slightly more air in the saddle than the high, dry valley beyond.

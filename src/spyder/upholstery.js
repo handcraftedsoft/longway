@@ -38,39 +38,42 @@ export function hide(a,light,tint=0xb67a48,roughness=.571,grain=1){
   const press=uniform(grain)
   const dye=uniform(new T.Color(tint))
   const sheen=uniform(roughness)
-  const speck=seed.mul(.513).add(pores.x.mul(.25)).mul(press)
-  material.colorNode=dye.mul(speck.add(1))
-  material.normalNode=emboss(seed.add(pores.y.mul(.19)).mul(.000522).mul(press))
-  material.roughnessNode=sheen.sub(seed.mul(.339)).clamp(.281,.957)
-  material.emissiveNode=light.polish(5.67,.0049,.046).mul(vec3(1.,.944,.897))
-    .add(light.bounce.mul(dye).mul(.164)).mul(speck.add(1))
+  const speck=seed.mul(.54).add(pores.x.mul(.27)).mul(press)
+  const cavity=p.y.smoothstep(.34,.74).mul(.52).add(.48)
+  material.colorNode=dye.mul(speck.add(1)).mul(cavity)
+  material.normalNode=emboss(seed.add(pores.y.mul(.22)).mul(.00062).mul(press))
+  material.roughnessNode=sheen.sub(seed.mul(.38)).clamp(.26,.92)
+  material.emissiveNode=light.polish(5.2,.0042,.058).mul(vec3(1.,.944,.897))
+    .add(light.bounce.mul(dye).mul(.078).mul(cavity)).mul(speck.add(1))
   return material
 }
 
 export function walnut(a,light){
   const wood=new T.MeshPhysicalNodeMaterial({
-    roughness:.332,clearcoat:.863,clearcoatRoughness:.148,specularIntensity:.29
+    roughness:.24,clearcoat:.94,clearcoatRoughness:.085,specularIntensity:.38
   })
   const p=positionGeometry
-  // A matched pair of veneers curve along the rim. Trace the fibres
-  // through a longitudinal split and around the back of the grip, never
-  // through the steering shaft. A radial highlight sits in the varnish.
+  // Trace walnut veneer continuously along the torus circumference (uv.x)
+  // and around the grip cross-section (uv.y) for zero stretching or seams.
   const longitudinal=uv().x
+  const wrap=uv().y
   const section=p.xy.length().sub(.184)
   const side=p.z.mul(.65).sub(section.mul(.726))
   const seam=side.mul(1491).sin().abs()
-  const end=longitudinal.mul(25.13274).sin()
-  const row=side.mul(14.83).add(.547).add(end.mul(.035))
-  const fibres=texture(a['valdora-walnut'],vec2(longitudinal,row))
+  const figure=longitudinal.mul(18.8495).sin().mul(.042)
+  const row=wrap.mul(1.85).add(.18).add(figure)
+  const fibres=texture(a['valdora-walnut'],vec2(longitudinal.mul(2.),row))
   const grain=fibres.r.sub(.5)
-  const lamination=seam.smoothstep(.13,.23).mul(.209).add(.813)
-  const varnish=grain.mul(2.582).add(.555).clamp(.018,.994)
-  const woodTone=mix(vec3(.136,.032,.006),vec3(.661,.232,.022),varnish)
-  const worn=section.mul(41.).add(.5).clamp().mul(.109).add(.936)
+  const lamination=seam.smoothstep(.13,.23).mul(.24).add(.78)
+  const varnish=grain.mul(2.85).add(.52).clamp(.015,.994)
+  const woodTone=mix(vec3(.098,.021,.004),vec3(.58,.195,.018),varnish)
+  // Subtle darker patina & polish where hands grip at 9 and 3 o'clock.
+  const gripZone=p.x.abs().smoothstep(.12,.182).mul(p.y.abs().smoothstep(.11,0))
+  const worn=section.mul(41.).add(.5).clamp().mul(.109).add(.936).mul(gripZone.mul(-.09).add(1))
   wood.colorNode=woodTone.mul(lamination).mul(worn)
-  wood.normalNode=emboss(grain.mul(.000059).add(fibres.g.sub(.5).mul(.000027)))
-  wood.roughnessNode=grain.mul(-.157).add(.257)
-  wood.emissiveNode=light.polish(.718,.0214,.196).add(woodTone.mul(.053).mul(light.bounce))
+  wood.normalNode=emboss(grain.mul(.000072).add(fibres.g.sub(.5).mul(.000032)))
+  wood.roughnessNode=grain.mul(-.14).add(.22).sub(gripZone.mul(.06)).clamp(.10,.42)
+  wood.emissiveNode=light.polish(.52,.018,.24).add(woodTone.mul(.032).mul(light.bounce))
   return wood
 }
 
@@ -83,31 +86,32 @@ export function dress(skin,a,p,light,body){
   const seed=sample.r.sub(.5),pores=sample.gb.sub(.5)
   const speck=seed.mul(.557).add(pores.x.mul(.255))
   const ring=p.xz.sub(vec2(-.025,.032)).length()
-  const edge=ring.smoothstep(.062,.085).mul(.69).add(.31)
+  const edge=ring.smoothstep(.062,.085).mul(.74).add(.26)
   const top=p.y.smoothstep(.411,.451)
   const shadow=mix(1,edge,top)
+  const footwell=p.y.smoothstep(.31,.72).mul(.46).add(.54)
   const work=tailoring(p)
   const thread=work.w
-  const dye=work.y.mul(shadow)
+  const dye=work.y.mul(shadow).mul(footwell)
   const wear=work.z
-  const tint=mix(vec3(1),vec3(1.398,1.721,2.1),thread)
+  const tint=mix(vec3(1),vec3(1.42,1.74,2.1),thread)
   skin.colorNode=skin.colorNode.mul(speck.add(1)).mul(dye).mul(tint)
   const lacquer=wear.mul(.294).oneMinus()
-  skin.normalNode=emboss(seed.add(pores.y.mul(.19)).mul(.000534)
-    .mul(lacquer).add(work.x.mul(.001)))
-  skin.roughnessNode=seed.mul(-.274).add(.565).sub(wear.mul(.197)).add(thread.mul(.226)).clamp(.298,.78)
+  skin.normalNode=emboss(seed.add(pores.y.mul(.22)).mul(.00062)
+    .mul(lacquer).add(work.x.mul(.00125)))
+  skin.roughnessNode=seed.mul(-.31).add(.58).sub(wear.mul(.24)).add(thread.mul(.24)).clamp(.27,.79)
   const cosine=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().clamp()
-  const polished=wear.mul(.897).add(.864)
-  const grazing=cosine.oneMinus().pow(3).mul(7.8)
-  // The waxed surface picks up the broad, warm return from the sky
-  // above the doors and from the hides. Convolve the opening about the
-  // rough reflection direction so creases narrow this second highlight.
+  const polished=wear.mul(.92).add(.84)
+  const grazing=cosine.oneMinus().pow(3).mul(8.4)
+  // Keep directional contrast in the open cockpit: reduce flat ambient
+  // amber fill in recesses while preserving warm sky sheen on bolsters.
   const ray=vec4(reflectVector,0).mul(body).xyz
   const side=ray.x.abs().mul(.41).add(ray.y.mul(.81)).sub(ray.z.mul(.31))
   const sky=side.smoothstep(.22,.99).pow(3.7)
   const diffuse=light.indirect(normalWorld)
-  const amber=diffuse.mul(vec3(1.,.849,.368)).mul(.53).mul(skin.colorNode)
-  const broad=diffuse.mul(sky.mul(.126).add(.006)).mul(wear).mul(dye).mul(vec3(1.,.893,.61))
+  const upFacing=normalWorld.y.mul(.5).add(.5).clamp(0,1)
+  const amber=diffuse.mul(vec3(1.,.82,.34)).mul(.19).mul(upFacing).mul(dye).mul(skin.colorNode)
+  const broad=diffuse.mul(sky.mul(.138).add(.005)).mul(wear).mul(dye).mul(vec3(1.,.893,.61))
   const polish=skin.emissiveNode.mul(grazing.add(polished)).mul(dye)
   skin.emissiveNode=polish.add(amber).add(broad)
 }

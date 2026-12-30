@@ -34,9 +34,11 @@ fn hideAndCotton(p:vec3f,base:vec3f,seam:vec3f,knit:vec3f,arm:vec3f,hand:vec3f,l
   let seamLine=max(dart,welt);
   let threadInHide=dart*rope+welt*smoothstep(-.3,.41,sin(2051.*hand.y));
   let hole=inset*film*(1.-seamLine)*smoothstep(.007,.013,cuffLine);
-  let grain=clamp(.956+.766*(seam.g-.49)+.67*(seam.r-.51),.563,1.58);
-  let glove=vec3f(.082,.022,.0062)*grain*(.91+.57*(knit.r-.56))*(1.-.674*hole)*(1.-.48*seamLine+.875*threadInHide);
-  let peel=.000124*(seam.g+seam.r-1.)-.000211*hole-.00025*seamLine+.000223*threadInHide;
+  let grain=clamp(.92+.88*(seam.g-.49)+.78*(seam.r-.51),.48,1.62);
+  let palmWrap=smoothstep(.018,-.028,hand.z);
+  let gloveBase=mix(vec3f(.068,.017,.0046),vec3f(.096,.028,.0082),clamp(.45+.55*palmWrap,0.,1.));
+  let glove=gloveBase*grain*(.88+.62*(knit.r-.56))*(1.-.74*hole)*(1.-.56*seamLine+1.18*threadInHide);
+  let peel=.00016*(seam.g+seam.r-1.)-.00026*hole-.00031*seamLine+.00028*threadInHide;
 
   // Spring gloves, turned and bound edges. The four knuckle ports
   // and the larger dorsal opening sit in the palm's reference frame.

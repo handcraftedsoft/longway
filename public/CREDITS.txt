@@ -141,6 +141,13 @@ Quay planting, from Poly Haven CC0 foliage scans
   https://polyhaven.com/a/island_tree_03
   https://polyhaven.com/a/tree_small_02
 
+Mid and far trees, baked with TreeGen Studio (ProcThreeTree, MIT License)
+  https://samg-coder.github.io/ProcThreeTree/
+  https://github.com/SamG-Coder/ProcThreeTree
+  64-view depth-correct octahedral impostor atlases for Norway Spruce,
+  European Larch, snow-dusted and mossy alpine conifers, pollarded
+  Platanus occidentalis, and Italian Cypress.
+
 Window interiors, from Poly Haven CC0 radiance surveys
   comfy_cafe and decor_shop by Sergej Majboroda
   warm_restaurant by Greg Zaal and Jarod Guest

@@ -105,8 +105,9 @@ export function district(maps,l,cube){
       material.aoNode=walk.select(ambient,1)
       // The sheltered joints darken first as water collects at the
       // base of a wall. Keep the top of a polished sett brighter.
-      const stain=ambient.oneMinus().mul(bump.b.mul(.387).add(.211))
-      const patina=vec3(1).sub(stain.mul(vec3(1,.976,.912)))
+      const stain=ambient.oneMinus().mul(bump.b.mul(.48).add(.26))
+      const flagstone=positionWorld.x.mul(.37).sin().mul(positionWorld.z.mul(.31).cos()).mul(.055).add(.965)
+      const patina=vec3(1).sub(stain.mul(vec3(1,.965,.895))).mul(flagstone)
       material.colorNode=walk.select(material.colorNode.mul(patina),material.colorNode)
     }
   }
@@ -143,10 +144,13 @@ export function district(maps,l,cube){
     material.colorNode=painted.select(tint,graphic.select(grain,material.colorNode))
     if(maps.ormeggi){
       const light=transfer.a
-      // The sills hold warmer, softer bounce than the sunlit plaster.
+      // Weathered plaster: stronger rain-runoff stains under sills and
+      // subtle damp rising patina along lower street plinths.
       const runoff=light.oneMinus()
-      const dirt=vec3(1).sub(runoff.mul(vec3(.367,.452,.539)))
-      material.aoNode=lime.select(light.pow(1.362),material.aoNode)
+      const plinth=positionWorld.y.sub(6.2).smoothstep(1.8,0.).mul(.16)
+      const blotch=positionWorld.x.mul(.43).sin().mul(positionWorld.y.mul(.61).cos()).mul(.055).add(1)
+      const dirt=vec3(1).sub(runoff.mul(vec3(.44,.52,.60)).add(plinth.mul(vec3(.62,.68,.72)))).mul(blotch)
+      material.aoNode=lime.select(light.pow(1.48),material.aoNode)
       material.colorNode=lime.select(material.colorNode.mul(dirt),material.colorNode)
     }
     material.roughnessNode=painted.select(.323,material.roughnessNode)
@@ -162,13 +166,13 @@ export function district(maps,l,cube){
     // Salt and exposed gravel collect in narrow horizontal bands
     // where the plough slices the face of the drift.
     const cut=texture(maps.shale,uv().mul(vec2(1.625,2.614)).add(bank.mul(.16))).rgb
-    const veins=cut.r.sub(.421).mul(1.447).add(rock.r.sub(.51).mul(.856))
-    const colour=crust.g.mul(.784).add(.469).add(veins.mul(1.57)).clamp(.31,1.25).mul(vec3(1.042,1.093,1.099))
+    const veins=cut.r.sub(.421).mul(1.68).add(rock.r.sub(.51).mul(1.04))
+    const colour=crust.g.mul(.82).add(.44).add(veins.mul(1.68)).clamp(.28,1.26).mul(vec3(1.035,1.088,1.105))
     material.colorNode=snow.select(tint.mul(colour),slate.select(shelf.colour,
       zinc.select(tint.mul(crust.r.add(.273)),material.colorNode)))
     const n=bank
     const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-    const snowN=normalMap(vec3(n,z),vec2(2.32))
+    const snowN=normalMap(vec3(n,z),vec2(3.15))
     material.normalNode=slate.select(shelf.normal,snow.select(snowN,material.normalNode))
     material.roughnessNode=zinc.select(crust.r.mul(.205).add(.214),snow.select(.693,material.roughnessNode))
     material.metalnessNode=zinc.select(.552,0)
@@ -214,11 +218,16 @@ export function district(maps,l,cube){
     // A grazing slice tends to integrate all of its leaves into one
     // thin line. Let the perpendicular samples carry the crown here.
     const alpha=face.smoothstep(.047,.319).mul(.863).add(.137)
-    canopy.colorNode=vec4(pigment.rgb.mul(tint),pigment.a.mul(volume.or(narrow).select(alpha,1)))
-    const backlight=pigment.rgb.mul(tint).mul(vec3(.312,.379,.186))
-    const twig=output.rgb.min(pigment.rgb.mul(2.18)).add(backlight)
-    const grove=output.rgb.min(pigment.rgb.mul(tint).mul(2.956))
-      .mul(vec3(.578,.735,.637)).add(backlight.mul(.821))
+    // Add per-crown world-space variation so hillside trees break up into
+    // distinct olive, cypress, and plane tones rather than a uniform carpet.
+    const crownVar=positionWorld.x.mul(.13).sin().mul(positionWorld.z.mul(.11).cos()).mul(.5).add(.5)
+    const leafTint=tint.mul(mix(vec3(.78,.86,.74),vec3(1.06,1.02,.84),crownVar))
+    canopy.colorNode=vec4(pigment.rgb.mul(leafTint),pigment.a.mul(volume.or(narrow).select(alpha,1)))
+    const sunDot=normalWorld.dot(l.dir).max(0)
+    const backlight=pigment.rgb.mul(leafTint).mul(vec3(.19,.24,.11)).mul(sunDot.mul(.65).add(.35))
+    const twig=output.rgb.min(pigment.rgb.mul(2.35)).add(backlight)
+    const grove=output.rgb.min(pigment.rgb.mul(leafTint).mul(2.65))
+      .mul(vec3(.52,.66,.54)).add(backlight.mul(.62))
     const bounced=volume.select(grove,twig)
     canopy.outputNode=vec4(air(bounced,positionWorld,cameraPosition,l.dir,l.gold),1)
   }
