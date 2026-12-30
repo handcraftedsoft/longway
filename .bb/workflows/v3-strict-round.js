@@ -1,10 +1,10 @@
 export const meta = {
   name: "v3-strict-round",
-  description: "Deterministic Option (c) hybrid realism loop: Orchestrator Neon worker -> mechanical gates -> GPT-6.3 Astra reviewer (with Gemini Carbon fallback on Codex rate limit)",
+  description: "Deterministic Option (c) hybrid realism loop: Orchestrator Neon worker -> mechanical gates -> Claude Opus 5.5 reviewer (with Gemini Carbon fallback if Antigravity Claude pool runs out)",
   phases: [
     { title: "Implement", detail: "Orchestrator Neon worker round (escalates to Neon xhigh after 2 visual rejects)" },
     { title: "Gate", detail: "Deterministic run-round-gates.sh mechanical check" },
-    { title: "Review", detail: "Independent GPT-6.3 Astra photographic review (Gemini Carbon fallback on rate limit)" },
+    { title: "Review", detail: "Independent Claude Opus 5.5 photographic review (Gemini Carbon fallback if Claude pool exhausted)" },
   ],
   inputSchema: {
     type: "object",
@@ -76,8 +76,8 @@ for (let i = 0; i < maxRounds; i++) {
       label: `${track}-round-${round}-gate`,
       phase: "Gate",
       provider: "acp-antigravity",
-      model: "gemini-helium",
-      reasoningLevel: "low",
+      model: "claude-sonnet-5-5",
+      reasoningLevel: "medium",
       schema: {
         type: "object",
         required: ["passed", "summary"],
@@ -101,10 +101,10 @@ for (let i = 0; i < maxRounds; i++) {
 
   phase("Review");
   const reviewPrompt =
-    `Read and follow ${reviewerPromptFile}. Keep your turn tight and read-only (zero file edits).\n` +
+    `Read and follow ${reviewerPromptFile}. Keep your charter strictly read-only (zero file edits).\n` +
     `Gates already passed (exit 0) for track=${track}, round=${round}, tag=${tag}, commit=${gate.commitHash || "HEAD"}.\n` +
     `Gate summary:\n${gate.summary}\n\nWorker handoff:\n${impl}\n\n` +
-    `Inspect the comparison sheets, gate numbers, and targeted git diff, then return a strict structured verdict.`;
+    `Inspect the comparison sheets, gate numbers, and git diff, then return a strict structured verdict.`;
 
   const reviewSchema = {
     type: "object",
@@ -118,24 +118,24 @@ for (let i = 0; i < maxRounds; i++) {
   };
 
   let review;
-  let reviewerUsed = "codex/gpt-6.3-astra@high";
+  let reviewerUsed = "acp-antigravity/claude-opus-5-5@high";
   let fallbackLogged = false;
   try {
     review = await agent(reviewPrompt, {
-      label: `${track}-round-${round}-review-astra`,
+      label: `${track}-round-${round}-review-opus`,
       phase: "Review",
-      provider: "codex",
-      model: "gpt-6.3-astra",
+      provider: "acp-antigravity",
+      model: "claude-opus-5-5",
       reasoningLevel: "high",
       schema: reviewSchema,
     });
   } catch (err) {
-    // Rate-limit / Codex unavailability fallback: Gemini Carbon at max supported effort (high)
-    reviewerUsed = "acp-antigravity/gemini-4-carbon@high (FALLBACK: codex error)";
+    // Antigravity Claude quota exhaustion fallback: Gemini Carbon at max supported effort (high; carbon exposes low|medium|high)
+    reviewerUsed = "acp-antigravity/gemini-4-carbon@high (FALLBACK: Antigravity Claude pool unavailable)";
     fallbackLogged = true;
-    log(`Codex gpt-6.3-astra unavailable (${String(err)}); falling back to acp-antigravity/gemini-4-carbon@high`);
+    log(`Antigravity claude-opus-5-5 unavailable (${String(err)}); falling back to acp-antigravity/gemini-4-carbon@high`);
     review = await agent(
-      `[FALLBACK REVIEWER: codex/gpt-6.3-astra hit rate-limit/error; logged in round record]\n\n` + reviewPrompt,
+      `[FALLBACK REVIEWER: acp-antigravity/claude-opus-5-5 quota exhausted; logged in round record]\n\n` + reviewPrompt,
       {
         label: `${track}-round-${round}-review-carbon-fallback`,
         phase: "Review",
