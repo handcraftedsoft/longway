@@ -127,6 +127,114 @@ export function refineHands(prim,close=false,contact,cup,sculpt){
   ix.setArray(new Uint32Array(tri))
 }
 
+// Pass 3 ultra-local subdivision strictly around the dorsal keyhole & knuckle ports (~1.5 mm
+// spacing), then sculpt a crisp physical leather cut wall (4.75 mm cliff) with 100% recomputed
+// smooth normals. Uses restPrim for topology/offset classification so all morph targets keep
+// exact vertex-index correspondence.
+export function refineDorsalVents(prim,restPrim,sculpt){
+  if(!sculpt)return
+  const attr=k=>prim.getAttribute(k)
+  const points=attr('POSITION'),normals=attr('NORMAL')
+  const uv=attr('TEXCOORD_0'),weights=attr('_ARM'),cloth=attr('_PATCH')
+  const ix=prim.getIndices(),src=ix.getArray()
+  const rPoints=restPrim.getAttribute('POSITION'),rWeights=restPrim.getAttribute('_ARM')
+  const XYZ=(a,i)=>new Vector3().fromArray(a.getElement(i,[]))
+  const count=points.getCount()
+  // Mark dorsal vent ring vertices on rest pose so EVERY morph target splits identical edges
+  const active=new Uint8Array(count)
+  for(let i=0;i<count;i++){
+    const w=rWeights.getElement(i,[])
+    if(w[2]>.55&&sculpt.inZone(XYZ(rPoints,i),w))active[i]=1
+  }
+  const vertices=[],restVerts=[],texture=[],bones=[],patches=[],origN=[],tri=[]
+  for(let i=0;i<count;i++){
+    vertices.push(XYZ(points,i))
+    restVerts.push(XYZ(rPoints,i))
+    origN.push(XYZ(normals,i).normalize())
+    texture.push(...uv.getElement(i,[]))
+    bones.push(...weights.getElement(i,[]))
+    if(cloth)patches.push(...cloth.getElement(i,[]))
+  }
+  const inserted=new Map()
+  function mid(i,j){
+    if(!active[i]&&!active[j])return -1
+    const key=Math.min(i,j)*count+Math.max(i,j)
+    if(!inserted.has(key)){
+      const p=vertices[i].clone().lerp(vertices[j],.5)
+      const rp=restVerts[i].clone().lerp(restVerts[j],.5)
+      const nrm=origN[i].clone().add(origN[j]).normalize()
+      const avg=attribute=>{
+        const v=attribute.getElement(j,[])
+        return attribute.getElement(i,[]).map((x,k)=>(x+v[k])*.5)
+      }
+      const idx=vertices.length
+      vertices.push(p)
+      restVerts.push(rp)
+      origN.push(nrm)
+      texture.push(...avg(uv))
+      bones.push(...avg(weights))
+      if(cloth)patches.push(...avg(cloth))
+      inserted.set(key,idx)
+    }
+    return inserted.get(key)
+  }
+  function split(a,b,c,x,y,z){
+    if(y<0&&z<0)tri.push(a,x,c,x,b,c)
+    else if(y<0)tri.push(a,x,z,x,b,c,x,c,z)
+    else if(z<0)tri.push(x,b,y,a,x,c,x,y,c)
+    else tri.push(a,x,z,x,b,y,y,c,z,x,y,z)
+  }
+  for(let i=0;i<src.length;i+=3){
+    const a=src[i],b=src[i+1],c=src[i+2]
+    const x=mid(a,b),y=mid(b,c),z=mid(c,a)
+    if(x>=0)split(a,b,c,x,y,z)
+    else if(y>=0)split(b,c,a,y,z,x)
+    else if(z>=0)split(c,a,b,z,x,y)
+    else tri.push(a,b,c)
+  }
+  // Sculpt real 3D physical cut-leather thickness wall along outward dorsal normal
+  const sculpted=new Uint8Array(vertices.length)
+  for(let i=0;i<vertices.length;i++){
+    const w=[bones[i*4],bones[i*4+1],bones[i*4+2],bones[i*4+3]]
+    if(w[2]<.55)continue
+    const dz=sculpt.offset(restVerts[i],w)
+    if(Math.abs(dz)>1e-4){
+      vertices[i].addScaledVector(origN[i],dz*.001)
+      sculpted[i]=1
+    }
+  }
+  // Recompute 100% pure face-area-weighted smooth vertex normals across all sculpted & bordering faces
+  const nAcc=Array.from({length:vertices.length},()=>new Vector3())
+  const smooth=new Map(),affected=new Uint8Array(vertices.length)
+  for(let i=0;i<tri.length;i+=3){
+    const a=tri[i],b=tri[i+1],c=tri[i+2]
+    if(!sculpted[a]&&!sculpted[b]&&!sculpted[c])continue
+    affected[a]=affected[b]=affected[c]=1
+    const face=vertices[b].clone().sub(vertices[a]).cross(vertices[c].clone().sub(vertices[a]))
+    for(const k of [a,b,c]){
+      const key=vertices[k].toArray().map(v=>Math.round(v*1e6)).join()
+      if(!smooth.has(key))smooth.set(key,nAcc[k])
+      nAcc[k]=smooth.get(key).add(face)
+    }
+  }
+  const N=origN.map((o,i)=>affected[i]&&nAcc[i].lengthSq()>1e-14?nAcc[i].clone().normalize():o)
+  const packed=new Uint8Array(bones.length)
+  for(let i=0;i<packed.length;i+=4){
+    const total=Math.round(255*(bones[i]+bones[i+1]+bones[i+2]))
+    packed[i+2]=Math.round(255*bones[i+2])
+    packed[i+1]=Math.min(total-packed[i+2],Math.round(255*bones[i+1]))
+    packed[i]=total-packed[i+1]-packed[i+2]
+    packed[i+3]=Math.round(255*bones[i+3])
+  }
+  const array=vs=>new Float32Array(vs.flatMap(v=>v.toArray()))
+  points.setArray(array(vertices))
+  normals.setArray(array(N))
+  uv.setArray(new Float32Array(texture))
+  if(cloth)cloth.setArray(new Float32Array(patches))
+  weights.setArray(packed)
+  ix.setArray(new Uint32Array(tri))
+}
+
 // Estimate the light lost between fingers and where the gloves wrap
 // the rim. Integrate small facing patches once in the fitted rest pose.
 // Axial wheel rotation preserves both contacts.

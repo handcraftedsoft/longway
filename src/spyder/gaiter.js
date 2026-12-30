@@ -17,54 +17,81 @@ export function foldsMatrix(matrix,tip){
 }
 
 const {sin,cos,PI}=Math
-// An irregular set of folds under compression with a double return
-// below the retaining band. Last column is skylight inside each crease.
+// Clean tailored conical base profile (ZERO bulbous dough rings — all folds come from
+// crisp angular 4-panel leather buckling between 4 vertical stitched panel seams!).
 const sections=[
-  [63,.91,0,.19],[62.2,1.85,0,.27],[60.6,2.46,.02,.31],[59.4,2.85,.045,.34],
-  [58.2,3.4,.075,.48],[56.5,4.1,.13,.56],[53.5,5.0,.18,.38],[49.0,6.2,.20,.24],
-  [45.5,7.4,.24,.18],[42.5,8.6,.32,.16],[40.8,9.8,.48,.24],[40.5,11.2,.56,.36],
-  [41.0,12.8,.62,.48],[42.0,14.6,.68,.68],[42.5,16.4,.72,.88],[42.2,18.2,.75,.98],
-  [40.8,20.0,.78,.99],[38.5,22.0,.80,.95],[35.2,24.0,.82,.91],[31.8,26.0,.82,.84],
-  [29.0,27.8,.80,.74],[27.6,29.4,.76,.62],[26.8,30.8,.72,.56],[26.6,32.2,.68,.54],
-  [26.9,33.8,.66,.58],[27.9,35.8,.64,.70],[28.8,38.0,.62,.86],[28.4,40.4,.60,.94],
-  [27.2,43.0,.58,.98],[25.6,46.0,.56,.99],[23.8,49.5,.52,.97],[22.2,53.2,.46,.93],
-  [20.6,57.2,.40,.96],[19.0,61.2,.34,.98],[17.6,65.2,.28,.98],[16.0,69.2,.22,.96],
-  [14.4,72.8,.16,.95],[13.1,75.6,.09,.94],[12.5,77.2,.04,.95],[11.9,78,0,.74],
+  [63,.91,0,.19],[62.2,1.85,0,.27],[60.6,2.46,.02,.32],[59.4,2.85,.045,.36],
+  [58.2,3.4,.08,.48],[56.5,4.1,.14,.58],[53.8,5.0,.20,.52],[50.8,6.2,.26,.46],
+  [48.2,7.4,.34,.48],[46.0,8.6,.42,.54],[44.2,9.8,.50,.62],[42.8,11.2,.58,.70],
+  [41.5,12.8,.64,.76],[40.3,14.6,.70,.82],[39.1,16.4,.75,.86],[37.9,18.2,.78,.88],
+  [36.7,20.0,.82,.90],[35.4,22.0,.84,.90],[34.0,24.0,.86,.90],[32.6,26.0,.86,.90],
+  [31.3,27.8,.84,.88],[30.1,29.4,.82,.86],[29.0,30.8,.80,.84],[28.0,32.2,.78,.84],
+  [27.0,33.8,.76,.84],[25.9,35.8,.74,.86],[24.7,38.0,.72,.88],[23.5,40.4,.70,.90],
+  [22.3,43.0,.68,.92],[21.0,46.0,.64,.94],[19.6,49.5,.58,.95],[18.3,53.2,.52,.95],
+  [17.1,57.2,.44,.96],[16.0,61.2,.36,.97],[15.0,65.2,.28,.97],[14.1,69.2,.20,.96],
+  [13.3,72.8,.14,.95],[12.7,75.6,.07,.94],[12.3,77.2,.03,.95],[11.9,78,0,.74],
   [11.9,79,0,.593],[12.3,79.5,0,.89],[12.1,82,0,1],[11.65,84.2,0,1],
   [10.3,85.6,0,.98],[8,86,0,.81],[7,85.6,0,.53]
 ]
 
-// Cut on the bias. The lower fold lies almost flat on the tunnel on
-// the driver's side. The next fold twists up to the collar on the right.
-// Pinch points stay in the same leather as the lever moves across gates.
+// Four-panel sewn Italian calfskin shift boot: 4 stiff vertical double-stitched panel seams
+// at 90° intervals, flat-faceted panels collapsing inward into crisp angular V-creased
+// horizontal & diagonal accordion folds (zero blobby dough bulges!).
 export function folds(){
-  const n=96
+  const n=128
   const geo=new T.LatheGeometry(sections.map(([r,h])=>new T.Vector2(r*.001,h*.001)),n)
   const {position,uv}=geo.attributes
-  const dart=[]
+  const seamBase=0.40 // rotates 4 seams so 2 stitched seams clearly catch light in cockpit & gesture views
+  const seamSteps=[0,1,2,3].map(k=>Math.round(((seamBase+k*PI*.5)/(2*PI))*n)%n)
+  const seams=seamSteps.map(()=>[])
+  const triWave=x=>{
+    const f=x-Math.floor(x)
+    return 1-Math.abs(f*2-1)
+  }
   for(let i=0;i<=n;i++){
     const a=i*2*PI/n
-    const flank=sin(a+.63)
+    const flank=sin(a+.55)
+    // Angular offset inside each 90° leather panel (0 at seam, ±PI/4 at panel center)
+    const rel=((a-seamBase)%(PI*.5)+PI*.5)%(PI*.5)
+    const dSeam=Math.min(rel,PI*.5-rel) // distance in rad to nearest vertical sewn seam
+    const panelMid=1-Math.abs(rel/(PI*.25)-1) // 1 at panel center, 0 at vertical seams
+    const panelIdx=Math.floor((((a-seamBase)%(2*PI)+2*PI)%(2*PI))/(PI*.5))
+    const seamIndex=seamSteps.indexOf(i%n)
+    // Sharp raised piped seam ridge + twin recessed needle-stitch grooves flanking each seam
+    const seamRidge=Math.exp(-Math.pow(dSeam/.042,2))*1.65
+    const seamGroove=Math.exp(-Math.pow((dSeam-.075)/.040,2))*.85
     for(const [j,[r,h,w,value]] of sections.entries()){
       const k=i*sections.length+j
-      const b=a-.014*h+.12*sin(3*a+h*.055)
-      // Sharp collapsed calfskin accordion creases instead of bulbous melted blobs
-      const pleatH=Math.abs(sin(h*.185+.55*sin(2*a-.4)))
-      const sharpValley=Math.pow(1-Math.abs(sin(3*b-.08*h+.4)),2.4)
-      const fineCrinkle=Math.abs(sin(5*b+.14*h-.25))-.5
-      const twist=3.8*sin(a+.31)+2.1*sin(2*a-.47)+1.1*cos(3*a+.84)
-      const pinch=Math.max(0,sin(4*b+2.76))**6
-      const lift=w*(twist*.65+2.65*cos(2*a-1.39+.045*h)-1.6*sharpValley)
-      const y=h+Math.max(lift,-Math.max(0,h-2.75)*.58)
-      const facet=1.6*sin(2*b+.6)+.85*cos(3*b-.41)
-      const creaseDip=-3.4*sharpValley+2.2*(pleatH-.5)+1.05*fineCrinkle-3.2*pinch
-      const sweep=sin(2*a-.04*h+.25)*sin(h*.098-.514)
-      const rho=r+w*(facet+creaseDip+2.5*sweep)
-      const x=rho*sin(a)+w*(.92-.048*h),z=rho*cos(a)+w*(flank*2.05-.65)
+      const hn=h/78 // normalized height 0..1
+      // Per-panel asymmetric phase shift so the 4 sewn panels buckle organically at slightly staggered heights
+      const pPhase=panelIdx*.24+.09*sin(2*a-.4)
+      // 3 crisp angular horizontal/diagonal accordion fold pleats (sharp V-valleys & taut ridges!)
+      const u1=hn*3.25+pPhase+.08*panelMid*sin(a+.6)
+      const u2=hn*6.10-pPhase*.7+.06*cos(2*a)
+      const t1=triWave(u1)
+      const t2=triWave(u2)
+      // Sharp folded crest (pow 0.50) and deep crisp V-pinch crease valley (pow 2.5)
+      const ridge1=Math.pow(t1,.50)
+      const valley1=Math.pow(1-t1,2.5)
+      const valley2=Math.pow(1-t2,2.4)
+      // Lower-half gravity slump + crisp overhanging horizontal accordion fold creases (matched to spyder/33.jpg!)
+      const slump=Math.sin(Math.min(1,hn*1.35)*PI)*4.2*Math.pow(Math.max(0,1-hn),0.65)
+      const panelFlat=-2.05*panelMid*panelMid*(.45+.55*w)
+      const panelBuckle=(5.2*(ridge1-.45)-7.4*valley1-2.4*valley2)*(.36+.64*panelMid)
+      // Natural bias compression droop toward driver side when gear lever leans
+      const biasTwist=2.0*sin(a+.28)+1.1*cos(2*a-.5)
+      const seamLift=(seamRidge-seamGroove)*w
+      const rho=r+w*(slump+panelFlat+panelBuckle+biasTwist*.6)+seamLift
+      const yLift=w*(1.4*sin(a+.3)+2.1*(ridge1-.5)*panelMid-2.8*valley1)
+      const y=Math.max(h<.95?h:0.65+h*.35,h+Math.max(yLift,-Math.max(0,h-2.5)*.45))
+      const x=rho*sin(a)+w*(.65-.032*h),z=rho*cos(a)+w*(flank*1.55-.45)
       position.setXYZ(k,x*.001,y*.001,z*.001)
-      const creaseAO=Math.max(.18,Math.min(1,value*(1.-w*(.42*sharpValley+.24*pinch-.06*fineCrinkle))))
+      // Deep crisp crease valley AO + twin seam-groove shadow
+      const creaseAO=Math.max(.15,Math.min(1,value*(1-w*(.62*valley1+.28*valley2)-.24*seamGroove/(.85+1e-4))))
       uv.setXY(k,i/n,creaseAO)
-      if(i===24&&h<=78)dart.push([x*.001004,y*.001,z*.001004])
+      if(i<n&&seamIndex>=0&&h<=78){
+        seams[seamIndex].push([x*.001008,y*.001,z*.001008])
+      }
     }
   }
   geo.computeVertexNormals()
@@ -76,7 +103,7 @@ export function folds(){
     normal.setXYZ(j,v.x,v.y,v.z)
     normal.setXYZ(k,v.x,v.y,v.z)
   }
-  return {geo,dart}
+  return {geo,dart:seams[0],seams}
 }
 
 export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam,lean}){
@@ -100,19 +127,20 @@ export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam,lean}){
   const boot=new T.Group()
   boot.name='Shift gaiter'
   boot.matrixAutoUpdate=false
-  const {geo,dart}=folds()
-  // Dry matte-satin Italian calfskin with crisp darkened crease valleys (zero glossy caramel shine!)
-  const leather=hide(a,light,0xc28a52,.74,1.15,base.y)
+  const {geo,seams}=folds()
+  // Dry matte-grained Italian saddle calfskin with deep darkened accordion fold creases
+  const leather=hide(a,light,0xb97e46,.78,1.42,base.y)
   const openness=uv().y
-  const creases=openness.smoothstep(.52,.98)
-  const shine=light.polish(5.8,.0015,.014)
-  leather.colorNode=leather.colorNode.mul(openness.mul(.78).add(.22))
-  leather.emissiveNode=leather.emissiveNode.mul(openness.mul(.55).add(.15)).add(shine.mul(creases))
+  const creases=openness.smoothstep(.58,.98)
+  const shine=light.polish(6.4,.0010,.009)
+  leather.colorNode=leather.colorNode.mul(openness.mul(.84).add(.16))
+  leather.emissiveNode=leather.emissiveNode.mul(openness.mul(.48).add(.12)).add(shine.mul(creases))
   piece(boot,geo,leather,0,0,0)
-  const dartStitch=new T.MeshStandardMaterial({color:0x8a582b,roughness:.82})
-  sweep(boot,dartStitch,dart,.00020,69)
-  const collarBind=new T.MeshStandardMaterial({color:0x8e5d30,roughness:.84})
-  piece(boot,new T.TorusGeometry(.01195,.00026,6,36),collarBind,0,.0792,0).rotation.x=-PI*.5
+  // Physical sewn topstitch cords along ALL FOUR vertical panel seams
+  const dartStitch=new T.MeshStandardMaterial({color:0x6b3f1a,roughness:.88})
+  for(const curve of seams)sweep(boot,dartStitch,curve,.00026,64)
+  const collarBind=new T.MeshStandardMaterial({color:0x784920,roughness:.86})
+  piece(boot,new T.TorusGeometry(.01195,.00028,6,36),collarBind,0,.0792,0).rotation.x=-PI*.5
   // The handle's top is stippled phenolic, the stem is polished
   // smooth. positionGeometry lies in the handle frame after turning.
   const resin=new T.MeshStandardNodeMaterial({metalness:.012})

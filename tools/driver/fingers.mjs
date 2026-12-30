@@ -1,6 +1,6 @@
 import {MathUtils,Vector3} from 'three'
 import {handset,lock} from '../../src/intro/grasp.js'
-import {gloveLight,refineHands} from './gloves.mjs'
+import {gloveLight,refineDorsalVents,refineHands} from './gloves.mjs'
 
 // Successive targets of the proximal, middle and distal phalanges, mm in
 // prop space. Keep the bone lengths from the scan. The fingertips curl
@@ -103,12 +103,17 @@ export function gestures(doc,prim,targets,sculpt){
       normal.setElement(i,moved.n.normalize().toArray())
     }
     refineHands(p)
-    refineHands(p,true,gesture.name==='reach'?null:gesture.fit,gesture.contact,sculpt)
+    refineHands(p,true,gesture.name==='reach'?null:gesture.fit,gesture.contact)
     gesture.prim=p
-    gesture.occlusion=gloveLight(p,new Vector3(0,8,0),new Vector3(0,0,1))
   }
   refineHands(prim)
-  refineHands(prim,true,null,null,sculpt)
+  refineHands(prim,true)
+  // Pass 3: ultra-local dorsal vent subdivision + real 3D physical cut-leather wall on all poses
+  for(const gesture of targets){
+    refineDorsalVents(gesture.prim,prim,sculpt)
+    gesture.occlusion=gloveLight(gesture.prim,new Vector3(0,8,0),new Vector3(0,0,1))
+  }
+  refineDorsalVents(prim,prim,sculpt)
   const light=gloveLight(prim,new Vector3(-.322,.79,-.151),new Vector3(0,.46,1).normalize())
   const n=attr(pos).getCount()
   function add(k,type,array){

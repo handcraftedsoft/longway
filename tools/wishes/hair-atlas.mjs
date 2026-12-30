@@ -57,10 +57,10 @@ function drawStrand(colIdx,cfg){
     const colHalf=COL*0.5-margin
     cx=colMid+Math.tanh((cx-colMid)/colHalf)*colHalf
 
-    const rootFade=Math.min(1,t/0.20)
-    const tipFade=Math.min(1,(1-t)/0.22)
-    const tipTaper=1-Math.pow(Math.max(0,(t-0.34)/0.66),1.35)
-    const halfW=Math.max(0.40,cfg.width*SS*(0.66+0.34*Math.sin(t*Math.PI*0.85))*tipTaper)
+    const rootFade=Math.min(1,t/(cfg.solidRoot?0.10:0.16))
+    const tipFade=Math.pow(Math.max(0,Math.min(1,(1-t)/0.28)),1.15)
+    const tipTaper=1-Math.pow(Math.max(0,(t-0.30)/0.70),1.30)
+    const halfW=Math.max(0.30,cfg.width*SS*(0.64+0.36*Math.sin(t*Math.PI*0.85))*tipTaper)
     const covY=rootFade*tipFade*cfg.opacity
     // Natural blonde melanin gradient: deeper warm honey root -> sunlit champagne tips
     const colTone=Math.min(1,cfg.shade*(0.76+0.28*Math.pow(t,0.68)))
@@ -89,24 +89,24 @@ function drawStrand(colIdx,cfg){
 }
 
 const specs=[
-  // Col 0: Dense silky blonde S-wave ringlet lock (~128 coherent fine strands converging to curled lock tips)
-  {count:128,clumps:3,spread:0.17,baseW:1.00,wVar:0.36,lockAmp:0.135,lockFreq:1.55,waveAmp:0.032,converge:0.56,tipMin:0.46,tipMax:0.99,rootMax:0.12,opMin:0.86,opMax:0.99,flyaways:14},
-  // Col 1: Mid curly ringlet lock (~100 fine silky hairs with bouncy curls & staggered tapered tips)
-  {count:100,clumps:3,spread:0.16,baseW:0.86,wVar:0.32,lockAmp:0.152,lockFreq:1.68,waveAmp:0.038,converge:0.58,tipMin:0.42,tipMax:0.99,rootMax:0.14,opMin:0.84,opMax:0.98,flyaways:14},
-  // Col 2: Airy sunlit curly locks (~68 crisp individual strands with sky slits between ringlets)
-  {count:68,clumps:3,spread:0.16,baseW:0.72,wVar:0.26,lockAmp:0.162,lockFreq:1.75,waveAmp:0.044,converge:0.50,tipMin:0.36,tipMax:0.98,rootMax:0.16,opMin:0.82,opMax:0.97,flyaways:14},
-  // Col 3: Delicate backlit curly halo wisps (~34 individual golden hairs)
-  {count:34,clumps:2,spread:0.20,baseW:0.58,wVar:0.22,lockAmp:0.158,lockFreq:1.65,waveAmp:0.050,converge:0.34,tipMin:0.34,tipMax:0.98,rootMax:0.18,opMin:0.78,opMax:0.94,flyaways:12}
+  // Col 0: Silky fine wavy blonde core strands (~136 fine separate hairs, soft feathered roots & staggered tips)
+  {count:136,clumps:3,spread:0.21,baseW:0.76,wVar:0.26,lockAmp:0.125,lockFreq:1.48,waveAmp:0.032,converge:0.46,tipMin:0.46,tipMax:0.99,rootMax:0.09,solidRoot:0.55,opMin:0.80,opMax:0.97,flyaways:14},
+  // Col 1: Mid curly fine strands (~102 crisp separate hairs with bouncy S-wave & long staggered tips)
+  {count:102,clumps:3,spread:0.19,baseW:0.62,wVar:0.22,lockAmp:0.142,lockFreq:1.60,waveAmp:0.038,converge:0.48,tipMin:0.40,tipMax:0.99,rootMax:0.11,solidRoot:0.40,opMin:0.76,opMax:0.95,flyaways:14},
+  // Col 2: Outer translucent sunlit strands (~64 ultra-fine separate hairs for glowing rim light)
+  {count:64,clumps:3,spread:0.18,baseW:0.48,wVar:0.18,lockAmp:0.155,lockFreq:1.70,waveAmp:0.044,converge:0.40,tipMin:0.34,tipMax:0.98,rootMax:0.14,solidRoot:0.15,opMin:0.70,opMax:0.94,flyaways:14},
+  // Col 3: Gossamer backlit halo & cheek wisps (~34 whisper-thin individual hairs)
+  {count:34,clumps:2,spread:0.22,baseW:0.36,wVar:0.14,lockAmp:0.150,lockFreq:1.58,waveAmp:0.052,converge:0.24,tipMin:0.30,tipMax:0.98,rootMax:0.18,solidRoot:0.05,opMin:0.64,opMax:0.90,flyaways:14}
 ]
 
 for(let c=0;c<4;c++){
   const rand=rng(202607+c*104729)
   const sp=specs[c]
   const lockPhase=rand()*Math.PI*2
-  // Sub-bundle centers evenly placed inside [0.24..0.76]
+  // Sub-bundle centers evenly placed inside [0.22..0.78]
   const centers=Array.from({length:sp.clumps},(_,k)=>{
     const t=sp.clumps===1?0.5:k/(sp.clumps-1)
-    return 0.25+t*0.50+(rand()-0.5)*0.04
+    return 0.22+t*0.56+(rand()-0.5)*0.04
   })
   const clumpPhase=centers.map(()=>lockPhase+(rand()-0.5)*0.55)
   const strands=[]
@@ -115,10 +115,12 @@ for(let c=0;c<4;c++){
     const ci=i%sp.clumps
     const depth=0.25+0.75*(i/Math.max(1,sp.count-1))
     const g=(rand()+rand()+rand())/3-0.5 // concentrated around bundle core
+    const isSolidRoot=rand()<sp.solidRoot
     strands.push({
       clumpCenter:centers[ci],
       uOffset:g*sp.spread*2.2,
-      rootY:rand()*sp.rootMax,
+      rootY:isSolidRoot?0:rand()*sp.rootMax,
+      solidRoot:isSolidRoot,
       tipY:sp.tipMin+rand()*(sp.tipMax-sp.tipMin),
       width:sp.baseW+(rand()-0.45)*sp.wVar,
       lockAmp:sp.lockAmp*(0.85+0.30*rand()),
@@ -144,7 +146,7 @@ for(let c=0;c<4;c++){
       uOffset:(rand()-0.5)*0.08,
       rootY:0.04+rand()*0.22,
       tipY:0.50+rand()*0.46,
-      width:0.56+rand()*0.34,
+      width:0.38+rand()*0.24,
       lockAmp:sp.lockAmp*(0.95+0.35*rand()),
       lockFreq:sp.lockFreq*(0.85+0.30*rand()),
       lockPhase:lockPhase+(rand()-0.5)*0.8,

@@ -128,6 +128,10 @@ function detail(renderer,scene,camera,geometry){
   const n=geometry.userData.fullCount
   // Use core volume LOD in orthographic sun shadows AND planar mirror passes
   // so mirrors/shadows never waste GPU time on fine flyaway strands.
+  if(this.name==='SofiaHairWisps'&&!camera.isPerspectiveCamera){
+    geometry.setDrawRange(0,0)
+    return
+  }
   if(renderer?.getRenderTarget?.()?.isPlanar||(this.name==='SofiaHair'&&!camera.isPerspectiveCamera)){
     geometry.setDrawRange(0,n)
     return
@@ -184,6 +188,8 @@ export function passengers(body,light,coachwork,signal){
     const actors=rig(root,fit,skins,girl=>{
       const strands=hairCards(girl,light,parts.hairAtlas,coachwork)
       strands.mesh.onBeforeRender=detail
+      if(strands.wisps)strands.wisps.onBeforeRender=detail
+      if(strands.scalp)strands.scalp.onBeforeRender=detail
       return strands
     })
     if(compactGraphics)coachLight(root,light)

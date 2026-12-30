@@ -51,36 +51,72 @@ export function hide(a,light,tint=0xb67a48,roughness=.50,grain=1,yOffset=0){
   return material
 }
 
+// Seamless C-infinity periodic book-matched laminated Italian walnut grain + open wood pores.
+// Returns vec4f(albedoRGB, poreRelief). Zero UV seam across u=0<->1 AND wrap=0<->1!
+const walnutGrain=wgslFn(`
+fn walnutGrain(u:f32,wrap:f32,side:f32,tex:vec3f)->vec4f{
+  let phi=u*6.2831853;
+  let theta=wrap*6.2831853;
+  // Two glued hardwood lamination halves separated by central black ebony inlay pinstripe
+  let halfSign=select(-1.,1.,side>=0.);
+  let halfShift=select(0.,1.73,side>=0.);
+  // Periodic cross-section coordinate (seamless across wrap=0<->1!)
+  let c1=cos(theta)+.35*sin(theta);
+  let c2=sin(theta)-.28*cos(theta);
+  // Gentle longitudinal hardwood grain drift along rim circumference (integer harmonics = zero seam!)
+  let drift=.28*sin(phi*2.+halfShift)+.16*cos(phi*5.-halfShift*1.3)+.09*sin(phi*9.+halfShift*.7);
+  let bandA=c1*4.6+drift*1.45+halfShift;
+  let bandB=c2*9.2-drift*1.10+halfShift*1.9;
+  // Crisp parallel straight walnut growth rings + secondary fine hardwood fibers
+  let ring1=.5+.5*sin(bandA*6.2831853+1.3*sin(bandB*2.1));
+  let ring2=.5+.5*sin(bandA*14.0+bandB*3.1+.9*sin(phi*4.+halfShift));
+  let latewood=smoothstep(.64,.94,ring1)*.68+smoothstep(.70,.96,ring2)*.32;
+  // Fine elongated dark longitudinal walnut vessel pores (18:1 stretch along rim, fwidth-safe!)
+  let pU=phi*7.0+halfShift*2.3;
+  let pV=(c1*18.5+c2*11.0+drift*2.4);
+  let poreWave=sin(pU+sin(pV*1.7)*1.4)*sin(pV*3.14159);
+  let fw=max(.0005,length(fwidth(vec2f(u,wrap))));
+  let poreAA=1.-smoothstep(.0035,.016,fw);
+  let vessel=smoothstep(.74,.96,poreWave)*poreAA;
+  // Blend real valdora-walnut.webp scan variation with crisp laminated straight grain
+  let scanTone=clamp((tex.r-.5)*1.45+(tex.g-.5)*.45,-.36,.36);
+  // Deep saturated golden-amber lacquered Italian walnut (matched to spyder/28.jpg — zero pale driftwood!)
+  let earlyCol=vec3f(.54,.175,.016);
+  let midCol=vec3f(.255,.068,.007);
+  let lateCol=vec3f(.062,.015,.002);
+  var col=mix(earlyCol,midCol,clamp(.42+.52*latewood-scanTone*.78,0.,1.));
+  col=mix(col,lateCol,clamp(smoothstep(.60,.96,latewood)*.76+vessel*.60,0.,1.));
+  // Authentic slight book-match tone shift across the central laminated glue joint
+  col=col*(1.+halfSign*.045);
+  // Razor-crisp dark ebony central lamination pinstripe
+  let inlay=smoothstep(.00040,.00120,abs(side));
+  col=mix(vec3f(.024,.009,.002),col,inlay);
+  let relief=(.5-latewood)*.000045-vessel*.000085+(tex.g-.5)*.000032;
+  return vec4f(col,relief);
+}`)
+
 export function walnut(a,light){
   const wood=new T.MeshPhysicalNodeMaterial({
-    roughness:.20,clearcoat:.86,clearcoatRoughness:.085,specularIntensity:.34
+    roughness:.12,clearcoat:.98,clearcoatRoughness:.028,specularIntensity:.55
   })
   const p=positionGeometry
-  // Seamless C-infinity periodic torus parameterization:
-  //   U = integer 2x around wheel circumference (seamless across uv.x = 0 <-> 1)
-  //   V = periodic cosine map strictly inside [0.43, 0.54] of valdora-walnut.webp
-  //       where the clean fine straight laminated grain sits (zero dark tiger stripes!)
   const longitudinal=uv().x
   const wrap=uv().y
   const section=p.xy.length().sub(.184)
   const side=p.z.mul(.65).sub(section.mul(.726))
-  // Fine dark central hardwood lamination inlay line (smooth, zero Nyquist aliasing)
-  const inlay=side.abs().smoothstep(.00045,.00125).mul(.24).add(.76)
-  const figure=longitudinal.mul(Math.PI*4).sin().mul(.007).add(longitudinal.mul(Math.PI*8).cos().mul(.003))
-  const row=wrap.mul(Math.PI*2).cos().mul(-.045).add(.485).add(figure).clamp(.43,.54)
-  const fibres=texture(a['valdora-walnut'],vec2(longitudinal.mul(2.),row))
-  const grain=fibres.r.sub(.5)
-  const pore=fibres.g.sub(.5)
-  // Warm hand-rubbed golden honey-chestnut Italian walnut lacquer (matched to spyder/28.jpg)
-  const varnish=grain.mul(.92).add(pore.mul(.24)).add(.52).clamp(.12,.94)
-  const woodTone=mix(vec3(.21,.062,.011),vec3(.54,.210,.042),varnish)
+  // Wide periodic scan window [0.26, 0.74] of valdora-walnut.webp (zero tiger-stripe edge, zero seam!)
+  const figure=longitudinal.mul(Math.PI*4).sin().mul(.018).add(longitudinal.mul(Math.PI*8).cos().mul(.008))
+  const row=wrap.mul(Math.PI*2).cos().mul(-.22).add(.50).add(figure).clamp(.26,.74)
+  const fibres=texture(a['valdora-walnut'],vec2(longitudinal.mul(3.),row)).rgb
+  const w=walnutGrain(longitudinal,wrap,side,fibres).toVar()
   // Subtle hand-worn patina & gloss along the 9 and 3 o'clock grip zones
   const gripZone=p.x.abs().smoothstep(.12,.182).mul(p.y.abs().smoothstep(.11,0))
-  const worn=section.mul(41.).add(.5).clamp().mul(.095).add(.945).mul(gripZone.mul(-.06).add(1))
-  wood.colorNode=woodTone.mul(inlay).mul(worn)
-  wood.normalNode=emboss(grain.mul(.000042).add(pore.mul(.000026)))
-  wood.roughnessNode=grain.mul(-.08).add(.19).sub(gripZone.mul(.03)).clamp(.10,.30)
-  wood.emissiveNode=light.polish(.42,.009,.10).mul(vec3(1.08,.96,.80)).add(woodTone.mul(.040).mul(light.bounce))
+  const worn=section.mul(41.).add(.5).clamp().mul(.09).add(.95).mul(gripZone.mul(-.05).add(1))
+  wood.colorNode=w.rgb.mul(worn)
+  wood.normalNode=emboss(w.a)
+  wood.roughnessNode=w.a.mul(-180.).add(.12).sub(gripZone.mul(.025)).clamp(.07,.19)
+  // Tight crisp glassy clearcoat highlight without milky diffuse haze (deep glowing amber walnut!)
+  wood.emissiveNode=light.polish(.18,.006,.072).mul(vec3(1.06,.94,.76)).add(w.rgb.mul(.032).mul(light.bounce))
   return wood
 }
 
@@ -118,9 +154,12 @@ export function dress(skin,a,p,light,body){
   const sky=side.smoothstep(.20,.98).pow(3.4)
   const diffuse=light.indirect(normalWorld)
   const upFacing=normalWorld.y.mul(.5).add(.5).clamp(0,1)
-  const shadowWarm=diffuse.dot(vec3(.28,.62,.10)).mul(vec3(.13,.076,.032)).mul(dye)
-  const amber=diffuse.mul(vec3(1.,.78,.32)).mul(.065).mul(upFacing).mul(dye).mul(skin.colorNode)
-  const broad=diffuse.mul(sky.mul(.090).add(.004)).mul(wear).mul(dye).mul(vec3(1.,.90,.66))
+  // Calm horizontal centre-tunnel wash so tunnel saddle leather matches warm caramel console face!
+  const tunnelCalm=p.x.abs().smoothstep(.11,.17).max(p.y.smoothstep(.58,.66))
+  const horizScale=mix(.48,1.,tunnelCalm)
+  const shadowWarm=diffuse.dot(vec3(.28,.62,.10)).mul(vec3(.13,.076,.032)).mul(dye).mul(horizScale)
+  const amber=diffuse.mul(vec3(1.,.78,.32)).mul(.065).mul(upFacing).mul(dye).mul(skin.colorNode).mul(horizScale)
+  const broad=diffuse.mul(sky.mul(.090).add(.004)).mul(wear).mul(dye).mul(vec3(1.,.90,.66)).mul(horizScale)
   const polish=skin.emissiveNode.mul(grazing.add(polished)).mul(dye)
   skin.emissiveNode=polish.add(amber).add(broad).add(shadowWarm)
 }

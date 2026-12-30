@@ -49,19 +49,27 @@ test('Desktop High picture budgets remain locked at or above baseline while comp
   assert.ok(phoneHigh.cube<high.cube&&phoneHigh.sun<high.sun&&phoneHigh.sky<high.sky)
 })
 
-test('Sofia hair cards use MeshBasicNodeMaterial, rounded crown, curly back locks, half-rate Verlet interpolation, and wind response',()=>{
+test('Sofia hair cards use two-pass MeshBasicNodeMaterial with compact scalp, rounded crown, curly back locks, half-rate Verlet interpolation, and wind response',()=>{
   const parent=new Group()
   const coachwork=new Set()
   const hair=hairCards(parent,mockLight,null,coachwork)
   assert.ok(hair.material instanceof MeshBasicNodeMaterial,'Hair cards must avoid wasted PCSS/GGX PBR on overdraw')
-  assert.ok(hair.count>=150,'Desktop hair groom should have rich multi-layer ribbons')
-  assert.ok(coachwork.has(hair.mesh))
+  assert.ok(hair.wisps&&hair.wisps.material instanceof MeshBasicNodeMaterial,'Translucent outer wisps pass must exist')
+  assert.equal(hair.wisps.material.transparent,true)
+  assert.equal(hair.wisps.material.depthWrite,false)
+  assert.ok(hair.scalp&&hair.scalp.material instanceof MeshBasicNodeMaterial,'Compact inner scalp dome must exist')
+  assert.ok(hair.count>=250,'Desktop two-pass hair groom should have rich core + fine wisp strands')
+  assert.ok(coachwork.has(hair.mesh)&&coachwork.has(hair.wisps)&&coachwork.has(hair.scalp))
   assert.equal(hair.mesh.castShadow,true)
   assert.equal(hair.mesh.receiveShadow,true)
-  // LOD contract: fine index count > 2 * coarse index count (stored on geometry.userData.fullCount)
-  const coarseCount=hair.geometry.userData.fullCount
-  const fineCount=hair.geometry.index.count-coarseCount
-  assert.ok(fineCount>2*coarseCount&&coarseCount>0&&coarseCount%3===0)
+  assert.equal(hair.wisps.castShadow,true)
+  assert.equal(hair.wisps.receiveShadow,true)
+  // LOD contract: fine index count > 2 * coarse index count on core, wisps, AND scalp
+  for(const g of [hair.geometry,hair.wisps.geometry,hair.scalp.geometry]){
+    const coarseCount=g.userData.fullCount
+    const fineCount=g.index.count-coarseCount
+    assert.ok(fineCount>2*coarseCount&&coarseCount>0&&coarseCount%3===0)
+  }
 
   const headM=new Matrix4().makeTranslation(0.324,1.013,0.154)
   // 1) Rest pose (0 m/s)
@@ -144,21 +152,25 @@ test('Child facial expression relaxes at rest (closed jaw) and laughs on glances
   assert.ok(laugh.smile>0.8&&laugh.jaw>2.0,`Expected occasional glance laugh, got smile=${laugh.smile}, jaw=${laugh.jaw}`)
 })
 
-test('Driver short hair cards build finite scalp geometry with procedural DataTexture',()=>{
+test('Driver short hair cards build smooth continuous-alpha scalp geometry clearing bare nape skin',()=>{
   const head=new Group()
   const dh=driverHair(head,mockLight)
-  assert.ok(dh.count>=200,`Expected >= 200 fine short hair cards, got ${dh.count}`)
+  assert.ok(dh.count>=260,`Expected >= 260 fine short hair cards, got ${dh.count}`)
   assert.ok(dh.mesh.material instanceof MeshBasicNodeMaterial)
   assert.equal(dh.mesh.material.side,DoubleSide)
+  assert.equal(dh.mesh.material.transparent,true,'Driver hair should use continuous anti-aliased alpha (zero stipple dither)')
   assert.equal(dh.mesh.castShadow,true,'Driver short hair cards should cast shadows')
   assert.ok(dh.mesh.material.map instanceof DataTexture)
   const pos=dh.geometry.getAttribute('position')
+  let minY=Infinity
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
     assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z))
-    assert.ok(Math.abs(x)<0.14&&y>0.03&&y<0.32&&Math.abs(z)<0.16,
-      `Driver hair card outside scalp bounds: (${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)})`)
+    if(y<minY)minY=y
+    assert.ok(Math.abs(x)<0.14&&y>=0.108&&y<0.32&&Math.abs(z)<0.16,
+      `Driver hair card outside scalp/nape bounds: (${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)})`)
   }
+  assert.ok(minY>=0.108,`Expected nape hairline clearance >= 0.108 m (zero dots on bare neck skin), got ${minY.toFixed(4)}`)
   dh.update({speed:22,open:true,time:1.5})
 })
 
@@ -199,10 +211,10 @@ test('Delivered coat.glb keeps intact shoulders, smooth neckline, glove parity, 
   assert.ok(ratio>0.75&&ratio<1.35,`Expected matched glove subdivision parity, got right/left=${ratio.toFixed(2)}`)
   assert.ok(shoulderVerts>=1000,`Expected intact shoulder geometry (>=1000 verts y>0.88 vs R8 broken 718), got ${shoulderVerts}`)
   assert.ok(maxNeckY<0.990,`Expected clamped smooth neckline without collar spikes (<0.990 m), got ${maxNeckY.toFixed(4)}`)
-  assert.ok(archZ.length>=30&&rimZ.length>=20,`Expected dense sculpted dorsal keyhole verts (${archZ.length}/${rimZ.length})`)
+  assert.ok(archZ.length>=60&&rimZ.length>=40,`Expected Pass-3 dense sculpted dorsal keyhole verts (${archZ.length}/${rimZ.length})`)
   const mean=a=>a.reduce((s,x)=>s+x,0)/a.length
   const stepMm=mean(archZ)-mean(rimZ)
-  assert.ok(stepMm>=1.5,`Expected >=1.5 mm physical 3D dorsal keyhole recess step, got ${stepMm.toFixed(2)} mm`)
+  assert.ok(stepMm>=3.0,`Expected >=3.0 mm steep physical 3D dorsal keyhole recess step, got ${stepMm.toFixed(2)} mm`)
 })
 
 test('Spyder radio-reach gesture contacts tuner knob and clears shift gaiter across all 5 gears',async()=>{
@@ -275,16 +287,18 @@ test('Spyder radio-reach gesture contacts tuner knob and clears shift gaiter acr
   }
 })
 
-test('Spyder walnut(), hide(), and gaiter folds() instantiate valid physical/node materials and wider boot waist',()=>{
+test('Spyder walnut(), hide(), and 4-panel gaiter folds() instantiate valid physical/node materials and wider boot waist',()=>{
   const wMat=walnut(mockAssets,mockLight)
   assert.ok(wMat instanceof MeshPhysicalNodeMaterial)
   assert.ok(wMat.colorNode&&wMat.normalNode&&wMat.roughnessNode&&wMat.emissiveNode)
-  assert.ok(wMat.clearcoat>=0.85&&wMat.roughness>=0.10&&wMat.roughness<=0.25)
+  assert.ok(wMat.clearcoat>=0.90&&wMat.roughness>=0.10&&wMat.roughness<=0.25)
   const hMat=hide(mockAssets,mockLight,0xcf873e,0.56,1.35,0.578)
   assert.ok(hMat instanceof MeshStandardNodeMaterial)
   assert.ok(hMat.colorNode&&hMat.normalNode&&hMat.roughnessNode&&hMat.emissiveNode)
-  const {geo,dart}=folds()
+  const {geo,dart,seams}=folds()
   assert.ok(dart.length>14)
+  assert.equal(seams.length,4,'4-panel sewn shift boot must produce 4 vertical stitched seams')
+  for(const s of seams)assert.ok(s.length>30)
   const pos=geo.attributes.position
   let lowerMaxR=0
   for(let i=0;i<pos.count;i++){
@@ -297,34 +311,42 @@ test('Spyder walnut(), hide(), and gaiter folds() instantiate valid physical/nod
   assert.ok(lowerMaxR>=0.042,`Expected fuller lower gaiter skirt radius >= 42 mm, got ${(lowerMaxR*1000).toFixed(1)} mm`)
 })
 
-test('Targa Merino sheepskin wraps bolsters with translucent fur over opaque base, clears backrest, and toggles cleanly',()=>{
+test('Targa Merino sheepskin wraps bolsters with plush sculpted cushion + soft translucent wool fuzz, clears backrest, and toggles cleanly',()=>{
   const body=new Group()
   const coachwork=new Set()
   const fleece=sheepskin(body,mockLight,coachwork)
   assert.equal(fleece.seats.length,2)
   assert.equal(fleece.seats[0].material.side,FrontSide)
-  assert.equal(fleece.seats[0].material.transparent,true)
+  assert.equal(fleece.seats[0].material.transparent,true,'Upper wool fuzz halo shells use soft continuous alpha (zero camo flakes)')
   assert.equal(fleece.seats[0].material.depthWrite,false)
-  assert.equal(fleece.seats[0].children.length,1,'Each seat should carry an opaque plush base layer')
+  assert.equal(fleece.seats[0].children.length,1,'Each seat should carry an opaque thick sculpted Merino cushion base')
   assert.equal(fleece.seats[0].children[0].material.depthWrite,true)
+  assert.ok(fleece.seats[0].children[0].renderOrder<fleece.seats[0].renderOrder,'Opaque cushion renders before upper wool fuzz halo')
   assert.ok(coachwork.has(fleece.seats[0])&&coachwork.has(fleece.seats[1]))
   for(const [si,m] of fleece.seats.entries()){
     const seatX=si===0?-0.337:0.337
     const pos=m.geometry.getAttribute('position')
+    const basePos=m.children[0].geometry.getAttribute('position')
     assert.ok(pos.count>4000,'Desktop High sheepskin should have dense multi-shell geometry')
     const p=new Vector3()
-    let maxDx=0
+    let maxDx=0,maxSquabY=-Infinity,baseMaxSquabY=-Infinity
+    for(let i=0;i<basePos.count;i++){
+      const by=basePos.getY(i),bz=basePos.getZ(i)
+      if(bz<0.10&&by>baseMaxSquabY)baseMaxSquabY=by
+    }
     for(let i=0;i<pos.count;i++){
       p.fromBufferAttribute(pos,i)
       assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z))
       const dx=Math.abs(p.x-seatX)
       if(dx>maxDx)maxDx=dx
+      if(p.z<0.10&&p.y>maxSquabY)maxSquabY=p.y
       if(p.y>0.56){
         const maxZ=0.2796+(p.y-0.75)*0.2415+0.006
         assert.ok(p.z<=maxZ,`Backrest sheepskin vertex clips behind leather at y=${p.y.toFixed(3)}: z=${p.z.toFixed(4)} > ${maxZ.toFixed(4)}`)
       }
     }
     assert.ok(maxDx>=0.22,`Expected sheepskin to wrap bucket bolsters (|dx|>=0.22 m), got ${maxDx.toFixed(3)} m`)
+    assert.ok(maxSquabY-baseMaxSquabY>=0.014,`Expected plush wool fuzz loft >= 14 mm above cushion base, got ${((maxSquabY-baseMaxSquabY)*1000).toFixed(1)} mm`)
   }
   fleece.update({wishes:true,cockpit:false})
   assert.equal(fleece.seats[0].visible,true)

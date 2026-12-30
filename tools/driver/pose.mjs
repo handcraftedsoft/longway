@@ -248,38 +248,47 @@ prim.setAttribute('WEIGHTS_0',null).setAttribute('JOINTS_0',null)
 prim.setAttribute('_ARM',doc.createAccessor().setType('VEC4').setArray(arms).setNormalized(true).setBuffer(root.listBuffers()[0]))
 const seams=doc.createAccessor().setType('VEC3').setArray(digits).setBuffer(root.listBuffers()[0])
 prim.setAttribute('_PATCH',seams)
-// Sculpt real 3D recessed dorsal keyhole vent & knuckle ports with raised rolled leather cuff lips
-// in exact palm-mm frame matching src/driver.js gloveMask().
+// Sculpt real 3D recessed dorsal keyhole vent & knuckle ports with steep physical leather cut
+// walls (~4.75 mm keyhole cliff, ~2.95 mm knuckle-port cliff) in exact palm-mm frame matching
+// src/driver.js gloveMask(). Evaluated in Pass 3 after ultra-local dorsal vent subdivision (~1.5 mm).
 const palmFrames=[['L',leftPalm],['R',rightPalm]].map(([side,basis],i)=>{
   const f=new Matrix4().compose(pose['hand_'+side].loc,basis,V(1,1,i?-1:1))
   return {f,inv:f.clone().invert()}
 })
-function dorsalSculpt(p,w){
+function dorsalMetrics(p,w){
   const side=w[3]>.5?1:0
-  const {f,inv}=palmFrames[side]
-  const a=p.clone().applyMatrix4(inv).multiplyScalar(1000)
-  if(a.z>-3.8)return p
-  const dorsal=ease(3.8,7.0,-a.z)
+  const a=p.clone().applyMatrix4(palmFrames[side].inv).multiplyScalar(1000)
   const arch=Math.hypot((a.x-41)*1.43,(a.y+5)*.84)-18.5
   const cnt=max(-2,min(1,Math.round((a.y+1)/18)))
   const port=Math.hypot((a.x-80+max(0,-cnt*cnt*cnt)*1.14)*.93,a.y+1-18*cnt)-4.85
-  // Recess exposed skin inward (+a.z) and raise rolled leather binding lip outward (-a.z)
-  let dz=0
-  if(arch<5.5){
-    const recess=1.85*ease(0,2.8,-arch)
-    const u=(arch-1.85)/1.75
-    const lip=1.15*Math.exp(-(u*u))
-    dz+=recess-lip
+  return {a,arch,port}
+}
+const dorsalSculpt={
+  inZone(p,w){
+    const {a,arch,port}=dorsalMetrics(p,w)
+    if(a.z>-2.2)return false
+    return (arch>-12&&arch<8.5)||(port>-6.5&&port<6.0)
+  },
+  // Signed mm along outward dorsal normal: negative = inward skin recess, positive = raised leather lip
+  offset(p,w){
+    const {a,arch,port}=dorsalMetrics(p,w)
+    if(a.z>-3.4)return 0
+    const dorsal=ease(3.4,6.0,-a.z)
+    let h=0
+    if(arch<6.2){
+      const recess=3.40*ease(0,1.85,-arch)
+      const u=(arch-1.45)/1.65
+      const lip=1.35*Math.exp(-(u*u))
+      h+=lip-recess
+    }
+    if(port<4.2){
+      const pRecess=2.15*ease(0,1.40,-(port+.30))
+      const u=(port-1.05)/1.35
+      const pLip=.85*Math.exp(-(u*u))
+      h+=pLip-pRecess
+    }
+    return h*dorsal
   }
-  if(port<3.6){
-    const pRecess=.85*ease(0,1.9,-(port+.4))
-    const u=(port-1.0)/1.35
-    const pLip=.62*Math.exp(-(u*u))
-    dz+=pRecess-pLip
-  }
-  if(Math.abs(dz)<1e-4)return p
-  a.z+=dz*dorsal
-  return a.multiplyScalar(.001).applyMatrix4(f)
 }
 const light=gestures(doc,prim,targets,dorsalSculpt)
 seams.dispose()
