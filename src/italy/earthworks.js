@@ -236,7 +236,8 @@ export function earthworks(id,compact=false){
         const outerRidge=midFoothill*(306+gentlePeak+softWave+hillNoise*.55)*
           smooth(-430,-720,off)*smooth(-1580,-1040,off)
         const scar=vezioCrag(r.s,off)
-        const sculpted=r.h+primaryRidge+knoll+outerRidge+scar*6.5
+        const cragRib=scar*(11.5+5.5*(noise(r.s*.09,off*.11)-.35))*smooth(-225,-175,off)
+        const sculpted=r.h+primaryRidge+knoll+outerRidge+cragRib
         q.y=mix(q.y,sculpted,baySpan*westSlope)
         const cover=baySpan*smooth(-14,-42,off)*smooth(-1480,-880,off)
         // Keep the forested mountain floor dark mossy woodland humus (low rock),

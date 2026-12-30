@@ -411,33 +411,35 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
     let shaleOutcrop=smoothstep(.428,.77,.729*noise0.g+.36*block.r-.29*scale.b);
     hill=mix(hill,carpet,smoothstep(.0,.792,-biome.g)*(.987-.27*shaleOutcrop));
   }
-  // Monte di Vezio deep mossy forest floor, broad horizontally bedded grey
-  // limestone cliff faces with vegetated shelves, and smooth Lake Como two-plane haze.
-  let vezio=smoothstep(5220.,5420.,station)*(1.-smoothstep(6480.,6680.,station))*smoothstep(-12.,-44.,v.x);
-  if(vezio>.001){
-    let scarMask=vezio*smoothstep(.40,.74,biome.r)*(1.-smoothstep(.20,.56,-biome.g));
+  // Monte di Vezio deep mottled forest floor & craggy fractured grey dolomite
+  // cliff faces (smooth transition across Tile 29/30 -> zero s=5400 seam!).
+  let vezio=smoothstep(5060.,5240.,station)*(1.-smoothstep(6480.,6680.,station))*smoothstep(-12.,-44.,v.x);
+  let southSpit=smoothstep(5100.,5250.,station)*(1.-smoothstep(5720.,5795.,station))*smoothstep(5.,15.,v.x)*smoothstep(4.1,7.8,p.y);
+  let vezioZone=max(vezio,southSpit);
+  if(vezioZone>.001){
+    let scarMask=vezio*smoothstep(.38,.72,biome.r)*(1.-smoothstep(.20,.56,-biome.g));
     let farRidge=smoothstep(740.,1320.,d)*vezio;
-    // Deep textured forest understory matching impostor crown luminance on BOTH
-    // foreground Vezio and the far pre-Alpine ridge (eliminating dark-dots-on-felt).
-    let canopyTex=clamp(.35+.55*(thicket.r-.4)+.40*(scale.g-.45)+.30*(noise0.g-.4),0.,1.);
-    let nearMoss=mix(vec3f(.009,.018,.013),vec3f(.022,.033,.022),canopyTex);
-    let farMoss=mix(vec3f(.008,.017,.015),vec3f(.019,.030,.024),canopyTex);
+    // Deep, high-contrast mottled forest understory (rich dark pine humus & leaf
+    // litter) so gaps between tree crowns never read as flat untextured green grass.
+    let canopyTex=clamp(.32+.75*(thicket.r-.42)+.55*(scale.g-.45)+.45*(noise0.g-.42)+.35*(fine.r-.45),0.,1.);
+    let nearMoss=mix(vec3f(.005,.011,.007),vec3f(.018,.029,.016),canopyTex);
+    let farMoss=mix(vec3f(.006,.013,.011),vec3f(.017,.027,.019),canopyTex);
     let mossTone=mix(nearMoss,farMoss,farRidge);
-    let forestFloor=mossTone*(incoming*.21+vec3f(.024,.036,.038)*side+light*max(0.,dot(dn,sun))*visibility*.42);
-    hill=mix(hill,forestFloor,vezio*(1.-scarMask)*.95);
+    let forestFloor=mossTone*(incoming*.19+vec3f(.018,.028,.030)*side+light*max(0.,dot(dn,sun))*visibility*.44);
+    hill=mix(hill,forestFloor,vezioZone*(1.-scarMask)*.96);
     if(scarMask>.001){
-      // Fractured, steeply bedded Como dolomite outcrops interwoven with dark
-      // horizontal karst joints, vertical fissure ribs, and mossy scrub ledges
-      // (eliminating smooth pale concrete-oval patches on hillside & lake-vista).
-      let strataBand=.5+.5*sin(p.y*.95+p.z*.08+noise0.r*5.4+scale.r*3.6);
-      let vertCrack=smoothstep(.44,.82,sin(p.z*.55+p.y*.16+noise0.g*7.4+thicket.r*2.4)*.5+.5);
-      let microFract=smoothstep(.42,.80,sin(p.z*1.35-p.y*.65+marble.r*5.0)*.5+.5);
-      let fissureDark=max(smoothstep(.46,.84,strataBand)*smoothstep(.16,.58,scale.r),max(vertCrack*.78,microFract*.52));
-      let shelfMoss=smoothstep(.34,.66,n.y+.30*(noise0.g-.40)+.24*(thicket.r-.44));
-      let limeRock=mix(vec3f(.024,.026,.028),vec3f(.088,.090,.086),clamp(.28+.54*fissure+.34*(marble.r-.45),0.,1.))*(1.-.68*fissureDark);
-      let limeAlbedo=mix(limeRock,vec3f(.013,.025,.015),shelfMoss*.78);
-      let scarLit=limeAlbedo*(incoming*.24+vec3f(.038,.050,.062)*side+light*max(0.,dot(dn,sun))*visibility*(.72+.28*cavity));
-      hill=mix(hill,scarLit,scarMask*.92);
+      // Rugged fractured Como dolomite outcrops: dark-weathered grey limestone
+      // risers cut by deep charcoal karst fissures & horizontal bedding cracks,
+      // with ONLY dark humus-moss tucked into flat rock shelves (never pale green!).
+      let strataBand=.5+.5*sin(p.y*1.05+p.z*.09+noise0.r*5.8+scale.r*3.8);
+      let vertCrack=smoothstep(.42,.80,sin(p.z*.58+p.y*.18+noise0.g*7.6+thicket.r*2.6)*.5+.5);
+      let microFract=smoothstep(.40,.78,sin(p.z*1.45-p.y*.72+marble.r*5.4)*.5+.5);
+      let fissureDark=max(smoothstep(.40,.80,strataBand)*smoothstep(.12,.52,scale.r),max(vertCrack*.86,microFract*.60));
+      let shelfMoss=smoothstep(.64,.88,n.y+.18*(noise0.g-.45)+.14*(thicket.r-.48));
+      let limeRock=mix(vec3f(.028,.030,.030),vec3f(.118,.120,.114),clamp(.28+.54*fissure+.34*(marble.r-.42),0.,1.))*(1.-.72*fissureDark);
+      let limeAlbedo=mix(limeRock,vec3f(.007,.015,.008),shelfMoss*.62);
+      let scarLit=limeAlbedo*(incoming*.22+vec3f(.032,.042,.050)*side+light*max(0.,dot(dn,sun))*visibility*(.72+.24*cavity));
+      hill=mix(hill,scarLit,scarMask*.94);
     }
     hill=mix(hill,vec3f(.062,.098,.138),.22*farRidge);
   }

@@ -130,75 +130,229 @@ export function forecourt(m,tile,rnd,line){
   }
 
   // Lived-in alpine refuge forecourt (strictly desktop !m.compact on m.layer='detail'):
-  // parked period winter cars on the wide chalet apron (offset >= 10.6 m, clear of
-  // the [-3.5, +6.8] pass lay-by driving/parking lane), alpine hikers/skiers,
-  // foreground ski rack, and weathered snow fencing + piste marker poles.
+  // smooth-shaded curved vintage winter cars, varied posed hikers/skiers,
+  // prominent chunky ploughed snow mounds, ski rack, snow fence & piste poles.
   const placeAt=(u,off,yawOff=0)=>{
     const at=besideLane(line.at(u),off,0,yawOff)
     at.h=contact(at.s,at.x-route(at.s).x).y
     m.origin(at)
   }
-  function parkedCar(bodyCol,wagon,hasSkis){
-    const L=wagon?4.25:3.88,W=1.56,dark=0x1e2226,glass=0x587189,chrome=0xd4d4cc,snowCap=0xf0f2f4
-    const hw=W*.5,hl=L*.5
-    // Dark shadow skirt + 4 grounded winter tyres tucked cleanly under wheel arches
-    m.box(0,.16,0,W-.14,.10,L-.32,0x1a1c1e,0,0,.6,'t')
+  // Elongated, irregular, craggy ploughed snowbanks tucked along the car-park
+  // perimeter, chalet corner, and left overlook fence (LOW multi-ridged drifts
+  // with scattered chunky icy clods — ZERO tall smooth round igloo domes!).
+  function snowBank(length,width,height,seed){
+    m.grid(14,8,P.firn,(i,j)=>{
+      const a=j/4-1,b=i/7-1
+      const u=a*width*.5,v=b*length*.5
+      const n1=noise(u*.85+seed,v*.52-seed)
+      const n2=noise(u*2.4-seed,v*2.1+seed)
+      const n3=noise(u*4.2+seed*2,v*3.8-seed)
+      const endFade=Math.max(0,1-b*b)**.55
+      const crossFade=Math.max(0,1-a*a)**.68
+      // Asymmetric sharp plough-blade spine with chopped hollows & shelf ridges
+      const spine=Math.max(0,1-Math.abs(a+.28*(n1-.5))*1.18)**.85
+      const y=height*endFade*crossFade*(.28+.85*spine)*(.58+.52*n1+.28*n2+.16*(n3-.5))-.14*(1-crossFade*endFade)
+      const gritty=a<-.45||crossFade<.32
+      const col=dim(gritty?0x9d9990:0xe8ecee,.66+.30*crossFade+.18*(n2-.5))
+      return [snow(u,v,y),u*.85,v*.85,col]
+    })
+    // Chunky tumbled ploughed snow clods & salt-dusted icy blocks along the toe
+    for(let k=0;k<9;k++){
+      const t=(k/8-.5)*length*.88
+      const cx=(noise(k*3.7+seed,1.3)-.5)*width*.55-width*.22
+      const cw=.32+.36*noise(k*5.1,seed),ch=.18+.28*noise(seed,k*4.3),cd=.28+.42*noise(k*2.9,seed+7)
+      const cy=ch*.35
+      m.box(cx,cy,t,cw,ch,cd,dim(k%3===0?0xb7b4ac:0xe7ebee,.82+.18*noise(k,seed)),P.firn,1.2,.78,'u')
+    }
+  }
+  for(const [u,off,yawOff,len,w,h,seed] of [
+    [1342,20.4,.08,16.5,4.2,.96,17],
+    [1357,12.8,-.22,6.2,3.0,.78,43],
+    [1339,-9.7,.06,9.5,2.8,.62,61]
+  ]){
+    placeAt(u,off,yawOff)
+    snowBank(len,w,h,seed)
+  }
+  // Smooth-shaded vintage European winter cars (curved m.grid body & arched
+  // greenhouse with averaged vertex normals, cylindrical 8-sided tyres, chrome
+  // pipe bumpers, recessed grille/lamps, draped contoured snow caps; style:
+  // 0=rounded coupe/sedan, 1=alpine estate wagon, 2=upright vintage 4x4).
+  function parkedCar(bodyCol,style,hasSkis){
+    const L=style===1?4.30:style===2?3.86:4.02
+    const W=style===2?1.64:1.58,hw=W*.5,hl=L*.5
+    const dark=0x1c2024,glass=0x3a4e62,chrome=0xc8cac4,snowCap=0xedf1f4
+    const belt=style===2?.90:.80,roofH=style===2?1.52:1.30
+    // Grounded underbody shadow + 4 cylindrical 8-sided winter tyres w/ steel hubcaps
+    m.box(0,.17,0,W-.20,.10,L-.42,0x16181a,0,0,.5,'t')
+    const wheelR=style===2?.34:.30,wheelZ=L*.315
     for(const sx of [-1,1])for(const sz of [-1,1]){
-      m.box(sx*(hw-.12),.30,sz*(L*.31),.24,.56,.56,dark,0,0,.7,'u')
-      m.box(sx*(hw-.01),.30,sz*(L*.31),.04,.30,.30,0x94989a,P.zinc,1,.82,'u')
+      const wx=sx*(hw-.12),wz=sz*wheelZ
+      m.rings(2,8,0,1,(t,a)=>{
+        const x=wx+sx*(t-.5)*.22
+        const r=t===0||t===1?wheelR*.78:wheelR
+        return [x,wheelR+Math.sin(a)*r,wz+Math.cos(a)*r,dark]
+      })
+      m.rings(1,8,P.zinc,1,(t,a)=>{
+        const r=t?wheelR*.48:.01
+        return [wx+sx*.115,wheelR+Math.sin(a)*r,wz+Math.cos(a)*r,0x9ea2a4]
+      })
     }
-    // Lower body slab & steel bumpers
-    m.box(0,.57,0,W,.48,L,bodyCol,P.hull,2,.85,'u')
-    m.box(0,.42,hl+.04,W+.04,.10,.09,chrome,P.zinc,1,.88,'u')
-    m.box(0,.42,-hl-.04,W+.04,.10,.09,chrome,P.zinc,1,.88,'u')
-    // Tapered vintage European cabin greenhouse (sloped windscreen, tumblehome
-    // side glass, sloped rear glass, and snow-dusted roof — not a vertical box!)
-    const zF=-hl*.24,zR=wagon?hl*.82:hl*.62
-    const rF=zF+.38,rR=wagon?zR-.14:zR-.36
-    const y0=.81,y1=1.28,bw=hw-.08,tw=hw-.20
-    // Front windscreen & rear window sloped quads
-    m.face([-bw,y0,zF],[bw,y0,zF],[tw,y1,rF],[-tw,y1,rF],glass,0,1,1,.78)
-    m.face([bw,y0,zR],[-bw,y0,zR],[-tw,y1,rR],[tw,y1,rR],glass,0,1,1,.72)
-    // Tumblehome side windows + corner pillars
-    for(const s of [-1,1]){
-      const p0=[s*bw,y0,zF],p1=[s*bw,y0,zR],p2=[s*tw,y1,rR],p3=[s*tw,y1,rF]
-      if(s>0)m.face(p1,p0,p3,p2,glass,0,1,1,.76)
-      else m.face(p0,p1,p2,p3,glass,0,1,1,.76)
-      m.beam([s*(bw-.01),y0,zF],[s*(tw-.01),y1,rF],.055,bodyCol)
-      m.beam([s*(bw-.01),y0,zR],[s*(tw-.01),y1,rR],.075,bodyCol)
-      m.beam([s*(bw-.01),y0,(zF+zR)*.5],[s*(tw-.01),y1,(rF+rR)*.5],.05,bodyCol)
-    }
-    // Roof panel + subtle snow dusting on roof and bonnet
-    m.box(0,y1+.025,(rF+rR)*.5,tw*2,.06,rR-rF,dim(bodyCol,1.05),P.hull,2,.92,'u')
-    m.box(0,y1+.068,(rF+rR)*.5,tw*1.85,.04,Math.max(.4,rR-rF-.14),snowCap,P.firn,1.2,.95,'u')
-    m.box(0,.83,-hl*.62,W-.26,.04,L*.32,snowCap,P.firn,1.2,.92,'u')
-    // Warm headlamps front (-Z), ruby tail-lamps rear (+Z)
+    // Smooth sculpted lower body hull (10 lengthwise x 8 cross-section averaged normals)
+    const lowerShade=dim(bodyCol,.78),hiShade=dim(bodyCol,1.06)
+    m.grid(10,8,P.hull,(i,j)=>{
+      const v=i/10,z=(v-.5)*L // -hl (front) to +hl (rear)
+      const u=j/8*2-1 // -1 (left sill) to +1 (right sill)
+      const endTaper=1-.13*(2*v-1)**4
+      const noseDrop=v<.22?(1-v/.22)**1.6*.15:0
+      const tailDrop=style===0&&v>.82?((v-.82)/.18)**1.5*.09:0
+      const au=abs(u)
+      // Cross-section profile: tucked lower sill -> rounded fender -> crowned bonnet/belt
+      let x,y,c
+      if(au>.72){
+        const k=(1-au)/.28 // 0 at sill, 1 at fender swell
+        x=Math.sign(u)*hw*endTaper*(.88+.12*Math.sin(k*PI*.5))
+        y=.25+k*(belt*.56-.25)
+        c=lowerShade
+      }else if(au>.36){
+        const k=(.72-au)/.36 // 0 at fender swell, 1 at shoulder
+        x=Math.sign(u)*hw*endTaper*(1-.09*k*k)
+        y=belt*.56+k*(belt-.04-belt*.56)
+        c=bodyCol
+      }else{
+        const k=1-au/.36 // 0 at shoulder, 1 at centreline crown
+        x=u/0.36*hw*endTaper*.91
+        y=belt-.04+.045*Math.sin(k*PI*.5)
+        c=hiShade
+      }
+      return [m.coords(x,y-noseDrop-tailDrop,z),v*2.2,u*.9,c]
+    })
+    // Front nose & rear valence close-out + recessed dark radiator grille & round lamps
+    m.face([-hw*.82,.26,-hl],[hw*.82,.26,-hl],[hw*.80,belt-.18,-hl],[-hw*.80,belt-.18,-hl],lowerShade,P.hull,1,1)
+    m.face([hw*.82,.26,hl],[-hw*.82,.26,hl],[-hw*.80,belt-.12,hl],[hw*.80,belt-.12,hl],lowerShade,P.hull,1,1)
+    m.front(0,belt-.26,-hl-.012,W*.42,.18,0x1f2326)
     for(const sx of [-1,1]){
-      m.front(sx*(hw-.22),.62,-hl-.01,.22,.15,0xf2ecd6)
-      m.front(sx*(hw-.20),.63,hl+.01,.20,.13,0xa3261f)
+      m.rings(1,8,0,1,(t,a)=>{
+        const r=t?.095:.01
+        return [sx*(hw-.24)+Math.cos(a)*r,belt-.22+Math.sin(a)*r,-hl-.016,0xf0ead6]
+      })
+      m.front(sx*(hw-.22),belt-.18,hl+.014,.20,.11,0x94221b)
+    }
+    // Curved chrome pipe bumpers front & rear
+    for(const sz of [-1,1]){
+      const bz=sz*(hl+.045)
+      m.pipe([[-hw*.88,.34,bz-sz*.14],[-hw*.82,.34,bz],[0,.34,bz+sz*.04],[hw*.82,.34,bz],[hw*.88,.34,bz-sz*.14]],.042,chrome,5,P.zinc)
+    }
+    // Smooth arched greenhouse cabin (tapered tumblehome glass + smoothly crowned roof)
+    const zF=style===2?-hl*.26:-hl*.20
+    const zR=style===0?hl*.66:hl*.86
+    const rF=zF+(style===2?.24:.44),rR=zR-(style===0?.40:.16)
+    const bw=hw*.87,tw=hw*(style===2?.76:.68)
+    m.grid(4,4,0,(i,j)=>{
+      const t=i/4,s=j/4*2-1
+      const y=mix(belt-.02,roofH,t)
+      const w=mix(bw,tw,t**.85)
+      const z=mix(zF,rF,t)+.03*(1-s*s)
+      return [m.coords(s*w,y,z),s,t,glass]
+    })
+    m.grid(4,4,0,(i,j)=>{
+      const t=i/4,s=j/4*2-1
+      const y=mix(belt-.02,roofH,t)
+      const w=mix(bw,tw,t**.85)
+      const z=mix(zR,rR,t)-.03*(1-s*s)
+      return [m.coords(-s*w,y,z),s,t,glass]
+    })
+    for(const sx of [-1,1]){
+      m.grid(4,2,0,(i,j)=>{
+        const v=i/4,t=j/2
+        const z=mix(mix(zF,rF,t),mix(zR,rR,t),v)
+        const y=mix(belt-.02,roofH,t)
+        const x=sx*mix(bw,tw,t**.85)
+        return [m.coords(x,y,z),v,t,glass]
+      })
+      m.pipe([[sx*bw,belt-.02,zF],[sx*tw,roofH,rF]],.036,bodyCol,4)
+      m.pipe([[sx*bw,belt-.02,zR],[sx*tw,roofH,rR]],.048,bodyCol,4)
+      m.pipe([[sx*bw,belt-.02,(zF+zR)*.48],[sx*tw,roofH,(rF+rR)*.48]],.034,bodyCol,4)
+    }
+    // Smoothly crowned painted roof + contoured drifted snow caps on roof & bonnet
+    m.grid(4,4,P.hull,(i,j)=>{
+      const u=i/4,s=j/4*2-1
+      const z=mix(rF-.04,rR+.04,u)
+      const crown=.055*(1-s*s)*Math.sin((.12+.76*u)*PI)
+      return [m.coords(s*(tw+.02),roofH+crown,z),u,s,hiShade]
+    })
+    m.grid(4,4,P.firn,(i,j)=>{
+      const u=i/4,s=j/4*2-1
+      const z=mix(rF+.04,rR-.04,u)
+      const edge=Math.max(0,(1-s*s)*Math.sin(u*PI))
+      const y=roofH+.03+.065*edge**.65
+      return [m.coords(s*(tw-.04),y,z),u,s,snowCap]
+    })
+    m.grid(4,4,P.firn,(i,j)=>{
+      const u=i/4,s=j/4*2-1
+      const z=mix(-hl*.88,zF-.05,u)
+      const edge=Math.max(0,(1-s*s)*Math.sin(u*PI))
+      const y=belt-.03+.055*edge**.65
+      return [m.coords(s*(hw*.74),y,z),u,s,snowCap]
+    })
+    if(style===2){
+      // Rear-mounted spare tyre on the vintage alpine 4x4
+      m.rings(2,8,0,1,(t,a)=>{
+        const r=t===0||t===1?.24:.30
+        return [Math.cos(a)*r,.74+Math.sin(a)*r,hl+.10+t*.14,dark]
+      })
     }
     if(hasSkis){
       const cz=(rF+rR)*.5
-      for(const sz of [-.38,.38])m.box(0,y1+.09,cz+sz,tw*1.9,.035,.035,dark)
-      m.box(-.22,y1+.12,cz,.15,.035,1.82,0xc03924)
-      m.box(.20,y1+.12,cz,.15,.035,1.76,0x2a5472)
+      for(const sz of [-.38,.38])m.pipe([[-tw*.92,roofH+.10,cz+sz],[tw*.92,roofH+.10,cz+sz]],.022,dark,4)
+      m.box(-.22,roofH+.13,cz,.14,.032,1.82,0x9e3022)
+      m.box(.20,roofH+.13,cz,.14,.032,1.76,0x2a4e68)
     }
   }
-  function alpineFigure(jacketCol,hatCol,withSkis){
-    const boot=0x262220,trouser=0x262a31,skin=0xd4a482
-    for(const sx of [-.11,.11]){
-      m.box(sx,.14,0,.13,.28,.20,boot,0,0,.78,'u')
-      m.box(sx,.56,0,.15,.62,.17,trouser,0,0,.82,'u')
+  // Varied posed alpine skiers & hikers using rounded tapered limbs & torsos
+  // (pose: 0=standing w/ upright skis, 1=skis over shoulder, 2=leaning on poles, 3=conversing)
+  function alpineFigure(jacketCol,hatCol,pose,scale=1){
+    const s=scale,boot=0x262220,trouser=0x262b33,skin=0xd1a282,scarf=dim(hatCol,1.1)
+    // Tapered rounded boots & ski trousers with slight natural stance asymmetry
+    for(const [sx,dz] of [[-.11*s,.02*s],[.11*s,-.03*s]]){
+      m.rings(3,6,0,1,(t,a)=>{
+        const r=(t<.22?.095:.078-.012*t)*s
+        return [sx+Math.cos(a)*r,t*.86*s,dz+Math.sin(a)*r*(t<.18?1.25:1),t<.25?boot:trouser]
+      })
     }
-    m.box(0,1.14,0,.46,.60,.26,jacketCol,0,0,.88,'u')
-    for(const sx of [-.29,.29])m.box(sx,1.10,.02,.12,.48,.14,dim(jacketCol,.92),0,0,.84,'u')
-    m.box(0,1.56,0,.19,.22,.20,skin,0,0,.90,'u')
-    m.box(0,1.68,0,.22,.12,.22,hatCol,0,0,.88,'u')
-    m.box(0,1.18,-.17,.29,.38,.13,0x493b2d,0,0,.78,'u')
-    if(withSkis){
-      m.beam([.36,0,.06],[.30,1.82,-.06],.075,0xc43b24,0,.025)
-      m.beam([.43,0,.08],[.39,1.26,-.04],.016,0x8d8e8c)
+    // Rounded parka torso (narrower waist/shoulders, fuller chest)
+    m.rings(4,7,0,1,(t,a)=>{
+      const rx=(.165+.055*Math.sin(t*PI))*s,rz=(.105+.035*Math.sin(t*PI))*s
+      return [Math.cos(a)*rx,(.82+t*.64)*s,Math.sin(a)*rz,dim(jacketCol,.86+.18*t)]
+    })
+    // Rounded head + knit beanie hat + neck scarf
+    m.rings(3,7,0,1,(t,a)=>{
+      const r=.105*Math.sin((.15+.75*t)*PI)*s
+      return [Math.cos(a)*r,(1.48+t*.24)*s,Math.sin(a)*r,t>.58?hatCol:skin]
+    })
+    m.rings(1,6,0,1,(t,a)=>[Math.cos(a)*.11*s,(1.44+t*.06)*s,Math.sin(a)*.11*s,scarf])
+    // Varied natural arm poses + daypack
+    const armC=dim(jacketCol,.90)
+    if(pose===1){
+      // Carrying skis resting diagonally over right shoulder
+      m.pipe([[-.21*s,1.38*s,0],[-.24*s,1.08*s,.05*s],[-.18*s,.92*s,.10*s]],.052*s,armC,5)
+      m.pipe([[.21*s,1.38*s,0],[.28*s,1.36*s,.12*s],[.24*s,1.46*s,.22*s]],.052*s,armC,5)
+      m.beam([.24*s,1.22*s,-.68*s],[.26*s,1.68*s,.98*s],.075,0xa83424,0,.028)
+    }else if(pose===2){
+      // Leaning slightly forward on planted ski poles
+      for(const sx of [-1,1]){
+        m.pipe([[sx*.21*s,1.38*s,0],[sx*.28*s,1.12*s,.14*s],[sx*.26*s,1.02*s,.26*s]],.050*s,armC,5)
+        m.beam([sx*.32*s,0,.30*s],[sx*.26*s,1.12*s,.25*s],.014,0x8c8e8c)
+      }
+    }else{
+      // Relaxed gesturing or holding upright skis
+      m.pipe([[-.21*s,1.38*s,0],[-.26*s,1.12*s,.06*s],[-.14*s,1.06*s,.18*s]],.050*s,armC,5)
+      m.pipe([[.21*s,1.38*s,0],[.26*s,1.10*s,.04*s],[.28*s,.94*s,.08*s]],.050*s,armC,5)
+      if(pose===0){
+        m.beam([.36*s,0,.06*s],[.30*s,1.82*s,-.06*s],.072,0xa83424,0,.024)
+        m.beam([.43*s,0,.08*s],[.39*s,1.26*s,-.04*s],.014,0x8d8e8c)
+      }
     }
+    if(pose!==3)m.box(0,1.18*s,-.15*s,.26*s,.36*s,.12*s,0x463a2e,0,0,.78,'u')
   }
   function forecourtRack(rx,rz){
     const wood=0x6e432a,skiCols=[0xc43b22,0x2c5674,0xd49c2b,0x2f5e42,0x8d2b2b,0xd8cbb2]
@@ -212,35 +366,34 @@ export function forecourt(m,tile,rnd,line){
       m.beam([ax+.12,0,rz+.24],[ax-.06,1.22,rz-.02],.012,0x9fa2a0)
     }
   }
-  // 6 angled period winter vehicles in realistic sunlit silver/ivory/alpine-red/slate
-  // finishes arranged in two open forecourt parking rows clearly visible from
-  // summit-refuge (all offset >= 10.2 m, clear of [-3.5, +6.8] lay-by lane & u=1353 sunDeck).
-  for(const [u,off,yawOff,col,wagon,skis] of [
-    [1331,10.2,.52,0xd2d7dc,false,true],
-    [1336,10.8,.55,0xebe7dd,true,true],
-    [1341,11.3,.48,0xa43429,false,true],
-    [1346,11.8,.52,0x5a768e,true,false],
-    [1339,16.8,.46,0xc9a556,false,true],
-    [1346,17.6,.50,0x5f7165,true,true]
+  // 6 smoothly curved period winter cars in muted alpine metallic/classic tones
+  // (style: 0=sedan, 1=estate wagon, 2=vintage 4x4; all offset >= 10.6 m, clear of
+  // [-3.5, +6.8] pass driving lane & u=1353 sunDeck).
+  for(const [u,off,yawOff,col,style,skis] of [
+    [1334.5,10.6,.50,0xbcc3c9,0,true],
+    [1338.8,11.2,.56,0xe2ddd0,1,true],
+    [1343.5,11.6,.46,0x8c2e28,0,true],
+    [1348.2,12.0,.52,0x4c6276,2,false],
+    [1340.5,16.8,.44,0xc2ae88,0,true],
+    [1347.2,17.6,.50,0x4d5e52,1,true]
   ]){
     placeAt(u,off,yawOff)
-    parkedCar(col,wagon,skis)
+    parkedCar(col,style,skis)
   }
-  // Grounded skiers & alpine hikers grouped naturally around the cars, chalet walk & overlook
-  // (placed clear of the PASSO DELLE TORRI roadside sign at u=1326..1330).
-  for(const [u,off,yawOff,jacket,hat,skis] of [
-    [1333,13.6,.7,0xc83a28,0x25303d,true],
-    [1335,14.2,-2.1,0x2b6290,0xd8a02a,false],
-    [1338,14.0,.5,0xd8a02a,0x2f4b3c,true],
-    [1343,14.4,-1.8,0x2f6b4a,0xb83827,false],
-    [1348,14.6,.3,0xc2352a,0xebe5d8,true],
-    [1350,15.2,-.6,0x2e587a,0xd8a02a,false],
-    [1352,16.0,.2,0xc83a28,0x25303d,true],
-    [1335,-7.6,-1.3,0xc43c2a,0x25313e,false],
-    [1341,-8.1,-1.1,0x2f5a44,0xd49b28,true]
+  // Varied posed skiers & hikers grouped naturally in pairs around the forecourt & overlook
+  for(const [u,off,yawOff,jacket,hat,pose,scale] of [
+    [1334,14.0,.8,0xa8362a,0x25303d,1,1.02],
+    [1336,14.6,-2.2,0x2d587c,0xd09832,3,.94],
+    [1340,14.4,.5,0xc69234,0x2e4638,0,1.04],
+    [1344,14.7,-1.9,0x315f44,0x9e3226,2,.96],
+    [1349,14.8,.4,0xa2342c,0xe4ded0,1,1.00],
+    [1351,15.5,-1.1,0x384654,0xc99630,3,.92],
+    [1353,16.1,.2,0x8f3028,0x25303d,0,1.05],
+    [1335,-7.6,-1.2,0xa63a2a,0x25313e,2,1.01],
+    [1340,-8.1,-1.6,0x2f5a44,0xd0962a,1,.95]
   ]){
     placeAt(u,off,yawOff)
-    alpineFigure(jacket,hat,skis)
+    alpineFigure(jacket,hat,pose,scale)
   }
   // Prominent roadside alpine ski rack right at the chalet forecourt walkway
   placeAt(1351,13.4,-.15)

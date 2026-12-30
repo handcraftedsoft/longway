@@ -16,8 +16,8 @@ const ALL_SHOTS=[
   // Sheet 1: Porto Lario (5 views, lake-vista + drone views first)
   {id:'lake-vista',    query:'car=spyder&branch=harbour&u=565&view=6', override:{side:350,height:15,back:24,target:[-55,82,0],fov:48}, ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Town & Mountain from Lake', refLabel:'Photo / Varenna from Lake Como'},
   {id:'quay-drone',    query:'car=spyder&branch=harbour&u=565&view=6', override:{side:-46,height:82,back:22,target:[16,2,-4],fov:50}, ref:REF+'/italy/Varenna_elevated_from_Vezio.jpg', label:'Porto Lario / Quay Drone', refLabel:'Photo / Varenna Elevated Waterfront'},
-  {id:'hillside',      query:'car=spyder&branch=harbour&u=565&view=6', override:{side:-14,height:440,back:-365,target:[-72,126,20],fov:40}, ref:REF+'/italy/Castello_di_Vezio_e_Varenna.jpg', label:'Porto Lario / Hillside', refLabel:'Photo / Varenna Hillside & Lake Como'},
-  {id:'quay-street',   query:'car=spyder&branch=harbour&u=462&view=1', override:{side:5.2,height:3.1,back:9.0,target:[2.2,0.2,-24],fov:46}, ref:REF+'/italy/port0.jpg', label:'Porto Lario / Quay Street', refLabel:'Photo / Lake Como Waterfront'},
+  {id:'hillside',      query:'car=spyder&branch=harbour&u=540&view=6', override:{side:220,height:375,back:-420,target:[-24,146,-40],fov:30}, ref:REF+'/italy/Castello_di_Vezio_e_Varenna.jpg', label:'Porto Lario / Hillside', refLabel:'Photo / Varenna Hillside & Lake Como'},
+  {id:'quay-street',   query:'car=spyder&branch=harbour&u=462&view=1', override:{side:4.5,height:3.55,back:10.6,target:[3.2,-0.15,-22],fov:48}, ref:REF+'/italy/port0.jpg', label:'Porto Lario / Quay Street', refLabel:'Photo / Lake Como Waterfront'},
   {id:'harbour-water', query:'car=spyder&branch=harbour&u=555&view=6', override:{side:70,height:.6,back:24,target:[-6,15.5,-24],fov:46}, ref:REF+'/italy/lake-town.jpg', label:'Porto Lario / Harbour Water & Boats', refLabel:'Photo / Varenna Harbour & Water'},
   // Sheet 2: Passo delle Torri & Forest (4 views)
   {id:'hairpin',       query:'car=spyder&branch=pass&u=1150&view=1',   ref:REF+'/italy/pass1.jpg', label:'Passo delle Torri / Hairpin Snow', refLabel:'Photo / Passo Giau Snow Road'},

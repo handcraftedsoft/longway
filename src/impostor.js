@@ -75,10 +75,10 @@ fn impostorShade(
   var normSum=vec3f(0.);
   var cov=0.;
   let isHelper=helper>.5;
-  // Keep near/mid 2048px crowns razor-crisp (mip 0 below 550 m), gently step
-  // mip up beyond 750 m to save L1/L2 atlas bandwidth, and tighten 3->2->1 view
-  // blend radii (170 m / 285 m) where 8x8 cells are < 1 px apart angularly.
-  let mip=select(clamp(log2(max(1.,dist*.00145)),0.,1.35),1.5,isHelper);
+  // Keep near/mid 2048px crowns razor-crisp (mip 0 below 760 m so elevated
+  // quay-drone/hillside views never blur), gently step mip up beyond 800 m,
+  // and tighten 3->2->1 view blend radii (170 m / 285 m).
+  let mip=select(clamp(log2(max(1.,(dist-140.)*.0016)),0.,1.35),1.5,isHelper);
   let pad=.5*exp2(mip)/128.;
   let nearSteps=select(select(select(0,1,dist<170.),2,dist<85.),0,isHelper);
   var ids=array<vec2f,3>(id0,id1,id2);
@@ -155,9 +155,9 @@ fn impostorShade(
   let shadowFade=smoothstep(170.,305.,dist);
   let larioLit=mix(mix(.68,1.,lit),1.,shadowFade);
   let sunLit=select(mix(.44,1.,lit),larioLit,larioMode>.5);
-  let direct=sunColor*sunLit*(.10+.88*nl+.11*back*(1.-nl));
-  let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.026,.038,.048),larioMode);
-  let amb=(sky*.64+shadowBounce*(.42+.58*n.y))*heightAO;
+  let direct=sunColor*sunLit*(.08+mix(.88,1.06,larioMode)*nl+.14*back*(1.-nl));
+  let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.022,.034,.044),larioMode);
+  let amb=(sky*mix(.64,.56,larioMode)+shadowBounce*(.42+.58*n.y))*heightAO;
   var shaded=base*(direct+amb);
   // Cool blue-grey Lake Como distance haze on the mid-valley foothill ridge
   // (>700 m) matching massif.js's hazy pre-Alpine mountains behind it.

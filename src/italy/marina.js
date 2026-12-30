@@ -102,12 +102,12 @@ function landing(m,p,length,reverse){
 }
 
 export function marina(m,line){
-  for(const [u,L,flip] of [[509,17,true],[576,26,false],[666,11,false]]){
+  for(const [u,L,flip,style] of [[509,17,true,0],[576,26,false,1],[666,11,false,2]]){
     const p=line.at(u)
     if(!m.owns(p.s))continue
     const random=rng(246953+u)
     if(!m.compact){
-      boarding(m,p,quayWidth(u),L,flip)
+      boarding(m,p,quayWidth(u),L,flip,style)
       continue
     }
     landing(m,p,L,flip)

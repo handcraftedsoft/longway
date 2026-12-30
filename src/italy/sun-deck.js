@@ -158,25 +158,30 @@ export function sunDeck(m,rnd){
   m.box(-8.55,y+1.65,16.45,.14,3.3,.14,oak,P.timber,1.4,.75,'u')
   m.box(-8.55,y+3.35,16.45,.52,.58,.52,0xe8d9b8,0,0,.92,'u')
   m.frustum(-8.55,y+3.65,16.45,.46,.46,.42,0,oak,P.timber,4,PI*.25)
-  for(const [fx,fy,fz,jacket,hat] of [
-    [-7.3,y,15.7,0x2c6492,0xd8a02a],
-    [-6.1,y,15.6,0xc83a28,0x263240],
-    [-4.8,y,15.7,0xd8a02a,0x2e4c3a],
-    [-3.4,y,15.8,0x2f6b4a,0xc83a28],
-    [-4.6,y,13.6,0xc43927,0x263240],
-    [0.9,y,15.2,0x2d587a,0xc83a28],
-    [3.2,y,15.7,0x2f6b4a,0xd8a02a],
-    [4.6,y,15.7,0xc83a28,0xebe5d8],
-    [4.6,y,13.5,0xc7922e,0x2e4c3a],
-    [6.1,y,15.6,0x2b6290,0xc83a28]
+  for(const [fx,fy,fz,jacket,hat,sc,seated] of [
+    [-7.3,y,15.7,0x2d587a,0xd0962a,1.02,false],
+    [-6.1,y,15.6,0xa8362a,0x263240,.94,false],
+    [-4.8,y,15.7,0xc69234,0x2e4c3a,.98,false],
+    [-3.4,y,15.8,0x315f44,0xa43428,1.04,false],
+    [-4.6,y,13.6,0xa43628,0x263240,.96,true],
+    [0.9,y,15.2,0x384856,0xa8362a,1.00,false],
+    [3.2,y,15.7,0x2f5f44,0xc8942c,.93,false],
+    [4.6,y,15.7,0xa6342a,0xe6dfd2,1.03,false],
+    [4.6,y,13.5,0xb88630,0x2e4c3a,.95,true],
+    [6.1,y,15.6,0x2d587a,0xa43428,.99,false]
   ]){
-    for(const sx of [-.11,.11]){
-      m.box(fx+sx,fy+.14,fz,.13,.28,.20,0x262220,0,0,.78,'u')
-      m.box(fx+sx,fy+.56,fz,.15,.62,.17,0x262a31,0,0,.82,'u')
+    const h0=seated?.36:.82
+    if(!seated)for(const sx of [-.10*sc,.10*sc]){
+      m.rings(2,5,0,1,(t,a)=>[fx+sx+Math.cos(a)*.075*sc,fy+t*.82*sc,fz+Math.sin(a)*.075*sc,t<.25?0x262220:0x262b33])
     }
-    m.box(fx,fy+1.14,fz,.46,.60,.26,jacket,0,0,.88,'u')
-    m.box(fx,fy+1.56,fz,.19,.22,.20,0xd4a482,0,0,.90,'u')
-    m.box(fx,fy+1.68,fz,.22,.12,.22,hat,0,0,.88,'u')
+    m.rings(3,6,0,1,(t,a)=>{
+      const rx=(.16+.05*Math.sin(t*PI))*sc,rz=(.10+.03*Math.sin(t*PI))*sc
+      return [fx+Math.cos(a)*rx,fy+(h0+t*.62)*sc,fz+Math.sin(a)*rz,dim(jacket,.86+.18*t)]
+    })
+    m.rings(2,6,0,1,(t,a)=>{
+      const r=.10*Math.sin((.18+.72*t)*PI)*sc
+      return [fx+Math.cos(a)*r,fy+(h0+.64+t*.24)*sc,fz+Math.sin(a)*r,t>.55?hat:0xd1a282]
+    })
   }
   m.layer='trim'
   woodpile(m,rnd)

@@ -516,33 +516,41 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
   let eyeStation=32400.*fract((chart-eye.z)/32400.);
   let larioView=smoothstep(5480.,5620.,eyeStation)*(1.-smoothstep(6390.,6560.,eyeStation));
   var finalShore=shore;
+  var airWeight=atmosphere;
   if(larioView>.001){
     let eyeDist=length(eye-p);
-    let backMask=larioView*smoothstep(680.,1320.,eyeDist);
-    // Natural dappled Mediterranean woodland texture (multi-scale canopy clumping
-    // from existing leaves/scrub/bank/weather/breakup maps, zero extra samplers)
-    // with subtle limestone scree on steeper ribs.
-    let ridgeRock=smoothstep(.66,.92,1.-base.y+.18*(breakup.g-.45));
-    let crownTex=clamp(.55*(leaves.r-.42)+.45*(scrub.g-.42)+.35*(bank.g-.48)+.50,0.,1.);
-    let macroWood=smoothstep(.16,.84,weather.g*.50+breakup.r*.35+fissure*.25);
-    let preForest=mix(vec3f(.013,.029,.018),vec3f(.042,.062,.034),macroWood)*(.64+.72*crownTex);
-    let preLime=mix(vec3f(.064,.072,.076),vec3f(.114,.122,.124),smoothstep(.3,.8,sediment+.2*breakup.r));
-    let preAlbedo=mix(preForest,preLime,ridgeRock*.20);
-    let preLight=(sky*.92+vec3f(.028,.042,.056))*(.50+.50*ao)+radiance*shadow*max(0.,dot(faceNormal,sun))*.78;
+    // Tighten near ramp (380..820 m) so elevated hillside views never leak bare
+    // pale-grey NZ alpine rock through the saddle behind Castello di Vezio.
+    let backMask=larioView*smoothstep(380.,820.,eyeDist);
+    // Sculpted pre-Alpine ravine/spur normal relief & multi-scale woodland canopy
+    // clumping (reusing existing leaves/scrub/bank/shoal/weather/breakup/land/nrm
+    // registers — zero extra samplers!) so the far range reads as forested ridges
+    // & deep gullies rather than a smooth matte blanket.
+    let gully=saturate(ravine*1.45+(1.-nrm.b)*.95);
+    let spurNorm=normalize(mix(base,n,.74));
+    let spurSun=shadow*max(0.,dot(spurNorm,sun));
+    let ravineAO=pow(max(.10,nrm.b),1.65)*(1.-.54*gully);
+    let microCanopy=clamp(.52+1.45*(leaves.r-.44)+1.15*(scrub.g-.44)+1.05*(bank.g-.49)+.80*(shoal.g-.48),.18,1.58);
+    let woodHue=smoothstep(.16,.84,weather.g*.48+breakup.r*.36+gully*.28);
+    let preForest=mix(vec3f(.010,.025,.014),vec3f(.048,.072,.034),woodHue)*microCanopy;
+    let cliffBand=smoothstep(.52,.86,1.-base.y+.24*(fissure-.08));
+    let preLime=mix(vec3f(.054,.060,.062),vec3f(.134,.140,.138),smoothstep(.25,.82,sediment+.25*breakup.r))*(.62+.65*fissure);
+    let preAlbedo=mix(preForest,preLime,cliffBand*.32);
+    let preLight=(sky*.78+vec3f(.020,.032,.042))*(.28+.72*ravineAO)+radiance*spurSun*(1.18-.36*gully);
     let preShaded=preAlbedo*preLight;
-    // Layered cool blue-grey Lake Como aerial haze: stronger valley mist near
-    // the base separating foreground Vezio from the towering far ridge, tapering
-    // to crisp hazy blue-green woodland across the broad 10-15° upper crest.
-    let layer1=smoothstep(950.,2800.,eyeDist);
-    let layer2=smoothstep(2400.,5600.,eyeDist);
-    let valleyMist=smoothstep(160.,340.,p.y)*(1.-smoothstep(420.,980.,p.y))*smoothstep(1050.,2500.,eyeDist);
-    let mistWave=.74+.26*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
-    let mistTone=mix(vec3f(.112,.170,.235),vec3f(.156,.218,.292),layer2);
-    let ribbonTone=vec3f(.215,.275,.348);
-    let preRidge=mix(mix(preShaded,mistTone,saturate(.20+.18*layer1+.16*layer2)),ribbonTone,valleyMist*mistWave*.24);
+    // Transparent layered Lake Como aerial perspective (avoiding double-hazing with
+    // aerial() so distant left peaks retain visible ravines & forest texture).
+    let layer1=smoothstep(1050.,3000.,eyeDist);
+    let layer2=smoothstep(2600.,6200.,eyeDist);
+    let valleyMist=smoothstep(150.,320.,p.y)*(1.-smoothstep(400.,920.,p.y))*smoothstep(1050.,2500.,eyeDist);
+    let mistWave=.72+.28*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
+    let mistTone=mix(vec3f(.092,.146,.212),vec3f(.138,.196,.268),layer2);
+    let ribbonTone=vec3f(.195,.252,.322);
+    let preRidge=mix(mix(preShaded,mistTone,saturate(.06+.14*layer1+.12*layer2)),ribbonTone,valleyMist*mistWave*.20);
     finalShore=mix(shore,preRidge,backMask);
+    airWeight=atmosphere*(1.-.42*backMask);
   }
-  return mix(finalShore,aerial(finalShore,p,eye,sun,gold),atmosphere);
+  return mix(finalShore,aerial(finalShore,p,eye,sun,gold),airWeight);
 }`,[air,alluvium])
 // Relief nodes at 7–56 m, with 7 m slope and ice samples. The
 // longitudinal border wraps through a coastal saddle, behind the next range.

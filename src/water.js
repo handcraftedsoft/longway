@@ -301,9 +301,17 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   // A blue-green return from below carries broken, oblique reflections
   // of the boats, red roofs and the hill behind the village.
   let scatterFront=station+139.*(noise.x-.5)+87.*(noise.b-.5)+69.*(raft.r-.5);
-  let cove=glacier*smoothstep(4850.,5550.,scatterFront)*
+  // When the camera itself sits inside Porto Lario bay (eyeStation 5440..6680),
+  // extend Lake Como's deep slate-navy basin across the entire visible lake
+  // (preventing distant water in elevated hillside/quay views from reverting
+  // to Lake Pukaki's bright milky-white glacial silt plume; targa-cabin s=5400 untouched).
+  let eyeStation=32400.*fract((station+p.z-eye.z)/32400.);
+  let portoView=smoothstep(5440.,5600.,eyeStation)*(1.-smoothstep(6420.,6680.,eyeStation));
+  let highAerial=portoView*smoothstep(95.,200.,eye.y);
+  let portoCove=glacier*portoView*smoothstep(1000.,1600.,station)*(1.-smoothstep(6550.,7400.,station));
+  let cove=max(portoCove,glacier*smoothstep(4850.,5550.,scatterFront)*
     (1.-smoothstep(6350.,7150.,scatterFront))*
-    (1.-smoothstep(950.,2250.,site.x+152.*(noise.g-.5)+71.*(raft.b-.5)));
+    (1.-smoothstep(950.,2250.,site.x+152.*(noise.g-.5)+71.*(raft.b-.5))));
   if(cove>.001){
     let lightDepth=max(.79,z)*mix(1.36,1.04,viewing);
     let columnT=exp(-lightDepth*vec3f(.52,.34,.28));
@@ -311,8 +319,8 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     // angles (G/B ~ 1.0, low saturation) transitioning to deep cool Como navy-slate
     // when looking steeply down from Castello di Vezio / hillside vantages.
     let viewUp=smoothstep(.24,.62,viewing);
-    let deepSlate=mix(vec3f(.0075,.0118,.0124),vec3f(.0062,.0122,.0202),viewUp);
-    let shallowSlate=mix(vec3f(.0155,.0235,.0238),vec3f(.0125,.0210,.0285),viewUp);
+    let deepSlate=mix(vec3f(.0075,.0118,.0124),vec3f(.0058,.0118,.0208),max(viewUp,highAerial*.85));
+    let shallowSlate=mix(vec3f(.0155,.0235,.0238),vec3f(.0118,.0205,.0292),max(viewUp,highAerial*.85));
     let basin=mix(deepSlate,shallowSlate,columnT);
     let fineWave=dot(wind.xy,vec2f(.556,.83));
     let backscatter=basin*(.26+.74*visible)*(.76+.36*gust+.28*detail.g+.48*fineWave);
@@ -325,22 +333,31 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let masking=mix(1.,clamp(.64+.18*streak-.68*slope+.46*fineWave,.18,.92),nearHorizon);
     let glancing=clamp(.028+.88*pow(1.-viewing,4.2)+.020*skyLight,.025,.92)*masking;
     let slip=1.-smoothstep(.039,.302,travel);
-    let sheltered=mix(glancing,.12+.84*pow(1.-viewing,3.25),.883*slip);
+    let shelteredRaw=mix(glancing,.12+.84*pow(1.-viewing,3.25),.883*slip);
+    let sheltered=mix(shelteredRaw,min(shelteredRaw,.15),highAerial);
     // Keep warm ochre village & dark mountain reflections true at low angles while
-    // muting overhead cyan sky reflections into cool dark Lake Como slate-blue.
+    // muting overhead cyan sky & bright cumulus cloud patches into cool Lake Como navy.
     let sheenLuma=dot(sheen,vec3f(.2126,.7152,.0722));
-    let skyReturn=mix(sheen,sheenLuma*vec3f(.74,.82,.94),.54*viewUp+.18*(1.-nearHorizon));
-    let reflTint=mix(vec3f(.24,.29,.36),vec3f(.32,.36,.37),nearHorizon);
-    let glass=mix(backscatter,skyReturn*reflTint,sheltered);
+    let skyReturn=mix(sheen,sheenLuma*vec3f(.72,.81,.95),.54*max(viewUp,highAerial)+.18*(1.-nearHorizon));
+    let skyMuted=mix(skyReturn,skyReturn/(1.+mix(.75,3.4,highAerial)*max(0.,sheenLuma-mix(.48,.22,highAerial))),max(viewUp,highAerial));
+    let reflTint=mix(vec3f(.24,.29,.37),vec3f(.32,.36,.37),nearHorizon*(1.-highAerial));
+    let glass=mix(backscatter,skyMuted*reflTint,sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
     let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);
     let rim=max(0.,max(contact.g,contact.b)-1.04*contact.r);
     let crest=smoothstep(.219,.911,.847*raft.r+.561*detail.g+fineWave*.926-.321);
     let splash=vec3f(.107,.118,.112)*rim*crest*crest*crest*(.45+.55*visible);
+    // Footprint-filtered high-angle backlit capillary sparkle (zero extra fetches):
+    // crisp silver wave-facet glints dancing across sunlit quay-drone water without
+    // washing out shaded or away-from-sun hillside views.
+    let aaGlint=1.-smoothstep(.35,3.2,area);
+    let sunSide=smoothstep(.15,.72,nl);
+    let capWave=smoothstep(.58,.90,detail.g*.48+raft.r*.34+fineWave*.38);
+    let capGlint=visible*sky*viewUp*aaGlint*sunSide*capWave*(.24+.85*pow(nl,28.));
     let glintMask=smoothstep(.28,.84,detail.g*.56+raft.r*.36+fineWave*.22);
-    let glint=visible*sky*glintMask*(pow(nl,160.)*.28*viewUp+pow(nl,540.)*(.55+1.45*viewUp)+pow(nl,3000.)*(6.5+13.5*viewUp));
-    let moorings=glass*(1.-.883*cavity)+splash+glint*vec3f(1.,.95,.84);
+    let glint=visible*sky*glintMask*(pow(nl,140.)*.36*viewUp+pow(nl,540.)*(.55+1.65*viewUp)+pow(nl,2800.)*(6.5+14.5*viewUp))+capGlint;
+    let moorings=glass*(1.-.883*cavity)+splash+glint*vec3f(1.,.96,.88);
     colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);
   }
@@ -441,10 +458,10 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   let offshoreLight=vec3f(.033,.084,.104)*(.722+.383*visible+.254*brokenEdge);
   let bankLight=mix(offshoreLight,sheen*vec3f(.731,.859,.917),.376+.268*gloss);
   let bankTint=bankLight*(1.-.423*pocket);
-  let shade=farSide*(.98+.018*pocket)*(1.-.496*cove);
+  let shade=farSide*(.98+.018*pocket)*(1.-.496*cove)*(1.-highAerial);
   colourOut=mix(colourOut,bankTint,shade);
   reflectance=mix(reflectance,.902,shade);
-  let surface=aerial(colourOut,p,mix(eye,p,.94*reflectance),light,gold);
+  let surface=mix(aerial(colourOut,p,mix(eye,p,.94*reflectance),light,gold),colourOut,.72*highAerial*cove);
   if(sea>.001 && distance>817.){
     let clear=clearAir(-v,light,gold,lut,sm);
     let sky=mix(vec3f(.16,.19,.22),clear,smoothstep(-.12,.025,-v.y));

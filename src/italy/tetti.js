@@ -56,29 +56,45 @@ function flue(m,x,y,z,paint,seed){
 }
 
 function altana(m,w,d,H,tint,seed){
-  const a=w/2,b=d/2,c=dim(tint,.893)
-  m.box(0,H,0,w+.16,.254,d+.19,0xb99275,P.paving,2,.561,'u')
+  const a=w/2,b=d/2,c=dim(tint,.893),r=rng(seed+913)
+  // Weathered terracotta-tiled rooftop terrace with stucco parapet & stone coping
+  m.box(0,H,0,w+.16,.254,d+.19,0xb07c5e,P.paving,2,.56,'u')
   for(const s of [-1,1]){
     m.box(0,H+.285,s*b,w+.19,.469,.208,c,P.plaster,2.416,.63,'u')
     m.box(s*a,H+.285,0,.208,.469,d,c,P.plaster,2.416,.63,'u')
-    m.box(0,H+.554,s*b,w+.299,.098,.278,0xe8d9c5)
+    m.box(0,H+.554,s*b,w+.299,.098,.278,0xe2d3be)
+    m.box(s*a,H+.554,0,.278,.098,d+.12,0xe2d3be)
   }
-  const span=w*.373,len=d*.285,wood=seed%2?0x594937:0x3a443c
-  for(const s of [-1,1]){
-    for(const x of [-span,span])m.box(x,H+1.417,s*len,.106,2.761,.101,wood,0,0,1,'ut')
-    m.box(0,H+2.711,s*len,2*span+.436,.162,.138,wood,P.timber,1.786)
-  }
-  // One end of the roof garden is shaded by the climbing vine.
-  for(let i=0;i<6;i++){
-    const x=(i*.4-1)*span
-    m.box(x,H+2.831,0,.115,.125,2*len+.36,eaves,0,0,1,'s')
-  }
-  const leaves=0x738439
+  // Open weathered chestnut-timber slatted pergola (NO flat green P.leaves slab!
+  // Warm terracotta floor tiles & shadows remain clearly visible between slats).
+  const span=w*.365,len=d*.285,wood=seed%2?0x584431:0x4b3b2d
   const prevLayer=m.layer
   m.layer='trim'
-  m.face([-span,H+2.85,len],[span,H+2.87,len],[span,H+2.86,-len],[-span,H+2.89,-len],
-    leaves,P.leaves,3*span,3*len)
-  m.front(0,H+2.785,len+.029,span*2.09,.797,leaves,P.leaves,span*1.712,1,.54)
+  for(const s of [-1,1]){
+    for(const x of [-span,span])m.box(x,H+1.38,s*len,.11,2.68,.11,wood,P.timber,1.5,.85,'ut')
+    m.box(0,H+2.66,s*len,2*span+.44,.14,.12,wood,P.timber,1.786)
+  }
+  const slats=m.compact?6:9
+  for(let i=0;i<slats;i++){
+    const x=(i/(slats-1)*2-1)*span
+    m.box(x,H+2.77,0,.09,.09,2*len+.42,eaves,P.timber,1.4,.85,'s')
+  }
+  if(!m.compact){
+    // Terracotta corner urns with tiny dark olive rosemary tufts + stair-head flue
+    for(const sx of [-1,1]){
+      const px=sx*(a-.55),pz=b-.52
+      m.frustum(px,H+.13,pz,.22,.22,.44,1.25,0xa95c40,P.coppi,6)
+      m.rings(3,5,P.leaves,1,(t,ang)=>{
+        const rad=.28*Math.sin(t*Math.PI)*(0.85+.25*Math.sin(ang*3+seed))
+        return [px+Math.cos(ang)*rad,H+.54+t*.48,pz+Math.sin(ang)*rad,dim(0x314228,.82+.22*t)]
+      })
+    }
+    // Small roofed stair-access kiosk / chimney at the rear corner
+    const kx=(seed%2?1:-1)*(a-1.15),kz=-b+.95
+    m.box(kx,H+1.18,kz,1.55,2.10,1.35,dim(c,.95),P.plaster,2.8,.78,'u')
+    m.face([kx-.92,H+2.24,kz+.84],[kx+.92,H+2.24,kz+.84],[kx+.92,H+2.68,kz-.84],[kx-.92,H+2.68,kz-.84],cotto,P.coppi,1.2,1.2)
+    flue(m,-kx*.6,H+.25,kz,c,seed+41+Math.floor(r()*17))
+  }
   m.layer=prevLayer
 }
 

@@ -118,34 +118,54 @@ export function district(maps,l,cube){
         const sky=texture(maps.ormeggi,at).grad(dFdx(uvGrad),dFdy(uvGrad)).a
         const ambient=sky.mul(sky).clamp(.12,1)
         material.aoNode=walk.select(ambient,1)
-        // Weathered Lombardy waterfront paving (P.lido porphyry cobbles & granite
-        // runner slabs, P.corte stone slabs): recessed transverse slab joints,
-        // distinct kerb/gutter & balustrade-base grime bands, patchy damp stains,
-        // and multi-tonal warm-buff vs cool-slate mineral shifts.
-        const stain=ambient.oneMinus().mul(bump.b.mul(.85).add(.55))
-        const slabIdx=distance.x.div(3.4).floor()
-        const slabRand=slabIdx.mul(17.31).sin().mul(43758.5453).fract()
-        const jointX=distance.x.div(3.4).fract().sub(.5).abs().smoothstep(.468,.496)
-        const kerbRunner=distance.y.sub(.52).abs().smoothstep(.06,.012)
-        const copingRunner=distance.y.sub(6.2).abs().smoothstep(.07,.015)
-        const joints=jointX.max(kerbRunner).max(copingRunner).mul(.36)
-        const flagWarp=bump.r.sub(.5).mul(2.6).add(bump.b.sub(.5).mul(1.6))
-        const flagBroad=wX.mul(.29).add(wZ.mul(.17)).add(flagWarp).sin()
-          .add(wX.mul(.13).sub(wZ.mul(.37)).add(flagWarp.mul(.6)).cos().mul(.76)).mul(.13)
-        const flagMid=wX.mul(.92).sub(wZ.mul(.63)).add(bump.g.mul(2.8)).sin()
-          .add(wX.mul(.47).add(wZ.mul(1.13)).cos().mul(.64)).mul(.085)
-        const grimeSpot=wX.mul(.54).add(wZ.mul(.78)).add(bump.b.mul(3.0)).sin()
-          .add(wX.mul(1.12).sub(wZ.mul(.43)).cos().mul(.85)).smoothstep(.48,1.32).mul(.34)
-        const kerbGrime=distance.y.smoothstep(1.25,0.).mul(.34).add(distance.y.smoothstep(5.4,7.6).mul(.30))
-        const footWear=distance.y.sub(2.6).abs().smoothstep(2.0,.25).mul(.13)
-        const flagstone=flagBroad.add(flagMid).add(slabRand.sub(.5).mul(.16)).add(.70)
-          .sub(grimeSpot).sub(footWear).sub(kerbGrime).sub(joints).clamp(.28,.96)
-        const mineralTint=mix(vec3(.99,.92,.83),vec3(.68,.73,.79),
-          flagBroad.mul(3.2).add(slabRand.mul(.45)).add(.30).clamp(0,1))
-        const patina=mineralTint.sub(stain.mul(vec3(1.38,1.30,1.20))).mul(flagstone)
-        material.colorNode=walk.select(material.colorNode.mul(patina),material.colorNode)
+        // Weathered Lombardy waterfront paving (P.lido alternating sawn-granite
+        // trottatoi runner slabs & porphyry fan-cobble bays, P.corte stone slabs):
+        // distinct stone slab joints, bold per-slab tonal variation, kerb/coping
+        // grime gutters, and irregular damp rainwater/leaf-tannin stain blotches.
+        const isLido=slot.equal(P.lido)
+        const stain=ambient.oneMinus().mul(bump.b.mul(.90).add(.58))
+        // Sawn Lombardy granite runner strips (kerb border, wide central walkway
+        // runner, outer balustrade strip, and 0.48 m transverse bay-divider ribs
+        // every 3.6 m along the promenade) breaking the single fan-cobble field.
+        const kerbBand=distance.y.smoothstep(.76,.66)
+        const walkBand=distance.y.sub(2.95).abs().smoothstep(.74,.62)
+        const edgeBand=distance.y.smoothstep(5.65,5.82)
+        const ribMod=distance.x.div(3.6).fract().sub(.5).abs()
+        const ribBand=ribMod.smoothstep(.085,.060)
+        const graniteBand=isLido.select(kerbBand.max(walkBand).max(edgeBand).max(ribBand),0)
+        // Crisp recessed granite slab mortar joints (1.2 m along runners, plus
+        // transverse borders along the edges of every granite strip).
+        const slabX=distance.x.div(1.2).floor()
+        const slabY=distance.y.div(1.6).floor()
+        const slabRand=slabX.mul(17.31).add(slabY.mul(43.17)).sin().mul(43758.5453).fract()
+        const bayRand=distance.x.div(3.6).floor().mul(29.73).sin().mul(43758.5453).fract()
+        const jointLong=distance.x.div(1.2).fract().sub(.5).abs().smoothstep(.455,.492).mul(graniteBand)
+        const borderSeams=distance.y.sub(.71).abs().smoothstep(.045,.008)
+          .max(distance.y.sub(2.27).abs().smoothstep(.045,.008))
+          .max(distance.y.sub(3.63).abs().smoothstep(.045,.008))
+          .max(distance.y.sub(5.74).abs().smoothstep(.045,.008))
+          .max(ribMod.sub(.072).abs().smoothstep(.016,.003))
+        const joints=isLido.select(jointLong.max(borderSeams).mul(.52),distance.x.div(2.2).fract().sub(.5).abs().smoothstep(.465,.494).mul(.40))
+        // Irregular organic damp rainwater/oil/tannin stain pools & kerb grime
+        const flagWarp=bump.r.sub(.5).mul(2.8).add(bump.b.sub(.5).mul(1.8))
+        const flagBroad=wX.mul(.27).add(wZ.mul(.19)).add(flagWarp).sin()
+          .add(wX.mul(.14).sub(wZ.mul(.35)).add(flagWarp.mul(.65)).cos().mul(.78)).mul(.15)
+        const grimeSpot=wX.mul(.48).add(wZ.mul(.71)).add(bump.b.mul(3.4)).sin()
+          .add(wX.mul(1.06).sub(wZ.mul(.39)).cos().mul(.88)).smoothstep(.34,1.22).mul(.44)
+        const kerbGrime=distance.y.smoothstep(1.35,0.).mul(.38).add(distance.y.smoothstep(5.5,7.4).mul(.34))
+        const footWear=distance.y.sub(2.95).abs().smoothstep(1.6,.20).mul(.14)
+        const toneVar=graniteBand.mix(bayRand.sub(.5).mul(.24),slabRand.sub(.5).mul(.30))
+        const flagstone=flagBroad.add(toneVar).add(.76)
+          .sub(grimeSpot).sub(footWear).sub(kerbGrime).sub(joints).clamp(.22,1.02)
+        const mineralTint=mix(vec3(1.03,.95,.85),vec3(.62,.68,.76),
+          flagBroad.mul(2.8).add(graniteBand.mix(bayRand,slabRand).mul(.62)).add(.18).clamp(0,1))
+        const patina=mineralTint.sub(stain.mul(vec3(1.42,1.34,1.22))).mul(flagstone)
+        // Smooth fine-speckled sawn granite look on trottatoi slabs vs cobbles in bays
+        const graniteGrain=vec3(.56,.54,.50).mul(bump.r.mul(.26).add(.86)).mul(tint)
+        const walkBase=mix(material.colorNode,graniteGrain,graniteBand.mul(.80))
+        material.colorNode=walk.select(walkBase.mul(patina),material.colorNode)
         const wetEdge=positionWorld.y.smoothstep(4.85,4.15)
-        material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.5)).sub(grimeSpot.mul(.38)).add(joints.mul(.35)).clamp(.28,.95),material.roughnessNode))
+        material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.5)).sub(grimeSpot.mul(.52)).sub(graniteBand.mul(.12)).add(joints.mul(.38)).clamp(.22,.94),material.roughnessNode))
       }
     }
     if(maps.botteghe){
