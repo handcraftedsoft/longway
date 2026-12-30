@@ -18,7 +18,7 @@ function recess(skin){
     c.scale(1120,1120)
     c.translate(-center,.94)
     const fade=c.createLinearGradient(0,-.925,0,-.567)
-    for(const [x,v] of [[0,'#373331'],[.127,'#847366'],[.212,'#cabdae'],[.416,'#fff7ee'],[.81,'#ebe5dc'],[1,'#9d8576']])fade.addColorStop(x,v)
+    for(const [x,v] of [[0,'#231f1d'],[.14,'#6c5c50'],[.24,'#c2b2a0'],[.44,'#fff7ee'],[.80,'#e8dfd4'],[1,'#8f7767']])fade.addColorStop(x,v)
     c.fillStyle=fade
     c.fillRect(-.74,-.95,1.56,.55)
     function spot(x,y,r,weight=.81){
@@ -53,7 +53,7 @@ export function furniture(a,light,trim){
   const cord=hide(a,light,0x794627,.71)
   const pad=hide(a,light,0x121213,.927,1.29)
   const black=new T.MeshStandardMaterial({color:0x080808,roughness:.94})
-  const seam=new T.MeshStandardMaterial({color:0xd4a570,roughness:.79})
+  const seam=new T.MeshStandardMaterial({color:0xead2a8,roughness:.72})
   const alloy=bright(light,0xd2cfc5,.372,.207)
   alloy.metalness=.734
   // The brushed faces point at the leather seats. The broad lobe picks
@@ -114,7 +114,7 @@ function crashPad(dash,{pad,black,bakelite}){
   }
   top.geometry.computeVertexNormals()
   block(dash,black,center,.883,-.329,1.429,.013,.068,.006)
-  const hem=new T.MeshStandardMaterial({roughness:.981,color:0x3b3833})
+  const hem=new T.MeshStandardMaterial({roughness:.92,color:0x5a534a})
   for(const y of [.899,.905]){
     sweep(dash,pad,[[-.666,y-.011,-.289],[-.517,y-.001,-.287],[-.334,y+.003,-.287],
       [-.076,y,-.287],[.569,y-.003,-.287],[.721,y-.013,-.29]],.00112,48)

@@ -18,12 +18,12 @@ export function vinyl(a,light,color,roughness=.54,pitch=5){
   const grain=texture(a.hide,vec2(p.x.add(p.z.mul(.67)),p.y.sub(p.z.mul(.71))).mul(uniform(pitch)))
   const fleck=grain.r.add(grain.g).sub(1)
   // Deepen recessed lower dash/footwell areas and give the pebble grain crisp micro-relief.
-  const ao=p.y.smoothstep(.48,.78).mul(.32).add(.68)
-  skin.colorNode=uniform(skin.color).mul(vec3(1.12,1.06,.86)).mul(fleck.mul(.84).add(1)).mul(ao)
-  skin.normalNode=emboss(fleck.mul(.000235))
-  skin.roughnessNode=uniform(roughness).sub(fleck.mul(.18)).clamp(.28,.86)
-  skin.emissiveNode=light.polish(roughness*6.4,.0038,.062).mul(vec3(1.07,1,.89)).add(light.bounce.mul(.0046).mul(ao))
-    .mul(fleck.mul(.632).add(1))
+  const ao=p.y.smoothstep(.46,.78).mul(.38).add(.62)
+  skin.colorNode=uniform(skin.color).mul(vec3(1.12,1.06,.86)).mul(fleck.mul(.88).add(1)).mul(ao)
+  skin.normalNode=emboss(fleck.mul(.00028))
+  skin.roughnessNode=uniform(roughness).sub(fleck.mul(.26)).clamp(.24,.88)
+  skin.emissiveNode=light.polish(roughness*6.1,.0042,.068).mul(vec3(1.07,1,.89)).add(light.bounce.mul(.0042).mul(ao))
+    .mul(fleck.mul(.66).add(1))
   return skin
 }
 export function bright(light,color=0xb4a997,roughness=.201,base=.19){

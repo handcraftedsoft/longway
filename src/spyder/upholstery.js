@@ -38,19 +38,21 @@ export function hide(a,light,tint=0xb67a48,roughness=.571,grain=1){
   const press=uniform(grain)
   const dye=uniform(new T.Color(tint))
   const sheen=uniform(roughness)
-  const speck=seed.mul(.54).add(pores.x.mul(.27)).mul(press)
-  const cavity=p.y.smoothstep(.34,.74).mul(.52).add(.48)
+  // Subtle macro-scale hide tension waves so flat panels break up specularly.
+  const wave=p.x.mul(27.).add(p.z.mul(19.)).sin().mul(p.y.mul(31.).cos()).mul(.045)
+  const speck=seed.mul(.56).add(pores.x.mul(.29)).add(wave).mul(press)
+  const cavity=p.y.smoothstep(.34,.74).mul(.56).add(.44)
   material.colorNode=dye.mul(speck.add(1)).mul(cavity)
-  material.normalNode=emboss(seed.add(pores.y.mul(.22)).mul(.00062).mul(press))
-  material.roughnessNode=sheen.sub(seed.mul(.38)).clamp(.26,.92)
-  material.emissiveNode=light.polish(5.2,.0042,.058).mul(vec3(1.,.944,.897))
-    .add(light.bounce.mul(dye).mul(.078).mul(cavity)).mul(speck.add(1))
+  material.normalNode=emboss(seed.add(pores.y.mul(.25)).add(wave.mul(2.4)).mul(.00076).mul(press))
+  material.roughnessNode=sheen.sub(seed.mul(.44)).sub(pores.x.mul(.22)).sub(wave.mul(1.2)).clamp(.22,.92)
+  material.emissiveNode=light.polish(5.0,.0045,.064).mul(vec3(1.,.944,.897))
+    .add(light.bounce.mul(dye).mul(.062).mul(cavity)).mul(speck.add(1))
   return material
 }
 
 export function walnut(a,light){
   const wood=new T.MeshPhysicalNodeMaterial({
-    roughness:.24,clearcoat:.94,clearcoatRoughness:.085,specularIntensity:.38
+    roughness:.20,clearcoat:.98,clearcoatRoughness:.062,specularIntensity:.44
   })
   const p=positionGeometry
   // Trace walnut veneer continuously along the torus circumference (uv.x)
@@ -64,16 +66,17 @@ export function walnut(a,light){
   const row=wrap.mul(1.85).add(.18).add(figure)
   const fibres=texture(a['valdora-walnut'],vec2(longitudinal.mul(2.),row))
   const grain=fibres.r.sub(.5)
+  const pore=fibres.g.sub(.5)
   const lamination=seam.smoothstep(.13,.23).mul(.24).add(.78)
-  const varnish=grain.mul(2.85).add(.52).clamp(.015,.994)
-  const woodTone=mix(vec3(.098,.021,.004),vec3(.58,.195,.018),varnish)
+  const varnish=grain.mul(2.95).add(pore.mul(.65)).add(.55).clamp(.015,.994)
+  const woodTone=mix(vec3(.082,.018,.003),vec3(.69,.275,.034),varnish)
   // Subtle darker patina & polish where hands grip at 9 and 3 o'clock.
   const gripZone=p.x.abs().smoothstep(.12,.182).mul(p.y.abs().smoothstep(.11,0))
   const worn=section.mul(41.).add(.5).clamp().mul(.109).add(.936).mul(gripZone.mul(-.09).add(1))
   wood.colorNode=woodTone.mul(lamination).mul(worn)
-  wood.normalNode=emboss(grain.mul(.000072).add(fibres.g.sub(.5).mul(.000032)))
-  wood.roughnessNode=grain.mul(-.14).add(.22).sub(gripZone.mul(.06)).clamp(.10,.42)
-  wood.emissiveNode=light.polish(.52,.018,.24).add(woodTone.mul(.032).mul(light.bounce))
+  wood.normalNode=emboss(grain.mul(.000078).add(pore.mul(.000042)))
+  wood.roughnessNode=grain.mul(-.15).add(.19).sub(gripZone.mul(.06)).clamp(.08,.38)
+  wood.emissiveNode=light.polish(.46,.022,.28).add(woodTone.mul(.036).mul(light.bounce))
   return wood
 }
 
@@ -96,13 +99,13 @@ export function dress(skin,a,p,light,body){
   const wear=work.z
   const tint=mix(vec3(1),vec3(1.42,1.74,2.1),thread)
   skin.colorNode=skin.colorNode.mul(speck.add(1)).mul(dye).mul(tint)
-  const lacquer=wear.mul(.294).oneMinus()
-  skin.normalNode=emboss(seed.add(pores.y.mul(.22)).mul(.00062)
-    .mul(lacquer).add(work.x.mul(.00125)))
-  skin.roughnessNode=seed.mul(-.31).add(.58).sub(wear.mul(.24)).add(thread.mul(.24)).clamp(.27,.79)
+  const lacquer=wear.mul(.32).oneMinus()
+  skin.normalNode=emboss(seed.add(pores.y.mul(.24)).mul(.00074)
+    .mul(lacquer).add(work.x.mul(.00165)))
+  skin.roughnessNode=seed.mul(-.38).sub(pores.x.mul(.18)).add(.56).sub(wear.mul(.27)).add(thread.mul(.26)).clamp(.22,.82)
   const cosine=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().clamp()
-  const polished=wear.mul(.92).add(.84)
-  const grazing=cosine.oneMinus().pow(3).mul(8.4)
+  const polished=wear.mul(1.05).add(.82)
+  const grazing=cosine.oneMinus().pow(3).mul(9.2)
   // Keep directional contrast in the open cockpit: reduce flat ambient
   // amber fill in recesses while preserving warm sky sheen on bolsters.
   const ray=vec4(reflectVector,0).mul(body).xyz
@@ -110,8 +113,8 @@ export function dress(skin,a,p,light,body){
   const sky=side.smoothstep(.22,.99).pow(3.7)
   const diffuse=light.indirect(normalWorld)
   const upFacing=normalWorld.y.mul(.5).add(.5).clamp(0,1)
-  const amber=diffuse.mul(vec3(1.,.82,.34)).mul(.19).mul(upFacing).mul(dye).mul(skin.colorNode)
-  const broad=diffuse.mul(sky.mul(.138).add(.005)).mul(wear).mul(dye).mul(vec3(1.,.893,.61))
+  const amber=diffuse.mul(vec3(1.,.82,.34)).mul(.135).mul(upFacing).mul(dye).mul(skin.colorNode)
+  const broad=diffuse.mul(sky.mul(.165).add(.004)).mul(wear).mul(dye).mul(vec3(1.,.893,.61))
   const polish=skin.emissiveNode.mul(grazing.add(polished)).mul(dye)
   skin.emissiveNode=polish.add(amber).add(broad)
 }

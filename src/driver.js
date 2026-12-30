@@ -31,14 +31,25 @@ fn hideAndCotton(p:vec3f,base:vec3f,seam:vec3f,knit:vec3f,arm:vec3f,hand:vec3f,l
   let stripes=abs(fract((hand.y+.006)/(max(.012,hand.x*.092+.019)))-.5);
   let dart=back*(1.-smoothstep(.027,.084,stripes))*(1.-smoothstep(.032,.048,abs(hand.y)));
   let rope=1.-smoothstep(.11,.42,abs(fract(331.*hand.x)-.5));
-  let seamLine=max(dart,welt);
-  let threadInHide=dart*rope+welt*smoothstep(-.3,.41,sin(2051.*hand.y));
+  // Raised finger-side gusset seams following the fingers in hand-local space.
+  let fingerPitch=abs(fract((hand.y+.0085)/.0182)-.5);
+  let fingerSide=(1.-smoothstep(.022,.072,fingerPitch))*smoothstep(.072,.088,hand.x)*(1.-smoothstep(.008,.024,abs(hand.z)));
+  let fingerStitch=fingerSide*(1.-smoothstep(.14,.42,abs(fract(360.*hand.x)-.5)));
+  let seamLine=max(max(dart,welt),fingerSide*.85);
+  let threadInHide=saturate(dart*rope+welt*smoothstep(-.3,.41,sin(2051.*hand.y))+fingerStitch);
   let hole=inset*film*(1.-seamLine)*smoothstep(.007,.013,cuffLine);
-  let grain=clamp(.92+.88*(seam.g-.49)+.78*(seam.r-.51),.48,1.62);
+  let grain=clamp(.90+.94*(seam.g-.49)+.84*(seam.r-.51),.44,1.66);
+  // Subtle leather tension creases across the back of the knuckles & wrist.
+  let gloveCrease=(.55*sin(hand.x*195.+sin(hand.y*90.)*1.4)+.45*sin(hand.x*310.-hand.y*65.))
+    *smoothstep(.005,.045,hand.x)*(1.-smoothstep(.085,.11,hand.x));
   let palmWrap=smoothstep(.018,-.028,hand.z);
-  let gloveBase=mix(vec3f(.068,.017,.0046),vec3f(.096,.028,.0082),clamp(.45+.55*palmWrap,0.,1.));
-  let glove=gloveBase*grain*(.88+.62*(knit.r-.56))*(1.-.74*hole)*(1.-.56*seamLine+1.18*threadInHide);
-  let peel=.00016*(seam.g+seam.r-1.)-.00026*hole-.00031*seamLine+.00028*threadInHide;
+  let rimContact=smoothstep(.006,-.026,hand.z)*smoothstep(.062,.108,hand.x);
+  let gloveBase=mix(vec3f(.072,.019,.0052),vec3f(.105,.031,.0092),clamp(.45+.55*palmWrap,0.,1.));
+  let stitchedHide=gloveBase*grain*(.86+.64*(knit.r-.56))*(1.+.075*gloveCrease)
+    *(1.-.78*hole)*(1.-.58*seamLine)*(1.-.28*rimContact);
+  let linenThread=vec3f(.34,.22,.11)*grain;
+  let glove=mix(stitchedHide,linenThread,saturate(threadInHide*.78));
+  let peel=.00021*(seam.g+seam.r-1.)+.00014*gloveCrease-.00031*hole-.00036*seamLine+.00034*threadInHide;
 
   // Spring gloves, turned and bound edges. The four knuckle ports
   // and the larger dorsal opening sit in the palm's reference frame.
@@ -64,13 +75,13 @@ fn hideAndCotton(p:vec3f,base:vec3f,seam:vec3f,knit:vec3f,arm:vec3f,hand:vec3f,l
   let joint=mix(32.*(cut.x-.5),a.x-55.2+.24*arc,thumb)+.79*sin(a.y*.61)+.42*knit.r;
   let fold=(1.-smoothstep(.1,.76,abs(fract(.443*joint)-.5)*2.))*(1.-smoothstep(.3,5.3,abs(joint)))*smoothstep(.13,.27,cut.x);
   let bloom=smoothstep(.57,.94,nailUV.y);
-  let skin=.877+.111*pressure+.48*(knit.g-.34)+.54*(seam.r-.48)+.19*(seam.g-.5);
-  let pink=vec3f(.289,.104,.055)*skin*(1.-.184*fold);
-  let warm=mix(pink,vec3f(.424,.179,.12)+bloom*vec3f(.062,.052,.037),nail)*(1.-.21*border);
-  let leatherTip=glove*(1.-.21*bound+.98*bound*rope);
-  let tint=mix(leatherTip,warm,opening)*(1.-.45*edgeInset);
-  let fingertip=(.00016*(seam.r+seam.g-1.)-.00021*fold)*(1.-nail)+.000405*nail-.000226*border-.00032*(1.-pressure);
-  let stepHeight=mix(peel,fingertip,opening)+.000481*bound-.000369*edgeInset;
+  let skin=.88+.115*pressure+.46*(knit.g-.34)+.52*(seam.r-.48)+.19*(seam.g-.5);
+  let pink=vec3f(.305,.118,.062)*skin*(1.-.21*fold)*(1.-.24*rimContact);
+  let warm=mix(pink,vec3f(.438,.192,.128)+bloom*vec3f(.065,.054,.039),nail)*(1.-.22*border);
+  let leatherTip=mix(glove*(1.-.24*bound),linenThread,saturate(bound*rope*.72));
+  let tint=mix(leatherTip,warm,opening)*(1.-.48*edgeInset);
+  let fingertip=(.00017*(seam.r+seam.g-1.)-.00024*fold)*(1.-nail)+.00041*nail-.00023*border-.00034*(1.-pressure);
+  let stepHeight=mix(peel,fingertip,opening)+.00054*bound-.00041*edgeInset;
 
   let angle=atan2(arm.y,arm.x+.00001);
   let armWeight=(1.-smoothstep(.07,.105,length(arm.xy)))*smoothstep(-.235,-.145,arm.z);
@@ -221,7 +232,8 @@ export function driver(a,body,original,cube){
   // Only hand-weighted vertices receive perforations, seams and polish.
   const gloves=dyed.r.sub(dyed.g.mul(.61)).smoothstep(.07,.291).mul(varying(weight.z).smoothstep(.03,.62))
   const cuts=varying(vec3(...positionDeltas.map(n=>n.w)))
-  const fabric=textile(point,dyed,texture(a.hide,projection.mul(5.1)).rgb,
+  const gloveGrain=texture(a.hide,projection.mul(5.1)).rgb
+  const fabric=textile(point,dyed,gloveGrain,
     texture(a.grass,projection.mul(1.26)).rgb,sleeve,hand,gloves,cuts).toVar()
   // WebGPU accepts normalised eight-bit data in pairs or fours.
   const packed=jacket.geometry.getAttribute('_cavity')
@@ -229,13 +241,18 @@ export function driver(a,body,original,cube){
   jacket.geometry.setAttribute('_cavity',new T.BufferAttribute(sky,1))
   const light=varying(attribute('_cavity','float').add(detail.w).clamp())
   coat.aoNode=light
-  coat.colorNode=fabric.rgb.mul(light.mul(.44).add(.56))
-  coat.roughnessNode=dyed.r.smoothstep(.07,.48).mul(-.237).add(.861).add(light.oneMinus().mul(.15))
+  coat.colorNode=fabric.rgb.mul(light.mul(.46).add(.54))
+  // Burnished worn leather specular breakup on knuckles & grip vs matte sleeve cloth.
+  const wearRough=gloveGrain.r.sub(.5).mul(.34).add(.44).mul(gloves)
+  coat.roughnessNode=gloves.mix(
+    dyed.r.smoothstep(.07,.48).mul(-.18).add(.88),
+    wearRough.add(light.oneMinus().mul(.22))
+  ).clamp(.30,.94)
   const skylight=cabinLight(body,cube)
   const flesh=cuts.x.smoothstep(-.043,.08).mul(gloves)
-  // Warm sub-surface scatter on the thin fingertips in shaded cabins.
-  coat.emissiveNode=skylight.polish(5.4,.0031,.019).mul(gloves).mul(inside).mul(light)
-    .add(skylight.bounce.mul(flesh).mul(light).mul(vec3(.025,.0057,.0027)))
+  // Warm sub-surface scatter on the thin fingertips and subtle leather sheen on knuckles.
+  coat.emissiveNode=skylight.polish(4.6,.0042,.028).mul(gloves).mul(inside).mul(light)
+    .add(skylight.bounce.mul(flesh).mul(light).mul(vec3(.028,.0064,.0030)))
   coat.normalNode=folds(normalMap(texture(old.normalMap),vec2(.52)),positionView,fabric.a)
   jacket.material=coat
   jacket.castShadow=jacket.receiveShadow=true
