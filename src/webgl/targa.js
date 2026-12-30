@@ -7,7 +7,7 @@ import {swatches} from '../paint.js'
 import {dialFaces,layout,dialSeat,instrumentPod,revAngle} from '../instruments.js'
 import {armSlots,gripPose,fingerWeights,hub,cockpitHub,columnTilt} from '../grip.js'
 import {shifter} from '../shifter.js'
-import {linkage} from '../wipers.js'
+import {linkage} from '../windscreen.js'
 import dimensions from '../coachwork.json' with {type:'json'}
 import {surfaceMaterial} from './surfaces.js'
 
