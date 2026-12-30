@@ -198,7 +198,7 @@ export function hud(app,claimFollow){
   const get=selector=>bar.querySelector(selector)
   const e=Object.fromEntries([...bar.querySelectorAll('[id]')].map(o=>[o.id,o]))
   const {views,panel}=e
-  if(webgl)e.wishes.hidden=e.visitors.hidden=get('.presets').hidden=true
+  if(webgl)e.wishes.hidden=e.visitors.hidden=get('.presets:not(.garage)').hidden=true
   const hint=e['touch-hint'],point=e['touch-point']
   if(mobile){
     bar.classList.add('touch')

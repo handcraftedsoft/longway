@@ -85,8 +85,8 @@ function roadTile(group,data,mats){
     if(!d?.p?.length)continue
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.BufferAttribute(d.p,3))
-    if(d.n)geo.setAttribute('normal',new T.BufferAttribute(d.n,3))
-    if(d.c)geo.setAttribute('color',new T.BufferAttribute(d.c,3))
+    if(d.n)geo.setAttribute('normal',new T.BufferAttribute(d.n,4,true))
+    if(d.ink)geo.setAttribute('ink',new T.BufferAttribute(d.ink,4,true))
     if(d.idx)geo.setIndex(new T.BufferAttribute(d.idx,1))
     if(!d.n)geo.computeVertexNormals()
     group.add(new T.Mesh(geo,mats.italian))

@@ -217,6 +217,6 @@ export function roadside(a,{sun}){
   const color=varying(enamel(normalGeometry,x,y,z,sun))
   const posts=surfaceMaterial(hardware(positionWorld,cameraPosition,sun,color))
   posts.positionNode=prop(positionGeometry,x,y,z,seat)
-  const italian=surfaceMaterial(masonry(positionWorld,cameraPosition,normalWorld,sun,varying(attribute('color','vec3'))))
+  const italian=surfaceMaterial(masonry(positionWorld,cameraPosition,normalWorld,sun,varying(attribute('ink','vec4')).rgb))
   return {plants,posts,italian}
 }

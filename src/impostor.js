@@ -57,9 +57,18 @@ fn impostorShade(
   var normSum=vec3f(0.);
   var cov=0.;
   var roughSum=0.;
+  let dist=length(eye-p);
+  let nearSteps=select(select(0,1,dist<320.),2,dist<160.);
   var ids=array<vec2f,3>(id0,id1,id2);
   var ws=array<f32,3>(w0,w1,w2);
-  for(var i=0;i<3;i++){
+  let taps=select(1,3,dist<320.);
+  if(taps==1){
+    // Beyond 320 m use the single strongest view with full weight.
+    if(w1>=w0&&w1>=w2){ids[0]=id1;}
+    else if(w2>=w0&&w2>=w1){ids[0]=id2;}
+    ws[0]=1.;
+  }
+  for(var i=0;i<taps;i++){
     var w=ws[i];
     if(w<.005){continue;}
     let id=ids[i];
@@ -73,9 +82,9 @@ fn impostorShade(
     let uv0=octCoord(quad,id,q.xy);
     var c=textureSampleLevel(albedoMap,samp,uv0,0.);
     var s=textureSampleLevel(surfaceMap,samp,uv0,0.);
-    // Two-step depth parallax along the baked depth field (s.b) to prevent ghosting.
+    // Distance-adaptive depth parallax along baked depth (s.b) to prevent ghosting.
     var probe=q.xy;
-    for(var st=0;st<2;st++){
+    for(var st=0;st<nearSteps;st++){
       let z=select(0.,1.-2.*s.b/max(.001,c.a),c.a>.06);
       var nextXY=q.xy+v.xy*(.42*(z-q.z)/denom);
       if(st>0){nextXY=mix(probe,nextXY,.65);}

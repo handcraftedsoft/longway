@@ -66,7 +66,8 @@ export function scenery(job,delta,grade,italy){
   const out={id:job,sod:tile.sod,road:strip(tile.road),ground:strip(tile.ground),...props(tile),
     grass:sample(tile.grass,1800),shrubs:sample(tile.shrubs,2700),conifers:sample(tile.conifers,3500)}
   if(grade&&italy){
-    out.slip=strip(italy.slip(grade))
+    const s=italy.slip(grade)
+    if(s)out.slip=strip(s)
     out.italy=italy.scene(grade,true,tile)
   }
   return out

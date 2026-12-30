@@ -144,6 +144,7 @@ nav button svg{width:24px;height:24px}
 #panel p{font:600 10px/1.4 var(--type);letter-spacing:.155em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
 hr{border:0;border-top:1px solid #fffaee24;margin:14px 0 18px}
 .presets{display:flex;align-items:center;justify-content:space-between}
+.presets[hidden]{display:none}
 .swatches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .swatches button{justify-content:flex-start;gap:8px;padding:6px 7px 6px 8px;min-height:55px;height:auto;font-size:13px;white-space:normal;border:1px solid var(--line);text-align:left}
 .swatches i{display:grid;flex:none;place-items:center;width:26px;height:26px;background:var(--swatch);border-radius:50%}

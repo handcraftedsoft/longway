@@ -9,5 +9,5 @@ export function glDimensions(w=innerWidth,h=innerHeight,dpr=devicePixelRatio||1)
 }
 export function corridor(s){
   const i=Math.floor(s/TILE)
-  return neighborhood(s,true).filter(job=>typeof job!=='number'||job>=i-3&&job<=i+9)
+  return neighborhood(s,true).filter(job=>!job.torri&&(typeof job!=='number'||job>=i-3&&job<=i+9))
 }
