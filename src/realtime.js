@@ -113,13 +113,13 @@ function createView(world,width,height){
   let lastExposure=0,pendingFrames=0,presented=0
   const idle=()=>performance.now()-lastExposure>145
   function canStart(promoted){
-    // Give Skip two seconds of submitted AND retired pictures before
-    // warming optional views. A paused camera can use the idle device.
+    // Never collide with an in-flight GPU frame. Wait for initial driving
+    // frames to settle before warming optional views; paused cameras can run immediately.
     if(pendingFrames)return false
-    return promoted||presented>=48||idle()
+    return promoted||presented>=(compactGraphics?48:60)||idle()
   }
   const preparation=warmup(prepareVisitor,world.signal,e=>{fault=e},()=>
-    idle()||Math.max(profile.cpu,profile.gpu??profile.ms)<34,compactGraphics?canStart:null,world.views.compact)
+    idle()||(!pendingFrames&&Math.max(profile.cpu,profile.gpu??profile.ms)<28),canStart,world.views.compact)
   function resume(s){
     if(travelling)return
     travelling=true

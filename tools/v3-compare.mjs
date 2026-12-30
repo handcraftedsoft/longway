@@ -3,51 +3,71 @@ import sharp from 'sharp'
 import {mkdirSync,existsSync} from 'node:fs'
 
 const URL_BASE=process.env.URL_BASE||'http://127.0.0.1:4196/'
-const TAG=process.env.TAG||'01-baseline'
+const TAG=process.env.TAG||'03-iter3'
 const OUT='.cache/v3/views/'+TAG
 const COMP='.cache/v3/comparison'
 const REF='/Users/digital_den_agent/src/endless_ride_v3/references/v3'
+const REF2='/Users/digital_den_agent/src/endless_ride/references'
 mkdirSync(OUT,{recursive:true})
 mkdirSync(COMP,{recursive:true})
 
+// Fixed 12-camera 1920x1080 High suite paired like-for-like against real photographs.
 const ALL_SHOTS=[
-  {id:'porto-quay',   query:'car=spyder&branch=harbour&u=454&view=1', ref:REF+'/italy/port0.jpg', label:'Porto Lario / Quay (Desktop High)', refLabel:'Photo / Lake Como'},
-  {id:'porto-drone',  query:'car=spyder&branch=harbour&u=520&view=6', ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Drone (Desktop High)', refLabel:'Photo / Varenna'},
-  {id:'porto-driver', query:'car=spyder&branch=harbour&u=525&view=2', ref:REF+'/spyder/33.jpg', label:'Spyder Cabin / Porto Lario (Desktop High)', refLabel:'Photo / Period Cabin'},
-  {id:'pass-summit',  query:'car=spyder&branch=pass&u=1302&view=1',   ref:REF+'/italy/pass0.jpg', label:'Passo delle Torri / Summit (Desktop High)', refLabel:'Photo / Passo Giau'},
-  {id:'pass-bend',    query:'car=spyder&branch=pass&u=1150&view=1',   ref:REF+'/italy/pass1.jpg', label:'Passo delle Torri / Bend & Trees (Desktop High)', refLabel:'Photo / Passo Giau Bend'},
-  {id:'targa-cabin',  query:'car=targa&s=5400&view=2',                ref:REF+'/spyder/35.jpg', label:'Targa Cabin / Lake (Desktop High)', refLabel:'Photo / Classic Cabin'},
-  {id:'forest-trees', query:'car=targa&s=16600&view=1',               ref:REF+'/italy/shade1.jpg', label:'Silver Forest / Trees (Desktop High)', refLabel:'Photo / Alpine Trees'},
+  // Sheet 1: Porto Lario (4 views)
+  {id:'quay-street',   query:'car=spyder&branch=harbour&u=454&view=1', ref:REF+'/italy/port0.jpg', label:'Porto Lario / Quay Street', refLabel:'Photo / Lake Como Waterfront'},
+  {id:'quay-drone',    query:'car=spyder&branch=harbour&u=520&view=6', ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Quay Drone', refLabel:'Photo / Varenna from Lake Como'},
+  {id:'hillside',      query:'car=spyder&branch=harbour&u=390&view=6', ref:REF+'/italy/Varenna_skyline_from_ferry.jpg', label:'Porto Lario / Hillside', refLabel:'Photo / Varenna Hillside Skyline'},
+  {id:'harbour-water', query:'car=spyder&branch=harbour&u=590&view=4', ref:REF+'/italy/lake-town.jpg', label:'Porto Lario / Harbour Water & Boats', refLabel:'Photo / Varenna Harbour & Water'},
+  // Sheet 2: Passo delle Torri & Forest (4 views)
+  {id:'hairpin',       query:'car=spyder&branch=pass&u=1150&view=1',   ref:REF+'/italy/pass1.jpg', label:'Passo delle Torri / Hairpin Snow', refLabel:'Photo / Passo Giau Snow Road'},
+  {id:'summit-refuge', query:'car=spyder&branch=pass&u=1302&view=1',   ref:REF+'/italy/fedare0.jpg', label:'Passo delle Torri / Summit Refuge', refLabel:'Photo / Rifugio Fedare in Snow'},
+  {id:'tower-closeup', query:'car=spyder&branch=pass&u=1240&view=3',   ref:REF+'/italy/pass0.jpg', label:'Passo delle Torri / Tower Close-up', refLabel:'Photo / Passo Giau & Ra Gusela'},
+  {id:'forest',        query:'car=targa&s=16600&view=1',               ref:REF2+'/sierra/tioga-pines.jpg', label:'Silver Forest / Alpine Pines', refLabel:'Photo / Tioga Alpine Pine Road'},
+  // Sheet 3: Cabins, Gloves & Wood UV Close-ups (4 views)
+  {id:'spyder-cabin',  query:'car=spyder&branch=harbour&u=525&view=2', ref:REF+'/spyder/22.jpg', label:'Spyder Cabin / Driver View', refLabel:'Photo / 1969 Ghibli Spyder Cabin'},
+  {id:'targa-cabin',   query:'car=targa&s=5400&view=2',                ref:REF2+'/cockpit/driver-912-1969.webp', label:'Targa Cabin / Driver View', refLabel:'Photo / 1969 912 Driver Cockpit'},
+  {id:'glove-closeup', from:'spyder-cabin', crop:{left:430,top:620,width:720,height:405}, ref:REF+'/spyder/28.jpg', label:'Glove-on-Wheel Close-up (1:1 Crop)', refLabel:'Photo / Wheel Rim & Gauges Close-up'},
+  {id:'wood-closeup',  from:'spyder-cabin', crop:{left:800,top:580,width:720,height:405}, ref:REF+'/spyder/94.jpg', label:'Wood Rim & Leather Close-up (1:1 Crop)', refLabel:'Photo / Walnut Rim & Saddle Leather'},
 ]
 
 const filter=process.env.ONLY?new Set(process.env.ONLY.split(',')):null
 const shots=filter?ALL_SHOTS.filter(s=>filter.has(s.id)):ALL_SHOTS
 
 if(!process.env.SKIP_CAPTURE){
-const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
-try{
-  const context=await browser.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1})
-  for(const shot of shots){
-    const page=await context.newPage()
-    page.setDefaultTimeout(120000)
-    const errors=[]
-    page.on('pageerror',e=>errors.push(e.message))
-    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-    const url=URL_BASE+'?'+shot.query+'&quality=high&intro=0&paused&clean&rolling'
-    await page.goto(url,{waitUntil:'domcontentloaded'})
-    await page.waitForFunction(()=>window.endlessRoad?.started&&!document.querySelector('#loader')&&window.endlessRoad.settled,null,{timeout:90000})
-    await page.waitForTimeout(300)
-    const outPath=OUT+'/'+shot.id+'.jpg'
-    await page.screenshot({path:outPath,type:'jpeg',quality:93})
-    console.log('captured',shot.id,errors.length?'ERRORS: '+errors.join('; '):'ok')
-    await page.close()
-  }
-  await context.close()
-}finally{await browser.close()}
+  const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
+  try{
+    const context=await browser.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1})
+    for(const shot of shots){
+      if(shot.from)continue
+      const page=await context.newPage()
+      page.setDefaultTimeout(120000)
+      const errors=[]
+      page.on('pageerror',e=>errors.push(e.message))
+      page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
+      const url=URL_BASE+'?'+shot.query+'&quality=high&intro=0&paused&clean&rolling'
+      await page.goto(url,{waitUntil:'domcontentloaded'})
+      await page.waitForFunction(()=>window.endlessRoad?.started&&!document.querySelector('#loader')&&window.endlessRoad.settled,null,{timeout:90000})
+      await page.waitForTimeout(250)
+      const outPath=OUT+'/'+shot.id+'.jpg'
+      await page.screenshot({path:outPath,type:'jpeg',quality:95})
+      console.log('captured',shot.id,errors.length?'ERRORS: '+errors.join('; '):'ok')
+      await page.close()
+    }
+    await context.close()
+  }finally{await browser.close()}
 }
 
-// Build side-by-side comparison sheets (render left, photo right)
-const W=960,H=540,PAD=24,HEAD=36
+// Generate 1:1 close-up crops from native 1920x1080 cabin captures
+for(const shot of shots){
+  if(!shot.from)continue
+  const src=OUT+'/'+shot.from+'.jpg'
+  if(existsSync(src)){
+    await sharp(src).extract(shot.crop).resize(960,540,{kernel:'lanczos3'}).jpeg({quality:94}).toFile(OUT+'/'+shot.id+'.jpg')
+    console.log('cropped',shot.id)
+  }
+}
+
+const W=960,H=540,PAD=20,HEAD=36
 async function tile(file,label){
   const img=await sharp(file).resize(W,H,{fit:'cover'}).jpeg({quality:92}).toBuffer()
   const safe=label.replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -74,5 +94,6 @@ async function sheet(name,ids){
   console.log('sheet',outFile)
 }
 
-await sheet('village-pass',['porto-quay','porto-drone','pass-summit','pass-bend'])
-await sheet('cabins-trees',['porto-driver','targa-cabin','forest-trees'])
+await sheet('village',['quay-street','quay-drone','hillside','harbour-water'])
+await sheet('pass-forest',['hairpin','summit-refuge','tower-closeup','forest'])
+await sheet('cabins',['spyder-cabin','targa-cabin','glove-closeup','wood-closeup'])
