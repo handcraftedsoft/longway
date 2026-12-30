@@ -137,7 +137,7 @@ const chains=['L','R'].map(side=>{
   return {e,h,elbowAxis,gloveAxis,line:delta(h,e).normalize()}
 })
 const pattern=tailor(joints,skin,pts,k),digits=new Float32Array(count*3)
-const drop=new Uint8Array(count)
+const drop=new Uint8Array(count),collarBlend=new Float32Array(count)
 for(let j=0;j<count;j++){
   const raw=V(...coord.getElement(j,[])),N=V(...normals.getElement(j,[]))
   const p=V(),n=V()
@@ -166,26 +166,30 @@ for(let j=0;j<count;j++){
       target.points[j]={p,n}
     }
   }
-  if(face>.35||p.y>1.035)drop[j]=1
+  // Keep every shoulder/trapezius vertex intact; drop only head mesh and
+  // inverted underside collar-fold overhangs so zero stair-step holes open.
+  const x=j*4,total=arms[x]
+  const nUnit=n.clone().normalize()
+  if(p.y>1.009&&face>.12||p.y>1.064)drop[j]=1
+  if(total===0&&grip<.05&&p.y>.985&&nUnit.y<-.40)drop[j]=1
   // Relax the high collar to clear the neck and chin cleanly without jagged triangles.
   const collar=Math.min(1,Math.max(0,(p.y-.817)/.226))*(1-grip)
   p.y-=collar*.048
   p.x=(p.x+.333)*(1-collar*.108)-.333
   p.z+=collar*.014
-  // Weight each bend in the fitted pose. The original bind pose is
-  // straight, and its sharp elbow weights split when folded and twisted.
-  const x=j*4,total=arms[x]
+  // C1-smooth asymptotic soft-cap across the entire upper neckline & popped collar
+  // (slope = 1.0 at y = 0.925, zero radial cliff, zero missing shoulder triangles, < 0.982 m ceiling)
   if(total===0&&grip<.05&&p.y>.925){
-    const rNeck=Math.hypot(p.x+.333,p.z-.230)
-    if(rNeck<.115){
-      const nape=ease(.22,.30,p.z)
-      const capY=.966-.006*nape
-      const tCol=ease(.925,1.015,p.y)
-      p.y=.925+tCol*(capY-.925)
-      const kIn=1-.10*ease(.935,.966,p.y)
+    const origY=p.y
+    const rNeck=Math.hypot(p.x+.333,p.z-.226)
+    const wIn=(1-ease(.065,.122,rNeck))*ease(.925,.990,origY)
+    p.y=.925+.054*Math.tanh((origY-.925)/.054)
+    if(wIn>1e-4){
+      const kIn=1-.16*wIn
       p.x=-.333+(p.x+.333)*kIn
-      p.z=.230+(p.z-.230)*kIn
+      p.z=.226+(p.z-.226)*kIn
     }
+    collarBlend[j]=ease(.925,.995,origY)
   }
   if(total){
     const {e,h,elbowAxis,gloveAxis,line}=chains[arms[x+3]/255]
@@ -216,12 +220,68 @@ for(let i=0;i<source.length;i+=3){
   if(drop[source[i]]||drop[source[i+1]]||drop[source[i+2]])continue
   faces.push(source[i],source[i+1],source[i+2])
 }
+// Recompute smooth vertex normals on the eased collar rim so lighting wraps softly without dark bands
+const smoothN=new Map()
+for(let i=0;i<faces.length;i+=3){
+  const a=faces[i],b=faces[i+1],c=faces[i+2]
+  if(!collarBlend[a]&&!collarBlend[b]&&!collarBlend[c])continue
+  const pa=V(...coord.getElement(a,[])),pb=V(...coord.getElement(b,[])),pc=V(...coord.getElement(c,[]))
+  const fn=pb.sub(pa).cross(pc.sub(pa))
+  for(const k of [a,b,c]){
+    if(!collarBlend[k])continue
+    const key=coord.getElement(k,[]).map(v=>Math.round(v*1e5)).join()
+    if(!smoothN.has(key))smoothN.set(key,V())
+    smoothN.get(key).add(fn)
+  }
+}
+for(let j=0;j<count;j++){
+  if(!collarBlend[j])continue
+  const key=coord.getElement(j,[]).map(v=>Math.round(v*1e5)).join()
+  const sn=smoothN.get(key)
+  if(sn&&sn.lengthSq()>1e-12){
+    const curN=V(...normals.getElement(j,[])).lerp(sn.clone().normalize(),min(1,collarBlend[j]*.92)).normalize()
+    normals.setElement(j,curN.toArray())
+  }
+}
 tri.setArray(new Uint32Array(faces))
 prim.setAttribute('WEIGHTS_0',null).setAttribute('JOINTS_0',null)
 prim.setAttribute('_ARM',doc.createAccessor().setType('VEC4').setArray(arms).setNormalized(true).setBuffer(root.listBuffers()[0]))
 const seams=doc.createAccessor().setType('VEC3').setArray(digits).setBuffer(root.listBuffers()[0])
 prim.setAttribute('_PATCH',seams)
-const light=gestures(doc,prim,targets)
+// Sculpt real 3D recessed dorsal keyhole vent & knuckle ports with raised rolled leather cuff lips
+// in exact palm-mm frame matching src/driver.js gloveMask().
+const palmFrames=[['L',leftPalm],['R',rightPalm]].map(([side,basis],i)=>{
+  const f=new Matrix4().compose(pose['hand_'+side].loc,basis,V(1,1,i?-1:1))
+  return {f,inv:f.clone().invert()}
+})
+function dorsalSculpt(p,w){
+  const side=w[3]>.5?1:0
+  const {f,inv}=palmFrames[side]
+  const a=p.clone().applyMatrix4(inv).multiplyScalar(1000)
+  if(a.z>-3.8)return p
+  const dorsal=ease(3.8,7.0,-a.z)
+  const arch=Math.hypot((a.x-41)*1.43,(a.y+5)*.84)-18.5
+  const cnt=max(-2,min(1,Math.round((a.y+1)/18)))
+  const port=Math.hypot((a.x-80+max(0,-cnt*cnt*cnt)*1.14)*.93,a.y+1-18*cnt)-4.85
+  // Recess exposed skin inward (+a.z) and raise rolled leather binding lip outward (-a.z)
+  let dz=0
+  if(arch<5.5){
+    const recess=1.85*ease(0,2.8,-arch)
+    const u=(arch-1.85)/1.75
+    const lip=1.15*Math.exp(-(u*u))
+    dz+=recess-lip
+  }
+  if(port<3.6){
+    const pRecess=.85*ease(0,1.9,-(port+.4))
+    const u=(port-1.0)/1.35
+    const pLip=.62*Math.exp(-(u*u))
+    dz+=pRecess-pLip
+  }
+  if(Math.abs(dz)<1e-4)return p
+  a.z+=dz*dorsal
+  return a.multiplyScalar(.001).applyMatrix4(f)
+}
+const light=gestures(doc,prim,targets,dorsalSculpt)
 seams.dispose()
 prim.setAttribute('_CAVITY',doc.createAccessor().setType('SCALAR').setArray(light).setNormalized(true).setBuffer(root.listBuffers()[0]))
 const node=root.listNodes().find(n=>n.getMesh())

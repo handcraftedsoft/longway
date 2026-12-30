@@ -2,10 +2,11 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {
-  DataTexture,DoubleSide,FrontSide,Group,Matrix4,MeshBasicNodeMaterial,
-  MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,Quaternion,Vector3
+  BufferAttribute,BufferGeometry,DataTexture,DoubleSide,FrontSide,Group,Matrix4,Mesh,
+  MeshBasicMaterial,MeshBasicNodeMaterial,MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,
+  Quaternion,Vector3,Vector4
 } from 'three/webgpu'
-import {vec3} from 'three/tsl'
+import {uniform,vec3} from 'three/tsl'
 import {NodeIO} from '@gltf-transform/core'
 import {KHRMeshQuantization,EXTMeshoptCompression,EXTTextureWebP} from '@gltf-transform/extensions'
 import {MeshoptDecoder} from 'meshoptimizer'
@@ -19,7 +20,7 @@ import {folds,foldsMatrix} from '../src/spyder/gaiter.js'
 import {spec} from '../src/spyder.js'
 import {gestures} from '../src/reaches.js'
 import {knobPosition,pivot} from '../src/selector.js'
-import {shifter} from '../src/shifter.js'
+import {targa as webglTarga} from '../src/webgl/targa.js'
 
 const mockLight={
   indirect:()=>vec3(1),
@@ -133,8 +134,8 @@ test('Child facial expression relaxes at rest (closed jaw) and laughs on glances
     const e=expression({speed:18,s:1200},{time:t,t,trip:1,age:0,lean:0,glance:0})
     assert.equal(typeof e.breath,'number')
     assert.ok(e.breath>=-1.2&&e.breath<=1.2)
-    assert.ok(e.smile<0.45,`Expected relaxed resting smile < 0.45 at t=${t}, got ${e.smile}`)
-    assert.ok(e.jaw<-1.0,`Expected closed resting jaw < -1.0 at t=${t}, got ${e.jaw}`)
+    assert.ok(e.smile<0.32,`Expected relaxed resting smile < 0.32 at t=${t}, got ${e.smile}`)
+    assert.ok(e.jaw<-2.2,`Expected closed resting jaw < -2.2 at t=${t}, got ${e.jaw}`)
     samples.push(e.breath)
   }
   const span=Math.max(...samples)-Math.min(...samples)
@@ -146,9 +147,10 @@ test('Child facial expression relaxes at rest (closed jaw) and laughs on glances
 test('Driver short hair cards build finite scalp geometry with procedural DataTexture',()=>{
   const head=new Group()
   const dh=driverHair(head,mockLight)
-  assert.ok(dh.count>=100,`Expected >= 100 layered short hair cards, got ${dh.count}`)
+  assert.ok(dh.count>=200,`Expected >= 200 fine short hair cards, got ${dh.count}`)
   assert.ok(dh.mesh.material instanceof MeshBasicNodeMaterial)
   assert.equal(dh.mesh.material.side,DoubleSide)
+  assert.equal(dh.mesh.castShadow,true,'Driver short hair cards should cast shadows')
   assert.ok(dh.mesh.material.map instanceof DataTexture)
   const pos=dh.geometry.getAttribute('position')
   for(let i=0;i<pos.count;i++){
@@ -160,15 +162,19 @@ test('Driver short hair cards build finite scalp geometry with procedural DataTe
   dh.update({speed:22,open:true,time:1.5})
 })
 
-test('Delivered coat.glb keeps matched glove subdivision parity and smooth clamped neckline',async()=>{
+test('Delivered coat.glb keeps intact shoulders, smooth neckline, glove parity, and 3D sculpted dorsal keyhole',async()=>{
   const coatNode=await readCoatGlb()
   assert.ok(coatNode)
   const tr=coatNode.getTranslation(),sc=coatNode.getScale()
   const prim=coatNode.getMesh().listPrimitives()[0]
   const posAttr=prim.getAttribute('POSITION')
   const armAttr=prim.getAttribute('_ARM')
-  let leftHand=0,rightHand=0,maxNeckY=-Infinity
-  const v=[0,0,0,0],p=[0,0,0]
+  const ud=coatNode.getExtras()
+  const palms=[ud.leftPalm,ud.rightPalm].map((b,i)=>
+    new Matrix4().compose(new Vector3(...ud.arms[i][2]),new Quaternion(...b),new Vector3(1,1,i?-1:1)).invert())
+  let leftHand=0,rightHand=0,shoulderVerts=0,maxNeckY=-Infinity
+  const archZ=[],rimZ=[]
+  const v=[0,0,0,0],p=[0,0,0],pt=new Vector3()
   for(let i=0;i<armAttr.getCount();i++){
     armAttr.getElement(i,v)
     posAttr.getElement(i,p)
@@ -177,14 +183,26 @@ test('Delivered coat.glb keeps matched glove subdivision parity and smooth clamp
     if(v[2]>0.5){
       if(v[3]<0.5)leftHand++
       else rightHand++
+      pt.set(x,y,z).applyMatrix4(palms[v[3]>=0.5?1:0]).multiplyScalar(1000)
+      const arch=Math.hypot((pt.x-41)*1.43,(pt.y+5)*0.84)-18.5
+      if(pt.z<-3.8){
+        if(arch<-2)archZ.push(pt.z)
+        else if(arch>0.5&&arch<3.2)rimZ.push(pt.z)
+      }
     }
+    if(y>0.88)shoulderVerts++
     if(v[0]+v[1]+v[2]===0&&y>0.925&&y>maxNeckY)maxNeckY=y
   }
   assert.ok(leftHand>5000,`Left glove hand vertices expected >5000, got ${leftHand}`)
   assert.ok(rightHand>5000,`Right glove hand vertices expected >5000, got ${rightHand}`)
   const ratio=rightHand/leftHand
   assert.ok(ratio>0.75&&ratio<1.35,`Expected matched glove subdivision parity, got right/left=${ratio.toFixed(2)}`)
+  assert.ok(shoulderVerts>=1000,`Expected intact shoulder geometry (>=1000 verts y>0.88 vs R8 broken 718), got ${shoulderVerts}`)
   assert.ok(maxNeckY<0.990,`Expected clamped smooth neckline without collar spikes (<0.990 m), got ${maxNeckY.toFixed(4)}`)
+  assert.ok(archZ.length>=30&&rimZ.length>=20,`Expected dense sculpted dorsal keyhole verts (${archZ.length}/${rimZ.length})`)
+  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length
+  const stepMm=mean(archZ)-mean(rimZ)
+  assert.ok(stepMm>=1.5,`Expected >=1.5 mm physical 3D dorsal keyhole recess step, got ${stepMm.toFixed(2)} mm`)
 })
 
 test('Spyder radio-reach gesture contacts tuner knob and clears shift gaiter across all 5 gears',async()=>{
@@ -235,7 +253,10 @@ test('Spyder radio-reach gesture contacts tuner knob and clears shift gaiter acr
     knobPosition({chassis:spec,gear},tip).sub(pivot).normalize()
     foldsMatrix(gMat,tip)
     invG.copy(gMat).invert()
-    let clips=0
+    let clips=0,minShaft=Infinity
+    const knobPos=knobPosition({chassis:spec,gear},new Vector3())
+    const shaftDir=knobPos.clone().sub(pivot)
+    const shaftLenSq=shaftDir.lengthSq()
     for(const rp of rightPts){
       worldP.copy(rp).multiplyScalar(sc[0]).add(fakeMesh.position).applyMatrix4(pose[5])
       localG.copy(worldP).applyMatrix4(invG)
@@ -243,8 +264,14 @@ test('Spyder radio-reach gesture contacts tuner knob and clears shift gaiter acr
         const bin=Math.max(0,Math.min(19,Math.floor(localG.y/0.005)))
         if(Math.hypot(localG.x,localG.z)<sliceR[bin]-0.001)clips++
       }
+      // Also confirm hand clears upper chrome shift shaft & knob (not buried behind lever!)
+      const proj=Math.max(0,Math.min(1,worldP.clone().sub(pivot).dot(shaftDir)/shaftLenSq))
+      const closest=pivot.clone().addScaledVector(shaftDir,proj)
+      const dShaft=worldP.distanceTo(closest)
+      if(dShaft<minShaft)minShaft=dShaft
     }
     assert.equal(clips,0,`Expected 0 right-glove verts inside gaiter for gear ${gear}, got ${clips}`)
+    assert.ok(minShaft>=0.025,`Expected right glove >=25 mm clear of shift shaft on gear ${gear}, got ${(minShaft*1000).toFixed(1)} mm`)
   }
 })
 
@@ -270,25 +297,34 @@ test('Spyder walnut(), hide(), and gaiter folds() instantiate valid physical/nod
   assert.ok(lowerMaxR>=0.042,`Expected fuller lower gaiter skirt radius >= 42 mm, got ${(lowerMaxR*1000).toFixed(1)} mm`)
 })
 
-test('Targa Merino sheepskin inserts use FrontSide, clear measured backrest, and toggle with cockpit/wishes',()=>{
+test('Targa Merino sheepskin wraps bolsters with translucent fur over opaque base, clears backrest, and toggles cleanly',()=>{
   const body=new Group()
   const coachwork=new Set()
   const fleece=sheepskin(body,mockLight,coachwork)
   assert.equal(fleece.seats.length,2)
   assert.equal(fleece.seats[0].material.side,FrontSide)
+  assert.equal(fleece.seats[0].material.transparent,true)
+  assert.equal(fleece.seats[0].material.depthWrite,false)
+  assert.equal(fleece.seats[0].children.length,1,'Each seat should carry an opaque plush base layer')
+  assert.equal(fleece.seats[0].children[0].material.depthWrite,true)
   assert.ok(coachwork.has(fleece.seats[0])&&coachwork.has(fleece.seats[1]))
-  for(const m of fleece.seats){
+  for(const [si,m] of fleece.seats.entries()){
+    const seatX=si===0?-0.337:0.337
     const pos=m.geometry.getAttribute('position')
     assert.ok(pos.count>4000,'Desktop High sheepskin should have dense multi-shell geometry')
     const p=new Vector3()
+    let maxDx=0
     for(let i=0;i<pos.count;i++){
       p.fromBufferAttribute(pos,i)
       assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z))
+      const dx=Math.abs(p.x-seatX)
+      if(dx>maxDx)maxDx=dx
       if(p.y>0.56){
         const maxZ=0.2796+(p.y-0.75)*0.2415+0.006
         assert.ok(p.z<=maxZ,`Backrest sheepskin vertex clips behind leather at y=${p.y.toFixed(3)}: z=${p.z.toFixed(4)} > ${maxZ.toFixed(4)}`)
       }
     }
+    assert.ok(maxDx>=0.22,`Expected sheepskin to wrap bucket bolsters (|dx|>=0.22 m), got ${maxDx.toFixed(3)} m`)
   }
   fleece.update({wishes:true,cockpit:false})
   assert.equal(fleece.seats[0].visible,true)
@@ -298,22 +334,71 @@ test('Targa Merino sheepskin inserts use FrontSide, clear measured backrest, and
   assert.equal(fleece.seats[1].visible,true)
 })
 
-test('Non-coach Targa shifter mounts directly on body at exact pivot without cell offset',()=>{
-  const prevDoc=globalThis.document
-  globalThis.document={
-    createElement:()=>({width:0,height:0,getContext:()=>({
-      fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillText(){},
-      set fillStyle(_){},set strokeStyle(_){},set lineWidth(_){},set font(_){},
-      set textAlign(_){},set textBaseline(_){}
-    })})
+test('WebGL2 targa() exercises real non-coach Targa and coach Spyder interior mount & update paths',async()=>{
+  const prevDoc=globalThis.document,prevPath2D=globalThis.Path2D
+  const noop=()=>{},grad=()=>({addColorStop:noop})
+  const ctx=new Proxy({},{get:(_,k)=>k==='measureText'?()=>({width:12}):k==='createLinearGradient'||k==='createRadialGradient'?grad:noop,set:()=>true})
+  globalThis.Path2D=class{}
+  globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})}
+  const coatNode=await readCoatGlb()
+  const prim=coatNode.getMesh().listPrimitives()[0]
+  function buildCoatGroup(){
+    const geo=new BufferGeometry()
+    const pos=prim.getAttribute('POSITION'),arm=prim.getAttribute('_ARM')
+    geo.setAttribute('position',new BufferAttribute(pos.getArray().slice(),3,pos.getNormalized()))
+    geo.setAttribute('_arm',new BufferAttribute(arm.getArray().slice(),4,true))
+    const mesh=new Mesh(geo,new MeshBasicMaterial({color:0x222222}))
+    mesh.name='Coat'
+    mesh.position.fromArray(coatNode.getTranslation())
+    mesh.scale.fromArray(coatNode.getScale())
+    mesh.userData=structuredClone(coatNode.getExtras())
+    const g=new Group()
+    g.add(mesh)
+    return g
   }
+  function mockShell(){
+    const g=new Group()
+    for(const c of ['LF','LB','RF','RB']){
+      const w=new Group();w.name='wheel'+c
+      const u=new Group();u.name='upright'+c
+      g.add(w,u)
+    }
+    for(const n of ['bladeL','bladeR','springL','springR']){
+      const p=new Group();p.name=n;g.add(p)
+    }
+    return g
+  }
+  const env={sun:uniform(new Vector4(0.45,0.55,-0.7,0)),layers:uniform(2)}
+  const road={x:0,y:0,z:0,yaw:0,pitch:0,bank:0,k:0,grade:0,tunnel:0,lamps:0}
+  const state={s:100,u:0,offset:0,speed:18,rpm:3600,wheel:0.12,time:5,gear:3,shift:1,shiftFrom:3,shiftTo:3,color:0,open:true,cockpit:false}
   try{
-    const body=new Group(),original=new Group(),bakelite=new MeshStandardNodeMaterial()
-    const lever=shifter(body,original,bakelite,mockLight)
-    assert.equal(lever.joint.parent,body)
-    assert.ok(lever.joint.position.distanceTo(pivot)<1e-6)
+    // 1) Non-coach Targa WebGL2 path: shifter mounts on body at exact pivot, dash updates cleanly
+    const targaScene=new Group()
+    const targaAssets={targa:mockShell(),coat:buildCoatGroup(),portrait:new Group(),hide:mockTex,claret:new Group(),honey:new Group()}
+    const tCar=webglTarga(targaScene,targaAssets,env)
+    assert.ok(tCar.dash.lever,'Non-coach WebGL2 Targa must create its gear lever')
+    assert.equal(tCar.dash.lever.joint.parent,tCar.body,'Targa shifter must mount directly on body without cell offset')
+    assert.ok(tCar.dash.lever.joint.position.distanceTo(pivot)<1e-6)
+    for(const cockpit of [false,true]){
+      tCar.update({...state,cockpit},road)
+      assert.ok(tCar.dash.mount.position.toArray().every(Number.isFinite))
+    }
+
+    // 2) Coach Spyder WebGL2 path: lever is null (no misplaced Targa knob), 3-spoke walnut wheel mounts on cell
+    const spyderScene=new Group()
+    const spyderAssets={valdora:mockShell(),coat:buildCoatGroup(),portrait:new Group(),hide:mockTex}
+    const coach={spec,linkHeadlamps:()=>noop,fitDriver:noop}
+    const sCar=webglTarga(spyderScene,spyderAssets,env,coach)
+    assert.equal(sCar.dash.lever,null,'Coach Spyder WebGL2 must not mount the Targa shifter')
+    assert.ok(sCar.cell!==sCar.body&&sCar.cell.position.distanceTo(new Vector3(...spec.cell))<1e-6)
+    assert.ok(sCar.dash.mount.children.length>=6,'Spyder WebGL2 steering mount should hold 3-spoke walnut/alloy wheel')
+    for(const cockpit of [false,true]){
+      sCar.update({...state,cockpit,chassis:spec},road)
+      assert.ok(sCar.dash.mount.position.toArray().every(Number.isFinite))
+    }
   }finally{
     globalThis.document=prevDoc
+    globalThis.Path2D=prevPath2D
   }
 })
 

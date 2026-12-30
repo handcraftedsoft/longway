@@ -86,7 +86,7 @@ function ignition(p){
 // Subdivide in each endpoint pose with the same edge and UV splits.
 // Store only local finger displacement, the new normal and the change
 // in light lost between fingers. All unused values compress to zero.
-export function gestures(doc,prim,targets){
+export function gestures(doc,prim,targets,sculpt){
   const pos='POSITION',norm='NORMAL'
   const attr=k=>prim.getAttribute(k)
   const buffer=attr(pos).getBuffer()
@@ -103,12 +103,12 @@ export function gestures(doc,prim,targets){
       normal.setElement(i,moved.n.normalize().toArray())
     }
     refineHands(p)
-    refineHands(p,true,gesture.name==='reach'?null:gesture.fit,gesture.contact)
+    refineHands(p,true,gesture.name==='reach'?null:gesture.fit,gesture.contact,sculpt)
     gesture.prim=p
     gesture.occlusion=gloveLight(p,new Vector3(0,8,0),new Vector3(0,0,1))
   }
   refineHands(prim)
-  refineHands(prim,true)
+  refineHands(prim,true,null,null,sculpt)
   const light=gloveLight(prim,new Vector3(-.322,.79,-.151),new Vector3(0,.46,1).normalize())
   const n=attr(pos).getCount()
   function add(k,type,array){

@@ -68,21 +68,21 @@ fn hideAndCotton(
   let snapStud=(1.-smoothstep(.0042,.0052,snapD))*(1.-smoothstep(-.009,.001,hand.z));
   let snapRim=(1.-smoothstep(.0004,.0012,abs(snapD-.0046)))*(1.-smoothstep(-.009,.001,hand.z));
 
-  // Dorsal three-point traditional darts & raised hand-sewn outseams with cream linen saddle stitch
+  // Dorsal three-point traditional darts & fine tonal waxed-thread hand-sewn outseams
   let back=(1.-smoothstep(-.012,.001,hand.z))*smoothstep(.014,.024,hand.x)*(1.-smoothstep(.069,.082,hand.x));
   let stripes=abs(fract((hand.y+.006)/(max(.012,hand.x*.092+.019)))-.5);
-  let dart=back*(1.-smoothstep(.022,.072,stripes))*(1.-smoothstep(.032,.048,abs(hand.y)));
-  let stitchDash=fract(320.*hand.x);
-  let rope=1.-smoothstep(.16,.42,abs(stitchDash-.5));
-  let needleHole=(1.-smoothstep(.02,.10,abs(stitchDash-.14)))+(1.-smoothstep(.02,.10,abs(stitchDash-.86)));
+  let dart=back*(1.-smoothstep(.018,.055,stripes))*(1.-smoothstep(.032,.048,abs(hand.y)));
+  let stitchDash=fract(380.*hand.x);
+  let rope=1.-smoothstep(.12,.32,abs(stitchDash-.5));
+  let needleHole=(1.-smoothstep(.02,.08,abs(stitchDash-.14)))+(1.-smoothstep(.02,.08,abs(stitchDash-.86)));
 
   let fingerPitch=abs(fract((hand.y+.0085)/.0182)-.5);
-  let fingerSide=(1.-smoothstep(.022,.072,fingerPitch))*smoothstep(.066,.086,hand.x)*(1.-smoothstep(.008,.024,abs(hand.z)));
-  let fingerStitch=fingerSide*(1.-smoothstep(.16,.42,abs(fract(350.*hand.x)-.5)));
-  let cuffStitch=welt*smoothstep(-.25,.42,sin(2200.*hand.y))+strapEdge*smoothstep(-.25,.42,sin(2000.*hand.y))*.65;
-  let seamLine=max(max(max(dart,welt),fingerSide*.90),strapEdge*.60);
-  let threadInHide=saturate(dart*rope+cuffStitch*.85+fingerStitch);
-  let puncture=saturate(dart*needleHole*.58);
+  let fingerSide=(1.-smoothstep(.018,.056,fingerPitch))*smoothstep(.066,.086,hand.x)*(1.-smoothstep(.008,.024,abs(hand.z)));
+  let fingerStitch=fingerSide*(1.-smoothstep(.12,.32,abs(fract(400.*hand.x)-.5)));
+  let cuffStitch=welt*smoothstep(.05,.62,sin(2400.*hand.y))*.65+strapEdge*smoothstep(.05,.62,sin(2200.*hand.y))*.50;
+  let seamLine=max(max(max(dart,welt),fingerSide*.85),strapEdge*.55);
+  let threadInHide=saturate(dart*rope*.72+cuffStitch*.65+fingerStitch*.72);
+  let puncture=saturate(dart*needleHole*.48);
 
   // Clean authentic single-row vent holes on finger backs (matches ex_peccary.jpg)
   let dorsalFace=(1.-smoothstep(-.008,.002,hand.z));
@@ -116,16 +116,16 @@ fn hideAndCotton(
     *(1.-.86*hole)*(1.-.62*seamLine)*(1.-.48*puncture)*(1.-.26*rimContact);
   stitchedHide=mix(stitchedHide,vec3f(.068,.052,.034)*(.85+.35*smoothstep(.0042,.0,snapD)),snapStud);
   stitchedHide=stitchedHide*(1.-.45*snapRim);
-  // Crisp readable cream-ecru linen hand-sewn saddle stitches
-  let linenThread=vec3f(.56,.42,.26)*(.88+.24*grain);
-  let glove=mix(stitchedHide,linenThread,saturate(threadInHide*.90));
+  // Subtle tonal waxed chestnut-tan hand-sewn saddle stitches (matched to ex_peccary.jpg, zero cartoon white dashes!)
+  let linenThread=vec3f(.31,.18,.088)*(.86+.26*grain);
+  let glove=mix(stitchedHide,linenThread,saturate(threadInHide*.68));
   let peel=.00046*(grainS.g+grainS.r-1.)+.00022*pebble+.00040*gloveCrease
-    -.00050*hole-.00052*seamLine+.00054*threadInHide+.00038*snapStud-.00030*snapRim;
+    -.00050*hole-.00052*seamLine+.00044*threadInHide+.00038*snapStud-.00030*snapRim;
 
-  // Exposed fingertips, dorsal keyhole skin & anatomical thumb/nail bed
+  // Exposed fingertips, 3D-recessed dorsal keyhole skin & anatomical thumb/nail bed
   let a=hand*1000.;
   let aa=clamp(fwidth(line)*.48,.22,1.6);
-  let edgeInset=1.-smoothstep(.16,1.35+aa,abs(line+.22));
+  let edgeInset=1.-smoothstep(.18,1.45+aa,abs(line+.20));
   let pressure=smoothstep(-.3,4.2,line);
   let thumb=smoothstep(22.,31.,a.y)*(1.-smoothstep(83.,92.,a.x));
   let arc=a.y-42.8-.24*(a.x-69.5);
@@ -139,24 +139,27 @@ fn hideAndCotton(
   // Crisp IP-joint horizontal skin creases across thumbs & exposed knuckles
   let joint=mix(32.*(cut.x-.5),a.x-54.8+.20*arc,thumb)+.75*sin(a.y*.62)+.35*knit.r;
   let fold=(1.-smoothstep(.08,.68,abs(fract(.50*joint)-.5)*2.))*(1.-smoothstep(.4,6.5,abs(joint)))*smoothstep(.10,.26,cut.x);
-  // Subtle metacarpal tendon ridges inside the dorsal keyhole vent
-  let tendon=.5+.5*cos((a.y+4.)*.40);
+  // Anatomical metacarpal tendons, subtle dorsal veins & micro skin texture inside recessed keyhole
+  let tendon=.5+.5*cos((a.y+4.)*.44+sin(a.x*.09)*.6);
+  let vein=1.-smoothstep(.55,2.2,abs(a.y+2.+5.5*sin(a.x*.12)-.18*(a.x-40.)));
   let keyholeMask=(1.-smoothstep(18.,24.,length((a.xy-vec2f(41.,-5.))*vec2f(1.3,0.85))));
   let skinPore=(.55*sin(a.x*11.+a.y*6.)*cos(a.y*11.-a.x*5.)+.45*sin(a.x*19.-a.z*14.))*pebFade;
-  let skinTone=.88+.14*pressure+.28*(knit.g-.36)+.28*(grainS.r-.49)+.07*skinPore-(.12*(1.-tendon)*keyholeMask);
-  let pink=vec3f(.245,.124,.076)*skinTone*(1.-.42*fold)*(1.-.22*rimContact);
+  let skinTone=.84+.14*pressure+.28*(knit.g-.36)+.28*(grainS.r-.49)+.09*skinPore-(.16*(1.-tendon)*keyholeMask);
+  let baseSkin=vec3f(.255,.134,.082)*skinTone*(1.-.42*fold)*(1.-.22*rimContact);
+  let pink=mix(baseSkin,baseSkin*vec3f(.86,.93,.98),vein*keyholeMask*.24);
   // Crisp readable thumbnail with subtle lunula, free edge, and lateral nail-fold border
   let nailCol=vec3f(.44,.28,.23)+freeEdge*vec3f(.19,.16,.13)+lunula*vec3f(.12,.10,.085);
   let warm=mix(pink,nailCol,nail)*(1.-.46*border);
 
-  // Deep rolled-leather cuff cast shadow (0..4.5 mm) inside dorsal keyhole & knuckle ports
-  let cuffShadow=1.-.62*(1.-smoothstep(0.,4.5,line))*opening;
-  let boundStitch=bound*(1.-smoothstep(.15,.44,abs(fract((a.x+a.y)*.28)-.5)));
-  let leatherTip=mix(glove*(1.-.26*bound),linenThread,saturate(boundStitch*.88));
-  let tint=mix(leatherTip,warm*cuffShadow,opening)*(1.-.52*edgeInset);
-  let fingertip=(.00018*(grainS.r+grainS.g-1.)+.00007*skinPore-.00044*fold+.00022*tendon*keyholeMask)*(1.-nail)
-    +.00055*nail-.00032*border-.00040*(1.-pressure);
-  let stepHeight=mix(peel,fingertip,opening)+.00070*bound-.00052*edgeInset;
+  // Soft cast shadow from the real 3D rolled leather cuff lip into recessed dorsal keyhole & knuckle ports
+  let cuffShadow=1.-.54*(1.-smoothstep(0.,4.2,line))*opening;
+  // Tonal rolled leather piping edge (zero cartoon white dashed line around keyhole!)
+  let pipingTone=glove*mix(vec3f(1.),vec3f(.72,.64,.56),bound);
+  let leatherTip=pipingTone;
+  let tint=mix(leatherTip,warm*cuffShadow,opening)*(1.-.48*edgeInset);
+  let fingertip=(.00018*(grainS.r+grainS.g-1.)+.00009*skinPore-.00044*fold+.00028*tendon*keyholeMask)*(1.-nail)
+    +.00055*nail-.00032*border-.00042*(1.-pressure);
+  let stepHeight=mix(peel,fingertip,opening)+.00085*bound-.00058*edgeInset;
 
   // Cohesive dark charcoal wool knit sweater across BOTH sleeves AND torso (zero wetsuit / chalk blowout!)
   let angle=atan2(arm.y,arm.x+.00001);
@@ -177,7 +180,7 @@ fn hideAndCotton(
   let collarFix=smoothstep(.88,.945,p.y)*(1.-leather);
   let safeBaseG=mix(clampedBaseG,.062,collarFix);
   let neckCavity=1.-.38*smoothstep(.915,.985,p.y)*(1.-leather);
-  let coat=vec3f(.030,.029,.027)*cloth*(.72+1.25*safeBaseG)*neckCavity
+  let coat=vec3f(.024,.023,.022)*cloth*(.72+1.25*safeBaseG)*neckCavity
     *(1.-cuff*(.22-.14*rib))*(1.+armWeight*(thread*.76-.36*hem));
   return vec4f(mix(coat,tint,leather),mix(relief+.000020*warp,stepHeight,leather));
 }`)
@@ -234,8 +237,8 @@ fn driverHead(
   let T=normalize(vec3f(0.,-1.,0.)-N*dot(vec3f(0.,-1.,0.),N)+vec3f(0.,-1e-4,0.));
   let H=normalize(L+V);
   let th=dot(T,H);
-  let hairSpec=vec3f(.085,.070,.054)*pow(sqrt(max(0.,1.-th*th)),24.)*smoothstep(-.15,.6,nl)*hair*sunCol*.55;
-  let rough=mix(.52,.58,hair);
+  let hairSpec=vec3f(.038,.036,.035)*pow(sqrt(max(0.,1.-th*th)),22.)*smoothstep(-.15,.6,nl)*hair*sunCol*.45;
+  let rough=mix(.52,.66,hair);
   return vec4f(sss+earGlow+hairSpec,rough);
 }`)
 
@@ -290,22 +293,23 @@ function shades(look,cube){
 }
 
 function collarBand(){
-  // Clean ribbed dark charcoal crewneck collar bridging coat shoulders around neck (exterior only!)
-  const geo=new T.TorusGeometry(0.068,0.0155,10,36)
+  // Clean matte dark-charcoal knit crewneck collar bridging the eased coat shoulder rim around the neck
+  const geo=new T.TorusGeometry(0.070,0.0155,12,40)
   const p=geo.attributes.position
   for(let i=0;i<p.count;i++){
     const x=p.getX(i)*1.12
-    const y=p.getY(i)*1.18
-    const z=p.getZ(i)*0.72
+    const y=p.getY(i)*1.15
+    const z=p.getZ(i)*0.78
     p.setXYZ(i,x,y,z)
   }
   geo.rotateX(Math.PI/2-0.14)
   geo.computeVertexNormals()
-  const mat=new T.MeshStandardMaterial({color:0x1b1a19,roughness:0.90,metalness:0})
+  const mat=new T.MeshStandardMaterial({color:0x0e0e0d,roughness:0.95,metalness:0})
   const band=new T.Mesh(geo,mat)
   band.name='DriverCollar'
-  band.position.set(-0.333,0.962,0.232)
-  band.castShadow=band.receiveShadow=true
+  band.position.set(-0.333,0.965,0.228)
+  band.castShadow=false
+  band.receiveShadow=true
   return band
 }
 
@@ -397,9 +401,9 @@ export function driver(a,body,original,cube,sceneLight){
   const skinNailRough=nail.mix(float(.48),float(.16))
   const gloveRough=flesh.mix(leatherRough,skinNailRough)
   coat.roughnessNode=gloves.mix(
-    dyed.r.smoothstep(.07,.48).mul(-.10).add(.88),
+    dyed.r.smoothstep(.07,.48).mul(-.06).add(.93),
     gloveRough
-  ).clamp(.16,.94)
+  ).clamp(.16,.95)
 
   const skylight=cabinLight(body,cube)
   const sunDir=sceneLight?.dir??uniform(new T.Vector3(0.45,0.55,-0.70).normalize())

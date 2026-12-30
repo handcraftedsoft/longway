@@ -185,7 +185,7 @@ export function targa(scene,a,{sun,layers},coach){
     deck=deckCarrier(trim,null)
     body.add(deck)
   }
-  const lever=shifter(cell,original,trim.black,{polish:()=>null})
+  const lever=coach?null:shifter(body,original,trim.black,{polish:()=>null})
   const mount=new T.Group()
   const wheel=original.getObjectByName('steering')
   mount.position.copy(hub)

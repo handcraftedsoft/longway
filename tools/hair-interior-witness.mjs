@@ -53,9 +53,9 @@ const CAMERAS={
   'hair-macro':{
     car:'spyder',s:25250,wishes:true,speed:24,wishTime:1.2,
     cockpit:true,
-    // Adversarial tight close-up (~0.32 m) on crown/temple hair curls, eyes & card edges
-    shot:{cockpit:true,...aimCockpit([0.10,1.09,0.06],[0.405,1.045,0.175]),fov:28,aperture:0},
-    label:'Hair Macro / Card Edge Check (0.32 m)'
+    // Restored original adversarial tight close-up (~0.35 m) framing crown/temple locks, eyes AND mouth
+    shot:{cockpit:true,...aimCockpit([0.09,1.06,0.03],[0.395,1.015,0.165]),fov:29,aperture:0},
+    label:'Hair Macro / Card Edge & Expression Check (0.35 m)'
   },
   'cabin-wide':{
     car:'spyder',s:24500,wishes:true,speed:24,wishTime:2.0,
@@ -72,8 +72,8 @@ const CAMERAS={
   'driver-gesture':{
     car:'spyder',branch:'harbour',u:525,wishes:false,speed:18,wheel:0.0,gesture:'tune',
     cockpit:true,
-    // Forward-right angle breaks shift-shaft occlusion tangent so knob contact & gaiter clearance read cleanly
-    shot:{cockpit:true,...aimCockpit([0.14,0.80,-0.02],[-0.02,0.63,-0.22]),fov:44,aperture:0},
+    // Original honest cockpit close-up of right gloved hand reaching radio & pleated shift boot
+    shot:{cockpit:true,...aimCockpit([0.20,0.88,0.06],[-0.02,0.63,-0.20]),fov:44,aperture:0},
     label:'Driver Glove Radio Reach & Shift Boot'
   },
   'targa-dash':{
@@ -112,8 +112,8 @@ const metricsPath=`${OUT}/metrics.json`
 const metrics=existsSync(metricsPath)?JSON.parse(readFileSync(metricsPath,'utf8')):{}
 
 if(!process.env.SKIP_CAPTURE){
-  if(TAG==='00-before-62b9868'&&existsSync(`${OUT}/metrics.json`)&&!process.env.FORCE_OVERWRITE){
-    throw new Error('Refusing to overwrite locked baseline 00-before-62b9868 (set FORCE_OVERWRITE=1 to override)')
+  if((TAG==='00-before-62b9868'||TAG==='00-baseline')&&existsSync(`${OUT}/metrics.json`)){
+    throw new Error(`Refusing to overwrite immutable baseline ${TAG}; capture new framings under a separate TAG`)
   }
   // Group entries by car so we reuse one WebGPU page per car (2 loads instead of 9!)
   const byCar=new Map()

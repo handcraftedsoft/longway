@@ -39,10 +39,12 @@ fn portraitSurface(
     smoothstep(.10,.22,dye.r-dye.g);
   let blouse=(1.-smoothstep(-134.,-114.,p.y))*smoothstep(-.02,.06,dye.b-dye.r+.14);
 
-  // Subtle multi-strand melanin breakup on sculpted inner curls so they merge seamlessly into hairCards
-  let strandSeed=sin(p.x*1.15+sin(p.y*.16)*.9)*cos(p.z*1.10-sin(p.y*.13)*.8);
-  let innerStrand=.86+.20*strandSeed;
-  var color=dye*(1.+vec3f(.46,.52,.28)*blonde)*mix(1.,innerStrand,blonde);
+  // Silky warm honey-blonde hair tone with radial crown-part strand flow (zero grid crosshatch on crown!)
+  let hairLum=clamp(dot(dye,vec3f(.30,.58,.12)),.06,.78);
+  let crownAng=atan2(p.x,p.z+18.);
+  let radialStrand=.92+.14*sin(crownAng*44.+sin(p.y*.14)*1.8)*(.65+.35*cos(crownAng*89.-p.y*.08));
+  let softBlonde=mix(vec3f(.38,.25,.105),vec3f(.76,.60,.31),smoothstep(.08,.56,hairLum))*radialStrand;
+  var color=mix(dye,softBlonde,blonde*.82);
 
   // --- EYES: Corneal refraction parallax, limbal ring, upper-lid shadow, natural lid blend ---
   let sideSign=select(-1.,1.,p.x>0.);
@@ -81,11 +83,14 @@ fn portraitSurface(
   let width=abs(p.x);
   let mouthZone=(1.-smoothstep(20.,28.,width))*smoothstep(-71.,-64.,p.y)*
     (1.-smoothstep(-41.,-34.,p.y))*(1.-smoothstep(-66.,-56.,p.z));
-  let teethZone=(1.-smoothstep(15.,22.,width))*smoothstep(-61.,-57.,p.y)*
-    (1.-smoothstep(-46.,-43.,p.y))*(1.-smoothstep(-68.,-59.,p.z))*
-    smoothstep(.16,.34,dye.b)*smoothstep(-.04,.16,dye.g-dye.r+.18);
+  let teethZone=(1.-smoothstep(16.,24.,width))*smoothstep(-63.,-58.,p.y)*
+    (1.-smoothstep(-44.,-40.,p.y))*(1.-smoothstep(-69.,-58.,p.z))*
+    smoothstep(.12,.30,dye.b)*smoothstep(-.06,.16,dye.g-dye.r+.20);
   let upperLipShadow=mix(.58,1.,smoothstep(-45.,-53.,p.y));
-  color=mix(color,color*vec3f(.96,.94,.89)*upperLipShadow,teethZone*.82);
+  let closedHide=smoothstep(-.6,-2.2,gap);
+  let lipSeal=vec3f(.52,.25,.21)*(.88+.12*upperLipShadow);
+  let toothCol=mix(color*vec3f(.96,.94,.89)*upperLipShadow,lipSeal,closedHide);
+  color=mix(color,toothCol,teethZone*mix(.85,.98,closedHide));
 
   let pocket=(1.-smoothstep(16.,23.,width))*smoothstep(-60.,-56.,p.y)*
     (1.-smoothstep(-50.,-47.,p.y))*(1.-smoothstep(-69.,-60.,p.z));
@@ -107,11 +112,11 @@ fn portraitSurface(
   color=mix(color,color*vec3f(1.075,.915,.895),clamp(blush*.52+noseTip*.40+earWarm*.36,0.,1.));
 
   let tZone=(1.-smoothstep(14.,38.,abs(p.x)))*smoothstep(-34.,36.,p.y)*(1.-smoothstep(-64.,-44.,p.z));
-  var rough=mix(.60,.52,tZone); // soft velvety child skin (zero waxy specular!)
+  var rough=mix(.63,.57,tZone); // soft velvety child skin (zero waxy philtrum/forehead specular!)
   rough=mix(rough,.33,lipMask);
-  rough=mix(rough,.20,teethZone);
+  rough=mix(rough,mix(.20,.44,closedHide),teethZone);
   rough=mix(rough,.03,eyeOpen);
-  rough=mix(rough,.56,blonde);
+  rough=mix(rough,.64,blonde);
   rough=mix(rough,.46,bow);
   rough=mix(rough,.88,blouse);
   return vec4f(color,rough);
@@ -183,39 +188,36 @@ fn portraitLight(
     let corneaVis=eyeOpen*smoothstep(edge+.3,edge-2.2,q.y);
     let corneaSpec=(sunCol*sunPin+skyRefl)*corneaVis;
 
-    let lowerEdge=-4.75+.018*q.x*q.x;
-    let tearBand=(1.-smoothstep(.15,.62,abs(q.y-lowerEdge)))*(1.-smoothstep(7.5,11.2,abs(q.x)))*
+    let lowerEdge=-4.55+.018*q.x*q.x;
+    let tearBand=(1.-smoothstep(.05,.19,abs(q.y-lowerEdge)))*(1.-smoothstep(6.5,9.8,abs(q.x)))*
       (1.-smoothstep(.35,.85,blink))*socket;
     let tearN=normalize(headF*.74+headU*.67+headR*(q.x/14.));
     let Rtear=reflect(-V,tearN);
-    let tearFres=.022+.22*pow(1.-max(0.,dot(tearN,V)),4.);
-    let tearGlint=sunCol*pow(max(0.,dot(Rtear,L)),220.)*.70+skyVec*tearFres*.42;
+    let tearFres=.018+.14*pow(1.-max(0.,dot(tearN,V)),4.);
+    let tearGlint=sunCol*pow(max(0.,dot(Rtear,L)),520.)*.22+skyVec*tearFres*.12;
     out+=corneaSpec+tearGlint*tearBand;
   }
 
-  // 3) SCULPTED UNDER-HAIR MARSCHNER GLOW + longitudinal strand shimmer
+  // 3) SILKY ANISOTROPIC BLONDE HAIR SHEEN + GOLDEN RIM on sculpted curls (matches hairCards!)
   if(blonde>.01){
     let down=vec3f(0.,-1.,0.);
     let T=normalize(down-N*dot(down,N)+vec3f(0.,-1e-4,0.));
     let sinTi=clamp(dot(L,T),-.99,.99);
     let sinTo=clamp(dot(V,T),-.99,.99);
     let th=.5*(asin(sinTi)+asin(sinTo));
-    let strandVar=.78+.44*sin(p.x*1.25+p.z*.95);
-    let dR=(th+.088)/.19;
-    let mR=exp(-.5*dR*dR)*strandVar;
-    let dTRT=(th-.13)/.32;
-    let mTRT=exp(-.5*dTRT*dTRT)*strandVar;
+    let crownAngL=atan2(p.x,p.z+18.);
+    let fineBreak=.86+.26*sin(crownAngL*46.+sin(p.y*.14)*1.6);
+    let dR=(th+.085)/.22;
+    let mR=exp(-.5*dR*dR)*fineBreak;
     let Lp=normalize(L-T*sinTi+vec3f(1e-4));
     let Vp=normalize(V-T*sinTo+vec3f(1e-4));
     let cosPhi=clamp(dot(Lp,Vp),-1.,1.);
-    let back=pow(max(0.,(-cosPhi+.25)/1.25),2.8)*pow(1.-nv,1.6);
-    let pigment=clamp(dye*vec3f(1.24,1.16,.78),vec3f(.05),vec3f(.95));
-    let frontSun=smoothstep(-.2,.5,nl);
-    let rSpec=vec3f(.13)*mR*frontSun;
-    let trtSpec=pow(pigment,vec3f(1.36))*mTRT*.20*frontSun;
-    let ttRim=pow(pigment,vec3f(.50))*back*(.70+.85*gold);
-    let hairAmb=dye*(.036+.09*pow(1.-nv,2.8))*skyLum;
-    out+=(sunCol*(rSpec+trtSpec+ttRim)+hairAmb)*blonde;
+    let back=pow(max(0.,(-cosPhi+.24)/1.24),2.8)*pow(1.-nv,1.75);
+    let pigment=clamp(dye*vec3f(1.18,1.10,.74),vec3f(.05),vec3f(.95));
+    let silkR=vec3f(.075,.068,.052)*mR*smoothstep(-.2,.55,nl);
+    let ttRim=pow(pigment,vec3f(.46))*back*(.55+.68*gold);
+    let hairAmb=dye*(.032+.065*pow(1.-nv,2.6))*skyLum;
+    out+=(sunCol*(silkR+ttRim)+hairAmb)*blonde;
   }
 
   out+=dye*skyLum*(.040+.06*pow(1.-nv,3.))*(1.-skinMask)*(1.-blonde)*(1.-eyeOpen);
@@ -249,29 +251,35 @@ fn noise3(x:vec3f)->f32{
 const dermalRelief=wgslFn(`
 fn dermalRelief(p:vec3f,dye:vec3f,masks:vec4f)->f32{
   let skin=masks.x;
-  let blonde=masks.y;
   let fw=max(length(dpdx(p)),length(dpdy(p)));
   let fade=1.-smoothstep(.16,.68,fw);
-  if(fade<.01){return 0.;}
-  var h=0.;
-  if(skin>.02){
-    // Non-periodic multi-scale dermal pores (~1.1 mm & ~0.55 mm)
-    let pA=noise3(p*.92);
-    let pB=noise3(p*1.85+vec3f(17.3,9.1,4.7));
-    let dimple=smoothstep(.62,.92,pB)*-.65+(pA-.5)*.45;
-    let pore=dimple*.00012;
-    let lip=(1.-smoothstep(18.,25.,abs(p.x)))*smoothstep(-68.,-62.,p.y)*(1.-smoothstep(-44.,-38.,p.y))*
-      (1.-smoothstep(-68.,-58.,p.z))*smoothstep(.07,.18,dye.r-dye.g);
-    let lipGroove=sin(p.x*5.2+pA*1.6)*.000075*lip;
-    h+=(pore+lipGroove)*skin;
-  }
-  if(blonde>.02){
-    // Longitudinal fine hair-strand relief breaks up sculpted clay curls!
-    let fiber=noise3(vec3f(p.x*2.4,p.y*.22,p.z*2.4))-.5;
-    h+=fiber*.00034*blonde;
-  }
-  return h*fade;
+  if(fade<.01||skin<.02){return 0.;}
+  // Organic regionally modulated child skin texture: silky smooth forehead, subtle pores on nose/cheeks
+  let region=.28+.72*noise3(p*.14+vec3f(3.1,7.4,-2.6));
+  let forehead=smoothstep(4.,32.,p.y)*(1.-smoothstep(-58.,-30.,p.z));
+  let pA=noise3(p*.85);
+  let pB=noise3(p*1.75+vec3f(17.3,9.1,4.7));
+  let dimple=smoothstep(.66,.94,pB)*-.55+(pA-.5)*.38;
+  let amp=mix(.000072,.000024,forehead)*region;
+  let pore=dimple*amp;
+  return pore*skin*fade;
 }`,[noise3])
+
+// Gently tuck ONLY the rear occipital sculpted hair (-5 mm) so 3D helical hairCards
+// emerge organically out of the back & outer crown while keeping Sofia's sculpted cheek/front ringlets intact.
+const tuckSculptedHair=wgslFn(`
+fn tuckHair(p:vec3f)->vec3f{
+  let mm=p*1000.;
+  let rearOnly=smoothstep(6.,28.,mm.z);
+  let rearCrown=smoothstep(74.,98.,mm.y)*smoothstep(-20.,8.,mm.z);
+  let aboveCollar=smoothstep(-118.,-88.,mm.y);
+  let bowKeep=1.-smoothstep(28.,42.,mm.x)*(1.-smoothstep(88.,100.,mm.x))*smoothstep(32.,46.,mm.y)*(1.-smoothstep(-10.,10.,mm.z));
+  let tuck=max(rearOnly*.0055,rearCrown*.0040)*aboveCollar*bowKeep;
+  let center=vec3f(0.,.005,-.008);
+  let radial=p-center;
+  let rLen=max(1e-4,length(radial));
+  return p-radial*(tuck/rLen);
+}`)
 
 const perturbNormal=wgslFn(`
 fn skinEmboss(baseN:vec3f,pView:vec3f,h:f32)->vec3f{
@@ -339,8 +347,8 @@ export function dress(model,light,count){
       positionView,
       dermalRelief(p,dye,masks)
     )
-    // Mask out bumpy photogrammetry normalMap inside open eyes to eliminate star/cross pupil glitch!
-    cloth.normalNode=mix(relieved,normalViewGeometry,masks.z).normalize()
+    // Soften coarse clay normalMap on hair (70%) while preserving sculpted curl curvature; clean open eyes (100%)
+    cloth.normalNode=mix(relieved,normalViewGeometry,masks.z.max(masks.y.mul(.70))).normalize()
   }else{
     const finish=fleece(p,dye).toVar()
     cloth.colorNode=finish.rgb.mul(vec3(.8,.756,.704))
@@ -349,11 +357,12 @@ export function dress(model,light,count){
     cloth.emissiveNode=diffuseColor.rgb.mul(rim.mul(.132).add(.056)).add(finish.a.mul(.76)).mul(sky)
   }
 
+  const basePos=model.name==='sofia'?tuckSculptedHair(positionGeometry):positionGeometry
   cloth.positionNode=Fn(()=>{
     normalLocal.assign(bend(directions,vec4(normalGeometry,0)).normalize())
-    return bend(current,vec4(positionGeometry,1))
+    return bend(current,vec4(basePos,1))
   })()
-  cloth.lastPoseNode=bend(previous,vec4(positionGeometry,1))
+  cloth.lastPoseNode=bend(previous,vec4(basePos,1))
   g.userData.fullCount=model.userData.coarse
   g.userData.joints=pose
   g.setDrawRange(g.userData.fullCount,g.index.count-g.userData.fullCount)

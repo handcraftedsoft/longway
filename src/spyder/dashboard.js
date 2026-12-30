@@ -60,22 +60,22 @@ export function furniture(a,light,trim){
   const black=new T.MeshStandardMaterial({color:0x080808,roughness:.94})
   const seam=new T.MeshStandardMaterial({color:0xead2a8,roughness:.72})
   const broad=light.bounce.dot(vec3(.314,.579,.107))
-  // Directional machined brushed aluminum spokes (lengthwise fine streaks, neutral metallic gleam!)
+  // Bright machined brushed-silver aluminum spokes (matched to spyder/28.jpg, zero gunmetal cast!)
   const brushed=texture(a.hide,positionGeometry.xy.mul(vec2(.22,18.5)))
   function makeAlloy(withHubShadow){
-    const m=bright(light,0xdad8d2,.28,.24)
-    m.metalness=.88
-    const baseEm=m.emissiveNode.mul(.88).add(broad.mul(vec3(.18,.175,.17)))
-    const col=vec3(new T.Color(0xd6d4cf)).mul(brushed.g.sub(.5).mul(1.35).add(1))
+    const m=bright(light,0xeae8e2,.26,.28)
+    m.metalness=.58
+    const baseEm=m.emissiveNode.mul(1.18).add(broad.mul(vec3(.34,.335,.33)))
+    const col=vec3(new T.Color(0xeeece6)).mul(brushed.g.sub(.5).mul(.65).add(1))
     if(withHubShadow){
-      const centre=positionGeometry.xy.length().smoothstep(.037,.064).mul(.36).add(.64)
+      const centre=positionGeometry.xy.length().smoothstep(.037,.064).mul(.18).add(.82)
       m.colorNode=col.mul(centre)
       m.emissiveNode=baseEm.mul(centre)
     }else{
       m.colorNode=col
       m.emissiveNode=baseEm
     }
-    m.roughnessNode=brushed.g.sub(.5).mul(.30).add(.26).clamp(.18,.40)
+    m.roughnessNode=brushed.g.sub(.5).mul(.16).add(.26).clamp(.20,.36)
     return m
   }
   const alloy=makeAlloy(true)

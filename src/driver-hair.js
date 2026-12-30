@@ -7,8 +7,8 @@ import {
   Mesh,MeshBasicNodeMaterial,NoColorSpace,RGBAFormat,Sphere,UnsignedByteType,Vector3
 } from 'three/webgpu'
 import {
-  attribute,cameraPosition,float,normalWorld,positionGeometry,positionWorld,
-  texture,uniform,uv,varying,vec3,wgslFn
+  attribute,cameraPosition,normalWorld,positionGeometry,positionWorld,
+  screenCoordinate,texture,uniform,uv,varying,vec3,wgslFn
 } from 'three/tsl'
 
 const {PI,sin,cos,sqrt,max,min,abs}=Math
@@ -27,29 +27,29 @@ function buildShortHairAtlas(){
   const W=256,H=256
   const r=new Float32Array(W*H),g=new Float32Array(W*H),b=new Float32Array(W*H),a=new Float32Array(W*H)
   const rand=prng(19690427)
-  // 42 fine tapered dark short-hair strands grouped in soft irregular tufts (zero blunt shingle edges)
-  for(let i=0;i<42;i++){
-    const depth=0.22+0.78*(i/41)
-    const u0=0.20+0.60*rand()
-    const waveAmp=0.012+0.028*rand()
-    const waveFreq=0.50+0.55*rand()
+  // 68 ultra-fine individual tapered short dark strands with transparent slits & soft feathered tips
+  for(let i=0;i<68;i++){
+    const depth=0.20+0.80*(i/67)
+    const u0=0.14+0.72*rand()
+    const waveAmp=0.008+0.022*rand()
+    const waveFreq=0.45+0.55*rand()
     const phase=rand()*PI*2
-    const drift=(rand()-0.5)*0.08
-    const rootY=(rand()*0.14)*H
-    const tipY=(0.40+0.56*rand())*H
+    const drift=(rand()-0.5)*0.07
+    const rootY=(rand()*0.18)*H
+    const tipY=(0.42+0.54*rand())*H
     const len=max(1,tipY-rootY)
-    const baseW=0.85+0.75*rand()
-    const shade=0.62+0.38*rand()
-    const shift=0.15+0.70*rand()
+    const baseW=0.45+0.35*rand()
+    const shade=0.66+0.34*rand()
+    const shift=0.18+0.64*rand()
     for(let y=Math.max(0,Math.floor(rootY));y<=Math.min(H-1,Math.ceil(tipY));y++){
       const t=(y-rootY)/len
-      const cx=Math.max(12,Math.min(W-13,(u0+drift*t*t+sin(t*waveFreq*PI*2+phase)*waveAmp*t)*W))
-      const rf=min(1,t/0.20),tf=min(1,(1-t)/0.40)
-      const hw=max(0.45,baseW*(1-0.68*t*t))
-      const cov=rf*tf*(0.68+0.28*depth)
-      for(let x=Math.max(6,Math.floor(cx-hw-1));x<=Math.min(W-7,Math.ceil(cx+hw+1));x++){
+      const cx=Math.max(10,Math.min(W-11,(u0+drift*t*t+sin(t*waveFreq*PI*2+phase)*waveAmp*t)*W))
+      const rf=min(1,t/0.24),tf=Math.pow(max(0,min(1,(1-t)/0.48)),1.15)
+      const hw=max(0.32,baseW*(1-0.72*t*t))
+      const cov=rf*tf*(0.56+0.38*depth)
+      for(let x=Math.max(4,Math.floor(cx-hw-1.2));x<=Math.min(W-5,Math.ceil(cx+hw+1.2));x++){
         const d=abs(x-cx)
-        const prof=max(0,1-(d/(hw+0.75))**2)
+        const prof=max(0,1-(d/(hw+0.65))**2)
         if(prof<0.01)continue
         const sa=min(1,prof*cov)
         const idx=y*W+x
@@ -101,27 +101,39 @@ fn dHair(
   let T=normalize(sT+N*(tex.b-.5)*.22);
   let vCoord=hData.x;
   let seed=hData.y;
-  // Deep linear espresso-black hair matched to portrait.glb scalp under physical sunCol scale
-  let rootCol=vec3f(.0022,.0016,.0012);
-  let tipCol=vec3f(.0055,.0038,.0026)*(.82+.32*tex.r)*(.86+.24*seed);
-  let pigment=mix(rootCol,tipCol,smoothstep(.20,.95,vCoord));
-  let occ=.55+.45*tex.g;
+  // Desaturated cool dark espresso-charcoal (zero orange-copper glint under low golden sun!)
+  let rootCol=vec3f(.0020,.0019,.0018);
+  let tipCol=vec3f(.0046,.0041,.0036)*(.82+.32*tex.r)*(.88+.22*seed);
+  let pigment=mix(rootCol,tipCol,smoothstep(.24,.96,vCoord));
+  let occ=.54+.46*tex.g;
 
   let nl=dot(N,L);
   let sinTi=clamp(dot(L,T),-.99,.99);
   let sinTo=clamp(dot(V,T),-.99,.99);
   let th=.5*(asin(sinTi)+asin(sinTo));
-  // Subtle Marschner R cuticle sheen
-  let dR=(th+.08)/.22;
+  // Neutral graphite-silver cuticle R sheen (cool enough to prevent orange shift)
+  let dR=(th+.08)/.24;
   let mR=exp(-.5*dR*dR);
-  let lobeR=vec3f(.010,.0085,.0075)*mR*smoothstep(-.25,.65,nl)*occ;
-  // Restrained warm golden-hour backlit TT glint strictly on finest outer tips
-  let back=pow(max(0.,dot(-V,L)+.22)/1.22,3.4)*pow(1.-abs(dot(N,V)),2.4);
-  let lobeTT=vec3f(.028,.016,.008)*back*smoothstep(.48,1.,vCoord)*(.35+.65*gold);
+  let sunNeutral=mix(sunCol,vec3f(dot(sunCol,vec3f(.30,.55,.15))),.62);
+  let lobeR=vec3f(.0092,.0090,.0088)*mR*smoothstep(-.20,.70,nl)*occ;
+  // Subtle desaturated backlit tip halo (zero orange feathers)
+  let back=pow(max(0.,dot(-V,L)+.18)/1.18,4.0)*pow(1.-abs(dot(N,V)),2.6);
+  let lobeTT=vec3f(.0075,.0065,.0055)*back*smoothstep(.58,1.,vCoord)*(.25+.45*gold);
 
-  let diff=pigment*(.24+.76*max(0.,nl))*occ;
-  let amb=pigment*skyBounce*(.48+.52*clamp(N.y*.5+.5,0.,1.))*occ;
-  return sunCol*(diff+lobeR+lobeTT)+amb;
+  let diff=pigment*(.26+.74*max(0.,nl))*occ;
+  let amb=pigment*skyBounce*(.52+.48*clamp(N.y*.5+.5,0.,1.))*occ;
+  return sunNeutral*(diff+lobeR+lobeTT)+amb;
+}`)
+
+const driverHairMask=wgslFn(`
+fn dHairMask(coord:vec2f,alpha:f32,vCoord:f32,uCoord:f32)->f32{
+  let rootFade=smoothstep(.00,.18,vCoord);
+  let tipFade=smoothstep(1.,.58,vCoord);
+  let edgeFade=smoothstep(.04,.18,uCoord)*smoothstep(.96,.82,uCoord);
+  let strand=smoothstep(.14,.52,alpha);
+  let cov=clamp(strand*rootFade*tipFade*edgeFade,0.,1.);
+  let ign=fract(52.9829189*fract(dot(coord,vec2f(.06711056,.00583715))));
+  return select(step(ign*.68+.14,cov),step(.5,cov),cov<.14||cov>.78);
 }`)
 
 export function driverHair(portrait,light){
@@ -182,21 +194,21 @@ export function driverHair(portrait,light){
     cardCount++
   }
 
-  // Crown layered tousled hair
-  for(let i=0;i<56;i++){
-    const f=(i+0.5)/56
-    const az=(-1+2*f)*PI+(rand()-0.5)*0.18
-    const y=0.212+0.044*rand()
-    addCard(az,y,0.030+0.018*rand(),0.012+0.005*rand(),0.0018+0.0022*rand())
+  // Crown layered fine tapered strands (narrow widths + soft hug -> zero feather tufts!)
+  for(let i=0;i<92;i++){
+    const f=(i+0.5)/92
+    const az=(-1+2*f)*PI+(rand()-0.5)*0.16
+    const y=0.208+0.048*rand()
+    addCard(az,y,0.024+0.014*rand(),0.0068+0.0030*rand(),0.0008+0.0014*rand())
   }
-  // Mid/back occipital coverage (denser on -Z visible in cabin-wide & hair-backlit)
-  for(const yTier of [0.188,0.162,0.136,0.112]){
-    const n=yTier>0.15?44:34
+  // Mid/back occipital & temple coverage breaking up edge organically with soft strands
+  for(const yTier of [0.190,0.166,0.142,0.118,0.098]){
+    const n=yTier>0.15?56:44
     for(let i=0;i<n;i++){
       const f=(i+0.5)/n
-      const az=PI*0.28+f*PI*1.44+(rand()-0.5)*0.12 // back & sides, clear of face
-      const len=yTier<0.12?0.022+0.010*rand():0.030+0.016*rand()
-      addCard(az,yTier+(rand()-0.5)*0.014,len,0.011+0.005*rand(),0.0014+0.0020*rand())
+      const az=PI*0.26+f*PI*1.48+(rand()-0.5)*0.12
+      const len=yTier<0.12?0.018+0.009*rand():0.024+0.013*rand()
+      addCard(az,yTier+(rand()-0.5)*0.012,len,0.0065+0.0028*rand(),0.0007+0.0013*rand())
     }
   }
 
@@ -222,16 +234,16 @@ export function driverHair(portrait,light){
   const sTan=varying(attribute('strandTangent','vec3'))
   const texSample=texture(atlas,uvNode)
   const flutter=timeU.mul(14).add(positionGeometry.x.mul(37)).add(positionGeometry.z.mul(29)).sin()
-    .mul(hMeta.x.mul(hMeta.x)).mul(windU).mul(0.0022)
+    .mul(hMeta.x.mul(hMeta.x)).mul(windU).mul(0.0020)
   mat.positionNode=positionGeometry.add(vec3(flutter,flutter.mul(0.3),flutter.mul(-0.6)))
-  mat.maskNode=texSample.a.mul(hMeta.x.smoothstep(0.0,0.28)).mul(float(1).sub(hMeta.x.smoothstep(0.55,1.0))).greaterThan(0.28)
+  mat.maskNode=driverHairMask(screenCoordinate.xy,texSample.a,hMeta.x,uvNode.x).greaterThan(0.5)
   mat.colorNode=driverHairShade(
     positionWorld,normalWorld,sTan,cameraPosition,sunDir,sunCol,skyBounce,texSample,hMeta,gold
   )
 
   const mesh=new Mesh(geo,mat)
   mesh.name='DriverHair'
-  mesh.castShadow=false
+  mesh.castShadow=true
   mesh.receiveShadow=false
   portrait.add(mesh)
   return {

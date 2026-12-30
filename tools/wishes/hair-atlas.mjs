@@ -57,19 +57,19 @@ function drawStrand(colIdx,cfg){
     const colHalf=COL*0.5-margin
     cx=colMid+Math.tanh((cx-colMid)/colHalf)*colHalf
 
-    const rootFade=Math.min(1,t/0.09)
-    const tipFade=Math.min(1,(1-t)/0.14)
-    const tipTaper=1-Math.pow(Math.max(0,(t-0.42)/0.58),1.45)
-    const halfW=Math.max(0.45,cfg.width*SS*(0.65+0.35*Math.sin(t*Math.PI*0.85))*tipTaper)
+    const rootFade=Math.min(1,t/0.20)
+    const tipFade=Math.min(1,(1-t)/0.22)
+    const tipTaper=1-Math.pow(Math.max(0,(t-0.34)/0.66),1.35)
+    const halfW=Math.max(0.40,cfg.width*SS*(0.66+0.34*Math.sin(t*Math.PI*0.85))*tipTaper)
     const covY=rootFade*tipFade*cfg.opacity
     // Natural blonde melanin gradient: deeper warm honey root -> sunlit champagne tips
-    const colTone=Math.min(1,cfg.shade*(0.72+0.32*Math.pow(t,0.72)))
+    const colTone=Math.min(1,cfg.shade*(0.76+0.28*Math.pow(t,0.68)))
 
-    const xi0=Math.max(x0+4,Math.floor(cx-halfW-1.5))
-    const xi1=Math.min(x0+COL-5,Math.ceil(cx+halfW+1.5))
+    const xi0=Math.max(x0+4,Math.floor(cx-halfW-1.2))
+    const xi1=Math.min(x0+COL-5,Math.ceil(cx+halfW+1.2))
     for(let x=xi0;x<=xi1;x++){
       const d=Math.abs(x-cx)
-      const profile=Math.max(0,1-Math.pow(d/(halfW+0.7),2.0))
+      const profile=Math.max(0,1-Math.pow(d/(halfW+0.50),2.2))
       if(profile<=0.002)continue
       const a=Math.min(1,profile*covY)
       const cyl=0.80+0.20*(1-Math.min(1,d/Math.max(0.4,halfW)))
@@ -89,14 +89,14 @@ function drawStrand(colIdx,cfg){
 }
 
 const specs=[
-  // Col 0: Dense curly volume lock (~96 fine strands across 3 sinuous ringlet sub-bundles)
-  {count:96,clumps:3,spread:0.17,baseW:1.35,wVar:0.55,lockAmp:0.088,lockFreq:1.30,waveAmp:0.028,converge:0.48,tipMin:0.62,tipMax:0.98,rootMax:0.06,opMin:0.78,opMax:0.98,flyaways:10},
-  // Col 1: Mid curly S-wave ringlet lock (~72 fine strands, pronounced curls + wispy staggered tips)
-  {count:72,clumps:3,spread:0.15,baseW:1.15,wVar:0.48,lockAmp:0.112,lockFreq:1.45,waveAmp:0.036,converge:0.52,tipMin:0.54,tipMax:0.98,rootMax:0.08,opMin:0.74,opMax:0.96,flyaways:12},
-  // Col 2: Airy wind-separated curly lock (~48 fine strands, sunlit sky slits between ringlet wisps)
-  {count:48,clumps:3,spread:0.12,baseW:0.95,wVar:0.42,lockAmp:0.122,lockFreq:1.50,waveAmp:0.042,converge:0.42,tipMin:0.48,tipMax:0.97,rootMax:0.10,opMin:0.70,opMax:0.94,flyaways:12},
-  // Col 3: Ultra-fine backlit curly flyaway halo wisps (~26 delicate hairs)
-  {count:26,clumps:2,spread:0.18,baseW:0.72,wVar:0.32,lockAmp:0.125,lockFreq:1.55,waveAmp:0.048,converge:0.25,tipMin:0.45,tipMax:0.97,rootMax:0.14,opMin:0.62,opMax:0.90,flyaways:12}
+  // Col 0: Dense silky blonde S-wave ringlet lock (~128 coherent fine strands converging to curled lock tips)
+  {count:128,clumps:3,spread:0.17,baseW:1.00,wVar:0.36,lockAmp:0.135,lockFreq:1.55,waveAmp:0.032,converge:0.56,tipMin:0.46,tipMax:0.99,rootMax:0.12,opMin:0.86,opMax:0.99,flyaways:14},
+  // Col 1: Mid curly ringlet lock (~100 fine silky hairs with bouncy curls & staggered tapered tips)
+  {count:100,clumps:3,spread:0.16,baseW:0.86,wVar:0.32,lockAmp:0.152,lockFreq:1.68,waveAmp:0.038,converge:0.58,tipMin:0.42,tipMax:0.99,rootMax:0.14,opMin:0.84,opMax:0.98,flyaways:14},
+  // Col 2: Airy sunlit curly locks (~68 crisp individual strands with sky slits between ringlets)
+  {count:68,clumps:3,spread:0.16,baseW:0.72,wVar:0.26,lockAmp:0.162,lockFreq:1.75,waveAmp:0.044,converge:0.50,tipMin:0.36,tipMax:0.98,rootMax:0.16,opMin:0.82,opMax:0.97,flyaways:14},
+  // Col 3: Delicate backlit curly halo wisps (~34 individual golden hairs)
+  {count:34,clumps:2,spread:0.20,baseW:0.58,wVar:0.22,lockAmp:0.158,lockFreq:1.65,waveAmp:0.050,converge:0.34,tipMin:0.34,tipMax:0.98,rootMax:0.18,opMin:0.78,opMax:0.94,flyaways:12}
 ]
 
 for(let c=0;c<4;c++){
@@ -110,28 +110,6 @@ for(let c=0;c<4;c++){
   })
   const clumpPhase=centers.map(()=>lockPhase+(rand()-0.5)*0.55)
   const strands=[]
-
-  // Add subtle soft inner filler glow ONLY in Col 0/1 core so base volume never looks sparse when backlit
-  if(c<=1){
-    for(let b=0;b<14;b++){
-      const ci=b%sp.clumps
-      strands.push({
-        clumpCenter:centers[ci],
-        uOffset:(rand()-0.5)*sp.spread*1.2,
-        rootY:rand()*0.03,
-        tipY:0.62+rand()*0.26,
-        width:sp.baseW*2.2,
-        lockAmp:sp.lockAmp,lockFreq:sp.lockFreq,lockPhase,
-        waveAmp:sp.waveAmp*0.6,waveFreq:0.9+rand()*0.5,wavePhase:clumpPhase[ci],
-        converge:sp.converge+0.12,
-        drift:(rand()-0.5)*0.03,
-        shade:0.62+0.18*rand(),
-        depth:0.15+0.20*rand(),
-        shift:0.35+0.30*rand(),
-        opacity:c===0?0.42:0.28
-      })
-    }
-  }
 
   for(let i=0;i<sp.count;i++){
     const ci=i%sp.clumps
@@ -166,7 +144,7 @@ for(let c=0;c<4;c++){
       uOffset:(rand()-0.5)*0.08,
       rootY:0.04+rand()*0.22,
       tipY:0.50+rand()*0.46,
-      width:0.85+rand()*0.65,
+      width:0.56+rand()*0.34,
       lockAmp:sp.lockAmp*(0.95+0.35*rand()),
       lockFreq:sp.lockFreq*(0.85+0.30*rand()),
       lockPhase:lockPhase+(rand()-0.5)*0.8,

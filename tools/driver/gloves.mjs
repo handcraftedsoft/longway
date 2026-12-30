@@ -3,7 +3,7 @@
 // independently. Split neighbouring triangles on their common edges too.
 import {Vector3} from 'three'
 
-export function refineHands(prim,close=false,contact,cup){
+export function refineHands(prim,close=false,contact,cup,sculpt){
   const attr=k=>prim.getAttribute(k)
   const points=attr('POSITION'),normals=attr('NORMAL')
   const uv=attr('TEXCOORD_0'),weights=attr('_ARM')
@@ -14,7 +14,7 @@ export function refineHands(prim,close=false,contact,cup){
     const p=XYZ(points,i),key=p.toArray().map(v=>Math.round(v*1e6)).join()
     if(!seams.has(key)){
       const [,,t]=weights.getElement(i,[])
-      const w=close?Math.min(1,Math.max(0,(t-.88)*12)):
+      const w=close?Math.min(1,Math.max(0,(t-.52)*4.5)):
         Math.min(1,Math.max(0,(t-.22)*2.6))
       seams.set(key,{p,w,neighbours:new Set(),edges:new Map()})
     }
@@ -43,8 +43,9 @@ export function refineHands(prim,close=false,contact,cup){
   const vertices=[],texture=[],bones=[],tri=[],n=[],original=[]
   const cloth=attr('_PATCH'),patches=[]
   const add=(p,st,w,normal,f)=>{
+    const carved=close&&sculpt&&w[2]>.45?sculpt(p,w):p
     const mould=w[3]?cup:contact
-    vertices.push(mould&&w[2]>.94?mould(p):p)
+    vertices.push(mould&&w[2]>.94?mould(carved):carved)
     texture.push(...st)
     bones.push(...w)
     n.push(new Vector3())

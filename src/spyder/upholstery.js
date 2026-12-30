@@ -53,34 +53,34 @@ export function hide(a,light,tint=0xb67a48,roughness=.50,grain=1,yOffset=0){
 
 export function walnut(a,light){
   const wood=new T.MeshPhysicalNodeMaterial({
-    roughness:.16,clearcoat:.90,clearcoatRoughness:.055,specularIntensity:.55
+    roughness:.20,clearcoat:.86,clearcoatRoughness:.085,specularIntensity:.34
   })
   const p=positionGeometry
   // Seamless C-infinity periodic torus parameterization:
-  //   U = integer 3x around wheel circumference (seamless across uv.x = 0 <-> 1)
-  //   V = periodic cosine map strictly inside [0.03, 0.20] of valdora-walnut.webp
-  //       where the straight laminated longitudinal grain sits (zero cathedral swirl blobs!)
+  //   U = integer 2x around wheel circumference (seamless across uv.x = 0 <-> 1)
+  //   V = periodic cosine map strictly inside [0.43, 0.54] of valdora-walnut.webp
+  //       where the clean fine straight laminated grain sits (zero dark tiger stripes!)
   const longitudinal=uv().x
   const wrap=uv().y
   const section=p.xy.length().sub(.184)
   const side=p.z.mul(.65).sub(section.mul(.726))
   // Fine dark central hardwood lamination inlay line (smooth, zero Nyquist aliasing)
-  const inlay=side.abs().smoothstep(.00045,.00125).mul(.30).add(.70)
-  const figure=longitudinal.mul(Math.PI*4).sin().mul(.014).add(longitudinal.mul(Math.PI*10).cos().mul(.006))
-  const row=wrap.mul(Math.PI*2).cos().mul(-.080).add(.115).add(figure).clamp(.03,.20)
-  const fibres=texture(a['valdora-walnut'],vec2(longitudinal.mul(3.),row))
+  const inlay=side.abs().smoothstep(.00045,.00125).mul(.24).add(.76)
+  const figure=longitudinal.mul(Math.PI*4).sin().mul(.007).add(longitudinal.mul(Math.PI*8).cos().mul(.003))
+  const row=wrap.mul(Math.PI*2).cos().mul(-.045).add(.485).add(figure).clamp(.43,.54)
+  const fibres=texture(a['valdora-walnut'],vec2(longitudinal.mul(2.),row))
   const grain=fibres.r.sub(.5)
   const pore=fibres.g.sub(.5)
-  // Warm hand-rubbed Italian amber-chestnut laminated walnut lacquer
-  const varnish=grain.mul(2.15).add(pore.mul(.45)).add(.49).clamp(.04,.96)
-  const woodTone=mix(vec3(.075,.020,.0035),vec3(.44,.165,.028),varnish)
-  // Subtle darker hand-worn patina & gloss along the 9 and 3 o'clock grip zones
+  // Warm hand-rubbed golden honey-chestnut Italian walnut lacquer (matched to spyder/28.jpg)
+  const varnish=grain.mul(.92).add(pore.mul(.24)).add(.52).clamp(.12,.94)
+  const woodTone=mix(vec3(.21,.062,.011),vec3(.54,.210,.042),varnish)
+  // Subtle hand-worn patina & gloss along the 9 and 3 o'clock grip zones
   const gripZone=p.x.abs().smoothstep(.12,.182).mul(p.y.abs().smoothstep(.11,0))
-  const worn=section.mul(41.).add(.5).clamp().mul(.109).add(.936).mul(gripZone.mul(-.08).add(1))
+  const worn=section.mul(41.).add(.5).clamp().mul(.095).add(.945).mul(gripZone.mul(-.06).add(1))
   wood.colorNode=woodTone.mul(inlay).mul(worn)
-  wood.normalNode=emboss(grain.mul(.000052).add(pore.mul(.000032)))
-  wood.roughnessNode=grain.mul(-.10).add(.155).sub(gripZone.mul(.035)).clamp(.07,.30)
-  wood.emissiveNode=light.polish(.32,.016,.18).add(woodTone.mul(.028).mul(light.bounce))
+  wood.normalNode=emboss(grain.mul(.000042).add(pore.mul(.000026)))
+  wood.roughnessNode=grain.mul(-.08).add(.19).sub(gripZone.mul(.03)).clamp(.10,.30)
+  wood.emissiveNode=light.polish(.42,.009,.10).mul(vec3(1.08,.96,.80)).add(woodTone.mul(.040).mul(light.bounce))
   return wood
 }
 

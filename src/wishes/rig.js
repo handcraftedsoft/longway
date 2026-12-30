@@ -80,15 +80,15 @@ function child(parent,fit,skin,hair){
     skin.pose[1].copy(head.matrix)
     skin.blink.value=a.lid
     skin.jaw.value=a.jaw
-    // The jaw rotates about the ears. The lips move separately, so the
-    // upper incisors stay attached to the skull through the widest laugh.
-    skin.pose[2].makeRotationX(-a.jaw/76).setPosition(0,-.014,-.009)
+    // The jaw rotates about the ears; calibrate the open-mouth scan bind pose softly closed at rest.
+    const restClose=3.2*(1-a.laugh)*(1-a.surprise)
+    skin.pose[2].makeRotationX(-(a.jaw-restClose)/76).setPosition(0,-.014,-.009)
       .multiply(mouth).premultiply(head.matrix)
-    muscle(3,0,-1.73*(1-a.smile)+.92*a.laugh-.46*a.rest,-1.68*a.surprise)
+    muscle(3,0,-4.45*(1-a.smile)+.92*a.laugh-.46*a.rest,-1.68*a.surprise)
     for(let side=0;side<=1;side++){
       const s=side*2-1
-      muscle(4+side,s*(3.4*(a.smile-.77)-4.47*a.surprise),
-        5.8*(a.smile-.77)+s*a.cheek+1.81*a.laugh-1.75*a.surprise,-1.63*(1-a.smile)-1.95*a.surprise)
+      muscle(4+side,s*(2.8*(a.smile-.42)-4.47*a.surprise),
+        3.8*(a.smile-.42)+s*a.cheek+1.81*a.laugh-1.75*a.surprise,-1.40*(1-a.smile)-1.95*a.surprise)
       muscle(6+side,0,a.brow+s*a.cheek,0)
     }
     muscle(8,a.eyeX,a.eyeY,0)

@@ -7,8 +7,9 @@ import {band,smooth} from './math.js'
 const V=(...p)=>new Vector3(...p)
 const turn=V(1,0,0)
 const tuner=new Quaternion(-.5044353,.48812094,.16276496,.69339063).normalize()
-// Spyder tuner approach stays strictly forward-left of the shift gaiter across all 5 gears (5 cm clearance)
-const spyderTuner=new Quaternion(-.314914,-.060127,-.115789,.940110).normalize()
+// Spyder tuner approach stays strictly left of BOTH shift gaiter (+6.0 cm) and chrome shaft (+7.9 cm)
+// across all 5 gears while presenting the sculpted dorsal glove vent cleanly unobstructed to cockpit view
+const spyderTuner=new Quaternion(-.297224,-.00068,-.099282,.949632).normalize()
 const stalkDown=axes([.79,-.35,-1],[0,1,0]).multiply(new Quaternion().setFromAxisAngle(turn,.15))
 const stalkUp=axes([.79,.05,-1],[0,1,0])
 const {sin,PI,abs}=Math
@@ -101,7 +102,7 @@ export function gestures(mesh){
       target.copy(v.chassis?.tunerKnob??pivot).sub(arc.copy(tip).applyQuaternion(look))
       target.z+=.0043*(1-tick)+.0022
       const pull=1-2*f
-      if(v.chassis)arc.set(-.095+.045*pull+.06*smooth(.22,1.13,angle),-.035+.065*pull,.055-.045*pull)
+      if(v.chassis)arc.set(-.075+.035*pull+.05*smooth(.22,1.13,angle),.028+.030*pull,.040-.030*pull)
       else arc.set(-.053+.066*pull+.1*smooth(.22,1.13,angle),-.069+.087*pull,.118-.055*pull)
       R.y=smooth(.343,.702,progress)
     }else{

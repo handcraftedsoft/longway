@@ -47,21 +47,24 @@ export function folds(){
     const flank=sin(a+.63)
     for(const [j,[r,h,w,value]] of sections.entries()){
       const k=i*sections.length+j
-      const b=a-.015*h+.15*sin(3*a+h*.063)
-      const twist=5.91*sin(a+.31)+3.1*sin(2*a-.47)+1.67*cos(3*a+.84)
-      const gathering=.58+.42*sin(3*b-.135*h)
-      const finger=cos(5*b-.36)+.43*sin(7*b+.38)
-      const pinch=Math.max(0,sin(4*b+2.76))**8
-      const lift=w*(twist*.81+4.02*cos(2*a-1.39+.051*h)-1.2*pinch)
-      const y=h+Math.max(lift,-Math.max(0,h-2.75)*.648)
-      const peak=2.7*sin(2*b+.6)+1.35*cos(3*b-.41)
-      const valance=gathering*(2.78*finger-6.51*pinch)
+      const b=a-.014*h+.12*sin(3*a+h*.055)
+      // Sharp collapsed calfskin accordion creases instead of bulbous melted blobs
+      const pleatH=Math.abs(sin(h*.185+.55*sin(2*a-.4)))
+      const sharpValley=Math.pow(1-Math.abs(sin(3*b-.08*h+.4)),2.4)
+      const fineCrinkle=Math.abs(sin(5*b+.14*h-.25))-.5
+      const twist=3.8*sin(a+.31)+2.1*sin(2*a-.47)+1.1*cos(3*a+.84)
+      const pinch=Math.max(0,sin(4*b+2.76))**6
+      const lift=w*(twist*.65+2.65*cos(2*a-1.39+.045*h)-1.6*sharpValley)
+      const y=h+Math.max(lift,-Math.max(0,h-2.75)*.58)
+      const facet=1.6*sin(2*b+.6)+.85*cos(3*b-.41)
+      const creaseDip=-3.4*sharpValley+2.2*(pleatH-.5)+1.05*fineCrinkle-3.2*pinch
       const sweep=sin(2*a-.04*h+.25)*sin(h*.098-.514)
-      const rho=r+w*(peak+valance+4.16*sweep)
-      const x=rho*sin(a)+w*(1.04-.053*h),z=rho*cos(a)+w*(flank*2.39-.75)
+      const rho=r+w*(facet+creaseDip+2.5*sweep)
+      const x=rho*sin(a)+w*(.92-.048*h),z=rho*cos(a)+w*(flank*2.05-.65)
       position.setXYZ(k,x*.001,y*.001,z*.001)
-      uv.setXY(k,i/n,value*(1.-w*(.32*pinch-.069*finger)))
-      if(i===24&&h<=78)dart.push([x*.001006,y*.001,z*.001006])
+      const creaseAO=Math.max(.18,Math.min(1,value*(1.-w*(.42*sharpValley+.24*pinch-.06*fineCrinkle))))
+      uv.setXY(k,i/n,creaseAO)
+      if(i===24&&h<=78)dart.push([x*.001004,y*.001,z*.001004])
     }
   }
   geo.computeVertexNormals()
@@ -98,18 +101,18 @@ export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam,lean}){
   boot.name='Shift gaiter'
   boot.matrixAutoUpdate=false
   const {geo,dart}=folds()
-  // Pass base.y (0.578 m) so cavity shading evaluates at real console height instead of pinned dark footwell.
-  // Calmer matte-satin calfskin finish and softer tonal dart stitching (replaces glossy blobby plastic).
-  const leather=hide(a,light,0xcf873e,.56,1.35,base.y)
+  // Dry matte-satin Italian calfskin with crisp darkened crease valleys (zero glossy caramel shine!)
+  const leather=hide(a,light,0xc28a52,.74,1.15,base.y)
   const openness=uv().y
-  const creases=openness.smoothstep(.45,.95)
-  const shine=light.polish(4.8,.008,.062)
-  leather.colorNode=leather.colorNode.mul(openness.mul(.72).add(.28))
-  leather.emissiveNode=leather.emissiveNode.mul(openness.mul(.72).add(.28)).add(shine.mul(creases))
+  const creases=openness.smoothstep(.52,.98)
+  const shine=light.polish(5.8,.0015,.014)
+  leather.colorNode=leather.colorNode.mul(openness.mul(.78).add(.22))
+  leather.emissiveNode=leather.emissiveNode.mul(openness.mul(.55).add(.15)).add(shine.mul(creases))
   piece(boot,geo,leather,0,0,0)
-  const dartStitch=new T.MeshStandardMaterial({color:0xb57b42,roughness:.72})
-  sweep(boot,dartStitch,dart,.00028,69)
-  piece(boot,new T.TorusGeometry(.01197,.00033,6,36),seam,0,.0792,0).rotation.x=-PI*.5
+  const dartStitch=new T.MeshStandardMaterial({color:0x8a582b,roughness:.82})
+  sweep(boot,dartStitch,dart,.00020,69)
+  const collarBind=new T.MeshStandardMaterial({color:0x8e5d30,roughness:.84})
+  piece(boot,new T.TorusGeometry(.01195,.00026,6,36),collarBind,0,.0792,0).rotation.x=-PI*.5
   // The handle's top is stippled phenolic, the stem is polished
   // smooth. positionGeometry lies in the handle frame after turning.
   const resin=new T.MeshStandardNodeMaterial({metalness:.012})

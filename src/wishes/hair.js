@@ -13,8 +13,8 @@ import {
 import {compactGraphics} from '../picture.js'
 import {smooth} from '../math.js'
 
-const SIM_SEGS=6   // 7 Verlet nodes per lock (fast CPU, smooth curves via Catmull-Rom)
-const DRAW_SEGS=12 // 12 Catmull-Rom interpolated segments per ribbon
+const SIM_SEGS=6   // 7 Verlet nodes per lock (smooth low-frequency wind centerline)
+const DRAW_SEGS=20 // 20 Catmull-Rom + smooth 3D helical wave segments (zero angular kinks!)
 const COLS=2       // 2 crosswise vertices (camber evaluated analytically in fragment shader)
 const {PI,sin,cos,sqrt,abs,max,min}=Math
 
@@ -38,18 +38,20 @@ function defaultAtlas(){
   return fallbackTex
 }
 
-// Measured radial profile of Sofia's scalp & inner sculpted hair shell in head-local metres.
-// Roots sit cleanly INSIDE this shell so flat top card borders are never exposed.
+// Measured radial envelope of Sofia's hair shell in head-local metres.
+// Roots sit cleanly INSIDE the scalp (-6..-8 mm) curving downward tangent to the skull
+// (NEVER shooting upward like spiky bangs!) while continuous 3D helical ringlets emerge
+// smoothly around the crown, back & outer sides.
 function scalpRadius(az,y){
   const ca=cos(az),sa=abs(sin(az))
-  const dome=sqrt(max(0.05,1-Math.pow(max(0,(y-0.015)/0.104),2)))
-  const baseR=0.064+0.022*dome
-  const curlFlare=smooth(0.058,-0.075,y)*(0.006+0.022*sa*sa)*(0.35+0.65*smooth(-0.4,0.25,ca))
-  return baseR+curlFlare
+  const dome=sqrt(max(0.06,1-Math.pow(max(0,(y-0.018)/0.100),2)))
+  const baseR=0.064+0.024*dome
+  const sideBulge=smooth(0.065,-0.070,y)*(0.006+0.024*sa*sa)*(0.45+0.55*smooth(-0.45,0.25,ca))
+  return baseR+sideBulge
 }
 
 function insideBow(x,y,z){
-  return x>0.038&&x<0.092&&y>0.042&&y<0.106&&z>-0.076&&z<-0.006
+  return x>0.036&&x<0.094&&y>0.040&&y<0.108&&z>-0.078&&z<-0.004
 }
 
 function createStrands(compact){
@@ -58,14 +60,16 @@ function createStrands(compact){
 
   function addRibbon(spec){
     const {
-      az,y,rOffset=-0.006,len,width,col,shellDepth,curlAmp=0.024,curlFreq=1.9,
-      windDrag=1.0,stiffness=0.26,liftOut=0.012,isWisp=false,coarse=false,crownArc=false
+      az,y,rOffset=-0.007,len,width,col,shellDepth,curlAmp=0.012,curlFreq=2.2,
+      windDrag=1.0,stiffness=0.34,liftOut=0.006,isWisp=false,coarse=false,crownArc=false
     }=spec
-    const r=crownArc?max(0.014,0.056*(1-smooth(0.082,0.114,y)*0.72)):max(0.034,scalpRadius(az,y)+min(-0.003,rOffset))
+    const r=crownArc
+      ?max(0.016,0.056*(1-smooth(0.084,0.112,y)*0.65))
+      :max(0.036,scalpRadius(az,y)+rOffset)
     const rx=sin(az)*r
-    const rz=cos(az)*r
+    const rz=cos(az)*r+(crownArc?-0.012:0)
     if(insideBow(rx,y,rz))return
-    const nx=sin(az),nz=cos(az),ny=crownArc?0.85:max(-0.12,(y-0.01)*4.2)
+    const nx=sin(az),nz=cos(az),ny=crownArc?0.45:max(-0.10,(y-0.01)*3.2)
     const nLen=Math.hypot(nx,ny,nz)||1
     const rootNormal=[nx/nLen,ny/nLen,nz/nLen]
     const segLen=len/SIM_SEGS
@@ -76,44 +80,42 @@ function createStrands(compact){
     let px=rx,py=y,pz=rz
     for(let k=1;k<=SIM_SEGS;k++){
       const t=k/SIM_SEGS
-      const emerge=smooth(0,0.38,t)*liftOut*(1-t*0.32)
-      const waveA=sin(t*curlFreq*PI*2+phase)*curlAmp*smooth(0.08,0.85,t)
-      const waveB=cos(t*curlFreq*PI*2+phase)*curlAmp*0.62*smooth(0.08,0.85,t)
-      const tx=cos(az)*curlDir,tz=-sin(az)*curlDir
-      let dx=rootNormal[0]*emerge+tx*waveA+rootNormal[0]*waveB*0.50
-      let dy=-segLen*(0.90-0.14*t)+0.004*sin(t*PI*3+phase)
-      let dz=rootNormal[2]*emerge+tz*waveA+rootNormal[2]*waveB*0.50
-      // Side/temple locks hug Sofia's sculpted curls snugly and curve gently aft (+Z)
-      if(abs(az)>1.42){
-        dz+=segLen*0.28*(0.22+0.78*t)
-        dx+=curlDir*segLen*0.10*(0.22+0.78*t)
-      }
-      // Crown dome locks arch smoothly across the skull peak for a rounded top silhouette
+      // Smooth downward cascade hugging the dome first, then swelling gently outward into ringlets
+      const emerge=smooth(0.08,0.52,t)*liftOut*(1-t*0.25)
+      let dx=rootNormal[0]*emerge
+      let dy=-segLen*(crownArc?(0.35+0.62*smooth(0,0.45,t)):0.94)
+      let dz=rootNormal[2]*emerge
+      // Crown dome locks round smoothly OVER the top skull tangent (NEVER pointing upward +Y!)
       if(crownArc||y>0.072){
-        const arc=crownArc?max(0,1-t*1.65):max(0,(0.48-t)*1.8)
-        dx+=sin(az)*segLen*0.88*arc
-        dz+=cos(az)*segLen*0.88*arc
-        dy+=segLen*(crownArc?0.42:0.18)*arc
+        const hug=crownArc?max(0,1-t*1.9):max(0,(0.40-t)*1.8)
+        dx+=sin(az)*segLen*0.72*hug
+        dz+=cos(az)*segLen*0.72*hug
+      }
+      // Side locks flow gracefully aft (+Z) along the rear of the ear/jawline
+      if(abs(az)>1.20){
+        dz+=segLen*0.30*(0.20+0.80*t)
+        dx+=curlDir*segLen*0.08*(0.20+0.80*t)
       }
       const dLen=Math.hypot(dx,dy,dz)||1
       px+=dx*(segLen/dLen)
       py+=dy*(segLen/dLen)
       pz+=dz*(segLen/dLen)
-      // Strict face/eye/cheek clearance in rest pose
-      if(pz<-0.018&&abs(px)<0.082&&py>-0.088&&py<0.074){
+      // Strict face/cheek/front-curl exclusion (keeps hair-macro cheeks 100% free of straight bars!)
+      if(pz<-0.006&&abs(px)<0.092&&py>-0.105&&py<0.076){
         const side=px>=0?1:-1
-        px=side*max(abs(px),0.085)
-        pz=max(pz,-0.018)
+        px=side*max(abs(px),0.095)
+        pz=max(pz,-0.006)
       }
       rest[k*3]=px;rest[k*3+1]=py;rest[k*3+2]=pz
     }
     strands.push({
       rest,segLen,width,col,shellDepth,windDrag,stiffness,isWisp,coarse,
-      roll:(rand()-0.5)*0.60,
-      twistRate:(rand()-0.5)*2.0, // natural corkscrew curl twist
+      curlAmp,curlFreq,curlPhase:phase,curlDir,
+      roll:(rand()-0.5)*0.65,
+      twistRate:(rand()-0.5)*3.4, // continuous helical ribbon twist along ringlet
       seed:rand(),
       turbPhase:rand()*PI*2,
-      turbFreq:0.72+rand()*0.52,
+      turbFreq:0.74+rand()*0.54,
       az
     })
   }
@@ -121,96 +123,83 @@ function createStrands(compact){
   const scale=compact?0.45:1.0
   const N=n=>max(4,Math.round(n*scale))
 
-  // LAYER 0 (Coarse LOD core curly volume — Col 0, same curl groom on back & sides!)
+  // LAYER 0 (Coarse LOD core curly back & rear-side volume — Col 0, rooted inside scalp!)
   const backTiers=[
-    {y:0.086,n:N(14),len:0.168,w:0.025,rOff:-0.008},
-    {y:0.058,n:N(18),len:0.166,w:0.026,rOff:-0.007},
-    {y:0.024,n:N(18),len:0.146,w:0.025,rOff:-0.006},
-    {y:-0.018,n:N(14),len:0.112,w:0.023,rOff:-0.005}
+    {y:0.088,n:N(16),len:0.168,w:0.022,rOff:-0.008},
+    {y:0.060,n:N(20),len:0.162,w:0.022,rOff:-0.007},
+    {y:0.024,n:N(20),len:0.144,w:0.020,rOff:-0.006},
+    {y:-0.018,n:N(14),len:0.112,w:0.018,rOff:-0.005}
   ]
   for(const tier of backTiers){
     for(let i=0;i<tier.n;i++){
       const f=(i+0.5)/tier.n
-      const az=(-0.50+f*1.00)*PI+(rand()-0.5)*0.08
-      const stagger=0.72+0.44*rand() // staggered lengths prevent flat broom bottom!
+      const az=(-0.54+f*1.08)*PI+(rand()-0.5)*0.08
+      const stagger=0.72+0.42*rand()
       addRibbon({
         az,y:tier.y+(rand()-0.5)*0.012,rOffset:tier.rOff,
-        len:tier.len*stagger,width:tier.w*(0.85+0.26*rand()),
-        col:0,shellDepth:0.20+0.24*rand(),curlAmp:0.022+0.011*rand(),curlFreq:1.80+0.35*rand(),
-        windDrag:0.58+0.24*rand(),stiffness:0.32,liftOut:0.013,coarse:true
+        len:tier.len*stagger,width:tier.w*(0.86+0.26*rand()),
+        col:0,shellDepth:0.24+0.26*rand(),curlAmp:0.009+0.005*rand(),curlFreq:1.25+0.40*rand(),
+        windDrag:0.46+0.22*rand(),stiffness:0.38,liftOut:0.007,coarse:true
       })
     }
   }
-  // Core curly side locks framing behind ears & cheeks (Col 0)
+  // Rear-side cascading ringlets behind the ears & sculpted front curls (zero cheek interference!)
   for(const side of [-1,1]){
-    const count=N(10)
+    const count=N(20)
     for(let i=0;i<count;i++){
       const f=i/max(1,count-1)
-      const az=side*(0.46+f*0.24)*PI+(rand()-0.5)*0.05
-      const y=0.068-f*0.048+(rand()-0.5)*0.014
+      const az=side*(0.32+f*0.28)*PI+(rand()-0.5)*0.05
+      const y=0.078-f*0.090+(rand()-0.5)*0.014
       addRibbon({
-        az,y,rOffset:-0.006,len:0.135+0.042*rand(),width:0.022*(0.88+0.22*rand()),
-        col:0,shellDepth:0.28+0.22*rand(),curlAmp:0.025+0.012*rand(),curlFreq:1.95+0.35*rand(),
-        windDrag:0.72+0.22*rand(),stiffness:0.30,liftOut:0.014,coarse:true
+        az,y,rOffset:-0.005,len:0.132+0.044*rand(),
+        width:0.017*(0.86+0.24*rand()),
+        col:i%2,shellDepth:0.38+0.38*rand(),curlAmp:0.010+0.005*rand(),curlFreq:1.30+0.40*rand(),
+        windDrag:0.58+0.24*rand(),stiffness:0.36,liftOut:0.009,coarse:i%4===0
       })
     }
   }
 
-  // ROUNDED CROWN DOME (28 arching curls spanning the top skull up to y~0.115 -> zero flat-topped broom!)
-  const crownCount=N(28)
+  // ROUNDED CROWN DOME (40 smooth hugging wavy curls flowing gently down over the dome — ZERO upward spikes!)
+  const crownCount=N(40)
   for(let i=0;i<crownCount;i++){
     const f=(i+0.5)/crownCount
-    const az=(-0.72+f*1.44)*PI+(rand()-0.5)*0.09
+    const az=(-0.58+f*1.16)*PI+(rand()-0.5)*0.09
     const y=0.088+rand()*0.020
     addRibbon({
-      az,y,rOffset:-0.007,crownArc:true,
-      len:0.150+0.050*rand(),width:0.020*(0.82+0.26*rand()),
-      col:i%2===0?1:0,shellDepth:0.46+0.32*rand(),
-      curlAmp:0.023+0.012*rand(),curlFreq:1.85+0.38*rand(),
-      windDrag:0.82+0.28*rand(),stiffness:0.24,liftOut:0.012,coarse:i%4===0
+      az,y,rOffset:-0.006,crownArc:true,
+      len:0.152+0.048*rand(),width:0.018*(0.84+0.26*rand()),
+      col:i%3===0?0:1,shellDepth:0.46+0.34*rand(),
+      curlAmp:0.009+0.005*rand(),curlFreq:1.20+0.38*rand(),
+      windDrag:0.62+0.24*rand(),stiffness:0.34,liftOut:0.006,coarse:i%5===0
     })
   }
 
-  // LAYER 1 (Mid curly ringlets — Col 1, full wrap around back & sides)
-  const midCount=N(44)
+  // LAYER 1 (Mid springy wavy ringlets wrapping back & rear sides — Col 1 & 2, 48 locks)
+  const midCount=N(48)
   for(let i=0;i<midCount;i++){
     const f=(i+0.5)/midCount
-    const az=(-0.64+f*1.28)*PI+(rand()-0.5)*0.08
-    const y=0.068-rand()*0.092
-    addRibbon({
-      az,y,rOffset:-0.006,
-      len:(0.120+0.058*rand())*(0.82+0.28*(y+0.04)*4),
-      width:0.018*(0.84+0.26*rand()),
-      col:1,shellDepth:0.48+0.24*rand(),curlAmp:0.026+0.012*rand(),curlFreq:1.95+0.40*rand(),
-      windDrag:0.90+0.30*rand(),stiffness:0.22,liftOut:0.015
-    })
-  }
-
-  // LAYER 2 (Airy wind-separated sunlit curly locks — Col 2, thin ribbons)
-  const airyCount=N(38)
-  for(let i=0;i<airyCount;i++){
-    const f=(i+0.5)/airyCount
-    const az=(-0.62+f*1.24)*PI+(rand()-0.5)*0.09
-    const y=0.078-rand()*0.104
+    const az=(-0.58+f*1.16)*PI+(rand()-0.5)*0.09
+    const y=0.076-rand()*0.096
     addRibbon({
       az,y,rOffset:-0.005,
-      len:0.120+0.066*rand(),width:0.014*(0.80+0.28*rand()),
-      col:2,shellDepth:0.74+0.20*rand(),curlAmp:0.030+0.013*rand(),curlFreq:2.05+0.35*rand(),
-      windDrag:1.12+0.36*rand(),stiffness:0.18,liftOut:0.018
+      len:(0.118+0.056*rand())*(0.82+0.26*(y+0.04)*4),
+      width:0.015*(0.84+0.26*rand()),
+      col:i%2===0?1:2,shellDepth:0.56+0.28*rand(),curlAmp:0.011+0.005*rand(),curlFreq:1.35+0.42*rand(),
+      windDrag:0.74+0.26*rand(),stiffness:0.30,liftOut:0.010
     })
   }
 
-  // LAYER 3 (Delicate golden backlit flyaways & cheek wisps — Col 3, ultra-fine)
-  const haloCount=N(30)
+  // LAYER 2 (Airy sunlit backlit wavy flyaway tendrils — Col 2 & 3, strictly back & outer sides!)
+  const haloCount=N(36)
   for(let i=0;i<haloCount;i++){
     const f=(i+0.5)/haloCount
-    const az=(-0.68+f*1.36)*PI+(rand()-0.5)*0.10
-    const y=0.092-rand()*0.118
+    const az=(-0.58+f*1.16)*PI+(rand()-0.5)*0.09
+    const y=0.090-rand()*0.110
     addRibbon({
       az,y,rOffset:-0.004,
-      len:0.108+0.072*rand(),width:0.010*(0.78+0.30*rand()),
-      col:3,shellDepth:0.90+0.10*rand(),curlAmp:0.032+0.014*rand(),curlFreq:2.15+0.40*rand(),
-      windDrag:1.38+0.44*rand(),stiffness:0.13,liftOut:0.020,isWisp:true
+      len:0.106+0.062*rand(),width:0.011*(0.80+0.28*rand()),
+      col:i%3===0?2:3,shellDepth:0.84+0.16*rand(),curlAmp:0.012+0.006*rand(),curlFreq:1.45+0.42*rand(),
+      windDrag:0.94+0.34*rand(),stiffness:0.24,liftOut:0.012,isWisp:true
     })
   }
 
@@ -254,31 +243,31 @@ fn marschnerHair(
   let shift=(tex.b-.5)*.26+(cardSeed-.5)*.10;
   let T=normalize(strandT+macroN*shift);
 
-  // Golden-blonde melanin gradient: deeper warm honey roots -> champagne sunlit tips
-  let rootPigment=vec3f(.32,.20,.085);
-  let midPigment=vec3f(.66,.49,.235);
-  let tipPigment=vec3f(.84,.69,.385);
-  let gradA=mix(rootPigment,midPigment,smoothstep(0.,.50,vCoord));
-  var pigment=mix(gradA,tipPigment,smoothstep(.44,1.,vCoord));
-  let toneVar=(.74+.40*tex.r)*(.88+.24*cardSeed);
-  let strandOcc=.42+.58*tex.g;
-  pigment=clamp(pigment*toneVar,vec3f(.05),vec3f(.95));
+  // Cohesive warm golden-honey child blonde melanin gradient matching Sofia's sculpted curls
+  let rootPigment=vec3f(.38,.25,.105);
+  let midPigment=vec3f(.72,.56,.28);
+  let tipPigment=vec3f(.88,.75,.45);
+  let gradA=mix(rootPigment,midPigment,smoothstep(0.,.48,vCoord));
+  var pigment=mix(gradA,tipPigment,smoothstep(.42,1.,vCoord));
+  let toneVar=(.80+.32*tex.r)*(.90+.20*cardSeed);
+  let strandOcc=.52+.48*tex.g;
+  pigment=clamp(pigment*toneVar,vec3f(.08),vec3f(.96));
 
   // Analytical head-sphere self-shadowing
   let toHead=headCenter-wPos;
   let proj=dot(toHead,L);
   let perp2=dot(toHead,toHead)-proj*proj;
-  let headShadow=select(1.,smoothstep(.0036,.0092,perp2),proj>0.)*mix(.38,1.,sunVis);
+  let headShadow=select(1.,smoothstep(.0036,.0092,perp2),proj>0.)*mix(.46,1.,sunVis);
 
-  // Deep backlit dual-scattering optical depth:
-  // Backlit interior core reads as rich dark honey-chestnut while thin outer curls blaze gold!
+  // Calibrated backlit dual-scattering optical depth:
+  // Keeps backlit core rich warm golden-honey (not muddy brown!) while outer curls blaze sunlit gold!
   let sunFace=dot(radialOut,L);
   let backlitView=smoothstep(.12,-.60,dot(V,L));
-  let coreDepth=pow(1.-shellDepth,1.35);
+  let coreDepth=pow(1.-shellDepth,1.45);
   let shadowAngle=smoothstep(.28,-.72,sunFace);
-  let tau=coreDepth*(1.65+2.35*backlitView)+shadowAngle*(1.25+1.45*backlitView)+(1.-tex.g)*.65+(1.-vCoord)*.55;
-  let directTrans=exp(-tau*1.05)*headShadow;
-  let multiScatter=pow(pigment,vec3f(1.52))*exp(-tau*.58)*(.32+.68*headShadow);
+  let tau=(coreDepth*(1.15+1.45*backlitView)+shadowAngle*(.85+.95*backlitView)+(1.-tex.g)*.50+(1.-vCoord)*.40);
+  let directTrans=exp(-tau*.92)*headShadow;
+  let multiScatter=pow(pigment,vec3f(1.38))*exp(-tau*.50)*(.42+.58*headShadow);
 
   // Longitudinal Marschner angles
   let sinTi=clamp(dot(L,T),-.998,.998);
@@ -307,15 +296,15 @@ fn marschnerHair(
   let nR=.5*sqrt(max(0.,.5+.5*cosPhi));
   let lobeR=vec3f(mR*nR*fresnel*.76)*directTrans*strandOcc;
 
-  // TT lobe focused strongly onto outer silhouette & tapered tips
-  let backAlign=pow(max(0.,(-cosPhi+.22)/1.22),3.1);
+  // TT lobe focused onto outer backlit curly fringes & tapered tips (natural golden glow, zero blown-out straw!)
+  let backAlign=pow(max(0.,(-cosPhi+.26)/1.26),2.8);
   let silhouette=pow(1.-abs(dot(radialOut,V)),1.75);
-  let outerFringe=pow(shellDepth,1.95)*(.18+.82*silhouette)+.34*smoothstep(.52,1.,vCoord)*shellDepth;
-  let thinEdge=outerFringe*(.68+.32*abs(camber));
-  let goldPigment=clamp(pigment*vec3f(1.04,1.08,.90),vec3f(.04),vec3f(.96));
-  let ttAbsorb=pow(goldPigment,vec3f(.44/cosTd));
-  let ttOcclude=mix(headShadow,1.,smoothstep(.32,.92,silhouette)*shellDepth);
-  let lobeTT=ttAbsorb*(mTT*backAlign*thinEdge*(1.45+1.05*gold))*ttOcclude;
+  let outerFringe=pow(shellDepth,1.65)*(.20+.80*silhouette)+.36*smoothstep(.46,1.,vCoord)*shellDepth;
+  let thinEdge=outerFringe*(.72+.28*abs(camber));
+  let goldPigment=clamp(pigment*vec3f(1.04,1.00,.76),vec3f(.05),vec3f(.96));
+  let ttAbsorb=pow(goldPigment,vec3f(.42/cosTd));
+  let ttOcclude=mix(headShadow,1.,smoothstep(.26,.88,silhouette)*shellDepth);
+  let lobeTT=ttAbsorb*(mTT*backAlign*thinEdge*(1.15+.85*gold))*ttOcclude;
 
   let trtAbsorb=pow(goldPigment,vec3f(1.38/cosTd));
   let nTRT=.38+.62*pow(max(0.,.5+.5*cosPhi),1.6);
@@ -340,23 +329,22 @@ fn marschnerHair(
   return (direct+ambient)*rootAO;
 }`)
 
-// Solid keratin fiber cores with generous smooth root/tip/horizontal fades and
-// minimal tightly-bounded anti-aliasing dither (eliminates salty confetti dots!).
+// Solid-core crisp individual hair filaments with smooth feathered roots & staggered natural tips
 const ditherAlpha=wgslFn(`
 fn hairMask(coord:vec2f,uvCoord:vec2f,rawAlpha:f32,vCoord:f32,shellDepth:f32,nv:f32,framePhase:f32)->f32{
-  let rootFade=smoothstep(.00,.28,vCoord);
-  let tipFade=smoothstep(1.,.64,vCoord);
+  let rootFade=smoothstep(.00,.34,vCoord);
+  let tipFade=smoothstep(1.,.74,vCoord);
   let uCol=fract(uvCoord.x*4.);
-  let uFade=smoothstep(.06,.22,uCol)*smoothstep(.94,.78,uCol);
-  let edgeSoft=mix(smoothstep(.03,.16,nv),smoothstep(.10,.30,nv),smoothstep(.55,.95,shellDepth));
-  let fw=max(.025,fwidth(rawAlpha)*.85);
-  // Crisp solid strand core -> eliminates semi-transparent dusty dither skirts!
-  let strand=smoothstep(.26-fw,.50+fw,rawAlpha);
+  let uFade=smoothstep(.04,.16,uCol)*smoothstep(.96,.84,uCol);
+  let edgeSoft=mix(smoothstep(.02,.12,nv),smoothstep(.06,.22,nv),smoothstep(.55,.95,shellDepth));
+  let fw=max(.020,fwidth(rawAlpha)*.80);
+  // Crisp solid individual keratin filaments with zero semi-transparent gauze overdraw
+  let strand=smoothstep(.18-fw,.54+fw,rawAlpha);
   let cov=clamp(strand*rootFade*tipFade*uFade*edgeSoft,0.,1.);
   let p=coord+vec2f(framePhase*5.588238,framePhase*3.712941);
   let ign=fract(52.9829189*fract(dot(p,vec2f(.06711056,.00583715))));
-  // Only dither strictly in the narrow edge band (0.18..0.82); keep interior solid & exterior clear!
-  return select(step(ign*.50+.25,cov),step(.5,cov),cov<.18||cov>.82);
+  // Solid opaque fiber cores (>0.74) + clean sky slits (<0.14); dither strictly on edge AA band!
+  return select(step(ign*.56+.18,cov),step(.5,cov),cov<.14||cov>.74);
 }`)
 
 function catmull(p0,p1,p2,p3,t){
@@ -539,12 +527,12 @@ export function hairCards(parent,light,atlasTex,coachwork){
           const gust2=sin(t*13.4*fr+ph*1.7-frac*5.1)*0.48
           const swirl=gust1+gust2
           const eddy=cos(t*8.6*fr+ph*1.3-frac*3.8)
-          const aftPush=(openTop?10.5:3.4)*drag*tipW
-          const outPush=sideSign*(1.6+2.4*sideAmount+1.6*swirl)*drag*tipW
-          const upLift=((openTop?2.6:0.7)+2.1*eddy)*drag*tipW
+          const aftPush=(openTop?4.8:1.8)*drag*tipW
+          const outPush=sideSign*(0.9+1.4*sideAmount+1.2*swirl)*drag*tipW
+          const upLift=((openTop?0.45:0.15)+1.0*eddy)*drag*tipW
           ax+=outPush
           ay+=upLift
-          az+=aftPush+2.0*swirl*drag*tipW
+          az+=aftPush+1.4*swirl*drag*tipW
         }
 
         cur[i3]=x+vx+ax*dt2
@@ -660,22 +648,32 @@ export function hairCards(parent,light,atlasTex,coachwork){
         bx/=bLen;by/=bLen;bz/=bLen
 
         const frac=j/DRAW_SEGS
+        // Apply true continuous 3D helical ringlet spiral ON TOP OF the smooth Verlet wind arc
+        // so wind and gravity NEVER straighten curly locks into stiff vertical straw!
+        const curlEnv=smooth(0.10,0.72,frac)*(1-0.12*frac)
+        const cAng=frac*st.curlFreq*PI*2+st.curlPhase
+        const cCos=cos(cAng)*st.curlDir,cSin=sin(cAng)*0.65
+        const cR=st.curlAmp*curlEnv
+        const cx=px+(bx*cCos+nx*cSin)*cR
+        const cy=py+(by*cCos+ny*cSin)*cR
+        const cz=pz+(bz*cCos+nz*cSin)*cR
+
         const rollAngle=st.roll+st.twistRate*frac*frac
         const cosR=cos(rollAngle),sinR=sin(rollAngle)
         const rbx=bx*cosR+nx*sinR,rby=by*cosR+ny*sinR,rbz=bz*cosR+nz*sinR
 
-        // Pinch roots neatly inside scalp, swell gracefully mid-curl, taper tips fine
-        const wScale=(0.30+0.78*sin(frac*PI*0.74))*(1-0.58*frac*frac)
+        // Pinch roots deeply inside scalp (zero flat top tabs!), swell mid-curl, taper tips gracefully
+        const wScale=(0.18+0.88*sin(frac*PI*0.76))*(1-0.62*frac*frac)
         const halfW=st.width*0.5*wScale
 
         const v0=(vBase+j*COLS)*3
         const v1=(vBase+j*COLS+1)*3
-        positions[v0]=px-rbx*halfW
-        positions[v0+1]=py-rby*halfW
-        positions[v0+2]=pz-rbz*halfW
-        positions[v1]=px+rbx*halfW
-        positions[v1+1]=py+rby*halfW
-        positions[v1+2]=pz+rbz*halfW
+        positions[v0]=cx-rbx*halfW
+        positions[v0+1]=cy-rby*halfW
+        positions[v0+2]=cz-rbz*halfW
+        positions[v1]=cx+rbx*halfW
+        positions[v1+1]=cy+rby*halfW
+        positions[v1+2]=cz+rbz*halfW
       }
     }
     posAttr.needsUpdate=true
