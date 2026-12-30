@@ -166,25 +166,30 @@ export function district(maps,l,cube){
     const bank=texture(maps.drift,uv().mul(1.91)).rg
     const rock=texture(maps.shale,uv()).rgb
     const shelf=cutStone(maps,l,slot,tint)
-    // Salt and exposed gravel collect in narrow horizontal bands
-    // where the plough slices the face of the drift.
+    // Salt and exposed gravel collect in narrow horizontal plough-blade
+    // strata along the cut face, with icy crust breakup on the upper bank.
     const cut=texture(maps.shale,uv().mul(vec2(1.625,2.614)).add(bank.mul(.16))).rgb
-    const veins=cut.r.sub(.421).mul(1.68).add(rock.r.sub(.51).mul(1.04))
-    const colour=crust.g.mul(.82).add(.44).add(veins.mul(1.68)).clamp(.28,1.26).mul(vec3(1.035,1.088,1.105))
+    const blade=positionWorld.y.mul(11.5).add(bank.x.mul(3.4)).sin().mul(.5).add(.5)
+    const verticalCut=normalWorldGeometry.y.abs().smoothstep(.86,.22)
+    const roadSpray=tint.r.smoothstep(.86,.42).mul(verticalCut)
+    const veins=cut.r.sub(.421).mul(1.88).add(rock.r.sub(.51).mul(1.18)).add(blade.sub(.5).mul(.36).mul(verticalCut))
+    const rawSnow=crust.g.mul(.84).add(.42).add(veins.mul(1.62)).clamp(.22,1.24).mul(vec3(1.01,1.065,1.095))
+    const colour=mix(rawSnow,rawSnow.mul(vec3(.66,.63,.59)),roadSpray.mul(.72))
     material.colorNode=snow.select(tint.mul(colour),slate.select(shelf.colour,
       zinc.select(tint.mul(crust.r.add(.273)),material.colorNode)))
-    const n=bank
+    const n=bank.add(vec2(0,blade.sub(.5).mul(.14).mul(verticalCut))).clamp(0,1)
     const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-    const snowN=normalMap(vec3(n,z),vec2(3.15))
+    const snowN=normalMap(vec3(n,z),vec2(4.25))
     material.normalNode=slate.select(shelf.normal,snow.select(snowN,material.normalNode))
-    material.roughnessNode=zinc.select(crust.r.mul(.205).add(.214),snow.select(.693,material.roughnessNode))
+    material.roughnessNode=zinc.select(crust.r.mul(.205).add(.214),
+      snow.select(crust.g.mul(.44).add(.38),material.roughnessNode))
     material.metalnessNode=zinc.select(.552,0)
     // Snow at the back of a drift receives the same open blue sky as
     // the underlying slope. On a vertical cut the asphalt and the other
     // side of the drift provide a much larger part of the indirect light.
     const sky=normalWorldGeometry.y.abs().smoothstep(.48,.927).mul(tint.r.smoothstep(.391,.784))
-    material.aoNode=snow.select(mix(.817,.09,sky),material.aoNode??1)
-    const bounce=tint.mul(colour).mul(mix(vec3(.062,.069,.164),vec3(.019,.094,.389),sky))
+    material.aoNode=snow.select(mix(.76,.07,sky),material.aoNode??1)
+    const bounce=tint.mul(colour).mul(mix(vec3(.048,.062,.162),vec3(.016,.088,.395),sky))
     // Weathered zinc has a broad skylight highlight between the folds.
     material.emissiveNode=zinc.select(tint.mul(vec3(.074,.099,.133)).mul(crust.r.add(.27)),
       snow.select(bounce,slate.select(shelf.colour.mul(vec3(.052,.107,.184)),vec3(0))))

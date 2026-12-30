@@ -65,12 +65,15 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let dust=markings*smoothstep(3.377,3.642,x+widening+warp*8.14+(local.a-.5)*.437+(noise0.g-.5)*.374+.277*(grit.g-.531));
   let ballast=dot(grit,vec3f(.26,.577,.163));
   let shoulder=vec3f(.614,.696,.741)*ballast*ballast*(.82+.28*local.a)*chips;
-  // A thin, dirty fringe of thawed snow just inside the windrow.
-  // Interrupt it with the aggregate instead of drawing another stripe.
+  // A thin, dirty fringe of thawed snow just inside the windrow, plus
+  // subtle dried winter salt haze between damp tyre ruts on the pass.
   let salt=plough*smoothstep(.019,.146,weather.x)*markings;
-  let bank=smoothstep(3.31,3.65,x+widening+.39*(noise0.r-.52)+warp*4.+.46*(grit.g-.46));
-  let chipsInIce=vec3f(.612,.657,.695)*clamp(.27+1.185*grit.g+.41*(local.a-.54)+3.7*rough,.28,1.25);
-  let road=mix(mix(pavement,shoulder,dust),chipsInIce,salt*bank);
+  let saltHaze=plough*markings*(1.-tire*.78)*(.11+.08*noise0.r)*smoothstep(.25,.75,noise0.g+.2*(local.a-.5));
+  let dampRut=plough*tire*smoothstep(.15,.72,noise0.b+.25*(local.r-.5))*.32;
+  let passPave=mix(pavement*(1.-dampRut),vec3f(.44,.46,.49),saltHaze);
+  let bank=smoothstep(3.18,3.58,x+widening+.42*(noise0.r-.52)+warp*4.2+.48*(grit.g-.46));
+  let chipsInIce=vec3f(.56,.60,.64)*clamp(.24+1.16*grit.g+.44*(local.a-.54)+3.6*rough,.24,1.22);
+  let road=mix(mix(passPave,shoulder,dust),chipsInIce,salt*bank);
   let h=1.-exp(-max(d-120.,0.)*.00051);
   let stripes=(marking(v.y+along,4.,.148)-marking(v.y-along,4.,.148))/(2.*along);
   // Dry, angular chips make a poor reflector. A polished wheel path,
@@ -80,7 +83,7 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   // patches of fresh pitch. Avoid continuous glints alongside paint.
   let fresh=smoothstep(.634,.831,.51*local.a+.32*grit.g+.27*tex0.r);
   let tar=local.g*mix(.193+.431*fresh,1.,wet);
-  let polish=max(max(wet,tar),max(dusted,.78*max(edge,line)));
+  let polish=max(max(max(wet,dampRut*.85),tar),max(dusted,.78*max(edge,line)));
   return vec4f(mix(road*(1.-weather.z*.19)*(1.-stripes*max(0.,weather.w)*.5),vec3f(.192,.203,.225),h),saturate(polish));
 }`,[marking])
 const landscape=wgslFn(`
@@ -268,8 +271,8 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   // then transition into broken rock over centimetres, not metres.
   let breakage=saturate(.38+.81*(beds.g-.476)+.67*(shale.g-.431)+
       .56*(thicket.g-.417)+.66*(splits.b-.51)+.58*(scale.r-.47));
-  let settle=retention+torri*(.183*(breakage-.42)+.084*(noise0.g-.431)+.039-.134*steep);
-  let width=ledgeWidth*(1.-.51*torri);
+  let settle=retention+torri*(.21*(breakage-.44)+.095*(noise0.g-.44)+.022-.185*steep-.065*scoured);
+  let width=ledgeWidth*(1.-.54*torri);
   let snow=pack*smoothstep(driftLimit-.19,driftLimit+.38,bound)*
     smoothstep(.522-width,.522+width,settle);
   let slush=1.-grit;
@@ -279,14 +282,30 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let facet=normalize(cross(dpdx(p),dpdy(p)));
   let cut=normalize(mix(n,facet*sign(dot(n,facet)),.42*ledge*(1.-snow*.92)));
   let scab=vec3f(thicket.r-.49,0.,thicket.g-.481)*.132;
-  let rime=ripple*1.687+fluke*1.13+scab*(.566+.628*scoured);
-  // Wind-carved ribs resolve from shoulder lumps to fine packed snow
-  // in the lee. Disrupt the slope normal at exposed limestone edges.
+  let rime=ripple*1.85+fluke*1.32+scab*(.62+.72*scoured);
+  // Wind-carved sastrugi ribs & asymmetric lee troughs on the pass snowfield,
+  // plus subtle ski/boot tracks across the open slopes (only evaluated on Torri).
+  var sastrugiN=vec3f(0.);
+  var trackN=vec3f(0.);
+  var trough=0.;
+  var trackGroove=0.;
+  if(torri>.001&&snow>.001){
+    let windAxis=p.x*.185+p.z*.125+1.8*(wind.r-.5)+.9*(drift.r-.5);
+    let sastrugiWave=sin(windAxis*2.35+sin(windAxis*.72)*1.15);
+    let sastrugiSlope=cos(windAxis*2.35+sin(windAxis*.72)*1.15)*(1.+1.15*.72*cos(windAxis*.72));
+    let sastrugiMask=torri*smoothstep(4.5,14.,x)*(1.-steep*.65);
+    sastrugiN=vec3f(sastrugiSlope*.185,0.,sastrugiSlope*.125)*(.68+.55*scoured)*sastrugiMask;
+    let trackCoord=p.x*.31-p.z*.14+2.2*(noise0.r-.5);
+    trackGroove=smoothstep(.92,.992,abs(sin(trackCoord)))*torri*smoothstep(10.,28.,x)*(1.-smoothstep(85.,160.,d));
+    trackN=vec3f(.22,0.,-.10)*sin(trackCoord*2.)*trackGroove;
+    trough=saturate(.5-.5*sastrugiWave)*sastrugiMask;
+  }
+  // Disrupt the slope normal at exposed limestone edges.
   let edgePack=torri*(1.-smoothstep(.03,.296,abs(settle-.522)));
   let curl=vec3f(wind.r+wind.g-1.,0.,.71*(drift.r-wind.r));
   let chipFace=ridge*1.21+crag*1.073+plate.rgb*.371;
   let bankN=detail+chipFace*edgePack;
-  let dn=normalize(cut+mix(bankN,rime*(1.-.24*torri)+curl*torri*(.427+.64*scoured)+edgePack*scab*3.,snow));
+  let dn=normalize(cut+mix(bankN,rime*(1.+.22*torri)+curl*torri*(.68+.85*scoured)+sastrugiN+trackN+edgePack*scab*3.,snow));
   let submerged=max(smoothstep(8.,17.,x)*min(1.,biome.a)*(1.-ocean*.616*smoothstep(.7,3.,bank)),smoothstep(1.15,1.78,biome.a))*(1.-steep);
   let moss=smoothstep(.54,.831,.317*scale.b+.645*block.r+.37*fine.r);
   let waterline=1.-smoothstep(.089,.836,bank+.47*(scale.g-.5)+.41*(pebble.b-.33)+.494*(tuft.r-.32));
@@ -301,7 +320,7 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let rocky=mix(1.,rubble*.47+pebbled*.53,washStone);
   let wetStone=rocky*shingle*(1.-.48*waterline);
   let depth=clamp(.826+.37*(scale.b-.51)+.291*(grass.g-.51)+.15*(block.g-.47)+.645*(snowDetail.g-.72),.581,1.21);
-  let dust=mix(vec3f(.794,.905,1.),vec3f(.395,.352,.317),.73*slush*(.61+.653*pebble.b)+.255*scoured);
+  let dust=mix(vec3f(.794,.905,1.),vec3f(.355,.315,.282),.78*slush*(.64+.68*pebble.b)+.28*scoured);
   let moraine=clamp(.826+2.16*erosion+.82*(noise0.b-.47),.291,1.38);
   let mixRock=mix(talus,rock,smoothstep(.029,.418,steep+.311*biome.r+.31*scoured));
   let rockBed=mix(wetStone,mixRock*vec3f(.84,.852,.88)*moraine,
@@ -309,21 +328,22 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let chalk=dot(rockBed,vec3f(.299,.58,.121))*vec3f(.924,.929,.971);
   let shaleFace=mix(chalk,stone*vec3f(.87,.833,.796),.35)*
     clamp(1.+.81*(breakage-.5)+.86*(block.g-.47)-.217*edgePack,.34,1.62);
-  let ice=vec3f(.826,.94,1.094)*(.794+.279*depth+.162*(snowDetail.b-.681));
+  let ice=vec3f(.81,.915,1.06)*(.76+.29*depth+.19*(snowDetail.b-.681))*(1.-.11*trough-.09*trackGroove);
   let surface=mix(mix(rockBed,shaleFace,torri),mix(dust*depth,ice,torri),snow);
   let side=clamp(n.y*.54+.529,0.,1.);
-  let ao=mix(1.,clamp(.346+.63*plate.a,.42,1.19),ledge*(1.-toe)*(1.-snow))*mix(.54,1.,side)*(.67+.46*fine.g+.22*scale.b)*mix(1.,.38+.79*fissure,ledge);
-  let skyLight=mix(incoming*.245+vec3f(.062,.075,.085)*ledge,vec3f(.162,.275,.465),snow*.6);
-  let reflectedSky=vec3f(.093,.217,.604)*(.713+.471*side);
-  let shade=mix(skyLight,reflectedSky,torri*(.34+.617*snow))*ao*cavity;
+  let ao=mix(1.,clamp(.346+.63*plate.a,.42,1.19),ledge*(1.-toe)*(1.-snow))*mix(.54,1.,side)*(.67+.46*fine.g+.22*scale.b)*mix(1.,.38+.79*fissure,ledge)*(1.-.22*trough*snow-.16*trackGroove*snow);
+  let skyLight=mix(incoming*.245+vec3f(.062,.075,.085)*ledge,vec3f(.145,.258,.465),snow*.64);
+  let reflectedSky=vec3f(.078,.195,.585)*(.64+.48*side);
+  let shade=mix(skyLight,reflectedSky,torri*(.38+.62*snow))*ao*cavity;
   let slopeLight=max(dot(dn,sun),0.);
   let direct=(1.-roots.g*.397)*slopeLight*(.76+.372*noise0.r)*visibility*(.31+.69*cavity)*
-    (1.+torri*(.543*slopeLight-.335-.126*edgePack));
-  let crystal=snow*pow(max(0.,dot(normalize(normalize(eye-p)+sun),dn)),82.)*visibility*(1.1+16.*smoothstep(.83,1.,grass.r));
+    (1.+torri*(.68*slopeLight-.38-.14*edgePack-.16*trough));
+  let glintGrain=smoothstep(.76,.98,grass.r*.58+snowDetail.b*.42);
+  let crystal=snow*pow(max(0.,dot(normalize(normalize(eye-p)+sun),dn)),72.)*visibility*(1.25+22.*glintGrain);
   let spangle=pow(max(dot(normalize(normalize(eye-p)+sun),dn),0.),139.)*damp*visibility;
-  let snowAngle=pow(max(0.,dot(normalize(eye-p),sun)),9.);
-  let sheen=pow(saturate(.984+.347*(grass.r-.52)+.39*(snowDetail.b-.913)),32.);
-  let sparks=snow*visibility*sheen*(.086+.191*snowAngle)*(1.-smoothstep(4.,58.,d));
+  let snowAngle=pow(max(0.,dot(normalize(eye-p),sun)),8.);
+  let sheen=pow(saturate(.988+.38*(grass.r-.5)+.44*(snowDetail.b-.89)+.24*(fine.b-.5)),28.);
+  let sparks=snow*visibility*sheen*(.13+.28*snowAngle)*(1.-smoothstep(5.,74.,d));
   let color=surface*(1.-.52*roots.r)*(shade+light*direct)+(crystal+.274*spangle+sparks)*light;
   // The lake road turns in front of successive old moraine ramps.
   // On the larger shoulders keep short scrub and loose gravel visible

@@ -51,20 +51,20 @@ fn scarp(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,stone:vec4f,
   let firn=core*clamp(.95+.24*(calcite.b-.5)+.35*(fine.r-.51)+.32*(rubble.r-.49),.54,1.21);
   let albedo=mix(stones,firn,ice);
   let normal=normalize(rock+edge*(1.-.82*ice));
-  let ao=clamp(1.-under*.84-slot*.78,.07,1.);
+  let ao=clamp(1.-under*.88-slot*.84,.05,1.);
   let opening=smoothstep(-.123,.126,dot(rock,sun)+.156*ice);
   let penumbra=.187*saturate(fwidth(sky.g)*1.55);
   let beam=smoothstep(.316-penumbra,.639+penumbra,sky.g+breakage*.11)*opening;
   let sunlit=beam*saturate(dot(normal,sun));
-  let vault=vec3f(.128,.198,.362)*(.40+.66*normal.y);
-  let reflected=mix(vec3f(.038,.029,.025),vec3f(.061,.084,.128),.36+.53*ice);
+  let vault=vec3f(.104,.176,.355)*(.36+.68*normal.y);
+  let reflected=mix(vec3f(.032,.025,.022),vec3f(.054,.082,.135),.34+.54*ice);
   let bounce=(vault+reflected)*ao;
-  let diffuse=light*sunlit*1.24*mix(1.,ao,.28);
-  let frost=pow(saturate(dot(normalize(normalize(eye-p)+sun),normal)),46.)*.127*ice*beam;
+  let diffuse=light*vec3f(1.07,1.01,.93)*sunlit*1.38*mix(1.,ao,.24);
+  let frost=pow(saturate(dot(normalize(normalize(eye-p)+sun),normal)),42.)*.16*ice*beam;
   let net=albedo*(bounce+diffuse)+light*frost;
   // Slightly more air in the saddle than the high, dry valley beyond.
-  let veil=(1.-exp(-.000091*max(0.,d-548.)))*mix(.89,.484,smoothstep(240.,650.,p.y));
-  return aerial(mix(net,vec3f(.094,.158,.303),veil),p,eye,sun,gold);
+  let veil=(1.-exp(-.000108*max(0.,d-480.)))*mix(.92,.48,smoothstep(240.,650.,p.y));
+  return aerial(mix(net,vec3f(.094,.162,.318),veil),p,eye,sun,gold);
 }`,[air,fissures])
 
 export function dolomite(a,l){
