@@ -150,5 +150,24 @@ export function sunDeck(m,rnd){
   m.box(-1.689,.988,14.338,.846,1.201,.093,oak)
   m.front(-1.689,.988,14.386,.751,1.094,0xffffff,P.menu)
   rack(m,-4.898,-.019,17.634,rnd)
+  rack(m,4.95,-.019,17.55,rnd)
+  // Seated & standing alpine hikers/skiers enjoying the sunlit wooden terrace
+  // (desktop-only sunDeck, placed on detail layer to skip shadow/probe passes).
+  m.layer='detail'
+  for(const [fx,fy,fz,jacket,hat] of [
+    [-4.6,y,13.6,0xb63a28,0x263240],
+    [-6.1,y,15.3,0x2e4c66,0xc9932c],
+    [4.4,y,13.5,0xc7922e,0x2e4c3a],
+    [6.1,y,15.4,0x335842,0xb63a28]
+  ]){
+    for(const sx of [-.10,.10]){
+      m.box(fx+sx,fy+.13,fz,.11,.26,.18,0x262220,0,0,.78,'u')
+      m.box(fx+sx,fy+.54,fz,.13,.60,.15,0x262a31,0,0,.82,'u')
+    }
+    m.box(fx,fy+1.10,fz,.38,.56,.22,jacket,0,0,.86,'u')
+    m.box(fx,fy+1.50,fz,.17,.20,.18,0xd4a482,0,0,.90,'u')
+    m.box(fx,fy+1.61,fz,.19,.11,.20,hat,0,0,.88,'u')
+  }
+  m.layer='trim'
   woodpile(m,rnd)
 }

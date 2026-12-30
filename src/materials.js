@@ -43,13 +43,27 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let bloom=1.-smoothstep(.29,.394,local.r+.108*(grit.g-.51)+.203*(local.a-.51));
   let scuff=bloom*(1.-smoothstep(.108,.283,wheel))*(.5+.409*abrasion);
   let macadam=mineral*fleck*chips*roadAge*(1.-tire*mix(.217,.42,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
-  // Weathered village street: non-periodic utility-trench asphalt patches,
-  // centreline oil drip strip, and dusty/damp gutter silt along the limestone kerb.
-  let townPatch=town*smoothstep(.56,.74,noise0.g*.62+grit.r*.38)*smoothstep(.32,.68,local.a);
-  let centreOil=town*(1.-smoothstep(.08,.58,abs(x-1.64)))*(.12+.14*noise0.r);
-  let channel=town*smoothstep(2.65,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
-  let soot=vec3f(1.)-vec3f(.56,.60,.62)*channel;
-  let patched=macadam*(1.-.30*townPatch-centreOil);
+  // Weathered village street: realistic rectangular utility-trench asphalt
+  // repair patches with dark tar seal seams, worn wheel ruts, oil drip strip,
+  // and gritty damp silt gathered along both limestone kerbs.
+  let segY=floor(v.y/7.5);
+  let segHash=fract(sin(segY*127.1+19.3)*43758.5453);
+  let segHash2=fract(sin(segY*269.5+41.7)*28461.712);
+  let patchLen=mix(1.8,4.6,segHash2);
+  let patchOff=mix(-2.1,1.6,segHash);
+  let localY=v.y-segY*7.5-3.75;
+  let patchX=smoothstep(.04,.16,1.35-abs(v.x-patchOff))*smoothstep(.06,.22,patchLen*.5-abs(localY));
+  let hasPatch=step(.36,segHash);
+  let rectPatch=town*hasPatch*patchX;
+  let edgeX=smoothstep(.16,.03,abs(abs(v.x-patchOff)-1.32))*smoothstep(.0,.18,patchLen*.5-abs(localY));
+  let edgeY=smoothstep(.20,.04,abs(abs(localY)-patchLen*.5))*smoothstep(.0,.16,1.36-abs(v.x-patchOff));
+  let tarSeam=town*hasPatch*max(edgeX,edgeY)*.62;
+  let crackLine=town*smoothstep(.055,.012,abs(sin(v.y*.31+v.x*.47+noise0.r*4.2)+.35*cos(v.y*.83-v.x*.61)))*smoothstep(.42,.68,noise0.g);
+  let townPatch=max(rectPatch,town*smoothstep(.54,.72,noise0.g*.58+grit.r*.42)*.55);
+  let centreOil=town*(1.-smoothstep(.08,.62,abs(x-1.64)))*(.16+.16*noise0.r);
+  let channel=town*smoothstep(2.55,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
+  let soot=vec3f(1.)-vec3f(.62,.64,.66)*channel;
+  let patched=macadam*(1.-.34*townPatch-centreOil)*(1.-.58*tarSeam-.45*crackLine);
   let asphalt=patched*(1.-local.g*.687)*(1.-local.b*.39)*soot;
   let along=max(.026,.5*fwidth(v.y));
   let dash=(marking(v.y+.06+along,10.,3.)-marking(v.y+.06-along,10.,3.))/(2.*along);
@@ -397,34 +411,33 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
     let shaleOutcrop=smoothstep(.428,.77,.729*noise0.g+.36*block.r-.29*scale.b);
     hill=mix(hill,carpet,smoothstep(.0,.792,-biome.g)*(.987-.27*shaleOutcrop));
   }
-  // Monte di Vezio deep mossy forest floor, narrow pale limestone cliff ribs,
-  // and layered Lake Como ridge haze + mid-valley mist ribbon (linear radiance).
+  // Monte di Vezio deep mossy forest floor, broad horizontally bedded grey
+  // limestone cliff faces with vegetated shelves, and smooth Lake Como two-plane haze.
   let vezio=smoothstep(5220.,5420.,station)*(1.-smoothstep(6480.,6680.,station))*smoothstep(-12.,-44.,v.x);
   if(vezio>.001){
-    let scarMask=vezio*smoothstep(.42,.78,biome.r)*(1.-smoothstep(.18,.56,-biome.g));
-    // Keep the steep forested slope beneath the canopy dark mossy woodland
-    // understory so tiny gaps between crowns read as deep canopy shadow, NOT bare grey rock.
-    let mossTone=mix(vec3f(.013,.022,.015),vec3f(.028,.040,.025),clamp(.45+.45*(noise0.g-.4)+.35*(scale.r-.5),0.,1.));
-    let forestFloor=mossTone*(incoming*.24+vec3f(.032,.044,.042)*side+light*max(0.,dot(dn,sun))*visibility*.48);
-    hill=mix(hill,forestFloor,vezio*(1.-scarMask)*.92);
+    let scarMask=vezio*smoothstep(.40,.74,biome.r)*(1.-smoothstep(.20,.56,-biome.g));
+    let farRidge=smoothstep(740.,1320.,d)*vezio;
+    // Deep textured forest understory matching impostor crown luminance on BOTH
+    // foreground Vezio and the far pre-Alpine ridge (eliminating dark-dots-on-felt).
+    let canopyTex=clamp(.35+.55*(thicket.r-.4)+.40*(scale.g-.45)+.30*(noise0.g-.4),0.,1.);
+    let nearMoss=mix(vec3f(.009,.018,.013),vec3f(.022,.033,.022),canopyTex);
+    let farMoss=mix(vec3f(.008,.017,.015),vec3f(.019,.030,.024),canopyTex);
+    let mossTone=mix(nearMoss,farMoss,farRidge);
+    let forestFloor=mossTone*(incoming*.21+vec3f(.024,.036,.038)*side+light*max(0.,dot(dn,sun))*visibility*.42);
+    hill=mix(hill,forestFloor,vezio*(1.-scarMask)*.95);
     if(scarMask>.001){
-      let strataBand=.5+.5*sin(p.y*.52+p.z*.11+noise0.r*4.4+scale.r*2.2);
-      let vertCrack=smoothstep(.64,.92,sin(p.z*.38+noise0.g*5.2)*.5+.5);
-      let fissureDark=max(smoothstep(.62,.92,strataBand)*smoothstep(.30,.72,scale.r),vertCrack*.55);
-      let limeAlbedo=mix(vec3f(.038,.042,.040),vec3f(.078,.080,.074),clamp(.42+.46*fissure+.26*(marble.r-.45),0.,1.))*(1.-.48*fissureDark);
-      let scarLit=limeAlbedo*(incoming*.26+vec3f(.045,.058,.070)*side+light*max(0.,dot(dn,sun))*visibility*(.70+.30*cavity));
-      hill=mix(hill,scarLit,scarMask*.88);
+      // High-contrast craggy Como limestone faces: deep charcoal karst crevices,
+      // horizontal bedding cracks, weathered mid-grey dolomite risers, and mossy shelves.
+      let strataBand=.5+.5*sin(p.y*.72+p.z*.06+noise0.r*4.2+scale.r*2.8);
+      let vertCrack=smoothstep(.54,.86,sin(p.z*.42+p.y*.12+noise0.g*6.2)*.5+.5);
+      let fissureDark=max(smoothstep(.52,.86,strataBand)*smoothstep(.22,.64,scale.r),vertCrack*.72);
+      let shelfMoss=smoothstep(.46,.74,n.y+.24*(noise0.g-.45));
+      let limeRock=mix(vec3f(.024,.027,.029),vec3f(.074,.076,.075),clamp(.32+.52*fissure+.32*(marble.r-.45),0.,1.))*(1.-.66*fissureDark);
+      let limeAlbedo=mix(limeRock,vec3f(.016,.028,.018),shelfMoss*.72);
+      let scarLit=limeAlbedo*(incoming*.24+vec3f(.038,.050,.062)*side+light*max(0.,dot(dn,sun))*visibility*(.72+.28*cavity));
+      hill=mix(hill,scarLit,scarMask*.90);
     }
-    let distHaze=smoothstep(660.,1860.,d);
-    let farRidge=smoothstep(650.,980.,d);
-    let elevHaze=smoothstep(220.,460.,p.y);
-    let mistBandY=smoothstep(160.,255.,p.y)*(1.-smoothstep(295.,430.,p.y));
-    let mistWave=.68+.32*sin(p.z*.0016+p.x*.0011);
-    let valleyRibbon=farRidge*mistBandY*mistWave*.30*vezio;
-    let mistAmt=saturate(.04*elevHaze+.16*distHaze+.40*farRidge)*vezio;
-    let lakeMist=mix(vec3f(.18,.24,.34),vec3f(.22,.29,.40),farRidge);
-    hill=mix(hill,lakeMist,mistAmt);
-    hill=mix(hill,vec3f(.305,.375,.470),valleyRibbon);
+    hill=mix(hill,vec3f(.042,.068,.098),.15*farRidge);
   }
   let delta=outwashPlain(hill,station,p.x,p.y,n,light*visibility,sun,fine,fan,noise0,braid);
   return aerial(delta,p,eye,sun,gold);

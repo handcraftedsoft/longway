@@ -158,20 +158,14 @@ fn impostorShade(
   let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.026,.038,.048),larioMode);
   let amb=(sky*.64+shadowBounce*(.42+.58*n.y))*heightAO;
   var shaded=base*(direct+amb);
-  // Two-plane Lake Como aerial step: keep foreground Monte di Vezio (<640 m)
-  // crisp dark emerald-slate while lifting the taller outer pre-Alpine ridge
-  // (>660 m) cleanly into hazy blue-grey separation.
+  // Gentle Lake Como atmospheric cool-shift on the far pre-Alpine ridge (>720 m):
+  // keep mistAmt low (<=0.18) with dark cool slate-blue-green so aerial() provides
+  // true distance haze WITHOUT flattening sunlit/shaded ridge relief into flat grey!
   if(larioMode>.5){
-    let distHaze=smoothstep(660.,1860.,dist);
-    let farRidge=smoothstep(660.,1020.,dist);
-    let elevHaze=smoothstep(220.,460.,p.y);
-    let mistBandY=smoothstep(160.,255.,p.y)*(1.-smoothstep(295.,430.,p.y));
-    let mistWave=.68+.32*sin(p.z*.0016+p.x*.0011);
-    let valleyRibbon=farRidge*mistBandY*mistWave*.28;
-    let mistAmt=saturate(.04*elevHaze+.16*distHaze+.39*farRidge);
-    let lakeMist=mix(vec3f(.18,.24,.34),vec3f(.22,.29,.40),farRidge);
+    let farRidge=smoothstep(740.,1320.,dist);
+    let mistAmt=.15*farRidge;
+    let lakeMist=vec3f(.042,.068,.098);
     shaded=mix(shaded,lakeMist,mistAmt);
-    shaded=mix(shaded,vec3f(.305,.375,.470),valleyRibbon);
   }
   return vec4f(aerial(shaded,p,eye,sunDir,gold),alpha);
 }`,[air,octBasis,octUnfold,octRotateY,octCoord])

@@ -68,7 +68,7 @@ export function puff(m,r,id,x,y,z,w,h,col,n,stems=false){
         .012,.005,0x594832,3)
     }
     spray(m,id,x+tip*cos(a),y+h*root,z+tip*sin(a),
-      (stems?.999:1.17)*w*size,length,yaw,lift,bank*(leaf?.98:.64),dim(col,k),.526,twist)
+      (stems?.999:1.17)*w*size,length,yaw,lift,bank*(leaf?.98:.64),dim(col,k),.72,twist)
   }
 }
 

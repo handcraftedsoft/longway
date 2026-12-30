@@ -503,9 +503,9 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
     let mistBandY=smoothstep(155.,285.,p.y)*(1.-smoothstep(325.,540.,p.y));
     let mistWave=.68+.32*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
     let mistRibbon=mistBandY*smoothstep(900.,2300.,eyeDist)*mistWave*.58;
-    let mistTone=mix(vec3f(.18,.25,.35),vec3f(.24,.32,.43),layer2);
-    let ribbonTone=vec3f(.325,.395,.485);
-    let preRidge=mix(mix(preShaded,mistTone,saturate(.44+.26*layer1+.20*layer2)),ribbonTone,mistRibbon*.65);
+    let mistTone=mix(vec3f(.195,.255,.345),vec3f(.235,.300,.395),layer2);
+    let ribbonTone=vec3f(.305,.375,.465);
+    let preRidge=mix(mix(preShaded,mistTone,saturate(.42+.24*layer1+.18*layer2)),ribbonTone,mistRibbon*.55);
     finalShore=mix(shore,preRidge,backMask);
   }
   return mix(finalShore,aerial(finalShore,p,eye,sun,gold),atmosphere);

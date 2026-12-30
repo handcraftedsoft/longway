@@ -44,29 +44,33 @@ fn stratum(p:vec3f,n:vec3f,eye:vec3f,sun:vec3f,light:vec3f,gold:f32,visible:f32,
   let raw=strataTone*chip*(.58+.644*grit)*(.81+.27*large.g)*(.39+.61*plate.a);
   let geometric=normalize(cross(dpdx(p),dpdy(p)));
   let actual=geometric*sign(dot(geometric,n));
-  let ledge=smoothstep(.147,.594,.809*n.y+.191*actual.y);
-  let cover=.879*up+.121*actual.y+.38*(drift-.57)+.265*(large.b-.48)+.511*(small.g-.51)+.287*(shale.g-.39);
-  let ice=cover+.121*(plate.a-1.)+.237*(beds.r-.49)+.164*(splits.r-.5);
-  let mantle=smoothstep(.486,.641,ice)*snow*ledge;
+  // Keep alpine snow strictly on flat fractured ledges & pockets rather than
+  // draping rounded boulder sides into smooth white soap blobs.
+  let ledge=smoothstep(.36,.74,.58*n.y+.42*actual.y);
+  let cover=.84*up+.16*actual.y+.36*(drift-.57)+.24*(large.b-.48)+.56*(small.g-.51)+.32*(shale.g-.39);
+  let ice=cover+.16*(plate.a-1.)+.26*(beds.r-.49)+.22*(splits.r-.5)+.18*(small.r-.5)-.18*(1.-actual.y);
+  let mantle=smoothstep(.57,.69,ice)*snow*ledge;
   let rim=1.-smoothstep(.024,.678,p.y-level+.311*(shale.r-.42)+.144*(small.b-.5));
   let gloss=max(rim,.86*wet*smoothstep(.27,.81,small.r+large.b*.38));
   let baseLayer=smoothstep(.01,.32,localY);
   let body=raw*(1.-gloss*.67)*(.71+.277*baseLayer);
   let cavity=(.17+.81*sqrt(occlusion))*(.55+.45*smoothstep(.06,.38,localY))*(.53+.46*grit);
-  let nd=normalize(mix(mix(dn,n+.112*ridge,mantle),actual,.186-.167*mantle));
+  // Preserve crisp rock fracture & geometric facet relief through snow dusting
+  // instead of collapsing snow-capped boulders back to smooth vertex normals.
+  let snowRockN=normalize(n+.42*ridge+.28*face+.22*plate.rgb);
+  let nd=normalize(mix(mix(dn,snowRockN,mantle*.56),actual,.22-.06*mantle));
   let diffuse=light*max(0.,dot(nd,sun))*visible;
   let ambient=sky*vec3f(.222,.237,.241);
   let h=normalize(sun+normalize(eye-p));
   let glint=(gloss+.064)*pow(saturate(dot(h,dn)),mix(35.,190.,gloss))*visible;
   var surface=body*(diffuse+ambient*(.42+.69*cavity))+glint*light;
   if(mantle>.0){
-    // Powder on the flat crowns sees the same sky and ground bounce
-    // as the surrounding drift. Thin edges remain bluish and shaded.
-    let crown=smoothstep(.52,.91,.714*up+.286*actual.y);
-    let frost=mix(vec3f(.59,.764,.931),vec3f(.794,.905,1.),crown);
-    let bounced=mix(vec3f(.091,.174,.31),vec3f(.162,.275,.465),crown);
-    let scattered=mix(sky*.245,bounced,.6)*(.661+.43*cavity+.179*crown);
-    let crystals=frost*(diffuse+scattered)*(.694+.42*drift);
+    // Neutral alpine snow caps on flat rocky ledges with subtle cool shade.
+    let crown=smoothstep(.54,.92,.64*up+.36*actual.y);
+    let frost=mix(vec3f(.74,.78,.84),vec3f(.94,.95,.97),crown);
+    let bounced=mix(vec3f(.13,.15,.19),vec3f(.21,.24,.29),crown);
+    let scattered=mix(sky*.23,bounced,.52)*(.68+.40*cavity+.16*crown);
+    let crystals=frost*(diffuse+scattered)*(.72+.36*drift);
     // NodeMaterial multiplies the result by instanceColor. Remove
     // that mineral stain from the deposited layer alone.
     surface=mix(surface,crystals/max(tint,vec3f(.042)),mantle);

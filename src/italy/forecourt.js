@@ -3,7 +3,7 @@
 import {footing} from '../footing.js'
 import {route,TILE} from '../route.js'
 import {band,noise,smooth,mix} from '../math.js'
-import {dim} from './kit.js'
+import {besideLane,dim} from './kit.js'
 import {pattern as P} from './patterns.js'
 
 const {sin,cos,abs,ceil,PI}=Math
@@ -100,21 +100,24 @@ export function forecourt(m,tile,rnd,line){
     })
   }
 
-  // The snowplough empties its blade at the ends of the cut. Break
-  // the leading edge with grey slush, broken crust and thrown gravel.
-  for(const [x,z,width,depth,height] of [[11.4,22.61,7.11,4.831,1.17],
-    [14.84,24.13,7.72,5.213,.886],[9.47,-53.34,4.115,8.911,.869],
-    [-6.176,14.72,3.745,8.953,.531],[-6.174,-44.1,4.353,5.466,.872]]){
-    m.grid(23,14,P.firn,(i,j)=>{
-      const a=(j-7)/7,b=1-i/11.5
-      const u=x+width*(a*.5+.046*(rnd()-.5))+.433*b
-      const v=z+depth*(b*.5+.042*(rnd()-.5))
-      const coarse=noise(u*.438,v*.769)
-      const chip=noise(u*1.784,v*1.579)
+  // The snowplough empties its blade at the ends of the cut. Sculpt low,
+  // broken, angular salt-gritted snow berms tucked clear of the front porch
+  // (eliminating giant smooth white marshmallow domes in summit-refuge).
+  for(const [x,z,width,depth,height] of [[14.4,24.4,5.4,3.8,.62],
+    [17.6,25.6,5.8,4.1,.54],[9.8,-53.4,4.0,8.2,.68],
+    [-6.2,14.7,3.5,8.4,.44],[-6.2,-44.1,4.1,5.2,.68]]){
+    m.grid(14,10,P.firn,(i,j)=>{
+      const a=(j-5)/5,b=1-i/7
+      const u=x+width*(a*.5+.05*(rnd()-.5))+.38*b
+      const v=z+depth*(b*.5+.048*(rnd()-.5))
+      const coarse=noise(u*.58,v*.84)
+      const chip=noise(u*2.15,v*1.92)
+      const ridge=1-Math.abs(a*.88+0.15*(coarse-.5))
       const lip=Math.max(0,1.-a*a-b*b)
-      const edge=lip**.633
-      const h=height*edge*(.437+.736*coarse+.319*chip)+.16*(rnd()-.5)-.187*(1-lip)
-      const tint=dim(0xf2f7ff,.687+.26*edge+.167*chip+.196*(coarse-.52))
+      const edge=lip**.48*Math.max(0,ridge)
+      const h=height*edge*(.42+.68*coarse+.36*chip)+.14*(rnd()-.5)-.19*(1-lip)
+      const baseCol=edge<.38?0x9d988f:0xedeeef
+      const tint=dim(baseCol,.64+.32*edge+.18*chip+.16*(coarse-.52))
       return [snow(u,v,h),u*.842,v*.921,tint]
     })
   }
@@ -124,5 +127,131 @@ export function forecourt(m,tile,rnd,line){
     const chip=(u,v)=>snow(x+u*r,z+v*r,.009+.027*rnd())
     m.poly(chip(-1.2,.13),chip(.778,.5),chip(.19,-1.),null,
       dim(0x8d8a7f,.527+.719*rnd()),P.schist,.053,.079)
+  }
+
+  // Lived-in alpine refuge forecourt (strictly desktop !m.compact on m.layer='detail'):
+  // parked period winter cars on the wide chalet apron (offset >= 10.6 m, clear of
+  // the [-3.5, +6.8] pass lay-by driving/parking lane), alpine hikers/skiers,
+  // foreground ski rack, and weathered snow fencing + piste marker poles.
+  const placeAt=(u,off,yawOff=0)=>{
+    const at=besideLane(line.at(u),off,0,yawOff)
+    at.h=contact(at.s,at.x-route(at.s).x).y
+    m.origin(at)
+  }
+  function parkedCar(bodyCol,wagon,hasSkis){
+    const L=wagon?4.25:3.88,W=1.56,dark=0x1e2226,glass=0x232d36,chrome=0xc7c6be,snowCap=0xe9ecef
+    const hw=W*.5,hl=L*.5
+    // Dark shadow skirt + 4 grounded winter tyres tucked cleanly under wheel arches
+    m.box(0,.16,0,W-.14,.10,L-.32,0x1a1c1e,0,0,.6,'t')
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      m.box(sx*(hw-.12),.30,sz*(L*.31),.24,.56,.56,dark,0,0,.7,'u')
+      m.box(sx*(hw-.01),.30,sz*(L*.31),.04,.30,.30,0x94989a,P.zinc,1,.82,'u')
+    }
+    // Lower body slab & steel bumpers
+    m.box(0,.57,0,W,.48,L,bodyCol,P.hull,2,.85,'u')
+    m.box(0,.42,hl+.04,W+.04,.10,.09,chrome,P.zinc,1,.88,'u')
+    m.box(0,.42,-hl-.04,W+.04,.10,.09,chrome,P.zinc,1,.88,'u')
+    // Tapered vintage European cabin greenhouse (sloped windscreen, tumblehome
+    // side glass, sloped rear glass, and snow-dusted roof — not a vertical box!)
+    const zF=-hl*.24,zR=wagon?hl*.82:hl*.62
+    const rF=zF+.38,rR=wagon?zR-.14:zR-.36
+    const y0=.81,y1=1.28,bw=hw-.08,tw=hw-.20
+    // Front windscreen & rear window sloped quads
+    m.face([-bw,y0,zF],[bw,y0,zF],[tw,y1,rF],[-tw,y1,rF],glass,0,1,1,.78)
+    m.face([bw,y0,zR],[-bw,y0,zR],[-tw,y1,rR],[tw,y1,rR],glass,0,1,1,.72)
+    // Tumblehome side windows + corner pillars
+    for(const s of [-1,1]){
+      const p0=[s*bw,y0,zF],p1=[s*bw,y0,zR],p2=[s*tw,y1,rR],p3=[s*tw,y1,rF]
+      if(s>0)m.face(p1,p0,p3,p2,glass,0,1,1,.76)
+      else m.face(p0,p1,p2,p3,glass,0,1,1,.76)
+      m.beam([s*(bw-.01),y0,zF],[s*(tw-.01),y1,rF],.055,bodyCol)
+      m.beam([s*(bw-.01),y0,zR],[s*(tw-.01),y1,rR],.075,bodyCol)
+      m.beam([s*(bw-.01),y0,(zF+zR)*.5],[s*(tw-.01),y1,(rF+rR)*.5],.05,bodyCol)
+    }
+    // Roof panel + subtle snow dusting on roof and bonnet
+    m.box(0,y1+.025,(rF+rR)*.5,tw*2,.06,rR-rF,dim(bodyCol,1.05),P.hull,2,.92,'u')
+    m.box(0,y1+.068,(rF+rR)*.5,tw*1.85,.04,Math.max(.4,rR-rF-.14),snowCap,P.firn,1.2,.95,'u')
+    m.box(0,.83,-hl*.62,W-.26,.04,L*.32,snowCap,P.firn,1.2,.92,'u')
+    // Warm headlamps front (-Z), ruby tail-lamps rear (+Z)
+    for(const sx of [-1,1]){
+      m.front(sx*(hw-.22),.62,-hl-.01,.22,.15,0xf2ecd6)
+      m.front(sx*(hw-.20),.63,hl+.01,.20,.13,0xa3261f)
+    }
+    if(hasSkis){
+      const cz=(rF+rR)*.5
+      for(const sz of [-.38,.38])m.box(0,y1+.09,cz+sz,tw*1.9,.035,.035,dark)
+      m.box(-.22,y1+.12,cz,.15,.035,1.82,0xc03924)
+      m.box(.20,y1+.12,cz,.15,.035,1.76,0x2a5472)
+    }
+  }
+  function alpineFigure(jacketCol,hatCol,withSkis){
+    const boot=0x262220,trouser=0x262a31,skin=0xd4a482
+    for(const sx of [-.10,.10]){
+      m.box(sx,.13,0,.11,.26,.18,boot,0,0,.78,'u')
+      m.box(sx,.54,0,.13,.60,.15,trouser,0,0,.82,'u')
+    }
+    m.box(0,1.10,0,.38,.56,.22,jacketCol,0,0,.86,'u')
+    for(const sx of [-.24,.24])m.box(sx,1.06,.02,.10,.46,.12,dim(jacketCol,.92),0,0,.82,'u')
+    m.box(0,1.50,0,.17,.20,.18,skin,0,0,.90,'u')
+    m.box(0,1.61,0,.19,.11,.20,hatCol,0,0,.88,'u')
+    m.box(0,1.14,-.15,.26,.36,.12,0x493b2d,0,0,.78,'u')
+    if(withSkis){
+      m.beam([.32,0,.06],[.26,1.76,-.06],.07,0xc43b24,0,.025)
+      m.beam([.38,0,.08],[.34,1.22,-.04],.014,0x8d8e8c)
+    }
+  }
+  function forecourtRack(rx,rz){
+    const wood=0x6e432a,skiCols=[0xc43b22,0x2c5674,0xd49c2b,0x2f5e42,0x8d2b2b,0xd8cbb2]
+    for(const sx of [-1.45,1.45])m.box(rx+sx,.52,rz,.11,1.15,.11,wood,P.timber,1.4,.75,'u')
+    m.box(rx,.92,rz,3.1,.13,.10,0xa87447,P.timber,1.5,.80,'u')
+    for(let j=0;j<6;j++){
+      const ax=rx+(j-2.5)*.46
+      for(const s of [-.05,.05]){
+        m.beam([ax+s,0,rz+.26],[ax+s+(j%2-.5)*.08,1.72,rz-.06],.072,skiCols[j],0,.022)
+      }
+      m.beam([ax+.12,0,rz+.24],[ax-.06,1.22,rz-.02],.012,0x9fa2a0)
+    }
+  }
+  // 3 staggered period winter vehicles parked across the visible open chalet
+  // forecourt (all offset >= 11.4 m, well clear of the [-3.5, +6.8] lay-by lane)
+  for(const [u,off,yawOff,col,wagon,skis] of [
+    [1346,11.6,.58,0x822f28,true,true],
+    [1351,14.8,.52,0xd8d1c2,false,true],
+    [1356,18.2,.46,0x3c5468,true,false]
+  ]){
+    placeAt(u,off,yawOff)
+    parkedCar(col,wagon,skis)
+  }
+  // Grounded skiers & alpine hikers along the forecourt, chalet apron & left overlook
+  for(const [u,off,yawOff,jacket,hat,skis] of [
+    [1345,9.3,.8,0xb33827,0x25303d,true],
+    [1347,9.7,-2.2,0x2a455e,0xd49c2b,false],
+    [1354,10.4,.4,0xc8932d,0x2f4b3c,true],
+    [1359,11.1,-1.8,0x335842,0xb33827,false],
+    [1367,11.6,.2,0x8f2d2c,0xd8d0c0,true],
+    [1369,13.8,-.5,0x2d4862,0x7a3426,false],
+    [1358,-8.3,-1.4,0xb83c2a,0x25313e,false],
+    [1364,-8.6,-1.1,0x315241,0xc9942f,false]
+  ]){
+    placeAt(u,off,yawOff)
+    alpineFigure(jacket,hat,skis)
+  }
+  // Prominent roadside alpine ski rack right in front of the chalet apron
+  placeAt(1353,15.6,-.18)
+  forecourtRack(0,0)
+  // Weathered wooden snow-fence + orange-tipped bamboo piste poles along the outer snowbank
+  for(let i=0;i<6;i++){
+    const u=1332+i*5.4,off=15.8+i*.42
+    placeAt(u,off,0)
+    m.box(0,.58,0,.09,1.25,.09,0x6e452b,P.timber,1.2,.76,'u')
+    if(i<5){
+      m.box(.16,.88,-2.7,.05,.09,5.4,0x8f5f3c,P.timber,2,.78,'u')
+      m.box(.16,.44,-2.7,.05,.09,5.4,0x8f5f3c,P.timber,2,.76,'u')
+    }
+  }
+  for(const [u,off] of [[1326,8.2],[1334,11.4],[1341,14.8],[1374,14.8],[1338,-7.2],[1348,-8.4]]){
+    placeAt(u,off,0)
+    m.box(0,1.05,0,.045,2.2,.045,0xd88e2c)
+    m.box(0,1.98,0,.052,.36,.052,0xc42d22)
   }
 }

@@ -292,8 +292,8 @@ export function flotilla(m,line){
     }
   }
   // Small covered dinghies at rings below the town, many of them
-  // canvas-down. Do not put the bow anchors through the public steps.
-  for(const [u,k] of [[430,1],[451.5,-1],[454,0],[463.5,1],[465,-1],[469,1],[473,-1],[478,0],[483,1],[539,-1],[544,1],[614,1],[618,1],[623,0],[701,-1],[706,0],[713,1]]){
+  // canvas-down. Do not put the bow anchors through the public steps (u=476).
+  for(const [u,k] of [[430,1],[451.5,-1],[454,0],[463.5,1],[465,-1],[470,1],[482,-1],[485,1],[539,-1],[544,1],[614,1],[618,1],[623,0],[701,-1],[706,0],[713,1]]){
     const p=line.at(u)
     if(!m.owns(p.s))continue
     const r=rng(u*321)
@@ -308,6 +308,28 @@ export function flotilla(m,line){
     const tie=sample(1)
     float(m,besideLane({...at,yaw:at.yaw+half,nx:cos(at.yaw+half),ns:sin(at.yaw+half)},-L*.5-1.684),
       m.coords(...tie),u%3?white:0xd88459,.176)
+  }
+  // Moored covered tenders & hooped Como lucia launches anchored just off the
+  // u=476 stone water-landing steps and red passerella railing so boats sit
+  // clearly in view over the quay edge along the waterfront street.
+  for(const [u,extra,isLucia,yawOff,tarpIdx] of [
+    [480.5,10.2,true,.32,0],[487.5,12.4,false,-.46,3],[494.5,11.6,true,.22,1]
+  ]){
+    const p=line.at(u)
+    if(!m.owns(p.s))continue
+    const r=rng(Math.round(u*197))
+    const L=isLucia?5.65:4.85
+    const at=point(p,quayWidth(u)+extra,half+yawOff)
+    m.origin(at)
+    m.layer='watercraft'
+    if(isLucia){
+      lucia(m,L,r,paint[Math.round(u)%paint.length],true)
+    }else{
+      const sample=tender(m,L,white,polythene[tarpIdx],Math.round(u))
+      const tie=sample(1)
+      float(m,besideLane({...at,yaw:at.yaw+half,nx:cos(at.yaw+half),ns:sin(at.yaw+half)},-L*.5-1.5),
+        m.coords(...tie),0xd88459,.18)
+    }
   }
   for(const [u,d,k,open] of [[412,35,.861,false],[442,38,.734,false],[493,46,1.042,false],
     [528,33,.884,false],[540,48,.797,false],[587,66,.957,false],[609,30,.945,false],

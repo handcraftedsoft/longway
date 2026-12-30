@@ -8,12 +8,14 @@ import {layby} from '../turnoffs.js'
 import {dim} from './kit.js'
 import {pattern as P,pocket} from './patterns.js'
 
-// Distance from the cut, fraction of peak thickness, response to salt.
+// Distance from the cut, fraction of peak thickness, response to salt/grit.
+// Steeper plough-cut kerb face (k=1..5) with dirty brown-grey salt-slush seam
+// right along the asphalt edge and crisp neutral white-grey thrown ridge above.
 const sections=[
-  [-.29,-.138,0x524941],[-.16,.052,0x756d69],[-.037,.138,0xb4a798],
-  [.018,.309,0xb9b1a3],[.094,.594,0xdfe1e3],[.206,.931,0xe6e8ea],
-  [.438,1.,0xf1f2f3],[.76,.758,0xedeeef],[1.193,.431,0xebedef],
-  [1.738,.149,0xf4f4f4],[2.47,-.235,0xf7f7f6]
+  [-.32,-.142,0x3c342d],[-.17,.058,0x585047],[-.062,.195,0x857c70],
+  [.002,.465,0xa39b91],[.054,.825,0xd6d7d8],[.158,.985,0xe5e6e8],
+  [.385,1.,0xf0f1f2],[.72,.735,0xeceded],[1.16,.415,0xebecee],
+  [1.72,.145,0xf3f3f3],[2.47,-.235,0xf6f6f5]
 ]
 
 // The blade leaves a fairly regular kerb on the lane side. Behind it
@@ -72,21 +74,25 @@ export function windrows(m,line,tile){
       const chunk=noise(1.176*u+7*inner,k*.453)
       const dirty=noise(.622*u,k*1.14+inner)
       const seam=noise(4.87*u,inner*.081+k)*2-1
-      const chaos=.29*(chunk-.46)+.038*seam
-      const lateral=x+off*spread+chaos*smooth(.03,.952,off)
+      const flake=noise(2.63*u+inner*1.3,k*1.71)-.5
+      // Break the extruded snowbank tube with irregular plough-shear bites
+      // along the vertical cut and uneven chunky crust along the ridge lip.
+      const shearBite=k>=2&&k<=6?.14*flake+.09*(chunk-.5):0
+      const chaos=.34*(chunk-.46)+.052*seam+shearBite
+      const lateral=x+off*spread+chaos*smooth(-.02,.92,off)
       const churn=noise(3.27*u+inner,k*.74)
-      const ledge=k>=4?.169*(dirty-.42):.092*(dirty-.54)
-      const dome=v+.396*(chunk-.5)+.277*(dirty-.5)+.105*seam
-      const face=mix(v+.048*seam,dome,smooth(-.091,.576,off))
+      const ledge=k>=4?.215*(dirty-.44)+.095*flake:.115*(dirty-.54)
+      const dome=v+.42*(chunk-.5)+.31*(dirty-.5)+.13*seam+.12*flake
+      const face=mix(v+.068*seam,dome,smooth(-.091,.576,off))
       const salt=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
-      const y=h*face+salt+.082*(churn-.5)+ledge
+      const y=h*face+salt+.095*(churn-.5)+ledge
       const merge=smooth(.541,1.712,off+.184*(chunk-.39)+.172*(dirty-.5))
       const level=merge||!k?base(row,side*lateral,.084*seam):0
       const taper=level-.043+.079*(chunk-.5)+.081*(dirty-.48)-.28*(1-cut)
       const skirt=mix(y,taper,merge)
       const lip=k===0?level-.104:k===sections.length-1?level-.047:Math.min(skirt,1.137)
-      const earth=.327+.397*dirty+.438*churn
-      const cutFace=mix(earth,.875+.156*chunk+.184*(churn-.5),smooth(.073,.68,v+(.56-dirty)*.316+.12*drift))
+      const earth=.28+.38*dirty+.40*churn
+      const cutFace=mix(earth,.875+.156*chunk+.184*(churn-.5),smooth(.14,.74,v+(.56-dirty)*.34+.12*drift))
       const tint=mix(cutFace,.971+.123*(dirty-.52),smooth(.46,1.43,off))
       // Anchor the grains to actual horizontal run and vertical height.
       // A little cross-slope skew prevents the back of a drift stretching
@@ -104,19 +110,19 @@ export function windrows(m,line,tile){
       const {x,h,cut}=berm(u,inner,side,line)
       if(cut<.21||layby(u)||dirty<.531+r()*2.083)continue
       m.origin(line.at(u))
-      const count=1+Math.floor(r()*2.7)
+      const count=1+Math.floor(r()*2.6)
       for(let j=0;j<count;j++){
-        const radius=.052+r()**1.68*(.126+.131*h)
-        const ox=Math.max(3.52+radius,x-.283+.293*r())
+        const radius=.055+r()**1.65*(.13+.14*h)
+        const ox=Math.max(3.50+radius,x-.30+.30*r())
         const oz=(r()-.5)*.726,angle=.73*r(),shear=.76*r()-.41
-        const value=.562+.464*r()
+        const value=.52+.46*r()
         // The top ring closes on one point. A broad shoulder under it
-        // makes a broken clot of ice rather than a pointed spike.
+        // makes a broken clot of dirty slush/ice rather than a pointed spike.
         m.rings(3,5,P.firn,radius*3.27,(t,a)=>{
           const k=radius*(1-t**3)*(.71+.58*r())
           const u=k*Math.cos(a+angle),v=k*Math.sin(a+angle)
           const y=radius*(1.146-(1.-t)**1.9*2.11+(t===1?0:.349*(r()-.6)))-.061
-          return [side*ox+u+y*shear,y,oz+v*1.423,dim(0xdde5ed,value*(.452+.625*t))]
+          return [side*ox+u+y*shear,y,oz+v*1.423,dim(0xd9d7d2,value*(.44+.60*t))]
         })
       }
     }

@@ -79,7 +79,7 @@ function waterside(m,line){
       ribbon(verge-.436,top+.011,verge+.041,top+.011,marble,P.plaster,2.381,after+.011,far-.436,after+.011,far+.041)
       if(u<380||u>=767||u>=500&&u<520||u>=569&&u<583||u>=658&&u<674)continue
       if(!m.compact&&(u>=490&&u<502||u>=519&&u<535||u>=586&&u<606||u>=677&&u<693))continue
-      if(!m.compact&&(supported(u)||[433,460,552,643,732].some(j=>u>=j-3&&u<j+3)))continue
+      if(!m.compact&&(supported(u)||[433,476,552,643,732].some(j=>u>=j-3&&u<j+3)))continue
       // Oxide-red balustrade modelled after a lakeside passerella.
       m.layer='trim'
       const x=verge-.237,r=far-.237
@@ -131,7 +131,7 @@ function waterfrontMasonry(m,line){
   // 1. Stone boat-arches (voltoni) recessed along the seawall face at waterline,
   //    spaced strictly between the piers, landings, and waterside boathouse clusters.
   const archStations=[
-    448,456,464,472,480,
+    448,456,464,470,484,
     540,
     610,618,626,
     700,708,716
@@ -449,12 +449,12 @@ function waterfrontMasonry(m,line){
   // 7. Grounded quay-edge cast-iron mooring bollards & lived-in foreground
   //    waterfront clusters right along quay-street (u=455..490) and
   //    harbour-water (u=582..620), strictly !m.compact on m.layer='detail'.
-  for(const u of [457,463.5,471,479,487,566,584.5,597.5,610,622,648,696]){
+  for(const u of [457,463.5,471,482,487,566,584.5,597.5,610,622,648,696]){
     dockBollard(u)
   }
   for(const [u,off,kind] of [
-    [458.5,9.5,'crates-oars'],[462.5,9.6,'urns-rope'],[466.5,8.8,'bistro-mini'],
-    [471.5,9.6,'crates-oars'],[483.0,9.2,'urns-rope'],
+    [447.0,8.8,'bistro-mini'],[458.5,9.5,'crates-oars'],[462.5,9.6,'urns-rope'],
+    [470.5,9.8,'crates-oars'],[483.0,9.2,'urns-rope'],
     [585.5,9.4,'urns-rope'],[595.0,9.8,'crates-oars'],[601.5,9.4,'urns-rope'],
     [609.5,9.2,'crates-oars']
   ]){
@@ -623,7 +623,7 @@ function trattoria(m,brand,canvas,code){
 }
 function caffe(m,line){
   const red=0xb6302b,green=0x21594b,canvas=0xfff0d2
-  const tables=[[448,green,2],[474,green,3],[527,red,3],[553,red,2],
+  const tables=[[442,green,2],[496,green,2],[527,red,3],[553,red,2],
     [634,0xdaa044,2],[693,green,2],[715,red,2]]
   if(!m.compact)tables.push([596,green,2])
   for(const [u,brand,count] of tables){
@@ -634,7 +634,7 @@ function caffe(m,line){
       const depth=m.compact?7.58:7.074+.697*Math.sin(u*4+i*1.52)
       m.origin(besideLane(p,depth+.21*Math.sin(u+i),.137,i*.34+Math.sin(u*.76)*.54))
       if(!m.compact){
-        terrace(m,brand,u+i,(u===474||u===553||u===693)&&i===0)
+        terrace(m,brand,u+i,(u===496||u===553||u===693)&&i===0)
         continue
       }
       m.layer='trim'

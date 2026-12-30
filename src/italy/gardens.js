@@ -36,18 +36,20 @@ function cypress(m,site,seed,h){
   const r=rng(seed),w=h*(.088+.048*r())
   m.origin(site)
   m.frustum(0,-1.1,0,w*.125,w*.123,h*.467,.76,trunk,P.timber,5)
-  foliage(m,r,m.compact?0x435537:0x384639,0,h*.094,0,h*.89,w*(m.compact?.86:.50),true)
+  // Desktop cypresses tuck a narrow shaded interior core strictly inside 47
+  // lush, irregular ascending foliage plumes so no flat camo cone ever shows.
+  foliage(m,r,m.compact?0x435537:0x394c37,0,h*.094,0,h*(m.compact?.89:.78),w*(m.compact?.86:.22),true)
   if(!m.compact){
     for(let j=0;j<47;j++){
-      const t=.07+.86*(j+r())/47,a=j*2.374
-      // A cypress has tight ascending sprays. Nest the shaded end
-      // in the crown and let just the tip catch direct light.
-      const radius=w*.414*sin(PI*pow(t,.72))**.573
-      const spread=w*(.78+r()*.44)*(1-.45*t*t)
-      const length=h*(.11+r()*.052)*(1-.538*t*t)
-      const roll=(r()-.5)*.543,twist=spread*.247*sin(5.71*j+seed)
+      const t=.06+.88*(j+r())/47,a=j*2.374+(r()-.5)*.28
+      // Irregular feathery ascending sprays wrap completely past the inner core.
+      const envelope=sin(PI*pow(t,.70))**.54
+      const radius=w*(.24+.32*envelope)
+      const spread=w*(1.12+r()*.58)*(1-.36*t*t)
+      const length=h*(.142+r()*.064)*(1-.40*t*t)
+      const roll=(r()-.5)*.62,twist=spread*.28*sin(5.71*j+seed)
       spray(m,4,cos(a)*radius,h*t,sin(a)*radius,spread,length,
-        PI*.5-a,1.114+t*.361,roll,dim(0x77897f,.641+.217*t+.182*r()),.488,twist)
+        PI*.5-a,.86+t*.48,roll,dim(0x889e88,.64+.32*t+.20*r()),.56,twist)
     }
     return
   }
@@ -118,24 +120,31 @@ function planeTree(m,p,seed){
 }
 
 // Branched 3D Mediterranean holm oak for foreground hillside crowns beneath
-// elevated cameras where flat cross-cards would show hard alpha edges.
+// elevated cameras: compact, fine-scaled broadleaf leaf clusters in authentic
+// muted Mediterranean holm-oak olive tints (no solid pyramid core mesh!).
 function holmOak(m,site,seed,h){
-  const r=rng(seed),barkCol=0x594a38
+  const r=rng(seed),barkCol=0x5e4d3a
   const prevLayer=m.layer
   m.origin(site)
   const fork=h*.34
   limb(m,[0,-1.1,0],[.15,fork,-.08],h*.042,h*.026,barkCol,5)
-  const boughs=5
+  const oakTints=[0x718664,0x7e926f,0x667b5b,0x869774]
+  const boughs=6
   for(let i=0;i<boughs;i++){
     const a=i*2.39996+r()*.52,reach=h*(.26+.14*r()),rise=h*(.24+.22*r())
     const mid=[cos(a)*reach*.52,fork+rise*.56,sin(a)*reach*.52]
     const tip=[cos(a)*reach,fork+rise,sin(a)*reach]
     limb(m,[.1,fork-.1,-.05],mid,h*.022,h*.012,barkCol,4)
     limb(m,mid,tip,h*.012,h*.006,barkCol,4)
-    const leafCol=[0x3c4e36,0x354732,0x42543a,0x4a5b40][(seed+i)%4]
-    puff(m,r,i%2?2:3,tip[0],tip[1]-h*.06,tip[2],h*(.38+.12*r()),h*(.31+.10*r()),leafCol,14)
+    const leafCol=oakTints[(seed+i)%4]
+    // Compact 1.4-2.1 m broadleaf twig clusters (slots 0/1/2)
+    const cw=Math.min(2.15,h*(.15+.04*r())),ch=Math.min(1.90,h*(.13+.04*r()))
+    puff(m,r,i%3,tip[0],tip[1]-ch*.25,tip[2],cw,ch,leafCol,10)
+    puff(m,r,(i+1)%3,mid[0]*1.10,mid[1]+ch*.15,mid[2]*1.10,cw*.95,ch*.90,dim(leafCol,.92),8)
   }
-  puff(m,r,2,0,fork+h*.22,0,h*.46,h*.38,0x3e5138,12)
+  const topW=Math.min(2.35,h*.19),topH=Math.min(2.0,h*.16)
+  puff(m,r,0,0,fork+h*.28,0,topW,topH,0x879976,12)
+  puff(m,r,1,0,fork+h*.12,0,topW*.95,topH*.85,0x6c8060,9)
   m.layer=prevLayer
 }
 
@@ -382,36 +391,48 @@ function hillsideImpostors(m,line,seat,tile){
     const h=speciesHeight(sp,r)*(.94+k*.34)
     addTree(u,d,sp,h,r(),.34+r()*.66)
   }
-  // 2a. Dense forested Monte di Vezio foreground cone (off=-16..-365) with
-  //     exposed fractured limestone crag scars (scar>.34 fully cleared) and
-  //     small organic terraced olive clearings breaking up uniform green dome.
-  for(let i=0;i<12400;i++){
-    const s=5340+r()*1260
-    const off=-16-r()**1.02*350
+  // 2a. Dense forested Monte di Vezio foreground cone & right flank (off=-16..-445,
+  //     strictly inside resident Tiles 30..35, s=5420..6450) with exposed jagged
+  //     limestone cliffs (scar>.41 cleared) and shrubs perched on shelves.
+  for(let i=0;i<15800;i++){
+    const s=5420+r()*1030
+    const off=-16-r()**1.02*430
     const k=noise(s*.018,off*.020)
     const scar=vezioCrag(s,off)
-    if(scar>.34)continue
-    if(scar>.20&&i%3!==0)continue
-    const clearing=off<-55&&off>-210&&noise(s*.022,off*.025)<.19
+    if(scar>.41)continue
+    if(scar>.22&&i%3!==0)continue
+    const clearing=off<-55&&off>-210&&noise(s*.022,off*.025)<.14
     if(clearing&&i%10>=3)continue
     const sp=clearing?42:pickSpecies(r,true)
-    const lift=1.34+Math.min(.42,-off/360*.42)
-    const scarScale=scar>.20?.45:1
-    const h=speciesHeight(sp,r)*lift*(.86+k*.36)*scarScale
+    const lift=1.08+Math.min(.22,-off/430*.22)
+    const scarScale=scar>.22?.58:1
+    const h=Math.max(4.4,Math.min(34,speciesHeight(sp,r)*lift*(.86+k*.34)*scarScale))
     addAt(s,off,sp,h,r(),.28+r()*.72)
+  }
+  // Extra dense evergreen blanket on the steep right flank (s=6100..6460) so
+  // zero bare terrain patches show on the right shoulder of lake-vista.
+  for(let i=0;i<2200;i++){
+    const s=6100+r()*360
+    const off=-110-r()*350
+    if(vezioCrag(s,off)>.41)continue
+    const sp=pickSpecies(r,true)
+    const h=Math.max(10.0,Math.min(30,speciesHeight(sp,r)*1.12))
+    addAt(s,off,sp,h,r(),.26+r()*.68)
   }
   // 6 dark Italian cypresses crowning the Castello di Vezio watchtower knoll.
   for(const [ds,doff,ch] of [[-9,-4,18.5],[10,-6,21.0],[-14,7,17.0],[13,5,19.5],[-3,11,16.5],[6,-12,20.0]]){
     addAt(5845+ds,-215+doff,43,ch,r(),.22+r()*.30)
   }
-  // 2b. Taller wooded outer pre-Alpine ridge behind the Vezio saddle (off=-440..-1080).
-  for(let i=0;i<5400;i++){
-    const s=5360+r()*1300
-    const off=-435-r()**1.04*645
+  // 2b. Dense wooded outer pre-Alpine mountain range strictly inside resident
+  //     Tiles 30..35 (s=5465..6425, off=-445..-990) so ZERO trees float beyond
+  //     rearReach and the far ridge reads as one continuous forested mantle.
+  for(let i=0;i<9000;i++){
+    const s=5465+r()*960
+    const off=-445-r()**1.02*545
     const k=noise(s*.016,off*.018)
     const sp=pickSpecies(r,true)
-    const lift=1.72+Math.min(.55,(-off-435)/645*.55)
-    const h=speciesHeight(sp,r)*lift*(.84+k*.36)
+    const baseH=sp===43?15.0+r()*8.0:sp===42?10.0+r()*5.5:15.5+r()*10.5
+    const h=Math.min(26.5,baseH*(.88+k*.28))
     addAt(s,off,sp,h,r(),.26+r()*.70)
   }
   // 3. Left approach hillside & rocky shore headland (u=155..405) — keeps a clean
