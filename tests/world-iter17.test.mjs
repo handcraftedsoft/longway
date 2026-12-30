@@ -1,18 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import {earthworks,vezioCrag} from '../src/italy/earthworks.js'
 import {gardens} from '../src/italy/gardens.js'
 import {supported} from '../src/italy/riva.js'
 import {forecourt} from '../src/italy/forecourt.js'
 import {masonry} from '../src/italy/kit.js'
+import {preAlpineHeight} from '../src/massif.js'
+import {mountainGrid} from '../src/mountain-grid.js'
 import {makeTile} from '../src/tiles.js'
 import {footing} from '../src/footing.js'
 import {path} from '../src/turnoffs.js'
 import {route,rng,TILE} from '../src/route.js'
 
-test('Far pre-Alpine ridge stays gentle (no karst sugarloaf), Castello keep clears oaks, and zero floating Tile-29 trees',()=>{
-  const line=path('harbour',0),p565=line.at(565)
-  const camX=p565.x+350,camY=p565.h+15
+test('Broad gentle pre-Alpine ridge towers cleanly (+4°/+8°) above Monte di Vezio across the full lake-vista horizon without a karst cone or floating Tile-29 trees',()=>{
+  const line=path('harbour',0),p565=line.at(565),p566=line.at(566)
+  const camX=p565.x+350,camY=p565.h+15,camS=p565.s-24
   const tiles=new Map()
   for(const id of [29,30,31,32,33,34]){
     const g=earthworks(id,false)
@@ -32,17 +35,64 @@ test('Far pre-Alpine ridge stays gentle (no karst sugarloaf), Castello keep clea
   }
   assert.equal(farOnTile29,0,'Outer-ridge impostors must stay inside resident Tiles 30..35, found '+farOnTile29)
 
-  // Gentle pre-Alpine foothill constraint: stays broad and low (<20° from lake-vista,
-  // longitudinal slope <0.35 / ~19°, zero steep karst sugarloaf cone) while rising
-  // cleanly behind foreground Monte di Vezio.
+  // Foreground Castello di Vezio knoll elevation angle from lake-vista
   const heightAt=(s,off)=>tiles.get(Math.floor(s/TILE)).seat(s,off).y
-  const ang=(s,off)=>Math.atan2(heightAt(s,off)-camY,camX-(route(s).x+off))*180/Math.PI
-  const knollAng=ang(5845,-215)
-  const farPeakAng=ang(6120,-720)
+  const knollAng=Math.atan2(heightAt(5845,-215)-camY,camX-(route(5845).x-215))*180/Math.PI
+
+  // Mid-valley earthworks foothill stays smooth (no steep sugarloaf cone)
   const farLeftY=heightAt(5760,-720),farMidY=heightAt(5940,-720),farPeakY=heightAt(6120,-720)
-  const maxLongSlope=Math.max(Math.abs(farMidY-farLeftY),Math.abs(farPeakY-farMidY))/180
-  assert.ok(farPeakAng>knollAng+0.2&&farPeakAng<20.5,'Mid-valley foothill must stay gentle (<20.5°, no sugarloaf cone): '+farPeakAng.toFixed(1)+' vs knoll '+knollAng.toFixed(1))
-  assert.ok(maxLongSlope<0.35,'Outer ridge longitudinal slope too steep (cone-like): '+maxLongSlope.toFixed(3))
+  const midValleySlope=Math.max(Math.abs(farMidY-farLeftY),Math.abs(farPeakY-farMidY))/180
+  assert.ok(midValleySlope<0.30,'Mid-valley foothill longitudinal slope too steep (cone-like): '+midValleySlope.toFixed(3))
+
+  // Project the actual delivered massif.bin sculpted by preAlpineHeight() through the
+  // exact lake-vista camera across 20 screen columns (0..100% width) and verify:
+  // 1) Meaningful rise restored: >knollAng+4° directly behind Castello & >knollAng+8° at summit
+  // 2) Broad horizon span: visible cleanly above foreground across >=85% of the frame width
+  // 3) Gentle 10-15° pre-Alpine slopes across the broad ridge flanks (no 40°+ cone/cliff)
+  const raw=fs.readFileSync('public/terrain/massif.bin')
+  const heights=new Uint16Array(raw.buffer,raw.byteOffset,raw.byteLength/2)
+  const {xyz}=mountainGrid(heights,false,2)
+  const dfx=p566.x-p565.x,dfz=-(p566.s-p565.s),fl=Math.hypot(dfx,dfz)
+  const F=[dfx/fl,0,dfz/fl],R=[-F[2],0,F[0]]
+  const cx=p565.x+R[0]*350-F[0]*24,cy=p565.h+15,cz=-p565.s+R[2]*350-F[2]*24
+  const tx=p565.x+R[0]*(-55),ty=p565.h+82,tz=-p565.s+R[2]*(-55)
+  const dx=tx-cx,dy=ty-cy,dz=tz-cz,dl=Math.hypot(dx,dy,dz)
+  const D=[dx/dl,dy/dl,dz/dl]
+  let Rx=[-D[2],0,D[0]];const rl=Math.hypot(...Rx);Rx=Rx.map(v=>v/rl)
+  const Ux=[Rx[1]*D[2]-Rx[2]*D[1],Rx[2]*D[0]-Rx[0]*D[2],Rx[0]*D[1]-Rx[1]*D[0]]
+  const fy=1/Math.tan(48*Math.PI/360),fx=fy/(16/9)
+  const bins=Array.from({length:20},()=>({ang:-99,yPx:1080}))
+  for(let i=0;i<xyz.length;i+=3){
+    const x=xyz[i],y=xyz[i+1],z=xyz[i+2],s=-z
+    if(s<2800||s>9600||x>-450)continue
+    const sy=preAlpineHeight(x,y,s)
+    const vx=x-cx,vy=sy-cy,vz=z-cz
+    const pz=vx*D[0]+vy*D[1]+vz*D[2]
+    if(pz<100)continue
+    const px=(vx*Rx[0]+vy*Rx[1]+vz*Rx[2])*fx/pz
+    const py=(vx*Ux[0]+vy*Ux[1]+vz*Ux[2])*fy/pz
+    const u=px*.5+.5,v=.5-py*.5
+    if(u<0||u>=1)continue
+    const b=Math.floor(u*20),yPx=v*1080
+    if(yPx<bins[b].yPx){
+      bins[b]={ang:Math.atan2(sy-cy,Math.hypot(cx-x,cz-z))*180/Math.PI,yPx}
+    }
+  }
+  const farBehindKnoll=bins[7].ang // x=35..40% directly behind Castello knoll
+  const farPeakAng=Math.max(...bins.map(b=>b.ang))
+  const spanCols=bins.filter(b=>b.yPx<390).length
+  const flankSlopes=[]
+  let maxFlankSlope=0
+  for(let b=8;b<19;b++){
+    const deg=Math.atan2(Math.abs(bins[b].yPx-bins[b-1].yPx),96)*180/Math.PI
+    flankSlopes.push(deg)
+    if(deg>maxFlankSlope)maxFlankSlope=deg
+  }
+  const avgFlankSlope=flankSlopes.reduce((a,b)=>a+b,0)/flankSlopes.length
+  assert.ok(farBehindKnoll>knollAng+4,'Far pre-Alpine ridge behind Castello must rise >4° above knoll: '+farBehindKnoll.toFixed(1)+'° vs '+knollAng.toFixed(1)+'°')
+  assert.ok(farPeakAng>knollAng+8,'Far pre-Alpine summit must rise >8° above knoll: '+farPeakAng.toFixed(1)+'° vs '+knollAng.toFixed(1)+'°')
+  assert.ok(spanCols>=17,'Far pre-Alpine ridge must span >=85% of lake-vista width (no small hump), covered '+spanCols+'/20 bins')
+  assert.ok(maxFlankSlope<=18&&avgFlankSlope<=14,'Far ridge slopes must stay gentle (~10-15°, no karst cone/cliff): max='+maxFlankSlope.toFixed(1)+'° avg='+avgFlankSlope.toFixed(1)+'°')
 
   // Castello di Vezio watchtower at (5845,-215) must stay clear of non-cypress oaks within 34 m
   const t32=tiles.get(32)

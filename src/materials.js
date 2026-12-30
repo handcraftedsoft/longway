@@ -439,7 +439,7 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
       let scarLit=limeAlbedo*(incoming*.24+vec3f(.038,.050,.062)*side+light*max(0.,dot(dn,sun))*visibility*(.72+.28*cavity));
       hill=mix(hill,scarLit,scarMask*.92);
     }
-    hill=mix(hill,vec3f(.155,.215,.305),.30*farRidge);
+    hill=mix(hill,vec3f(.062,.098,.138),.22*farRidge);
   }
   let delta=outwashPlain(hill,station,p.x,p.y,n,light*visibility,sun,fine,fan,noise0,braid);
   return aerial(delta,p,eye,sun,gold);

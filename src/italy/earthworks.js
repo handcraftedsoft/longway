@@ -226,13 +226,14 @@ export function earthworks(id,compact=false){
         const rightShoulder=band(5980,6180,6400,6520,r.s)*36
         const primaryRidge=(84+Math.max(dome,rightShoulder)+hillNoise*.72)*smooth(-14,-155,off)*smooth(-335,-230,off)
         const knoll=band(5790,5835,5865,5915,r.s)*band(-255,-225,-195,-165,off)*32
-        // 2. Broad, gentle mid-valley wooded foothill ridge (~355-390 m / ~16-17.5°,
-        //    gentle slopes) tucked cleanly beneath the horizon-wide 16-25° hazy
-        //    massif.bin pre-Alpine mountain range behind it.
+        // 2. Smooth mid-valley forested foothill fold (~330-355 m / ~14.5-15.5°)
+        //    tucked naturally into the valley behind foreground Vezio so ZERO
+        //    detached grey hump protrudes in front of the broad 18-24.4° massif.bin
+        //    pre-Alpine range spanning the full lake-vista horizon.
         const midFoothill=band(5320,5780,6160,6540,r.s)
-        const gentlePeak=band(5840,6060,6200,6460,r.s)*44
-        const softWave=16*Math.sin(r.s*.0038+.65)+14*noise(r.s*.004,off*.005)
-        const outerRidge=midFoothill*(328+gentlePeak+softWave+hillNoise*.60)*
+        const gentlePeak=band(5840,6060,6200,6460,r.s)*38
+        const softWave=14*Math.sin(r.s*.0038+.65)+12*noise(r.s*.004,off*.005)
+        const outerRidge=midFoothill*(306+gentlePeak+softWave+hillNoise*.55)*
           smooth(-430,-720,off)*smooth(-1580,-1040,off)
         const scar=vezioCrag(r.s,off)
         const sculpted=r.h+primaryRidge+knoll+outerRidge+scar*6.5

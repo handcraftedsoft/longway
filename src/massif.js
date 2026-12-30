@@ -11,6 +11,36 @@ import {moraineShrubs,postShadows} from './cushions.js'
 import {LENGTH,smooth} from './route.js'
 import {cirqueStart,cirqueVisible} from './route-assets.js'
 import {mountainGrid,U,V,sightlines,ridgeLines,deltaRanges} from './mountain-grid.js'
+// Shared parameters sculpting the far massif.bin skyline strictly when viewed
+// from Porto Lario bay (eyeStation 5480..6560) into a broad, long, gently
+// sloped (~10-15°) forested pre-Alpine Lombard ridge matching Varenna's backdrop.
+const PRE_ALPINE={xRef:654,sRef:5885,floorY:340,baseTan:.252,peakTan:.198,azPeak:.48,azWidth:.58,smoothK:170,excess:.015}
+export function preAlpineHeight(x,y,s){
+  if(y<=PRE_ALPINE.floorY)return y
+  const dx=Math.max(550,PRE_ALPINE.xRef-x),ds=s-PRE_ALPINE.sRef
+  const dist=Math.hypot(dx,ds),az=ds/dx
+  const p=(az-PRE_ALPINE.azPeak)/PRE_ALPINE.azWidth
+  const tanAng=PRE_ALPINE.baseTan+PRE_ALPINE.peakTan*Math.exp(-p*p)+
+    .007*Math.sin(az*5.0+.5)+.004*Math.cos(az*11.0-.6)
+  const ceilY=22+dist*tanAng
+  const h=Math.max(PRE_ALPINE.smoothK-Math.abs(y-ceilY),0)/PRE_ALPINE.smoothK
+  const capped=Math.min(y,ceilY)-h*h*PRE_ALPINE.smoothK*.25+Math.max(0,y-ceilY)*PRE_ALPINE.excess
+  return Math.min(y,Math.max(PRE_ALPINE.floorY,capped))
+}
+const preAlpineY=wgslFn(`
+fn preAlpineY(x:f32,y:f32,s:f32)->f32{
+  if(y<=${PRE_ALPINE.floorY}.){return y;}
+  let dx=max(550.,${PRE_ALPINE.xRef}.-x);
+  let ds=s-${PRE_ALPINE.sRef}.;
+  let dist=sqrt(dx*dx+ds*ds);
+  let az=ds/dx;
+  let p=(az-${PRE_ALPINE.azPeak})/${PRE_ALPINE.azWidth};
+  let tanAng=${PRE_ALPINE.baseTan}+${PRE_ALPINE.peakTan}*exp(-p*p)+.007*sin(az*5.+.5)+.004*cos(az*11.-.6);
+  let ceilY=22.+dist*tanAng;
+  let h=max(${PRE_ALPINE.smoothK}.-abs(y-ceilY),0.)/${PRE_ALPINE.smoothK}.;
+  let capped=min(y,ceilY)-h*h*${PRE_ALPINE.smoothK}.*.25+max(0.,y-ceilY)*${PRE_ALPINE.excess};
+  return min(y,max(${PRE_ALPINE.floorY}.,capped));
+}`)
 const veil=wgslFn(marineVeil)
 // Interpolate premultiplied atmospheric light, without the sky shader's
 // direct sun. A vertex outside the marine layer needs no LUT samples.
@@ -489,26 +519,27 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
   if(larioView>.001){
     let eyeDist=length(eye-p);
     let backMask=larioView*smoothstep(680.,1320.,eyeDist);
-    // Soft wooded pre-Alpine olive/blue-slate slopes with dappled canopy texture
-    // and subtle limestone scree on steeper ridges (matching Varenna's far mountains).
-    let ridgeRock=smoothstep(.62,.90,1.-base.y+.18*(breakup.g-.45));
-    let canopyVar=smoothstep(.18,.82,weather.g*.55+breakup.r*.35+fissure*.30);
-    let preForest=mix(vec3f(.016,.032,.034),vec3f(.038,.056,.048),canopyVar);
-    let preLime=mix(vec3f(.072,.080,.085),vec3f(.125,.134,.138),smoothstep(.3,.8,sediment+.2*breakup.r));
-    let preAlbedo=mix(preForest,preLime,ridgeRock*.24);
-    let preLight=(sky*.92+vec3f(.032,.046,.064))*(.50+.50*ao)+radiance*shadow*max(0.,dot(faceNormal,sun))*.76;
+    // Natural dappled Mediterranean woodland texture (multi-scale canopy clumping
+    // from existing leaves/scrub/bank/weather/breakup maps, zero extra samplers)
+    // with subtle limestone scree on steeper ribs.
+    let ridgeRock=smoothstep(.66,.92,1.-base.y+.18*(breakup.g-.45));
+    let crownTex=clamp(.55*(leaves.r-.42)+.45*(scrub.g-.42)+.35*(bank.g-.48)+.50,0.,1.);
+    let macroWood=smoothstep(.16,.84,weather.g*.50+breakup.r*.35+fissure*.25);
+    let preForest=mix(vec3f(.013,.029,.018),vec3f(.042,.062,.034),macroWood)*(.64+.72*crownTex);
+    let preLime=mix(vec3f(.064,.072,.076),vec3f(.114,.122,.124),smoothstep(.3,.8,sediment+.2*breakup.r));
+    let preAlbedo=mix(preForest,preLime,ridgeRock*.20);
+    let preLight=(sky*.92+vec3f(.028,.042,.056))*(.50+.50*ao)+radiance*shadow*max(0.,dot(faceNormal,sun))*.78;
     let preShaded=preAlbedo*preLight;
-    // Layered cool blue-green Lake Como atmospheric haze separating the broad
-    // distant forested pre-Alpine range cleanly behind foreground Monte di Vezio
-    // (preserving dark green woodland texture rather than washing into milky fog).
-    let layer1=smoothstep(1050.,3000.,eyeDist);
-    let layer2=smoothstep(2600.,6200.,eyeDist);
-    let mistBandY=smoothstep(155.,285.,p.y)*(1.-smoothstep(325.,540.,p.y));
-    let mistWave=.68+.32*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
-    let mistRibbon=mistBandY*smoothstep(1050.,2400.,eyeDist)*mistWave*.26;
-    let mistTone=mix(vec3f(.095,.150,.215),vec3f(.138,.198,.275),layer2);
-    let ribbonTone=vec3f(.215,.275,.355);
-    let preRidge=mix(mix(preShaded,mistTone,saturate(.22+.16*layer1+.14*layer2)),ribbonTone,mistRibbon*.38);
+    // Layered cool blue-grey Lake Como aerial haze: stronger valley mist near
+    // the base separating foreground Vezio from the towering far ridge, tapering
+    // to crisp hazy blue-green woodland across the broad 10-15° upper crest.
+    let layer1=smoothstep(950.,2800.,eyeDist);
+    let layer2=smoothstep(2400.,5600.,eyeDist);
+    let valleyMist=smoothstep(160.,340.,p.y)*(1.-smoothstep(420.,980.,p.y))*smoothstep(1050.,2500.,eyeDist);
+    let mistWave=.74+.26*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
+    let mistTone=mix(vec3f(.112,.170,.235),vec3f(.156,.218,.292),layer2);
+    let ribbonTone=vec3f(.215,.275,.348);
+    let preRidge=mix(mix(preShaded,mistTone,saturate(.20+.18*layer1+.16*layer2)),ribbonTone,valleyMist*mistWave*.24);
     finalShore=mix(shore,preRidge,backMask);
   }
   return mix(finalShore,aerial(finalShore,p,eye,sun,gold),atmosphere);
@@ -755,19 +786,15 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
   let yNode=positionLocal.y
   if(!detail){
     // Strictly inside Porto Lario bay (eyeStation 5480..6560), smoothly sculpt
-    // the high NZ alpine range (y > 360 m) into a broad, gently-sloped (~10-15°)
-    // pre-Alpine Lombard mountain ridge spanning the ENTIRE horizon behind
-    // Monte di Vezio (~16-24° elev from lake-vista, never exceeding positionLocal.y
-    // so cullShader bounds stay 100% valid; targa-cabin s=5400 untouched).
+    // the high NZ alpine range (y > 340 m) into a broad, long, gently-sloped
+    // (~10-15°) pre-Alpine Lombard ridge spanning 100% of the lake-vista horizon
+    // (~18-24.4° elev, never exceeding positionLocal.y; targa-cabin s=5400 untouched).
     const eyeS=l.chart.sub(l.axle.z).div(LENGTH).fract().mul(LENGTH)
     const larioMix=eyeS.smoothstep(5480,5620).mul(eyeS.smoothstep(6390,6560).oneMinus())
     const dx=positionLocal.x.sub(l.axle.x),dz=z.sub(l.axle.z)
-    const high=positionLocal.y.smoothstep(380,540)
-    const back=dx.mul(dx).add(dz.mul(dz)).sqrt().smoothstep(700,1450).mul(larioMix).mul(high)
-    const above=positionLocal.y.sub(380).max(0)
+    const back=dx.mul(dx).add(dz.mul(dz)).sqrt().smoothstep(700,1450).mul(larioMix)
     const sPos=l.chart.sub(z).div(LENGTH).fract().mul(LENGTH)
-    const northTaper=sPos.smoothstep(6050,7300).mul(.38).oneMinus()
-    const softY=positionLocal.y.min(380).add(above.div(above.add(1250)).mul(1850)).mul(northTaper)
+    const softY=preAlpineY(positionLocal.x,positionLocal.y,sPos)
     yNode=back.mix(positionLocal.y,softY).min(positionLocal.y)
   }
   mat.positionNode=vec3(positionLocal.x,yNode,z)

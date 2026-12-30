@@ -163,8 +163,8 @@ fn impostorShade(
   // (>700 m) matching massif.js's hazy pre-Alpine mountains behind it.
   if(larioMode>.5){
     let farRidge=smoothstep(700.,1250.,dist);
-    let mistAmt=.30*farRidge;
-    let lakeMist=vec3f(.155,.215,.305);
+    let mistAmt=.22*farRidge;
+    let lakeMist=vec3f(.062,.098,.138);
     shaded=mix(shaded,lakeMist,mistAmt);
   }
   return vec4f(aerial(shaded,p,eye,sunDir,gold),alpha);
