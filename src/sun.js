@@ -396,15 +396,21 @@ export function sunMaps(renderer,light,quality='film'){
       let pipeline
       function draw(o){
         if(!o.isMesh||!o.castShadow||o.isSkinnedMesh)return
+        if(i===2&&o.userData.layer==='detail')return
         const geo=o.geometry
         // A 3.86 km wide ground strip will almost always pass a sphere
         // test. Intersect all eight corners of the light volume first.
+        // Use coarser terrain LODs in the 49 m (3.2 cm texel) and 325 m (32 cm texel) cascades.
         let range
         if(geo.userData.lod){
           tile.copy(geo.boundingBox).applyMatrix4(o.matrixWorld)
           if(!bounds.intersectsBox(tile)||!l.frustum.intersectsBox(tile))return
-          range=lightRange(geo.userData.lod[0],tile.max.z,bounds)
-          if(!range.count)return
+          if(i===1&&geo.userData.lod[1])range=geo.userData.lod[1]
+          else if(i===2&&geo.userData.lod[2])range=geo.userData.lod[2]
+          else{
+            range=lightRange(geo.userData.lod[0],tile.max.z,bounds)
+            if(!range.count)return
+          }
         }
         if(!geo.boundingSphere)geo.computeBoundingSphere()
         const alpha=o.material.alphaTest>.1&&o.material.map
@@ -420,7 +426,14 @@ export function sunMaps(renderer,light,quality='film'){
             clip.multiplyMatrices(proj,local).toArray(data,16*used++)
           }
         }else{
-          if(!l.frustum.intersectsSphere(sphere.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld)))return
+          sphere.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld)
+          if(i===0&&sphere.radius<.024&&!geo.userData.armPose&&!geo.userData.joints)return
+          if(i>0&&sphere.radius<l.r*.0022)return
+          if(!l.frustum.intersectsSphere(sphere))return
+          if(i>0&&!geo.userData.lod&&sphere.radius>100&&geo.boundingBox){
+            tile.copy(geo.boundingBox).applyMatrix4(o.matrixWorld)
+            if(!bounds.intersectsBox(tile)||!l.frustum.intersectsBox(tile))return
+          }
           clip.multiplyMatrices(proj,o.matrixWorld).toArray(data,16*used++)
         }
         if(first===used)return

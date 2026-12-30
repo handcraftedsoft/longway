@@ -57,8 +57,9 @@ export function terrainLayer(mesh,buf,compact=false){
   const {lod,index}=layout
   const geo=mesh.geometry
   // A tile owns its culled GPU output, but all tiles of this shape
-  // start from exactly the same read-only CPU topology.
-  layout.shadow??=index.subarray(0,lod[0].count)
+  // start from exactly the same read-only CPU topology. Retain all LODs
+  // so distant shadow cascades can draw coarser terrain indices directly.
+  layout.shadow??=index
   geo.userData.shadowIndices=layout.shadow
   geo.userData.cells=buf.cells
   const topology=compact?index:(layout.initial??=new Uint32Array(index))

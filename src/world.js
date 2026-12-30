@@ -277,10 +277,21 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const grids=gridView(renderer)
   const stage=stageTerrain(renderer,grids)
   const terrain=groundView(corridor)
+  const torriVP=new T.Matrix4(),torriFrustum=new T.Frustum(),torriBox=new T.Box3()
   scene.onBeforeRender=(_,root,camera,target)=>{
     // A detached visitor borrows the scene lights for compilation.
     // Only a world view should rebuild the terrain visibility lists.
     if(root!==scene)return
+    if(torri&&torriVisible&&torri.geometry.boundingBox){
+      const helper=target?.isCubeRenderTarget
+      if(helper&&!torriNear)torri.visible=false
+      else{
+        torriVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+        torriFrustum.setFromProjectionMatrix(torriVP,T.WebGPUCoordinateSystem,true)
+        torriBox.copy(torri.geometry.boundingBox).translate(torri.position)
+        torri.visible=torriFrustum.intersectsBox(torriBox)
+      }
+    }
     const device=renderer.backend.device
     const encoder=device.createCommandEncoder({label:'View / visibility'})
     grids.begin(camera)
@@ -500,7 +511,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     meadow.roots(s,corridor,live&&(complete?'complete':true))
     crowns(s,corridor)
     if(torri){
-      torri.visible=Math.abs(r.d-14700)<4750
+      torriVisible=Math.abs(r.d-14700)<4750
+      torriNear=Math.abs(r.d-14700)<1800
+      torri.visible=torriVisible
       torri.position.z=origin-s+r.d
     }
     reflection.update(s,origin)
@@ -528,7 +541,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     volume.update(s,corridor,!!jitter)
     return r
   }
-  let refreshCube=false
+  let refreshCube=false,torriVisible=false,torriNear=false
   function preset(q){
     if(q===quality)return
     quality=q
@@ -560,6 +573,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     if(auto.traces)auto.traces.group.visible=!active&&!!auto.traces.count
     if(auto.visitors)auto.visitors.roadside.visible=!active&&auto.visitors.roadside.children.some(o=>o.visible)
     auto.car.visible=reflection.group.visible=!active
+    if(torri)torri.visible=active?torriNear:torriVisible
     // The road can reflect this probe, so it must use its uncoated
     // chip seal while the sky and the waterfall are being captured.
     for(const {road,district,slip} of corridor.values()){
@@ -567,7 +581,15 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       if(road.userData.damp)road.material=active?mats.road:mats.damp
       // Keep the embedded sash and the dark opening in the probe. Its
       // own glazing reads this cube and cannot render into it as well.
-      for(const o of district)if(o.userData.layer==='glazing')o.visible=!active
+      // Omit sub-pixel iron balusters/signs ('detail') and fine 'trim'
+      // from the 512px car-paint probe (keeping structure, canopy & boats).
+      for(const o of district){
+        if(o.userData.layer==='glazing')o.visible=!active
+        else if(o.userData.layer==='detail'||o.userData.layer==='trim'){
+          if(active){o.userData._vis=o.visible;o.visible=false}
+          else if(o.userData._vis!==undefined)o.visible=o.userData._vis
+        }
+      }
     }
   }
   function reflect(face=-1){

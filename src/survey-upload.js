@@ -34,7 +34,7 @@ export async function uploadSurvey(renderer,map,blob,signal){
         if(y+rows===height){
           renderer.backend.generateMipmaps(map)
           done.resolve(device.queue.onSubmittedWorkDone())
-        }else timer=setTimeout(()=>worker.postMessage(null),10)
+        }else timer=setTimeout(()=>worker.postMessage(null),28)
       }catch(error){done.reject(error)}
     }
     worker.postMessage({blob,mask})

@@ -3,7 +3,7 @@ import {thicket} from './scrub.js'
 import {fir,firMaterial,windfall} from './conifers.js'
 import {octahedralImpostor} from './impostor.js'
 import * as T from 'three/webgpu'
-import {uv,texture,sampler,attribute,varying,positionLocal,positionWorld,cameraPosition,wgslFn,vec4,vec3,vec2,cos,sin,float,modelWorldMatrix} from 'three/tsl'
+import {uv,texture,sampler,attribute,varying,positionLocal,positionWorld,cameraPosition,wgslFn,vec4,vec3,vec2,cos,sin,float,uniform,modelWorldMatrix} from 'three/tsl'
 import {air} from './light.js'
 
 // A gold leaf in a dry hummock and an olive one in a seep must keep
@@ -92,35 +92,45 @@ fn bladeLighting(tex:vec4f,st:vec2f,b:vec4f,sun:vec3f,light:vec3f,p:vec3f,eye:ve
   let straw=main*vec3f(1.013,.957,.891)*sheaf;
   return vec4f(aerial(mix(toned,straw,clump),p,eye,sun,gold),opacity);
 }`,[air,fescue])
-const treeImpostor=wgslFn(`
-fn blendImpostor(
-  cardColor:vec4f,albedoMap:texture_2d<f32>,surfaceMap:texture_2d<f32>,samp:sampler,
-  st:vec2f,b:vec4f,p:vec3f,eye:vec3f,sunDir:vec3f,sunColor:vec3f,sky:vec3f,lit:f32,gold:f32,winter:f32
-)->vec4f{
-  let forest=step(7.95,b.y);
-  let shrub=step(3.95,b.y)*(1.-forest);
-  let isScrub=1.-step(.2,abs(b.y-6.));
-  let isTree=shrub*(1.-isScrub);
-  if(isTree<.5){return cardColor;}
+// Precompute species quadrant, yaw trig, tint and fade once per vertex so
+// the octahedral impostor fragment pass avoids redundant transcendental work.
+const impostorGeom=wgslFn(`
+fn impostorGeom(b:vec4f,site:vec4f,winter:f32)->vec4f{
   let seed=b.z;
-  let d=length(eye-p);
-  let spread=fract(11.31*seed);
-  let fade=smoothstep(527.+98.*spread,751.+78.*spread,d);
-  // Select species quadrant: (0,0) Norway Spruce, (1,0) European Larch,
-  // (0,1) Snow-dusted Spruce, (1,1) Mossy Spruce.
-  let snowy=winter*smoothstep(98.,145.,p.y);
-  let larch=step(b.y,4.5)*step(.35,fract(seed*13.7));
-  let mossy=smoothstep(.62,.85,b.w)*step(.45,fract(seed*5.9));
+  let yaw=fract(seed*17.31)*6.2831853;
+  let lario=step(39.5,b.y);
   var quad=vec2f(0.,0.);
-  if(snowy>.38){quad=vec2f(0.,1.);}
-  else if(larch>.5){quad=vec2f(1.,0.);}
-  else if(mossy>.5){quad=vec2f(1.,1.);}
-  let tint=mix(vec3f(.86,.91,.89),vec3f(1.08,1.03,.88),fract(seed*7.13))*(.76+.42*b.w);
-  let imp=impostorShade(albedoMap,surfaceMap,samp,st,quad,seed,p,eye,sunDir,sunColor,sky,lit,gold,tint,fade);
-  return imp;
-}`,[octahedralImpostor])
+  if(lario>.5){
+    let k=u32(round(b.y))-40u;
+    quad=vec2f(f32(k&1u),f32((k>>1u)&1u));
+  }else{
+    let snowy=winter*smoothstep(98.,145.,site.y);
+    let larch=step(b.y,4.5)*step(.35,fract(seed*13.7));
+    let mossy=smoothstep(.62,.85,b.w)*step(.45,fract(seed*5.9));
+    if(snowy>.38){quad=vec2f(0.,1.);}
+    else if(larch>.5){quad=vec2f(1.,0.);}
+    else if(mossy>.5){quad=vec2f(1.,1.);}
+  }
+  return vec4f(quad,cos(yaw),sin(yaw));
+}`)
+const impostorTone=wgslFn(`
+fn impostorTone(b:vec4f,site:vec4f,eye:vec3f)->vec4f{
+  let seed=b.z;
+  let d=length(eye-site.xyz);
+  let spread=fract(11.31*seed);
+  let lario=step(39.5,b.y);
+  // Porto Lario hillside forest stays crisp all the way across the bay (up to 1650 m).
+  let nearF=mix(527.+98.*spread,1180.+180.*spread,lario);
+  let farF=mix(751.+78.*spread,1620.+200.*spread,lario);
+  let fade=smoothstep(nearF,farF,d);
+  let alpineTint=mix(vec3f(.86,.91,.89),vec3f(1.08,1.03,.88),fract(seed*7.13))*(.76+.42*b.w);
+  let larioTint=mix(vec3f(.62,.76,.56),vec3f(.96,.98,.72),fract(seed*7.13))*(.72+.44*b.w);
+  return vec4f(mix(alpineTint,larioTint,lario),fade);
+}`)
+
 export function bladeMat(a,l) {
   const m=new T.MeshBasicNodeMaterial({side:T.DoubleSide,alphaTest:.368,fog:false})
+  m.name='Meadow / grass and scrub cards'
   const site=attribute('place','vec4'),sprig=attribute('species','vec4')
   m.positionNode=blade(positionLocal,site,sprig,cameraPosition.sub(modelWorldMatrix.element(3).xyz),l.t,l.reeds)
   const b=varying(sprig),st=uv()
@@ -132,11 +142,31 @@ export function bladeMat(a,l) {
   const atlas=vec2(u.mul(.242).add(.004).add(sprig.y.mod(4).mul(.25)),st.y.mul(.48).add(.01).add(float(1).sub(sprig.y.div(4).floor().mod(2)).mul(.5)))
   const sample=texture(a.flora,varying(atlas))
   const lit=l.foliage(positionWorld,vec3(0,1,0))
-  const card=needles(sample,st,b,l.dir,l.sunColor,positionWorld,cameraPosition,l.gold,lit)
-  const color=a['impostor-albedo']&&a['impostor-surface']
-    ?treeImpostor(card,texture(a['impostor-albedo']),texture(a['impostor-surface']),sampler(a['impostor-albedo']),
-      st,b,positionWorld,cameraPosition,l.dir,l.sunColor,l.local(vec3(0,1,0)),lit,l.gold,l.highland)
-    :card
+  const color=needles(sample,st,b,l.dir,l.sunColor,positionWorld,cameraPosition,l.gold,lit)
+  m.colorNode=color.rgb
+  m.opacityNode=color.a
+  return m
+}
+
+// Dedicated 64-view depth-correct octahedral tree impostor material.
+// Separated from bladeMat so grass/tussocks pay zero impostor VGPR cost,
+// and trees pay zero flora/needles shading cost.
+export function impostorMat(a,l,albedoKey='impostor-albedo',surfaceKey='impostor-surface',label='Woodland / octahedral impostors') {
+  const m=new T.MeshBasicNodeMaterial({side:T.DoubleSide,alphaTest:.34,fog:false})
+  m.name=label
+  const helper=uniform(0)
+  m.userData.helper=helper
+  const site=attribute('place','vec4'),sprig=attribute('species','vec4')
+  const localEye=cameraPosition.sub(modelWorldMatrix.element(3).xyz)
+  m.positionNode=blade(positionLocal,site,sprig,localEye,l.t,l.reeds)
+  const metaA=varying(impostorGeom(sprig,site,l.highland))
+  const metaB=varying(impostorTone(sprig,site,localEye))
+  const lit=l.foliage(positionWorld,vec3(0,1,0))
+  const color=octahedralImpostor(
+    texture(a[albedoKey]),texture(a[surfaceKey]),sampler(a[albedoKey]),
+    uv(),metaA.xy,metaA.zw,positionWorld,cameraPosition,
+    l.dir,l.sunColor,l.local(vec3(0,1,0)),lit,l.gold,metaB.xyz,metaB.w,helper
+  )
   m.colorNode=color.rgb
   m.opacityNode=color.a
   return m

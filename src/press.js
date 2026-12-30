@@ -243,23 +243,26 @@ const presses=new WeakMap()
 function surfacePress(device){
   if(presses.has(device))return presses.get(device)
   const code=blocks+`
+@group(0) @binding(5) var<uniform> strip:vec4u;
 @compute @workgroup_size(8,8)
 fn aggregate(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(src);
-  if(any(id.xy*4u>=size)){return;}
+  let p=vec3u(id.x,id.y+strip.x,0u);
+  if(any(p.xy*4u>=size)){return;}
   let offset=id.y*((size.x+63u)/64u*16u)+id.x;
   var colours:array<vec4f,16>;
-  for(var i=0u;i<16u;i++){colours[i]=textureLoad(src,texel(id,i),0);}
+  for(var i=0u;i<16u;i++){colours[i]=textureLoad(src,texel(p,i),0);}
   rgb[offset]=bc7(colours);
 }
 @compute @workgroup_size(8,8)
 fn mineral(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(src);
-  if(any(id.xy*4u>=size)){return;}
+  let p=vec3u(id.x,id.y+strip.x,0u);
+  if(any(p.xy*4u>=size)){return;}
   let offset=id.y*((size.x+63u)/64u*16u)+id.x;
   var u:array<f32,16>;var v:array<f32,16>;
   for(var i=0u;i<16u;i++){
-    let n=textureLoad(src,texel(id,i),0);
+    let n=textureLoad(src,texel(p,i),0);
     u[i]=n.x;v[i]=n.y;
   }
   rgb[offset]=vec4u(bc4(u),bc4(v));
@@ -268,23 +271,25 @@ fn mineral(@builtin(global_invocation_id) id:vec3u){
 @compute @workgroup_size(8,8)
 fn occlusion(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(src);
-  if(any(id.xy*4u>=size)){return;}
+  let p=vec3u(id.x,id.y+strip.x,0u);
+  if(any(p.xy*4u>=size)){return;}
   let offset=id.y*((size.x+63u)/64u*16u)+id.x;
   var u:array<f32,16>;var v:array<f32,16>;
   for(var i=0u;i<16u;i++){
-    u[i]=textureLoad(src,texel(id,i),0).r;
-    v[i]=textureLoad(topo,texel(id,i),0).b;
+    u[i]=textureLoad(src,texel(p,i),0).r;
+    v[i]=textureLoad(topo,texel(p,i),0).b;
   }
   rgb[offset]=vec4u(bc4(u),bc4(v));
 }
 @compute @workgroup_size(8,8)
 fn masks(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(src);
-  if(any(id.xy*4u>=size)){return;}
+  let p=vec3u(id.x,id.y+strip.x,0u);
+  if(any(p.xy*4u>=size)){return;}
   let offset=id.y*((size.x+63u)/64u*16u)+id.x;
   var colours:array<vec4f,16>;
   for(var i=0u;i<16u;i++){
-    let c=textureLoad(src,texel(id,i),0);
+    let c=textureLoad(src,texel(p,i),0);
     colours[i]=vec4f(c.r,c.g,.5,c.b);
   }
   rgb[offset]=wear(colours);
@@ -292,7 +297,8 @@ fn masks(@builtin(global_invocation_id) id:vec3u){
   const module=device.createShaderModule({label:'Film / surfaces',code})
   const pipe=entryPoint=>device.createComputePipeline({layout:'auto',compute:{module,entryPoint}})
   const colour=pipe('aggregate'),relief=pipe('mineral'),masks=pipe('masks'),occlusion=pipe('occlusion')
-  const press={colour,relief,masks,occlusion}
+  const stripBuf=device.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
+  const press={colour,relief,masks,occlusion,stripBuf}
   presses.set(device,press)
   return press
 }
@@ -304,14 +310,16 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
     step(surfaceMaps.filter(name=>jobs.has(name)).length)
     return
   }
-  const {colour,relief,masks,occlusion}=surfacePress(device)
+  const {colour,relief,masks,occlusion,stripBuf}=surfacePress(device)
+  const stripData=new Uint32Array(4)
   const result={}
   let buffer,tick=performance.now()
   async function pack(map,topo){
     const {name,image:{width,height}}=map
-    // The next source can still be in flight. Grow the staging buffer
-    // only when necessary, including WebGPU's 256-byte row padding.
-    const bytes=Math.ceil(width/64)*256*(height/4)
+    // In background refinement, slice tall mips into 256 px bands so GPU
+    // BC compression never stalls a live 24 fps frame.
+    const bandHeight=background?Math.min(256,height):height
+    const bytes=Math.ceil(width/64)*256*(bandHeight/4)
     const normal=name.endsWith('-n')||['slopes','horizon','talus'].includes(name)
     const pipeline=name==='horizon'?occlusion:['ice','firn','channels','gorge'].includes(name)?masks:normal?relief:colour
     const mips=[]
@@ -337,19 +345,46 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
     signal?.throwIfAborted()
     const source=renderer.backend.get(map).texture
     const texture=renderer.backend.get(compressed).texture
-    const enc=device.createCommandEncoder({label:'Film / surfaces'})
-    for(const [i,size] of mips.entries()){
-      const pass=enc.beginComputePass()
-      pass.setPipeline(pipeline)
-      const view={baseMipLevel:i,mipLevelCount:1}
-      const entries=[{binding:0,resource:source.createView(view)},{binding:1,resource:{buffer}}]
-      if(name==='horizon')entries.push({binding:4,resource:topo.createView(view)})
-      pass.setBindGroup(0,device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries}))
-      pass.dispatchWorkgroups(Math.ceil(size.width/32),Math.ceil(size.height/32))
-      pass.end()
-      enc.copyBufferToTexture({buffer,bytesPerRow:Math.ceil(size.width/64)*256},{texture,mipLevel:i},size)
+    if(background){
+      for(const [i,size] of mips.entries()){
+        const view={baseMipLevel:i,mipLevelCount:1}
+        const entries=[{binding:0,resource:source.createView(view)},{binding:1,resource:{buffer}},{binding:5,resource:{buffer:stripBuf}}]
+        if(name==='horizon')entries.push({binding:4,resource:topo.createView(view)})
+        const bg=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})
+        const sliceH=Math.min(256,size.height)
+        for(let y=0;y<size.height;y+=sliceH){
+          signal?.throwIfAborted()
+          const rows=Math.min(sliceH,size.height-y)
+          stripData[0]=y>>2
+          device.queue.writeBuffer(stripBuf,0,stripData)
+          const enc=device.createCommandEncoder({label:'Film / surfaces'})
+          const pass=enc.beginComputePass()
+          pass.setPipeline(pipeline)
+          pass.setBindGroup(0,bg)
+          pass.dispatchWorkgroups(Math.ceil(size.width/32),Math.ceil(rows/32))
+          pass.end()
+          enc.copyBufferToTexture({buffer,bytesPerRow:Math.ceil(size.width/64)*256},{texture,mipLevel:i,origin:[0,y,0]},{width:size.width,height:rows})
+          device.queue.submit([enc.finish()])
+          if(size.width>=1024)await new Promise(resolve=>setTimeout(resolve,42))
+        }
+      }
+    }else{
+      stripData[0]=0
+      device.queue.writeBuffer(stripBuf,0,stripData)
+      const enc=device.createCommandEncoder({label:'Film / surfaces'})
+      for(const [i,size] of mips.entries()){
+        const pass=enc.beginComputePass()
+        pass.setPipeline(pipeline)
+        const view={baseMipLevel:i,mipLevelCount:1}
+        const entries=[{binding:0,resource:source.createView(view)},{binding:1,resource:{buffer}},{binding:5,resource:{buffer:stripBuf}}]
+        if(name==='horizon')entries.push({binding:4,resource:topo.createView(view)})
+        pass.setBindGroup(0,device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries}))
+        pass.dispatchWorkgroups(Math.ceil(size.width/32),Math.ceil(size.height/32))
+        pass.end()
+        enc.copyBufferToTexture({buffer,bytesPerRow:Math.ceil(size.width/64)*256},{texture,mipLevel:i},size)
+      }
+      device.queue.submit([enc.finish()])
     }
-    device.queue.submit([enc.finish()])
     map.dispose()
     map.image.close?.()
     map.image=null

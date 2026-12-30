@@ -374,12 +374,16 @@ export function populations(renderer,scene,sun,registry,cards){
     cull(enc,i,proj,layer.frustum.planes,layer.r*.00165,layer.r*.009,shadow)
   }
   function draw(pass,ctx){
-    let draws=0
-    for(const bucket of shadow)for(const pool of bucket.levels){
-      draws++
+    let draws=0,pipeline=null
+    // Draw opaque shadow casters first, then alpha-tested foliage, so the
+    // shadow pass switches pipelines at most once instead of thrashing.
+    for(const wantAlpha of [false,true])for(const bucket of shadow)for(const pool of bucket.levels){
       const {geometry,mesh}=pool
       const map=mesh.material.alphaTest>.1&&mesh.material.map
-      pass.setPipeline(map?ctx.leaves:ctx.opaque)
+      if(!!map!==wantAlpha)continue
+      draws++
+      const next=map?ctx.leaves:ctx.opaque
+      if(pipeline!==next){pass.setPipeline(next);pipeline=next}
       pass.setBindGroup(0,pool.depth)
       if(map)pass.setBindGroup(1,ctx.alpha(map))
       const buffers=ctx.bind(geometry,map)

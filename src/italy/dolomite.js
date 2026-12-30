@@ -68,7 +68,7 @@ fn scarp(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,stone:vec4f,
 }`,[air,fissures])
 
 export function dolomite(a,l){
-  const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
+  const mat=new T.MeshBasicNodeMaterial({side:T.FrontSide,fog:false})
   const p=l.ridgePoint(positionWorld),tri=planes(p,normalWorld,-.511)
   const stratum=attribute('stone','vec4')
   mat.colorNode=outcrop(p,l.ridgePoint(cameraPosition),normalWorld,uv(),stratum,

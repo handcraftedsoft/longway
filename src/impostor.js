@@ -4,12 +4,15 @@ import {air} from './light.js'
 // 64-view (8x8) depth-correct octahedral impostor shader (3-view barycentric
 // blend with depth-offset parallax stepping) for TreeGen Studio atlases.
 // Each 1024x1024 sheet packs four 512x512 (8x8 x 64px) tree species quadrants.
-export const octahedralImpostor=wgslFn(`
+// Helper cameras (cube probe / planar water reflection) use 1 nearest view
+// with 0 parallax steps to eliminate reflection overdraw without main-view loss.
+const octBasis=wgslFn(`
 fn octBasis(d:vec3f)->mat3x3f{
   let up=select(vec3f(0.,1.,0.),vec3f(0.,0.,1.),abs(d.y)>.999);
   let r=normalize(cross(up,d));
   return mat3x3f(r,cross(d,r),d);
-}
+}`)
+const octUnfold=wgslFn(`
 fn octUnfold(e:vec2f)->vec3f{
   let f=e*2.-1.;
   var v=vec3f(f.x,1.-abs(f.x)-abs(f.y),f.y);
@@ -19,25 +22,31 @@ fn octUnfold(e:vec2f)->vec3f{
     v=vec3f(t.x,v.y,t.y);
   }
   return normalize(v);
-}
-fn octRotateY(v:vec3f,a:f32)->vec3f{
-  let c=cos(a);let s=sin(a);
+}`)
+const octRotateY=wgslFn(`
+fn octRotateY(v:vec3f,c:f32,s:f32)->vec3f{
   return vec3f(v.x*c+v.z*s,v.y,v.z*c-v.x*s);
-}
+}`)
+const octCoord=wgslFn(`
 fn octCoord(quad:vec2f,id:vec2f,xy:vec2f)->vec2f{
   let cell=clamp(xy*.5+.5,vec2f(.5/64.),vec2f(1.-.5/64.));
   let uv=(id+cell)/8.;
   // Atlases are stored top-down (flipY=false), whereas WebGL capture V is bottom-up.
   return (quad+vec2f(uv.x,1.-uv.y))*.5;
-}
+}`)
+
+export const octahedralImpostor=wgslFn(`
 fn impostorShade(
   albedoMap:texture_2d<f32>,surfaceMap:texture_2d<f32>,samp:sampler,
-  cardUV:vec2f,quad:vec2f,seed:f32,p:vec3f,eye:vec3f,
-  sunDir:vec3f,sunColor:vec3f,sky:vec3f,lit:f32,gold:f32,tint:vec3f,fade:f32
+  cardUV:vec2f,quad:vec2f,yawCS:vec2f,p:vec3f,eye:vec3f,
+  sunDir:vec3f,sunColor:vec3f,sky:vec3f,lit:f32,gold:f32,tint:vec3f,fade:f32,helper:f32
 )->vec4f{
-  let toEye=normalize(eye-p+vec3f(0.,.0001,0.));
-  let yaw=fract(seed*17.31)*6.2831853;
-  let localEye=octRotateY(toEye,-yaw);
+  if(fade>.98){return vec4f(0.,0.,0.,0.);}
+  let delta=eye-p;
+  let dist=length(delta);
+  let toEye=delta/max(.0001,dist);
+  let cYaw=yawCS.x;let sYaw=yawCS.y;
+  let localEye=octRotateY(toEye,cYaw,-sYaw);
   let d0=normalize(vec3f(localEye.x,max(0.,localEye.y),localEye.z)+vec3f(0.,.00001,0.));
   let dOct=d0/(abs(d0.x)+abs(d0.y)+abs(d0.z));
   let gridP=(.5+.5*vec2f(dOct.x+dOct.z,dOct.x-dOct.z))*7.;
@@ -56,21 +65,25 @@ fn impostorShade(
   var colSum=vec3f(0.);
   var normSum=vec3f(0.);
   var cov=0.;
-  var roughSum=0.;
-  let dist=length(eye-p);
-  let nearSteps=select(select(0,1,dist<320.),2,dist<160.);
+  let isHelper=helper>.5;
+  let nearSteps=select(select(select(0,1,dist<220.),2,dist<95.),0,isHelper);
   var ids=array<vec2f,3>(id0,id1,id2);
   var ws=array<f32,3>(w0,w1,w2);
-  let taps=select(1,3,dist<320.);
+  let taps=select(select(select(1,2,dist<360.),3,dist<220.),1,isHelper);
   if(taps==1){
-    // Beyond 320 m use the single strongest view with full weight.
     if(w1>=w0&&w1>=w2){ids[0]=id1;}
     else if(w2>=w0&&w2>=w1){ids[0]=id2;}
     ws[0]=1.;
+  }else if(taps==2){
+    // Drop the weakest barycentric view beyond 220 m and renormalise the top two.
+    if(w0<=w1&&w0<=w2){ids[0]=id1;ws[0]=w1;ids[1]=id2;ws[1]=w2;}
+    else if(w1<=w0&&w1<=w2){ids[1]=id2;ws[1]=w2;}
+    let sum=max(.001,ws[0]+ws[1]);
+    ws[0]/=sum;ws[1]/=sum;
   }
   for(var i=0;i<taps;i++){
     var w=ws[i];
-    if(w<.005){continue;}
+    if(w<.01){continue;}
     let id=ids[i];
     let k=id/7.;
     let h=vec2f(k.x+k.y-1.,k.x-k.y);
@@ -98,16 +111,15 @@ fn impostorShade(
       }
       c=cc;s=ss;
     }
-    if(c.a<.004){continue;}
-    let invA=1./max(.004,c.a);
+    if(c.a<.008){continue;}
+    let invA=1./max(.008,c.a);
     let albedo=c.rgb*invA;
     let surf=s*invA;
     let nLocal=octUnfold(surf.rg);
-    let nWorld=octRotateY(nLocal,yaw);
+    let nWorld=octRotateY(nLocal,cYaw,sYaw);
     let weight=c.a*w;
     colSum+=albedo*albedo*weight;
     normSum+=nWorld*weight;
-    roughSum+=surf.a*weight;
     cov+=weight;
   }
   let alpha=cov*(1.-fade);
@@ -115,10 +127,10 @@ fn impostorShade(
   let base=sqrt(colSum/max(.0001,cov))*tint;
   let n=normalize(normSum+vec3f(0.,.001,0.));
   let nl=max(0.,dot(n,sunDir));
-  let back=pow(max(dot(sunDir,normalize(p-eye)),0.),4.);
+  let back=pow(max(dot(sunDir,-toEye),0.),4.);
   let heightAO=.46+.54*smoothstep(.04,.82,cardUV.y);
   let direct=sunColor*lit*(.16+.84*nl+.28*back*(1.-nl));
   let amb=(sky*.34+vec3f(.085,.095,.105)*(.38+.62*n.y))*heightAO;
   let shaded=base*(direct+amb);
   return vec4f(aerial(shaded,p,eye,sunDir,gold),alpha);
-}`,[air])
+}`,[air,octBasis,octUnfold,octRotateY,octCoord])

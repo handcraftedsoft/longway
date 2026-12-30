@@ -5,7 +5,7 @@ import {attribute,positionWorld,positionLocal,cameraPosition,varying,uv,wgslFn,v
 import {countIndirect,gpuAttribute,indirect,compute,makeBuffer,generatedInstances} from './gpu.js'
 import {rng} from './route.js'
 import {plantPages,meadowCapacity,canopyCapacity} from './plant-pages.js'
-import {bladeMat,fescue} from './nature.js'
+import {bladeMat,impostorMat,fescue} from './nature.js'
 
 const scatter=`
 struct View {planes:array<vec4f,6>,eye:vec4f,range:vec4f};
@@ -54,6 +54,38 @@ fn main(@builtin(global_invocation_id) id:vec3u){
     form.y+=.25*smoothstep(blend-15.,blend,delta);
     varieties[i]=form;
   }
+}`
+
+const scatterTrees=`
+struct View {planes:array<vec4f,6>,eye:vec4f,range:vec4f};
+struct Draw {indexCount:u32, instanceCount:atomic<u32>,start:u32,base:u32,offset:u32};
+struct Plant {site:vec4f, extra:vec4f};
+@group(0) @binding(0) var<uniform> view:View;
+@group(0) @binding(1) var<storage,read> roots:array<Plant>;
+@group(0) @binding(2) var<storage,read_write> cards:Draw;
+@group(0) @binding(3) var<storage,read_write> places:array<vec4f>;
+@group(0) @binding(4) var<storage,read_write> species:array<vec4f>;
+
+@compute @workgroup_size(128)
+fn main(@builtin(global_invocation_id) id:vec3u){
+  let idx=u32(view.range.x)+id.x;
+  if(idx>=u32(view.eye.w)){return;}
+  let seed=roots[idx];
+  let delta=distance(view.eye.xyz,seed.site.xyz);
+  let lario=seed.extra.y>=39.5;
+  let limit=select(829.,1820.,lario);
+  if(delta>limit){return;}
+  let span=max(seed.site.w,seed.extra.x);
+  if(delta*view.range.z>span){return;}
+  let radius=(seed.site.w+seed.extra.x)*.62+.12;
+  let centre=vec4f(seed.site.xyz+vec3f(0.,seed.extra.x*.5,0.),1.);
+  for(var k=0u;k<6u;k++){
+    if(dot(centre,view.planes[k]) < -radius){return;}
+  }
+  let c=atomicAdd(&cards.instanceCount,1u);
+  if(c>=arrayLength(&places)){atomicSub(&cards.instanceCount,1u);return;}
+  places[c]=seed.site;
+  species[c]=seed.extra;
 }`
 
 const sway=wgslFn(`
@@ -148,6 +180,7 @@ export function grass(renderer,scene,l,a){
   const species=generatedInstances(renderer,capacity,4)
   cards.setAttribute('place',places);cards.setAttribute('species',species)
   cards.instanceCount=capacity
+  const hasImpostors=!!(a['impostor-albedo']&&a['impostor-surface'])
   const distant=new T.Mesh(cards,bladeMat(a,l))
   distant.frustumCulled=false
   distant.userData.noSun=true
@@ -161,6 +194,28 @@ export function grass(renderer,scene,l,a){
   const atlas=[silhouettes,gpuAttribute(renderer,places),gpuAttribute(renderer,species)]
   const run=compute(device,'Tussock / compact visible roots',scatter,[view,rootData,args,gpuAttribute(renderer,site),
     gpuAttribute(renderer,spec),...atlas])
+  let impMesh,impSilhouettes,impAtlas,runTrees,treeView
+  if(hasImpostors){
+    const impCap=canopyCapacity
+    const impGeo=new T.InstancedBufferGeometry()
+    impGeo.index=planes.index
+    for(const name of ['position','normal','uv'])impGeo.setAttribute(name,planes.attributes[name])
+    const impPlaces=generatedInstances(renderer,impCap,4)
+    const impSpecies=generatedInstances(renderer,impCap,4)
+    impGeo.setAttribute('place',impPlaces);impGeo.setAttribute('species',impSpecies)
+    impGeo.instanceCount=impCap
+    impMesh=new T.Mesh(impGeo,impostorMat(a,l))
+    impMesh.frustumCulled=false
+    impMesh.userData.noSun=true
+    impMesh.userData.bakedOrigin=true
+    impMesh.renderOrder=9
+    impMesh.onAfterRender=countIndirect
+    scene.add(impMesh)
+    impSilhouettes=indirect(renderer,impGeo,impGeo.index.count)
+    treeView=makeBuffer(device,128,GPUBufferUsage.UNIFORM)
+    impAtlas=[impSilhouettes,gpuAttribute(renderer,impPlaces),gpuAttribute(renderer,impSpecies)]
+    runTrees=compute(device,'Woodland / compact visible impostors',scatterTrees,[treeView,rootData,...impAtlas])
+  }
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide, fog:false})
   const root=attribute('site','vec4'),form=attribute('form','vec4')
   mat.positionNode=sway(positionLocal,attribute('edge','vec2'),root,form,uv(),l.t,l.reeds)
@@ -178,12 +233,13 @@ export function grass(renderer,scene,l,a){
     const plants=pages(s,corridor,prefetch)
     size=plants.size;meadow=plants.meadow;trees=plants.trees
   }
-  const frame=new Float32Array(32),vp=new T.Matrix4(),frustum=new T.Frustum()
+  const frame=new Float32Array(32),treeFrame=new Float32Array(32),vp=new T.Matrix4(),frustum=new T.Frustum()
   function cull(camera,target,encoder) {
     strands.visible=!target?.isCubeRenderTarget && !target?.isPlanar && meadow>0
     verge.cull(encoder,strands.visible)
     encoder.clearBuffer(silhouettes,4,4)
     encoder.clearBuffer(args,4,4)
+    if(impSilhouettes)encoder.clearBuffer(impSilhouettes,4,4)
     if(!size)return
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(vp,T.WebGPUCoordinateSystem,true)
@@ -192,14 +248,25 @@ export function grass(renderer,scene,l,a){
       frame[i*4+3]=p.constant
     }
     camera.getWorldPosition(eye).toArray(frame,24)
-    frame[27]=size;frame[28]=meadow;frame[29]=+strands.visible
     const helper=target?.isCubeRenderTarget||target?.isPlanar
+    if(impMesh)impMesh.material.userData.helper.value=helper?1:0
+    const cardEnd=hasImpostors?trees:size
+    frame[27]=cardEnd;frame[28]=meadow;frame[29]=+strands.visible
     frame[30]=helper?(2.22+.63*l.work)/(target.height*camera.projectionMatrix.elements[5]):0
     frame[31]=36
-    device.queue.writeBuffer(view,0,frame)
-    run(encoder,Math.ceil(size/128))
+    if(cardEnd>0){
+      device.queue.writeBuffer(view,0,frame)
+      run(encoder,Math.ceil(cardEnd/128))
+    }
+    if(runTrees&&size>trees){
+      treeFrame.set(frame)
+      treeFrame[27]=size
+      treeFrame[28]=trees
+      device.queue.writeBuffer(treeView,0,treeFrame)
+      runTrees(encoder,Math.ceil((size-trees)/128))
+    }
   }
   const eye=new T.Vector3()
   const cast=tuftShadow(renderer,a.flora,rootData)
-  return {roots,cull,strands,cards:atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size)}
+  return {roots,cull,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size)}
 }

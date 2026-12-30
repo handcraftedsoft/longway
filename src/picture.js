@@ -28,7 +28,7 @@ const compact={
 const desktop={
   low:   {shown:2100000,drawn:1250000,sampling:.74,cube:256,sun:2048,sky:2048},
   medium:{shown:3700000,drawn:2100000,sampling:.88,cube:384,sun:3072,sky:4096},
-  high:  {shown:5200000,drawn:3700000,cube:384,sun:3072,sky:4608},
+  high:  {shown:5200000,drawn:3700000,cube:512,sun:4096,sky:5120},
   film:  {cube:512,sun:4096,sky:6144}
 }
 // A strip must be a whole number of 8x8 workgroups. On Low, advance
