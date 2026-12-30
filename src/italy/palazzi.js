@@ -8,13 +8,13 @@ import {besideLane,dim} from './kit.js'
 import {rng,route} from '../route.js'
 
 
-// Weathered Varenna ochres, Venetian madder, dusty rose, limewash and
-// muted Lombardy stone tones (sRGB tints over scanned plaster).
-const borgo=[0xdfb053,0xc77758,0xd6ab92,0xebd5a6,0xdfb77f,0xd29184,
-  0x9f432f,0xe9d9bd,0x99a693,0xca7c3c,0xe5c488,0xd89d49,
-  0xc98b6d,0x892d29,0xddb279,0xe1c9ae,0xabaead,0xb5593e]
-const roofs=[0x9c7b66,0x867267,0xb28463,0x736358,0xc49573,0x6c6157,
-  0x9b6e52,0x8d8274,0xa87c5d,0x7d6c5d,0xb68d6e,0x685a50]
+// Weathered Varenna ochres, mustard gold, warm cream, dusty rose, Venetian
+// madder and muted Lombardy stone tones (sRGB tints over scanned plaster).
+const borgo=[0xe5b958,0xdfae4e,0xeed9a8,0xd4845a,0xe3be7c,0xd8a389,
+  0xe9d8bc,0xc88044,0xe8c784,0xc2654c,0xdeb56f,0xd29c7a,
+  0xa44e39,0xe2cca9,0xa3ad9a,0xd8a24e,0xcd8f6e,0xdcc29a]
+const roofs=[0x8e6b54,0x745f53,0xa47757,0x64544a,0xb28361,0x5c5047,
+  0x8b6047,0x7c7063,0x996d50,0x6d5c4e,0xa67c5e,0x584c42]
 const shutters=[P.olive,P.olive,P.ocean,P.oxblood,P.olive,P.hotel]
 const white=0xffffff,ivory=0xf8e6c9,iron=0x303530,pietra=0xc9b7a0
 const pick=(list,r)=>list[Math.floor(r()*list.length)]
@@ -156,7 +156,7 @@ function plastered(m,{w,d,color,near,lot},H){
     panel(lot,0,256,8,4,-a,b,a,b)
     panel(lot*2,1024,128,16,4,-a,-b,-a,b)
     panel(lot*2+1,1024,128,16,4,a,b,a,-b)
-  }else panel(lot,1536,96,21,5,-a,b,a,b)
+  }else panel(lot,1536,64,32,8,-a,b,a,b)
 }
 
 function villa(m,origin,opts){
@@ -455,11 +455,35 @@ export function palazzi(m,line,ground){
     const xs=x.x+extent*Math.sin(x.yaw),s=x.s-extent*Math.cos(x.yaw)
     const seat=ground(s,xs-route(s).x)
     // Set the door at the surveyed front of the lot. The stepped rear
-    // descends into a stone cantina behind the next garden.
+    // descends into a deep stone cantina / retaining wall on the 30° slope.
     x.h=Math.max(x.h,seat.y)+.51
     const color=pick(borgo,r),tint=pick(roofs,r),cell=pick(shutters,r)
-    villa(m,x,{...plot,lot,color,tint,cell,cellar:8.6,near:false,cafe:false})
-  })
+    villa(m,x,{...plot,lot,color,tint,cell,cellar:m.compact?8.6:15.2,near:false,cafe:false})
+  },m.compact)
+  // Flanking hillside-approach townhouses bridging the village edges cleanly
+  // into the curving shore road without altering any baked waterfront lot IDs.
+  if(!m.compact){
+    const edgeRng=rng(482917)
+    for(const [from,to] of [[364,405],[748,786]]){
+      for(let u=from;u<to;){
+        const bays=2+Math.floor(edgeRng()*3),w=bays*(2.45+edgeRng()*.55),d=6.4+edgeRng()*2.9
+        const levels=2+Math.floor(edgeRng()*3)
+        const setback=6.3+edgeRng()*1.6
+        const seed=edgeRng()*1e6|0,spin=(edgeRng()-.5)*.08
+        const here=u+.5*w
+        u+=w+1.1+edgeRng()*1.6
+        const p=line.at(here)
+        const lot=uphill++
+        if(!m.owns(p.s))continue
+        const x=besideLane(p,-setback-d*.5,0,half+spin)
+        const seat=ground(x.s,x.x-route(x.s).x)
+        x.h=Math.max(x.h,seat.y)+.25
+        const color=pick(borgo,edgeRng),tint=pick(roofs,edgeRng),cell=pick(shutters,edgeRng)
+        const form=bays<=2&&seed%2?'gable':seed%3?'hip':'ridge'
+        villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:11.5,seed,near:false,cafe:false,form})
+      }
+    }
+  }
   const r=rng(12774)
   let last=-1
   for(let u=411;u<742;){

@@ -14,16 +14,18 @@ struct Vertex {@builtin(position) clip:vec4f, @location(0) uv:vec2f};
   let item=roots[i];
   let root=item.site.xyz;
   let size=item.extra.x;
-  let crown=item.extra.y>=4.&&item.extra.y<8.;
+  let crown=(item.extra.y>=4.&&item.extra.y<8.)||item.extra.y>=39.5;
   if(size<sun.axis.w||abs(root.z-sun.axis.z)>select(148.,554.,crown)){
     out.clip=vec4f(2.,2.,2.,1.);
     out.uv=vec2f(0.);
     return out;
   }
   let st=vec2f(f32(v&1u),f32(v>>1u));
-  let width=item.site.w*select(.71+.22*fract(item.extra.z*2.185),.919,crown);
+  let isCypress=item.extra.y>42.5;
+  let width=item.site.w*select(select(.71+.22*fract(item.extra.z*2.185),.919,crown),.24,isCypress);
   let d=sun.axis.xy*width*(st.x-.5);
-  let tilt=step(15.5,item.extra.y)*(.356+.507*(fract(item.extra.z*35.456)-.25));
+  let isGrass=step(15.5,item.extra.y)*(1.-step(39.5,item.extra.y));
+  let tilt=isGrass*(.356+.507*(fract(item.extra.z*35.456)-.25));
   let p=root+vec3f(d.x,0.,d.y)+vec3f(tilt,1.-.271*tilt,.387*tilt)*(st.y*size);
   let variety=f32(u32(item.extra.y)%4u);
   out.uv=st*vec2f(.242,.48)+vec2f(.004+variety*.25,select(.51,.01,crown));

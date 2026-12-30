@@ -131,12 +131,21 @@ function piazza(m,line){
   if(!m.compact)sagrato(m)
 }
 function alleys(m,line){
-  // Stepped granite paths climb between the houses.
-  for(const u of [424,492,636,682]){
+  // Stepped granite lanes (contrade) with low stone parapet walls climb
+  // steeply between the stacked Lombardy townhouse clusters.
+  const lanes=m.compact?[424,492,636,682]:[386,424,464,496,598,636,682,728]
+  const steps=m.compact?20:44
+  for(const u of lanes){
     const r=line.at(u)
     if(!m.owns(r.s))continue
     m.origin(besideLane(r,-15,.03,Math.PI*.5))
-    for(let j=0;j<20;j++)m.box(0,.085+j*.153,6.547-j*.367,1.421,.313,.39,stone,P.paving,2,1,'ub')
+    for(let j=0;j<steps;j++){
+      const y=.085+j*(m.compact?.153:.215),z=6.547-j*.415
+      m.box(0,y,z,1.58,.36,.44,stone,P.paving,2,1,'ub')
+      if(!m.compact&&j%4===0){
+        for(const side of [-1,1])m.box(side*.92,y+.55,z-.62,.24,1.35,1.68,0xb8ae9f,P.wall,2.2,.74,'u')
+      }
+    }
   }
 }
 const ivory=0xffe8bb

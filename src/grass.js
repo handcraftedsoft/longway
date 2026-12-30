@@ -56,7 +56,7 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   }
 }`
 
-const scatterTrees=`
+const scatterTrees=(lario)=>`
 struct View {planes:array<vec4f,6>,eye:vec4f,range:vec4f};
 struct Draw {indexCount:u32, instanceCount:atomic<u32>,start:u32,base:u32,offset:u32};
 struct Plant {site:vec4f, extra:vec4f};
@@ -71,9 +71,10 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   let idx=u32(view.range.x)+id.x;
   if(idx>=u32(view.eye.w)){return;}
   let seed=roots[idx];
+  let isLario=seed.extra.y>=39.5;
+  if(${lario?'!isLario':'isLario'}){return;}
   let delta=distance(view.eye.xyz,seed.site.xyz);
-  let lario=seed.extra.y>=39.5;
-  let limit=select(829.,1820.,lario);
+  let limit=${lario?'1820.':'829.'};
   if(delta>limit){return;}
   let span=max(seed.site.w,seed.extra.x);
   if(delta*view.range.z>span){return;}
@@ -195,26 +196,35 @@ export function grass(renderer,scene,l,a){
   const run=compute(device,'Tussock / compact visible roots',scatter,[view,rootData,args,gpuAttribute(renderer,site),
     gpuAttribute(renderer,spec),...atlas])
   let impMesh,impSilhouettes,impAtlas,runTrees,treeView
+  let larioImpMesh,larioSilhouettes,runLarioTrees
+  const makeImpostorLayer=(albedoKey,surfaceKey,label,lario,cap)=>{
+    const g=new T.InstancedBufferGeometry()
+    g.index=planes.index
+    for(const name of ['position','normal','uv'])g.setAttribute(name,planes.attributes[name])
+    const pl=generatedInstances(renderer,cap,4)
+    const sp=generatedInstances(renderer,cap,4)
+    g.setAttribute('place',pl);g.setAttribute('species',sp)
+    g.instanceCount=cap
+    const mesh=new T.Mesh(g,impostorMat(a,l,albedoKey,surfaceKey,label))
+    mesh.frustumCulled=false
+    mesh.userData.noSun=true
+    mesh.userData.bakedOrigin=true
+    mesh.renderOrder=9
+    mesh.onAfterRender=countIndirect
+    scene.add(mesh)
+    const ind=indirect(renderer,g,g.index.count)
+    const stream=[ind,gpuAttribute(renderer,pl),gpuAttribute(renderer,sp)]
+    const kernel=compute(device,label+' / compact',scatterTrees(lario),[treeView,rootData,...stream])
+    return {mesh,ind,stream,kernel}
+  }
   if(hasImpostors){
-    const impCap=canopyCapacity
-    const impGeo=new T.InstancedBufferGeometry()
-    impGeo.index=planes.index
-    for(const name of ['position','normal','uv'])impGeo.setAttribute(name,planes.attributes[name])
-    const impPlaces=generatedInstances(renderer,impCap,4)
-    const impSpecies=generatedInstances(renderer,impCap,4)
-    impGeo.setAttribute('place',impPlaces);impGeo.setAttribute('species',impSpecies)
-    impGeo.instanceCount=impCap
-    impMesh=new T.Mesh(impGeo,impostorMat(a,l))
-    impMesh.frustumCulled=false
-    impMesh.userData.noSun=true
-    impMesh.userData.bakedOrigin=true
-    impMesh.renderOrder=9
-    impMesh.onAfterRender=countIndirect
-    scene.add(impMesh)
-    impSilhouettes=indirect(renderer,impGeo,impGeo.index.count)
     treeView=makeBuffer(device,128,GPUBufferUsage.UNIFORM)
-    impAtlas=[impSilhouettes,gpuAttribute(renderer,impPlaces),gpuAttribute(renderer,impSpecies)]
-    runTrees=compute(device,'Woodland / compact visible impostors',scatterTrees,[treeView,rootData,...impAtlas])
+    const alpine=makeImpostorLayer('impostor-albedo','impostor-surface','Woodland / octahedral impostors',false,canopyCapacity)
+    impMesh=alpine.mesh;impSilhouettes=alpine.ind;impAtlas=alpine.stream;runTrees=alpine.kernel
+    if(a['lario-impostor-albedo']&&a['lario-impostor-surface']){
+      const lario=makeImpostorLayer('lario-impostor-albedo','lario-impostor-surface','Lario / octahedral forest',true,24000)
+      larioImpMesh=lario.mesh;larioSilhouettes=lario.ind;runLarioTrees=lario.kernel
+    }
   }
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide, fog:false})
   const root=attribute('site','vec4'),form=attribute('form','vec4')
@@ -240,6 +250,7 @@ export function grass(renderer,scene,l,a){
     encoder.clearBuffer(silhouettes,4,4)
     encoder.clearBuffer(args,4,4)
     if(impSilhouettes)encoder.clearBuffer(impSilhouettes,4,4)
+    if(larioSilhouettes)encoder.clearBuffer(larioSilhouettes,4,4)
     if(!size)return
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(vp,T.WebGPUCoordinateSystem,true)
@@ -250,6 +261,7 @@ export function grass(renderer,scene,l,a){
     camera.getWorldPosition(eye).toArray(frame,24)
     const helper=target?.isCubeRenderTarget||target?.isPlanar
     if(impMesh)impMesh.material.userData.helper.value=helper?1:0
+    if(larioImpMesh)larioImpMesh.material.userData.helper.value=helper?1:0
     const cardEnd=hasImpostors?trees:size
     frame[27]=cardEnd;frame[28]=meadow;frame[29]=+strands.visible
     frame[30]=helper?(2.22+.63*l.work)/(target.height*camera.projectionMatrix.elements[5]):0
@@ -263,7 +275,9 @@ export function grass(renderer,scene,l,a){
       treeFrame[27]=size
       treeFrame[28]=trees
       device.queue.writeBuffer(treeView,0,treeFrame)
-      runTrees(encoder,Math.ceil((size-trees)/128))
+      const groups=Math.ceil((size-trees)/128)
+      runTrees(encoder,groups)
+      if(runLarioTrees)runLarioTrees(encoder,groups)
     }
   }
   const eye=new T.Vector3()

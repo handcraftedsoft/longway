@@ -96,24 +96,24 @@ function shore(main,off,bank,q){
   const width=max(1,bank.x-main.x)
   const side=(off-width)*bank.nx
   const approach=band(0,77,902,980,main.d-5460)
-  const waterfront=band(337,414,692,763,bank.u)
+  const waterfront=band(318,394,715,792,bank.u)
   const grade=smooth(width-32,6,off)
   const regular=mix(bank.h-.31,main.h-.29,grade)
   const rock=(noise(main.s*.041,off*.053)-.56)*5.3+(noise(main.s*.217,off*.13)-.49)*1.69
   const raw=regular+rock*band(4,34,width-21,width+4,off)
-  // Three rising inhabited benches set into the hillside. Expose the
-  // retaining wall above the next row of shutters and leave a dry green
-  // margin between the village and the main road.
-  const terrace=5.94+4.31*smooth(14,20,-side)+5.31*smooth(28,34,-side)+
-    5.4*smooth(43,49,-side)+6.97*smooth(61,72,-side)+rock*.25
-  // Low ridges catch late light behind the stepped roofs. Let the
-  // ground fall away again before the through road at the back.
-  const grove=(9.14+5.82*noise(main.s*.031,off*.027)+3.03*Math.sin(main.s*.076))*
-    band(28,68,78,111,-side)*waterfront*smooth(6,29,off)
-  const comb=17.816+4.66*Math.sin(bank.u*.042+1.42)+9.636*noise(main.s*.016,off*.036)
-  const spur=comb*band(56,91,94,129,-side)*band(352,434,693,791,bank.u)*smooth(15,48,off)
-  q.grove=band(46,58,106,129,-side)*band(343,395,749,821,bank.u)*smooth(10,25,off)
-  const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-83,-62,side))+grove+spur
+  // Five steeper rising Varenna residential benches climbing the hillside
+  // immediately behind the quay, backed by a bold forested ridge.
+  const terrace=5.94+4.75*smooth(12,18,-side)+5.85*smooth(22,28,-side)+
+    6.45*smooth(32,38,-side)+7.05*smooth(43,50,-side)+7.55*smooth(55,63,-side)+
+    8.2*smooth(67,79,-side)+rock*.28
+  // Steep wooded ridges climb high behind the stacked roofs and wrap both
+  // flanks of the bay while dropping cleanly back before the main highway.
+  const grove=(12.6+7.4*noise(main.s*.031,off*.027)+3.6*Math.sin(main.s*.076))*
+    band(24,62,88,128,-side)*band(260,360,760,860,bank.u)*smooth(8,28,off)
+  const comb=24.8+5.8*Math.sin(bank.u*.042+1.42)+11.4*noise(main.s*.016,off*.036)
+  const spur=comb*band(52,86,104,142,-side)*band(280,385,745,845,bank.u)*smooth(14,44,off)
+  q.grove=band(18,38,132,170,-side)*band(190,310,795,915,bank.u)*smooth(8,22,off)
+  const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-86,-64,side))+grove+spur
   const outer=5+waterfront*3.15
   const bed=mix(bank.h-.37,-5,smooth(outer,outer+max(8,(bank.h-4.1)*1.68),side))
   const h=mix(fill,bed,smooth(-5,4,side))

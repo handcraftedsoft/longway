@@ -15,7 +15,7 @@ export function openingModels(spyder){
 // Only the open roadster uses the fine upholstery and laminated rim.
 export const coachTextures=spyder=>spyder?['valdora-walnut','valdora-saddle']:[]
 const textures=['chip','chip-n','seal','foam','powder','scree','scree-n','talus','beds','splits','asphalt','asphalt-n','grass','meadow','pasture','rock','rock-n','ground','shale','shale-n','hide','flora','scrub','contact','clouds','cirrus']
-const desktopTextures=['impostor-albedo','impostor-surface']
+const desktopTextures=['impostor-albedo','impostor-surface','lario-impostor-albedo','lario-impostor-surface']
 const terrain=[...surveyMaps,'bars','soundings','karst','gorge']
 const inflate=blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 
@@ -86,10 +86,10 @@ export async function assets({progress,film,compact,renderer,compression,manager
         await texture(blob,compact&&relief||!relief&&surfaceMaps.includes(name))
       t.wrapS=t.wrapT=T.RepeatWrapping
       const paving=name.startsWith('asphalt')||name.startsWith('chip')||name==='seal'
-      const crowns=['flora','scrub','sprays','impostor-albedo','impostor-surface'].includes(name)
+      const crowns=['flora','scrub','sprays'].includes(name)||name.includes('impostor-')
       t.anisotropy=paving?12:crowns?4:film?(relief?2:4):1
-      t.flipY=!relief&&name!=='contact'&&!name.startsWith('impostor-')
-      if(name==='contact'||name.startsWith('impostor-'))t.wrapS=t.wrapT=T.ClampToEdgeWrapping
+      t.flipY=!relief&&name!=='contact'&&!name.includes('impostor-')
+      if(name==='contact'||name.includes('impostor-'))t.wrapS=t.wrapT=T.ClampToEdgeWrapping
       t.name=name
       if((compact||upgrade)&&t.image.close)t.onUpdate=releaseBitmap
       return t

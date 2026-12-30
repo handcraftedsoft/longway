@@ -92,6 +92,26 @@ fn bladeLighting(tex:vec4f,st:vec2f,b:vec4f,sun:vec3f,light:vec3f,p:vec3f,eye:ve
   let straw=main*vec3f(1.013,.957,.891)*sheaf;
   return vec4f(aerial(mix(toned,straw,clump),p,eye,sun,gold),opacity);
 }`,[air,fescue])
+// Spherical camera-aligned billboard matching TreeGen's orthographic bounding-sphere
+// capture (radius = extent, centered at y = 0.5*height). No grass shear/tilt/twist.
+const impostorCard=wgslFn(`
+fn impostorCard(pos:vec3f,site:vec4f,sprig:vec4f,eye:vec3f,time:f32,phase:vec4f)->vec3f{
+  let lario=step(39.5,sprig.y);
+  let h=sprig.x;
+  let extent=select(h*.68,site.w*.5,lario>.5)*1.04;
+  let center=site.xyz+vec3f(0.,h*.5,0.);
+  let toEye=normalize(eye-center+vec3f(0.,.0001,0.));
+  let upRef=select(vec3f(0.,1.,0.),vec3f(0.,0.,1.),abs(toEye.y)>.995);
+  let right=normalize(cross(upRef,toEye));
+  let camUp=cross(toEye,right);
+  let a=smoothstep(.05,.96,pos.y);
+  let sway=(.014*sin(time*1.6+site.x*.23+site.z*.19+phase.z)+.01*cos(site.z*.11+phase.w+time*.7))*a*a*min(h,18.);
+  return center+right*(pos.x*2.*extent)+camUp*((pos.y-.5)*2.*extent)+vec3f(sway,0.,sway*.35);
+}`)
+const impostorCenter=wgslFn(`
+fn impostorCenter(site:vec4f,sprig:vec4f)->vec3f{
+  return site.xyz+vec3f(0.,sprig.x*.5,0.);
+}`)
 // Precompute species quadrant, yaw trig, tint and fade once per vertex so
 // the octahedral impostor fragment pass avoids redundant transcendental work.
 const impostorGeom=wgslFn(`
@@ -114,7 +134,7 @@ fn impostorGeom(b:vec4f,site:vec4f,winter:f32)->vec4f{
   return vec4f(quad,cos(yaw),sin(yaw));
 }`)
 const impostorTone=wgslFn(`
-fn impostorTone(b:vec4f,site:vec4f,eye:vec3f)->vec4f{
+fn impostorTone(b:vec4f,site:vec4f,eye:vec3f,quad:vec2f)->vec4f{
   let seed=b.z;
   let d=length(eye-site.xyz);
   let spread=fract(11.31*seed);
@@ -123,8 +143,12 @@ fn impostorTone(b:vec4f,site:vec4f,eye:vec3f)->vec4f{
   let nearF=mix(527.+98.*spread,1180.+180.*spread,lario);
   let farF=mix(751.+78.*spread,1620.+200.*spread,lario);
   let fade=smoothstep(nearF,farF,d);
-  let alpineTint=mix(vec3f(.86,.91,.89),vec3f(1.08,1.03,.88),fract(seed*7.13))*(.76+.42*b.w);
-  let larioTint=mix(vec3f(.62,.76,.56),vec3f(.96,.98,.72),fract(seed*7.13))*(.72+.44*b.w);
+  let isLarch=(1.-lario)*step(.5,quad.x)*(1.-step(.5,quad.y));
+  let spruceTint=mix(vec3f(.78,.88,.82),vec3f(.96,.98,.86),fract(seed*7.13));
+  let alpineTint=mix(spruceTint,vec3f(.48,.68,.46),isLarch)*(.74+.42*b.w);
+  let cypress=step(42.5,b.y);
+  let broadleaf=mix(vec3f(.78,.94,.66),vec3f(1.16,1.14,.82),fract(seed*7.13));
+  let larioTint=mix(broadleaf,vec3f(.58,.76,.56),cypress)*(.76+.46*b.w);
   return vec4f(mix(alpineTint,larioTint,lario),fade);
 }`)
 
@@ -157,14 +181,17 @@ export function impostorMat(a,l,albedoKey='impostor-albedo',surfaceKey='impostor
   const helper=uniform(0)
   m.userData.helper=helper
   const site=attribute('place','vec4'),sprig=attribute('species','vec4')
-  const localEye=cameraPosition.sub(modelWorldMatrix.element(3).xyz)
-  m.positionNode=blade(positionLocal,site,sprig,localEye,l.t,l.reeds)
-  const metaA=varying(impostorGeom(sprig,site,l.highland))
-  const metaB=varying(impostorTone(sprig,site,localEye))
+  const origin=modelWorldMatrix.element(3).xyz
+  const localEye=cameraPosition.sub(origin)
+  m.positionNode=impostorCard(positionLocal,site,sprig,localEye,l.t,l.reeds)
+  const centerWorld=varying(impostorCenter(site,sprig).add(origin))
+  const geom=impostorGeom(sprig,site,l.highland)
+  const metaA=varying(geom)
+  const metaB=varying(impostorTone(sprig,site,localEye,geom.xy))
   const lit=l.foliage(positionWorld,vec3(0,1,0))
   const color=octahedralImpostor(
     texture(a[albedoKey]),texture(a[surfaceKey]),sampler(a[albedoKey]),
-    uv(),metaA.xy,metaA.zw,positionWorld,cameraPosition,
+    uv(),metaA.xy,metaA.zw,centerWorld,cameraPosition,
     l.dir,l.sunColor,l.local(vec3(0,1,0)),lit,l.gold,metaB.xyz,metaB.w,helper
   )
   m.colorNode=color.rgb

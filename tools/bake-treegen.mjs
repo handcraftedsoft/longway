@@ -14,10 +14,10 @@ const PACKS={
     {q:[1,1], species:'Norway Spruce', seed:419, height:15, habit:'moss'},
   ],
   'lario-impostor':[
-    {q:[0,0], species:'Platanus occidentalis', seed:501, height:9, habit:'pollarded'},
-    {q:[1,0], species:'Platanus occidentalis', seed:617, height:11},
-    {q:[0,1], species:'Italian Cypress', seed:709, height:12},
-    {q:[1,1], species:'Italian Cypress', seed:823, height:10},
+    {q:[0,0], species:'Sweet Chestnut', seed:501, height:14},
+    {q:[1,0], species:'Holm Oak', seed:617, height:13},
+    {q:[0,1], species:'Mediterranean Olive', seed:709, height:9},
+    {q:[1,1], species:'Italian Cypress', seed:823, height:15},
   ],
 }
 
@@ -46,8 +46,9 @@ try{
   await page.waitForFunction(()=>!!window._tg,null,{timeout:30000})
 
   for(const [packName,specs] of Object.entries(PACKS)){
-    const albedoBuf=Buffer.alloc(1024*1024*4)
-    const surfaceBuf=Buffer.alloc(1024*1024*4)
+    const tile=128,quadSize=tile*8,sheetSize=quadSize*2
+    const albedoBuf=Buffer.alloc(sheetSize*sheetSize*4)
+    const surfaceBuf=Buffer.alloc(sheetSize*sheetSize*4)
     meta[packName]=[]
 
     for(const spec of specs){
@@ -59,7 +60,7 @@ try{
         }
         const renderer=window._bakeRenderer
         const tree=new ThreeJSTreeGen(s)
-        const atlas=bakeImpostor(renderer,tree,{system:'depth',grid:8,tile:64,supersample:2})
+        const atlas=bakeImpostor(renderer,tree,{system:'depth',grid:8,tile:128,supersample:2})
         const size=atlas.size
         const read=(idx)=>{
           const data=new Uint8Array(size*size*4)
@@ -90,12 +91,12 @@ try{
       const aRaw=Buffer.from(res.albedo,'base64')
       const sRaw=Buffer.from(res.surface,'base64')
       const [qx,qy]=spec.q
-      const ox=qx*512,oy=qy*512
-      for(let y=0;y<512;y++){
-        const srcOff=y*512*4
-        const dstOff=((oy+y)*1024+ox)*4
-        aRaw.copy(albedoBuf,dstOff,srcOff,srcOff+512*4)
-        sRaw.copy(surfaceBuf,dstOff,srcOff,srcOff+512*4)
+      const ox=qx*quadSize,oy=qy*quadSize
+      for(let y=0;y<quadSize;y++){
+        const srcOff=y*quadSize*4
+        const dstOff=((oy+y)*sheetSize+ox)*4
+        aRaw.copy(albedoBuf,dstOff,srcOff,srcOff+quadSize*4)
+        sRaw.copy(surfaceBuf,dstOff,srcOff,srcOff+quadSize*4)
       }
       meta[packName].push({
         species:spec.species,habit:spec.habit||'default',seed:spec.seed,q:spec.q,
@@ -105,10 +106,10 @@ try{
     }
 
     mkdirSync('public/textures',{recursive:true})
-    await sharp(albedoBuf,{raw:{width:1024,height:1024,channels:4}})
+    await sharp(albedoBuf,{raw:{width:sheetSize,height:sheetSize,channels:4}})
       .webp({quality:90,alphaQuality:95,effort:5})
       .toFile(`public/textures/${packName}-albedo.webp`)
-    await sharp(surfaceBuf,{raw:{width:1024,height:1024,channels:4}})
+    await sharp(surfaceBuf,{raw:{width:sheetSize,height:sheetSize,channels:4}})
       .webp({lossless:true,effort:5})
       .toFile(`public/textures/${packName}-surface.webp`)
     console.log('wrote',`public/textures/${packName}-{albedo,surface}.webp`)

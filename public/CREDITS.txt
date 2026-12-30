@@ -145,8 +145,8 @@ Mid and far trees, baked with TreeGen Studio (ProcThreeTree, MIT License)
   https://samg-coder.github.io/ProcThreeTree/
   https://github.com/SamG-Coder/ProcThreeTree
   64-view depth-correct octahedral impostor atlases for Norway Spruce,
-  European Larch, snow-dusted and mossy alpine conifers, pollarded
-  Platanus occidentalis, and Italian Cypress.
+  European Larch, snow-dusted and mossy alpine conifers, Sweet Chestnut,
+  Holm Oak, Mediterranean Olive, and Italian Cypress.
 
 Window interiors, from Poly Haven CC0 radiance surveys
   comfy_cafe and decor_shop by Sergej Majboroda

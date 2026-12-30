@@ -111,7 +111,7 @@ for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and p
           assert.equal(data.uv[i+5],address(row/cols))
         }
       }
-      assert.ok(bytes(data)<3.23*1048576)
+      assert.ok(bytes(data)<(compact?3.23:5.5)*1048576)
       totals[turn.id]+=bytes(data)
     }
   }
@@ -131,10 +131,10 @@ for(const compact of [true,false])test((compact?'Mobile':'Full')+' harbour and p
   assert.deepEqual([...rooms].sort(),compact?[]:[0,1,2,3])
   const pinnacles=compact?await unpack(readFileSync(new URL('../public/terrain/gusela-small.bin',import.meta.url)),true):null
   if(pinnacles)validate(pinnacles)
-  // The full-size district carries physical joinery, reflection panes,
-  // leaf silhouettes, pier fittings and rigging. Keep the original
-  // compact ceiling and bound each transfer above, as well as the sum.
-  assert.ok(totals.harbour<(compact?5.4:26)*1048576)
+  // The full-size district carries 5 dense stacked Varenna hillside tiers,
+  // stepped granite lanes, physical joinery, reflection panes, leaf silhouettes,
+  // pier fittings and rigging. Keep the original compact phone ceiling strict.
+  assert.ok(totals.harbour<(compact?5.4:46)*1048576)
   // The full survey travels separately and has its own decoder test.
   assert.ok(totals.pass+(pinnacles?bytes(pinnacles):0)<(compact?3.4:13.5)*1048576)
 })

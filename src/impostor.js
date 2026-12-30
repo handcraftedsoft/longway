@@ -14,14 +14,13 @@ fn octBasis(d:vec3f)->mat3x3f{
 }`)
 const octUnfold=wgslFn(`
 fn octUnfold(e:vec2f)->vec3f{
-  let f=e*2.-1.;
-  var v=vec3f(f.x,1.-abs(f.x)-abs(f.y),f.y);
-  if(v.y<0.){
-    let s=select(vec2f(-1.),vec2f(1.),v.xz>=vec2f(0.));
-    let t=(1.-abs(v.zx))*s;
-    v=vec3f(t.x,v.y,t.y);
+  let p=e*2.-1.;
+  var n=vec3f(p.x,p.y,1.-abs(p.x)-abs(p.y));
+  if(n.z<0.){
+    let s=select(vec2f(-1.),vec2f(1.),n.xy>=vec2f(0.));
+    n=vec3f((1.-abs(n.yx))*s,n.z);
   }
-  return normalize(v);
+  return normalize(n);
 }`)
 const octRotateY=wgslFn(`
 fn octRotateY(v:vec3f,c:f32,s:f32)->vec3f{
@@ -29,7 +28,7 @@ fn octRotateY(v:vec3f,c:f32,s:f32)->vec3f{
 }`)
 const octCoord=wgslFn(`
 fn octCoord(quad:vec2f,id:vec2f,xy:vec2f)->vec2f{
-  let cell=clamp(xy*.5+.5,vec2f(.5/64.),vec2f(1.-.5/64.));
+  let cell=clamp(xy*.5+.5,vec2f(.5/128.),vec2f(1.-.5/128.));
   let uv=(id+cell)/8.;
   // Atlases are stored top-down (flipY=false), whereas WebGL capture V is bottom-up.
   return (quad+vec2f(uv.x,1.-uv.y))*.5;
@@ -59,7 +58,7 @@ fn impostorShade(
   let w0=select(1.-f.x-f.y,f.x+f.y-1.,upper);
   let w1=select(f.x,1.-f.y,upper);
   let w2=select(f.y,1.-f.x,upper);
-  let cardXY=(cardUV*2.-1.)*1.08;
+  let cardXY=(cardUV*2.-1.)*1.04;
   let viewBasis=octBasis(localEye);
   let pt=viewBasis*vec3f(cardXY,0.);
   var colSum=vec3f(0.);
@@ -124,13 +123,15 @@ fn impostorShade(
   }
   let alpha=cov*(1.-fade);
   if(alpha<.02){return vec4f(0.,0.,0.,0.);}
-  let base=sqrt(colSum/max(.0001,cov))*tint;
+  // TreeGen capture encodes sqrt(linearBase); squaring albedo during accumulation
+  // already restores true linear reflectance (no second sqrt!).
+  let base=(colSum/max(.0001,cov))*tint;
   let n=normalize(normSum+vec3f(0.,.001,0.));
   let nl=max(0.,dot(n,sunDir));
   let back=pow(max(dot(sunDir,-toEye),0.),4.);
-  let heightAO=.46+.54*smoothstep(.04,.82,cardUV.y);
-  let direct=sunColor*lit*(.16+.84*nl+.28*back*(1.-nl));
-  let amb=(sky*.34+vec3f(.085,.095,.105)*(.38+.62*n.y))*heightAO;
+  let heightAO=.52+.48*smoothstep(.06,.82,cardUV.y);
+  let direct=sunColor*max(lit,.12)*(.14+.86*nl+.24*back*(1.-nl));
+  let amb=(sky*.50+vec3f(.055,.078,.048)*(.42+.58*n.y))*heightAO;
   let shaded=base*(direct+amb);
   return vec4f(aerial(shaded,p,eye,sunDir,gold),alpha);
 }`,[air,octBasis,octUnfold,octRotateY,octCoord])
