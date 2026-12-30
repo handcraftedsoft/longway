@@ -113,8 +113,9 @@ export function plated(light,lean){
 // the blue pigment *through* the lens. Only the dome receives the hard
 // reflection, so the outside edge can fall into the black retaining lip.
 export function hornCap(light){
+  // Deeply cabin-occluded satin cobalt-navy resin medallion (ZERO sky-cloud snowglobe reflection!)
   const m=new T.MeshPhysicalNodeMaterial({
-    metalness:.14,roughness:.24,clearcoat:.85,clearcoatRoughness:.16
+    metalness:.06,roughness:.44,clearcoat:.08,clearcoatRoughness:.54,envMapIntensity:.03
   })
   const p=positionGeometry.xy.mul(1000)
   const radius=p.length()
@@ -122,14 +123,15 @@ export function hornCap(light){
   const turned=radius.mul(9.612).sin().mul(.048).add(.976)
   const sky=p.y.negate().add(22).mul(1/44).clamp()
   // Deep translucent cobalt-navy dome with clean de-badged metallic inner ring (no snowglobe!)
-  const colour=mix(vec3(.0020,.011,.028),vec3(.0055,.068,.145),sky)
+  const colour=mix(vec3(.0016,.009,.024),vec3(.0042,.052,.118),sky)
   const outerRing=radius.smoothstep(21.9,22.15).sub(radius.smoothstep(22.55,22.8))
   const innerRing=radius.smoothstep(12.2,12.55).sub(radius.smoothstep(13.15,13.45))
   const pigment=colour.mul(glow).mul(turned)
-  m.colorNode=pigment.add(outerRing.add(innerRing.mul(.55)).mul(vec3(.34,.31,.26)))
-  const bright=light.polish(2.4,.016,.085)
+  m.colorNode=pigment.add(outerRing.add(innerRing.mul(.55)).mul(vec3(.30,.28,.24)))
+  const opening=light.window.smoothstep(.24,.88)
+  const bright=light.polish(6.8,.002,.008).mul(opening.mul(.22).add(.04))
   const inside=reflectedTrim(positionWorld,reflectVector,light.frame)
-  const cabin=inside.mul(light.window.oneMinus()).mul(light.bounce)
-  m.emissiveNode=bright.add(cabin.mul(.025)).add(light.bounce.mul(pigment).mul(.42))
+  const cabin=inside.mul(opening.oneMinus()).mul(light.bounce)
+  m.emissiveNode=bright.add(cabin.mul(.045)).add(light.bounce.mul(pigment).mul(.24))
   return m
 }

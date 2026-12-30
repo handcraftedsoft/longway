@@ -64,35 +64,34 @@ fn woolSample(p:vec3f,layer:f32,edgeMask:f32)->vec2f{
     sin(p.x*150.+p.y*130.)*.0018
   );
   let q=p+swirl*(.55+.45*layer);
-  // Soft macro fleece pillows (~18 mm) + curly Merino staple locks (~6 mm) + micro wool crimp
-  let cloud=wnoise3(q*62.+vec3f(1.3,layer*.45,2.7));
-  let staple=wnoise3(q*195.+vec3f(4.7,layer*1.3,-3.1));
-  let crimp=.5+.5*sin(q.x*520.+sin(q.y*380.+q.z*340.)*1.6)*cos(q.z*500.-q.y*410.);
-  // Carve deeper natural curly lambskin pockets between plush clustered wool tufts (0 extra noise ops!)
-  let pocket=smoothstep(.16,.86,cloud*.42+staple*.44+crimp*.14);
-  let density=pow(pocket,1.18);
+  // Fine curly Merino lambskin staples (~6 mm & ~3 mm) + micro wool crimp (ZERO big blotchy grey Perlin clouds, SAME 2 noise calls!)
+  let stapleA=wnoise3(q*145.+vec3f(1.3,layer*.55,2.7));
+  let stapleB=wnoise3(q*285.+vec3f(4.7,layer*1.3,-3.1));
+  let crimp=.5+.5*sin(q.x*580.+sin(q.y*420.+q.z*380.)*1.7)*cos(q.z*560.-q.y*450.);
+  let pocket=smoothstep(.18,.84,stapleA*.46+stapleB*.38+crimp*.16);
+  let density=pow(pocket,1.08);
 
-  // Soft translucent upper wool fuzz & tight curly rounded perimeter (zero misty grey overhang!)
-  let cutoff=mix(.15,.58,pow(layer,1.05));
-  let tuft=smoothstep(cutoff,cutoff+.34,density);
-  let edgeFade=smoothstep(.06,.30,edgeMask);
-  let alpha=clamp(tuft*edgeFade*(.52-.18*layer),0.,1.);
+  // Silky smooth perimeter alpha fade (eliminates left-edge jagged sawtooth shell stairs!)
+  let cutoff=mix(.14,.54,pow(layer,1.05));
+  let tuft=smoothstep(cutoff,cutoff+.36,density);
+  let edgeFade=smoothstep(.08,.44,edgeMask);
+  let alpha=clamp(tuft*edgeFade*(.50-.17*layer),0.,1.);
   return vec2f(alpha,density);
 }`,[wnoise3])
 
-// Warm, creamy, luminous unbleached Merino lambskin with deeper honey-ecru curly pockets between tufts!
+// Clean luminous warm cream-ivory Merino lambskin (matched to real white Merino reference — ZERO dirty grey blotches!)
 const woolAlbedo=wgslFn(`
 fn woolAlbedo(layer:f32,edgeMask:f32,density:f32)->vec3f{
-  let rootAO=mix(.58,1.,pow(layer,.58));
-  let tuftMod=.76+.34*density;
-  let warmValley=vec3f(.55,.49,.37);
-  let ivoryTip=vec3f(.89,.86,.77);
-  let base=mix(warmValley,ivoryTip,clamp(pow(layer,.52)*.64+density*.42,0.,1.))*rootAO*tuftMod;
+  let rootAO=mix(.78,1.,pow(layer,.52));
+  let tuftMod=.88+.18*density;
+  let warmValley=vec3f(.76,.70,.56);
+  let ivoryTip=vec3f(.95,.92,.83);
+  let base=mix(warmValley,ivoryTip,clamp(pow(layer,.50)*.58+density*.44,0.,1.))*rootAO*tuftMod;
   let softHem=smoothstep(.00,.24,edgeMask);
-  return base*mix(.90,1.,softHem);
+  return base*mix(.94,1.,softHem);
 }`)
 
-// Soft subsurface wool-velvet grazing glow (backlit creamy halo around thick rounded fleece pillows!)
+// Warm creamy-ivory subsurface wool-velvet glow (keeps shadowed squab luminous cream, zero cool-grey cast!)
 const woolVelvet=wgslFn(`
 fn woolVelvet(
   layer:f32,density:f32,nW:vec3f,wPos:vec3f,camPos:vec3f,sky:vec3f,gold:f32
@@ -100,9 +99,10 @@ fn woolVelvet(
   let N=normalize(nW);
   let V=normalize(camPos-wPos);
   let nv=max(0.,dot(N,V));
-  let rim=pow(1.-nv,2.1)*(.34+.66*pow(layer,.62))*(.65+.35*density);
-  let tint=mix(vec3f(.98,.95,.88),vec3f(1.,.94,.80),gold);
-  return tint*sky*rim*.19;
+  let skyLum=dot(sky,vec3f(.28,.58,.14));
+  let rim=pow(1.-nv,2.0)*(.38+.62*pow(layer,.60))*(.70+.30*density);
+  let tint=mix(vec3f(1.0,.96,.86),vec3f(1.,.94,.80),gold);
+  return tint*max(skyLum,.22)*rim*.22+tint*max(skyLum,.22)*.035;
 }`)
 
 function smoothstepJS(a,b,x){
@@ -132,10 +132,11 @@ function seatSurface(seatX){
   const seed=seatX<0?1.3:4.7
   function squabPoint(u,v){
     const s=u*2-1
-    // Generously rounded front/rear corners + subtle organic sheepskin contour
-    const endRound=1-0.14*Math.pow(Math.max(0,Math.abs(v*2-1)-0.56)/0.44,2.0)
+    // Generously rounded front/rear corners + extra inboard bolster drape so zero black leather strip peeks on lower-right!
+    const inboard=s*Math.sign(seatX)<0?1:0
+    const endRound=1-0.12*Math.pow(Math.max(0,Math.abs(v*2-1)-0.58)/0.42,2.0)
     const sideLobe=perimeterLobe(v*2.2,seed)*Math.pow(Math.abs(s),1.6)
-    const halfW=0.236*endRound+sideLobe
+    const halfW=(inboard?0.258:0.240)*endRound+sideLobe
     const dx=s*halfW
     const adx=Math.abs(dx)
     const frontLobe=perimeterLobe(u*2.0,seed+2.1)*(1-v)*(1-v)
@@ -147,8 +148,10 @@ function seatSurface(seatX){
     // Side bolster rise (+24 mm peak at |dx|=0.194) + plump rounded wrap over outer flank
     const bolsterRise=0.0245*smoothstepJS(0.122,0.194,adx)*(1-0.36*noseT)
     const flankDrop=adx>0.194?Math.pow((adx-0.194)/0.048,2)*0.016:0
-    const edgeLat=1-smoothstepJS(0.72,1.0,Math.abs(s))
-    const edgeLong=smoothstepJS(0.0,0.18,v)*smoothstepJS(1.0,0.84,v)
+    const edgeLatBase=1-smoothstepJS(0.72,1.0,Math.abs(s))
+    // Keep rear-left armrest hinge pocket plush & unbroken (zero dark stipple seam at seat hinge!)
+    const edgeLat=Math.max(edgeLatBase,smoothstepJS(0.66,0.88,v)*0.58)
+    const edgeLong=smoothstepJS(0.0,0.18,v)*(0.56+0.44*smoothstepJS(1.0,0.82,v))
     const edge=Math.max(0.06,edgeLat)*Math.max(0.10,edgeLong)
     // Plump pillowy thickness profile: thick cushioned 16 mm loft rolling softly down at outer rim!
     const pillowThick=0.014*Math.pow(edge,0.42)+woolPillows(seatX+dx,centerY,z)*(0.45+0.55*edge)
@@ -168,21 +171,21 @@ function seatSurface(seatX){
   const tilt=0.237,ct=cos(tilt),st=sin(tilt)
   function backPoint(u,v){
     const s=u*2-1
-    // Full bolster drape all the way up to the top shoulder crest (y=1.005 m measured in targa.glb),
-    // rolling smoothly UP AND OVER the rounded upper backrest shoulder (v in [0.84, 1.0])!
+    // Full bolster drape up & over top shoulder crest + extra +24 mm inboard wrap covering lower-right dark bolster strip!
+    const inboard=s*Math.sign(seatX)<0?1:0
     const topT=Math.max(0,(v-0.84)/0.16)
     const topRound=1-0.08*Math.pow(Math.max(0,v-0.82)/0.18,2.0)
-    const botRound=1-0.05*Math.pow(Math.max(0,0.16-v)/0.16,2.0)
-    const sideLobe=perimeterLobe(v*2.4,seed+5.2)*Math.pow(Math.abs(s),1.6)
-    const width=0.258*topRound*botRound+sideLobe
+    const botRound=1-0.04*Math.pow(Math.max(0,0.16-v)/0.16,2.0)
+    const sideLobe=perimeterLobe(v*2.4,seed+5.2)*Math.pow(Math.abs(s),1.6)*0.6
+    const width=(inboard?0.282:0.258)*topRound*botRound+sideLobe
     const dx=s*width
     const adx=Math.abs(dx)
     const topLobe=perimeterLobe(u*2.0,seed+7.4)*Math.pow(v,2.2)
     // Climb from lumbar (0.526 m) over the top shoulder crest (1.012 m) with rounded top wrap
     const y=0.526+Math.min(v,0.88)*0.530+(v>0.88?(v-0.88)*0.18:0)+topLobe
     const centerZ=0.2796+(y-0.75)*0.2415
-    const bolsterFwd=0.056*smoothstepJS(0.100,0.204,adx)*(1-0.40*topT)
-    const outerWrap=adx>0.204?Math.pow((adx-0.204)/0.056,2)*0.010:0
+    const bolsterFwd=(inboard?0.068:0.056)*smoothstepJS(0.100,0.204,adx)*(1-0.38*topT)
+    const outerWrap=adx>0.208?Math.pow((adx-0.208)/0.074,2)*(inboard?0.014:0.010):0
     // Roll smoothly over the top backrest shoulder crest (+26 mm wrap toward top-rear while staying <= maxZ!)
     const topRoll=topT*topT*0.026
     const edgeLat=1-smoothstepJS(0.74,1.0,Math.abs(s))
@@ -205,8 +208,8 @@ function seatSurface(seatX){
 
 function buildLayerGeometry(seatX,sList,totalShells){
   const pos=[],norm=[],meta=[],idx=[]
-  const fuzzLoft=0.020 // +20 mm thick plush pile in center, tightly tapered to 5 mm at rounded edge (zero ghost fringe!)
-  const nx=28,nzSquab=20,nyBack=26
+  const fuzzLoft=0.020 // +20 mm plush pile in center, tucked smoothly to zero at perimeter (ZERO sawtooth stairs!)
+  const nx=30,nzSquab=22,nyBack=34
   const {squabPoint,backPoint}=seatSurface(seatX)
 
   function addGrid(fn,cols,rows,clampBackZ){
@@ -218,8 +221,8 @@ function buildLayerGeometry(seatX,sList,totalShells){
         for(let i=0;i<=cols;i++){
           const u=i/cols
           const pt=fn(u,v)
-          const h=layer*fuzzLoft*(0.28+0.72*pt.edge)
-          const fringe=layer*0.0028
+          const h=layer*fuzzLoft*(0.06+0.94*Math.pow(pt.edge,0.75))
+          const fringe=(clampBackZ||v>0.55)?0:layer*0.0016
           const px=pt.x+pt.nx*h+pt.rimRollX*fringe
           const py=pt.y+pt.ny*h+pt.rimRollY*fringe-layer*layer*0.002
           let pz=pt.z+pt.nz*h+pt.rimRollZ*fringe

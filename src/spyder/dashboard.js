@@ -51,11 +51,13 @@ export function furniture(a,light,trim){
   const saddle=hide(a,light,0xc88238,.48)
   const upholstery=hide(a,light,0xcf873e,.46,.95)
   const cord=hide(a,light,0x794627,.68)
-  // Ultra-matte velvety pitch-black suede/Alcantara crash pad (kills horizontal sky glare & silver-grey wash!)
-  const pad=new T.MeshPhysicalNodeMaterial({roughness:.98,metalness:0,specularIntensity:.02})
+  // Ultra-matte velvety pitch-black suede/Alcantara crash pad (low ior:1.04 + black specularColor kills grazing Fresnel F90 glare!)
+  const pad=new T.MeshPhysicalNodeMaterial({
+    roughness:.99,metalness:0,ior:1.04,specularIntensity:.005,specularColor:new T.Color(0x060606),envMapIntensity:.02
+  })
   const padTex=texture(a.hide,positionGeometry.xz.add(positionGeometry.xy.mul(.35)).mul(5.2)).r.sub(.5)
-  pad.colorNode=vec3(new T.Color(0x050506)).mul(padTex.mul(.40).add(1))
-  pad.roughnessNode=padTex.mul(-.05).add(.97).clamp(.92,.995)
+  pad.colorNode=vec3(.0042,.0042,.0046).mul(padTex.mul(.45).add(1))
+  pad.roughnessNode=padTex.mul(-.04).add(.98).clamp(.94,.995)
   pad.emissiveNode=vec3(0)
   const black=new T.MeshStandardMaterial({color:0x080808,roughness:.94})
   const seam=new T.MeshStandardMaterial({color:0xead2a8,roughness:.72})

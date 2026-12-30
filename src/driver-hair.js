@@ -100,25 +100,26 @@ fn dHair(
   let T=normalize(sT+N*(tex.b-.5)*.22);
   let vCoord=hData.x;
   let seed=hData.y;
-  // Soft desaturated cool espresso-brown with natural root-to-tip depth (zero orange/stipple glint!)
-  let rootCol=vec3f(.0024,.0022,.0020);
-  let tipCol=vec3f(.0062,.0052,.0042)*(.82+.32*tex.r)*(.88+.22*seed);
-  let pigment=mix(rootCol,tipCol,smoothstep(.20,.96,vCoord));
-  let occ=.52+.48*tex.g;
+  // PBR-matched dark-espresso hair (divided by PI to match MeshStandardNodeMaterial scalp albedo ->
+  // ZERO bright tan leopard-spot contrast on driver head in cabin-wide!)
+  let rootCol=vec3f(.0020,.0016,.0013);
+  let tipCol=vec3f(.0034,.0027,.0021)*(.86+.28*tex.r)*(.92+.16*seed);
+  let pigment=mix(rootCol,tipCol,smoothstep(.16,.96,vCoord));
+  let occ=.68+.32*tex.g;
 
   let nl=dot(N,L);
   let sinTi=clamp(dot(L,T),-.98,.98);
   let sinTo=clamp(dot(V,T),-.98,.98);
   let th=(sinTi+sinTo)*.54;
-  let dR=(th+.08)/.26;
+  let dR=(th+.08)/.28;
   let mR=exp(-.5*dR*dR);
   let sunNeutral=mix(sunCol,vec3f(dot(sunCol,vec3f(.30,.55,.15))),.58);
-  let lobeR=vec3f(.0105,.0098,.0090)*mR*smoothstep(-.20,.70,nl)*occ;
-  let back=pow(max(0.,dot(-V,L)+.20)/1.20,3.8)*pow(1.-abs(dot(N,V)),2.4);
-  let lobeTT=vec3f(.0085,.0072,.0058)*back*smoothstep(.52,1.,vCoord)*(.28+.48*gold);
+  let lobeR=vec3f(.0026,.0023,.0020)*mR*smoothstep(-.20,.70,nl)*occ;
+  let back=pow(max(0.,dot(-V,L)+.20)/1.20,3.6)*pow(1.-abs(dot(N,V)),2.2);
+  let lobeTT=vec3f(.0022,.0017,.0013)*back*smoothstep(.50,1.,vCoord)*(.28+.44*gold);
 
-  let diff=pigment*(.28+.72*max(0.,nl))*occ;
-  let amb=pigment*skyBounce*(.52+.48*clamp(N.y*.5+.5,0.,1.))*occ;
+  let diff=pigment*(.32+.68*max(0.,nl))*occ;
+  let amb=pigment*skyBounce*(.58+.42*clamp(N.y*.5+.5,0.,1.))*occ*1.4;
   return sunNeutral*(diff+lobeR+lobeTT)+amb;
 }`)
 
@@ -190,22 +191,22 @@ export function driverHair(portrait,light){
     cardCount++
   }
 
-  // Lean ~180 wider naturally tousled short locks (2.1x fewer transparent cards -> faster cabin-wide
-  // + real soft silhouette breakup instead of stippled helmet!)
-  for(let i=0;i<62;i++){
-    const f=(i+0.5)/62
-    const az=(-1+2*f)*PI+(rand()-0.5)*0.18
-    const y=0.206+0.048*rand()
-    addCard(az,y,0.030+0.016*rand(),0.0125+0.0045*rand(),0.0032+0.0042*rand())
+  // Cohesive ~295 longer overlapping mipmapped dark espresso locks (>=220 dense coverage ->
+  // continuous flowing short hair with soft feathered crown/nape edges and ZERO leopard-spot blotches!)
+  for(let i=0;i<116;i++){
+    const f=(i+0.5)/116
+    const az=(-1+2*f)*PI+(rand()-0.5)*0.12
+    const y=0.200+0.054*rand()
+    addCard(az,y,0.036+0.016*rand(),0.0135+0.0038*rand(),0.0022+0.0028*rand())
   }
-  for(const yTier of [0.196,0.172,0.148,0.126]){
-    const n=yTier>0.15?36:28
+  for(const yTier of [0.198,0.178,0.158,0.138,0.122]){
+    const n=yTier>0.15?54:42
     for(let i=0;i<n;i++){
       const f=(i+0.5)/n
-      const az=PI*0.26+f*PI*1.48+(rand()-0.5)*0.14
-      const len=yTier<0.135?0.016+0.008*rand():0.028+0.014*rand()
-      const lift=yTier<0.135?0.0018+0.0018*rand():0.0028+0.0036*rand()
-      addCard(az,yTier+(rand()-0.5)*0.010,len,0.0115+0.0042*rand(),lift)
+      const az=PI*0.24+f*PI*1.52+(rand()-0.5)*0.10
+      const len=yTier<0.132?0.020+0.008*rand():0.034+0.015*rand()
+      const lift=yTier<0.132?0.0012+0.0014*rand():0.0020+0.0024*rand()
+      addCard(az,yTier+(rand()-0.5)*0.008,len,0.0130+0.0036*rand(),lift)
     }
   }
 

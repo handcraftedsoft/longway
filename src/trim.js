@@ -38,17 +38,17 @@ export function triplanarSample(tex,p,scale){
 }
 
 export function vinyl(a,light,color,roughness=.54,pitch=5){
-  const skin=new T.MeshStandardNodeMaterial({color,roughness})
+  const skin=new T.MeshStandardNodeMaterial({color,roughness,envMapIntensity:.10})
   const p=positionGeometry
   const grain=triplanarSample(a.hide,p,pitch).toVar()
   const fleck=grain.r.add(grain.g).sub(1)
   // Deepen recessed lower dash/footwell areas and keep classic pebbled vinyl
-  // deep charcoal-black with crisp micro-grain (no cool grey-blue sky wash).
+  // deep warm satin-black with crisp tactile micro-grain (zero cool slate-blue sky wash!).
   const ao=p.y.smoothstep(.46,.78).mul(.38).add(.62)
-  skin.colorNode=uniform(skin.color).mul(vec3(.85,.84,.82)).mul(fleck.mul(.95).add(1)).mul(ao)
-  skin.normalNode=emboss(fleck.mul(.00040))
-  skin.roughnessNode=uniform(roughness).sub(fleck.mul(.30)).clamp(.24,.88)
-  skin.emissiveNode=light.polish(roughness*6.2,.0024,.036).mul(vec3(1.04,.99,.92)).add(light.bounce.mul(.0024).mul(ao))
+  skin.colorNode=uniform(skin.color).mul(vec3(.84,.82,.77)).mul(fleck.mul(1.12).add(1)).mul(ao)
+  skin.normalNode=emboss(fleck.mul(.00068))
+  skin.roughnessNode=uniform(roughness).sub(fleck.mul(.28)).clamp(.28,.90)
+  skin.emissiveNode=light.polish(roughness*6.8,.0010,.014).mul(vec3(1.06,.98,.88)).add(light.bounce.mul(.0010).mul(ao))
     .mul(fleck.mul(.70).add(1))
   return skin
 }

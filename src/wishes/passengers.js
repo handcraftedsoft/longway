@@ -189,6 +189,7 @@ export function passengers(body,light,coachwork,signal){
       const strands=hairCards(girl,light,parts.hairAtlas,coachwork)
       strands.mesh.onBeforeRender=detail
       if(strands.wisps)strands.wisps.onBeforeRender=detail
+      if(strands.bow)strands.bow.onBeforeRender=detail
       if(strands.scalp)strands.scalp.onBeforeRender=detail
       return strands
     })

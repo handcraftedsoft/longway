@@ -20,8 +20,8 @@ fn gloveMask(hand:vec3f,cut:vec3f,leather:f32)->vec4f{
   let count=clamp(round((a.y+1.)/18.),-2.,1.);
   let port=length(vec2f((a.x-80.+max(0.,-count*count*count)*1.14)*.93,a.y+1.-18.*count))-4.85;
   let arch=length((a.xy-vec2f(41.,-5.))*vec2f(1.43,.84))-18.5;
-  // Strictly gate dorsal keyhole/knuckle-port cutouts away from thumb base (a.y>=18 -> zero right-thumb triangular tear!)
-  let noThumb=1.-smoothstep(16.,23.,a.y);
+  // Strictly gate dorsal keyhole/knuckle-port cutouts away from thumb base (a.y>=10 -> zero right-thumb underside notch!)
+  let noThumb=1.-smoothstep(6.,14.,a.y);
   let window=min(-min(port+.4,arch),-a.z-3.8)-(1.-noThumb)*24.;
   let line=max(window,cut.x*32.);
   let aa=clamp(fwidth(line)*.48,.22,1.6);
@@ -118,8 +118,8 @@ fn hideAndCotton(
   // Tonal dark-chestnut waxed linen saddle thread (blends organically like real peccary gloves, zero pale dots!)
   let linenThread=vec3f(.165,.074,.024)*(.84+.30*grain);
   let glove=mix(stitchedHide,linenThread,saturate(threadInHide*.65));
-  let peel=.00044*(grainS.g+grainS.r-1.)+.00024*fineGrain+.00040*gloveCrease
-    -.00046*hole-.00050*seamLine+.00042*threadInHide+.00038*snapStud-.00030*snapRim;
+  let peel=.00072*(grainS.g+grainS.r-1.)+.00040*fineGrain+.00044*gloveCrease
+    -.00048*hole-.00050*seamLine+.00044*threadInHide+.00038*snapStud-.00030*snapRim;
 
   // Exposed fingertips, deeply recessed 3D dorsal keyhole/knuckle-port skin & anatomical weathered thumbs
   let a=hand*1000.;
@@ -167,21 +167,23 @@ fn hideAndCotton(
   let nailCol=(vec3f(.305,.198,.154)+freeEdge*vec3f(.15,.13,.11)+lunula*vec3f(.09,.08,.068))*nailRidge;
   let warm=mix(pink,nailCol,nail)*(1.-.50*border);
 
-  // Deep directional cavity shadow cast from the 4.75 mm rolled leather lip into keyhole & knuckle ports
-  let wallShadow=1.-.72*exp(-max(0.,line)/2.6)*opening*(1.-smoothstep(.18,.48,cut.x));
+  // Deep directional cavity shadow strictly inside 4.75 mm recessed dorsal keyhole & knuckle ports;
+  // subtle natural rolled leather hem thickness & soft shadow on thumb cuffs (no harsh black ring, no painted flat band!)
+  let ventWallShadow=1.-.72*exp(-max(0.,line)/2.6)*opening*inDorsalVent;
+  let tipHemShadow=1.-.34*exp(-max(0.,line)/2.0)*opening*(1.-inDorsalVent);
   let portPocket=1.-.52*inPort;
-  let cuffShadow=wallShadow*portPocket;
-  // Crisp narrow skived burnished espresso leather edge on vertical cut thickness
+  let cuffShadow=ventWallShadow*tipHemShadow*portPocket;
+  // Crisp narrow skived burnished espresso leather edge strictly on dorsal vent hole walls (NOT thumbs!)
   let rawLeatherEdge=vec3f(.046,.019,.007)*(.85+.30*grain);
-  let pipingTone=glove*mix(vec3f(1.),vec3f(.82,.75,.68),bound*.65);
+  let pipingTone=glove*mix(vec3f(1.),vec3f(.86,.80,.74),bound*.48);
   var tint=mix(pipingTone,warm*cuffShadow,opening);
-  tint=mix(tint,rawLeatherEdge,cutWall*.82);
-  let fingertip=(.00018*skinGrain-.00056*fold+.00028*tendon*inKeyhole)*(1.-nail)
-    +.00055*nail-.00038*border-.00046*(1.-pressure);
-  let stepHeight=mix(peel,fingertip,opening)+.00080*bound-.00062*cutWall;
+  tint=mix(tint,rawLeatherEdge,cutWall*inDorsalVent*.82);
+  let fingertip=(.00028*skinGrain-.00046*fold+.00028*tendon*inKeyhole)*(1.-nail)
+    +.00055*nail-.00038*border-.00032*(1.-pressure)*inDorsalVent;
+  let stepHeight=mix(peel,fingertip,opening)+.00055*bound*inDorsalVent+.00026*bound*(1.-inDorsalVent)-.00056*cutWall*inDorsalVent;
 
-  // Natural dark charcoal heather knit wool sweater (~0x1c1c1b) with readable sleeve folds,
-  // ribbed wrist cuffs & shoulder modeling (zero crushed black wedge, zero chalk-white blowout!)
+  // Cohesive neutral dark charcoal wool knit sweater (~0x181819) across BOTH sunlit & shadowed sleeves
+  // AND sculpted back-shoulder knit folds in cabin-wide (ZERO green a.grass khaki tint, ZERO flat black torso!)
   let angle=atan2(arm.y,arm.x+.00001);
   let armWeight=(1.-smoothstep(.07,.105,length(arm.xy)))*smoothstep(-.235,-.145,arm.z);
   let d=arm.z+.002*sin(angle*3.)+.001*sin(angle*5.);
@@ -189,22 +191,24 @@ fn hideAndCotton(
   let rib=.5+.36*cos(64.*angle)+.14*cos(128.*angle+sin(d*420.)*1.2);
   let hem=1.-smoothstep(.0009,.0022,abs(d+.051));
   let thread=(1.-smoothstep(.00025,.00061,abs(d+.0543)))*smoothstep(-.94,-.4,cos(65.*angle));
-  let crease=.58*sin(173.*d+3.1*sin(angle*2.)+.92*knit.g)+.42*sin(259.*d+1.41*sin(angle*3.));
-  // Fine torso wool knit weave active everywhere (not multiplied away by armWeight!)
+  let crease=.58*sin(173.*d+3.1*sin(angle*2.)+.92*grainS.r)+.42*sin(259.*d+1.41*sin(angle*3.));
+  // Sculpted back/shoulder sweater folds & fine wool knit texture (keeps cabin-wide torso dimensional!)
+  let backFold=(.55*sin(p.y*54.+sin(p.x*26.)*1.5)+.45*cos(p.x*38.-p.y*32.))*(1.-armWeight);
   let torsoKnit=.5+.30*sin(p.x*1180.+sin(p.y*420.)*.6)+.20*cos(p.y*1290.+p.z*710.);
   let warp=sin(p.y*3105.-1312.*p.x)*sin(1183.*p.y+3098.*p.z);
-  let relief=.00068*crease*armWeight+.00022*rib*cuff-.00042*hem+.00018*thread+.000085*(torsoKnit-.5)*(1.-armWeight);
-  let cloth=.86+.18*crease*armWeight+.14*(torsoKnit-.5)+.10*warp+.46*(knit.g-.53)+.34*(grainS.r-.5);
-  // Uniform rich charcoal heather (~0x1a1a19) across BOTH sunlit & shadowed sleeves (eliminates pale forearm stripe!)
-  let clampedBaseG=clamp(base.g,.04,.13);
-  let safeBaseG=mix(clampedBaseG,.082,.90);
-  let neckCavity=1.-.26*smoothstep(.92,.985,p.y)*(1.-leather);
-  let coat=vec3f(.029,.028,.027)*cloth*(.82+1.05*safeBaseG)*neckCavity
-    *(1.-cuff*(.20-.16*rib))*(1.+armWeight*(thread*.76-.34*hem));
+  let relief=.00068*crease*armWeight+.00024*rib*cuff-.00042*hem+.00018*thread
+    +.00052*backFold+.00011*(torsoKnit-.5)*(1.-armWeight);
+  let cloth=clamp(.82+.18*crease*armWeight+.18*backFold+.16*(torsoKnit-.5)+.09*warp+.22*(grainS.r-.5),.48,1.24);
+  let neckCavity=1.-.22*smoothstep(.92,.985,p.y)*(1.-leather);
+  // Rich dark charcoal wool sweater (~0x1d1d1f linear 0.0115 -> deep charcoal across BOTH sunlit & shadowed sleeves,
+  // matching collarBand with visible sculpted back folds and ZERO pale khaki or grey wash!)
+  let coat=vec3f(.0115,.0118,.0128)*cloth*neckCavity
+    *(1.-cuff*(.20-.16*rib))*(1.+armWeight*(thread*.70-.32*hem));
   return vec4f(mix(coat,tint,leather),mix(relief+.000024*warp,stepHeight,leather));
 }`)
 
-// Pre-integrated fingertip/thumb skin SSS + restrained wool yarn velvet sheen on sweater sleeves/shoulders
+// Pre-integrated fingertip/thumb skin SSS + soft dark-charcoal wool velvet sheen (readable back folds in cabin-wide
+// without pale khaki blowout on sunlit left sleeve in driver-hands!)
 const gloveSSS=wgslFn(`
 fn gloveSSS(
   nW:vec3f,wPos:vec3f,camPos:vec3f,sunDir:vec3f,sunCol:vec3f,
@@ -215,10 +219,11 @@ fn gloveSSS(
   let L=normalize(sunDir);
   let nl=dot(N,L);
   let nv=max(0.,dot(N,V));
-  // Subtle grazing wool-yarn velvet sheen keeping folds readable without blowing out sunlit forearms
+  // Soft cool-neutral sky-lit wool yarn lift in shadows (back torso readability in cabin-wide) without lightening sleeves!
   let woolMask=1.-gloves;
-  let woolGrazing=pow(1.-nv,2.8)*(.28+.72*smoothstep(-.25,.75,nl))*woolMask;
-  let woolSheen=vec3f(.016,.0155,.015)*woolGrazing*mix(vec3f(1.),sunCol,.35);
+  let shadowSide=1.-smoothstep(-.15,.55,nl);
+  let woolVelvet=(.30+.70*pow(1.-nv,2.1))*(.34+.66*shadowSide)*woolMask;
+  let woolSheen=vec3f(.0095,.0100,.0110)*woolVelvet;
   if(gloves<.01){return woolSheen;}
   // Only apply warm skin SSS to exposed fingertips/thumbs (cutX>0.2), NOT deeply shadowed dorsal vents!
   let exposedTip=smoothstep(.15,.48,cutX);
@@ -240,7 +245,8 @@ fn sleeveNormal(n:vec3f,p:vec3f,height:f32)->vec3f{
   return normalize(n-slope*min(.85,.44/max(length(slope),.001)));
 }`)
 
-// Driver head SSS strictly gated away from dark crown & back hair (zero orange speckles!)
+// Driver head SSS strictly gated away from dark crown & back hair + dark espresso root-scalp mask
+// (matches driver-hair.js dark locks -> eliminates light-brown leopard-spot scalp contrast in cabin-wide!)
 const driverHeadShade=wgslFn(`
 fn driverHead(
   p:vec3f,dye:vec3f,nW:vec3f,wPos:vec3f,camPos:vec3f,sunDir:vec3f,sunCol:vec3f
@@ -250,8 +256,8 @@ fn driverHead(
   let L=normalize(sunDir);
   let nl=dot(N,L);
   let nv=max(0.,dot(N,V));
-  // Strict geometric + chroma hair mask: crown (y>0.185) and back-of-head (z<-0.01 && y>0.085) are ALWAYS hair!
-  let geoHair=max(smoothstep(.185,.208,p.y),smoothstep(.008,-.022,p.z)*smoothstep(.085,.115,p.y));
+  // Strict geometric + chroma hair mask: crown (y>0.180) and back-of-head (z<-0.008 && y>0.095) are ALWAYS hair!
+  let geoHair=max(smoothstep(.178,.202,p.y),smoothstep(.008,-.020,p.z)*smoothstep(.095,.122,p.y));
   let chromaHair=1.-smoothstep(.09,.25,dye.r-dye.b);
   let hair=clamp(max(geoHair,chromaHair),0.,1.);
   let skin=1.-hair;
@@ -262,9 +268,18 @@ fn driverHead(
   let T=normalize(vec3f(0.,-1.,0.)-N*dot(vec3f(0.,-1.,0.),N)+vec3f(0.,-1e-4,0.));
   let H=normalize(L+V);
   let th=dot(T,H);
-  let hairSpec=vec3f(.038,.036,.035)*pow(sqrt(max(0.,1.-th*th)),22.)*smoothstep(-.15,.6,nl)*hair*sunCol*.45;
-  let rough=mix(.52,.66,hair);
+  let hairSpec=vec3f(.016,.014,.013)*pow(sqrt(max(0.,1.-th*th)),22.)*smoothstep(-.15,.6,nl)*hair*sunCol*.35;
+  let rough=mix(.54,.88,hair);
   return vec4f(sss+earGlow+hairSpec,rough);
+}`)
+const driverHeadAlbedo=wgslFn(`
+fn driverHeadCol(p:vec3f,dye:vec3f)->vec3f{
+  let geoHair=max(smoothstep(.178,.202,p.y),smoothstep(.008,-.020,p.z)*smoothstep(.095,.122,p.y));
+  let chromaHair=1.-smoothstep(.09,.25,dye.r-dye.b);
+  let hair=clamp(max(geoHair,chromaHair),0.,1.);
+  // Deep matte dark-espresso root bed under driver-hair.js cards (zero light-brown scalp blotches!)
+  let espressoRoot=vec3f(.0052,.0042,.0034)*(.75+.50*clamp(dot(dye,vec3f(.3,.5,.2))*2.5,0.,1.));
+  return mix(dye,espressoRoot,hair*.94);
 }`)
 
 function sleeveFrame([,e,h]){
@@ -318,21 +333,21 @@ function shades(look,cube){
 }
 
 function collarBand(){
-  // Clean matte dark-charcoal knit crewneck collar fully sheathing the upper coat neckline (zero sawtooth!)
-  const geo=new T.TorusGeometry(0.072,0.020,14,44)
+  // Clean matte dark-charcoal knit crewneck collar color-matched to the wool sweater (zero black collar ring or sawtooth!)
+  const geo=new T.TorusGeometry(0.075,0.022,14,44)
   const p=geo.attributes.position
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i)*1.14
-    const y=p.getY(i)*1.18
-    const z=p.getZ(i)*0.84
+    const x=p.getX(i)*1.16
+    const y=p.getY(i)*1.20
+    const z=p.getZ(i)*0.86
     p.setXYZ(i,x,y,z)
   }
   geo.rotateX(Math.PI/2-0.14)
   geo.computeVertexNormals()
-  const mat=new T.MeshPhysicalMaterial({color:0x1c1c1b,roughness:0.88,metalness:0,specularIntensity:0.22})
+  const mat=new T.MeshPhysicalMaterial({color:0x1d1d1f,roughness:0.95,metalness:0,specularIntensity:0.04})
   const band=new T.Mesh(geo,mat)
   band.name='DriverCollar'
-  band.position.set(-0.333,0.974,0.223)
+  band.position.set(-0.333,0.970,0.223)
   band.castShadow=false
   band.receiveShadow=true
   return band
@@ -398,7 +413,7 @@ export function driver(a,body,original,cube,sceneLight){
   const rest=positionGeometry.mul(local.w).add(local.xyz)
   const restV=varying(rest)
   const armSumV=varying(weight.xyz.dot(vec3(1)))
-  const neckClip=restV.y.greaterThan(.956).and(restV.xz.sub(vec2(-.333,.224)).length().lessThan(.084)).and(armSumV.lessThan(.15))
+  const neckClip=restV.y.greaterThan(.950).and(restV.xz.sub(vec2(-.333,.224)).length().lessThan(.089)).and(armSumV.lessThan(.15))
   coat.maskNode=neckClip.not().and(inside.lessThan(.5).or(armSumV.greaterThan(.19)).or(restV.y.lessThan(.866)))
   const [left,right]=jacket.userData.arms.map(sleeveFrame)
   const sleeve=varying(weight.w.lessThan(.5).select(left.mul(vec4(rest,1)),right.mul(vec4(rest,1))).xyz)
@@ -429,13 +444,15 @@ export function driver(a,body,original,cube,sceneLight){
   coat.colorNode=fabric.rgb.mul(light.mul(.44).add(.56))
 
   const leatherRough=grainS.r.sub(.5).mul(.34).add(.41).add(light.oneMinus().mul(.18))
-  const skinNailRough=nail.mix(float(.52),float(.18))
+  // Matte organic thumb skin (0.68 vs waxy 0.52) with glossy keratin nails (0.20)
+  const skinNailRough=nail.mix(float(.68),float(.20))
   const gloveRough=flesh.mix(leatherRough,skinNailRough)
   coat.roughnessNode=gloves.mix(
-    dyed.r.smoothstep(.07,.48).mul(-.06).add(.88),
+    float(.96),
     gloveRough
-  ).clamp(.18,.94)
-  coat.specularIntensityNode=gloves.mix(float(.09),float(.76))
+  ).clamp(.18,.97)
+  // Ultra-matte wool specular (0.03) kills pale sunlit left-sleeve wash while keeping leather/nail gloss!
+  coat.specularIntensityNode=gloves.mix(float(.03),flesh.mix(float(.76),nail.mix(float(.24),float(.82))))
 
   const skylight=cabinLight(body,cube)
   const sunDir=sceneLight?.dir??uniform(new T.Vector3(0.45,0.55,-0.70).normalize())
@@ -457,8 +474,9 @@ export function driver(a,body,original,cube,sceneLight){
         map:src.map,normalMap:src.normalMap??null,roughness:.54,metalness:0,side:T.FrontSide
       })
       const headDye=texture(src.map,uv()).rgb.mul(vec3(.735,.668,.618))
-      const hs=driverHeadShade(varying(positionGeometry),headDye,normalWorld,positionWorld,cameraPosition,sunDir,sunCol).toVar()
-      headMat.colorNode=headDye
+      const headLocalP=varying(positionGeometry)
+      const hs=driverHeadShade(headLocalP,headDye,normalWorld,positionWorld,cameraPosition,sunDir,sunCol).toVar()
+      headMat.colorNode=driverHeadAlbedo(headLocalP,headDye)
       headMat.emissiveNode=hs.rgb
       headMat.roughnessNode=hs.a
       m.material=headMat

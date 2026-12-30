@@ -69,18 +69,22 @@ function drawStrand(colIdx,cfg){
     const xi1=Math.min(x0+COL-5,Math.ceil(cx+halfW+1.2))
     for(let x=xi0;x<=xi1;x++){
       const d=Math.abs(x-cx)
-      const profile=Math.max(0,1-Math.pow(d/(halfW+0.50),2.2))
+      const profile=Math.max(0,1-Math.pow(d/(halfW+0.42),2.1))
       if(profile<=0.002)continue
       const a=Math.min(1,profile*covY)
-      const cyl=0.80+0.20*(1-Math.min(1,d/Math.max(0.4,halfW)))
+      // Crisp cylindrical cross-section per hair fiber (dark furrow at edges, bright specular ridge at center ->
+      // preserves individual fine strand definition instead of averaging 200 strands into flat paste!)
+      const uNorm=Math.min(1,d/Math.max(0.35,halfW))
+      const cyl=0.34+0.66*Math.sqrt(Math.max(0,1-uNorm*uNorm))
       const idx=y*SW+x
       const prevA=aBuf[idx]
       const outA=a+prevA*(1-a)
       if(outA>1e-5){
-        const wNew=a/outA
-        const wOld=(prevA*(1-a))/outA
+        // Front-most strand (sorted back-to-front by depth!) dominates R/G/B cleanly without grey-soup averaging!
+        const wNew=Math.min(1,a*(0.82+0.18*cyl)/Math.max(0.18,outA))
+        const wOld=1-wNew
         rBuf[idx]=colTone*cyl*wNew+rBuf[idx]*wOld
-        gBuf[idx]=cfg.depth*cyl*wNew+gBuf[idx]*wOld
+        gBuf[idx]=cfg.depth*(0.45+0.55*cyl)*wNew+gBuf[idx]*wOld
         bBuf[idx]=cfg.shift*wNew+bBuf[idx]*wOld
         aBuf[idx]=outA
       }
@@ -89,31 +93,30 @@ function drawStrand(colIdx,cfg){
 }
 
 const specs=[
-  // Col 0: 5 finely separated golden sub-wisps (~185 fine strands with real longitudinal air slits & staggered curl tips -> zero flat paper ribbons!)
-  {count:185,clumps:5,spread:0.145,baseW:0.78,wVar:0.24,lockAmp:0.148,lockFreq:1.58,waveAmp:0.036,converge:0.44,tipMin:0.28,tipMax:0.99,rootMax:0.12,solidRoot:0.46,opMin:0.84,opMax:0.98,flyaways:28},
-  // Col 1: Mid buoyant separated golden curls (~150 delicate hairs with airy gaps & soft wispy staggered ends)
-  {count:150,clumps:5,spread:0.135,baseW:0.66,wVar:0.20,lockAmp:0.168,lockFreq:1.68,waveAmp:0.040,converge:0.46,tipMin:0.26,tipMax:0.99,rootMax:0.14,solidRoot:0.36,opMin:0.80,opMax:0.97,flyaways:28},
-  // Col 2: Airy sunlit curly outer tendrils (~84 delicate separate curled hairs for soft translucent volume)
-  {count:84,clumps:3,spread:0.18,baseW:0.56,wVar:0.18,lockAmp:0.172,lockFreq:1.70,waveAmp:0.044,converge:0.38,tipMin:0.26,tipMax:0.98,rootMax:0.14,solidRoot:0.16,opMin:0.72,opMax:0.95,flyaways:24},
-  // Col 3: Gossamer backlit golden halo ringlets & forehead wisps (~48 whisper-thin curled hairs)
-  {count:48,clumps:2,spread:0.22,baseW:0.44,wVar:0.15,lockAmp:0.172,lockFreq:1.64,waveAmp:0.048,converge:0.26,tipMin:0.26,tipMax:0.98,rootMax:0.16,solidRoot:0.05,opMin:0.66,opMax:0.92,flyaways:24}
+  // Col 0: Balanced 4-sub-lock fine silky fibers (~210 crisp cylindrical strands: full upper coverage + fine individual fiber grooves & feathery tips!)
+  {count:210,clumps:4,spread:0.130,baseW:0.66,wVar:0.17,lockAmp:0.085,lockFreq:1.22,waveAmp:0.027,converge:0.55,tipMin:0.34,tipMax:0.99,rootMax:0.09,solidRoot:0.65,opMin:0.88,opMax:0.98,flyaways:28},
+  // Col 1: Mid buoyant fine-strand curly lock (~175 crisp fibers with rich strand grooves & feathery tapered tips)
+  {count:175,clumps:4,spread:0.125,baseW:0.60,wVar:0.16,lockAmp:0.095,lockFreq:1.30,waveAmp:0.031,converge:0.51,tipMin:0.29,tipMax:0.99,rootMax:0.11,solidRoot:0.56,opMin:0.84,opMax:0.97,flyaways:28},
+  // Col 2: Airy sunlit curly outer tendrils (~98 whisper-thin separate curved hairs for silky translucent volume)
+  {count:98,clumps:3,spread:0.185,baseW:0.44,wVar:0.13,lockAmp:0.105,lockFreq:1.32,waveAmp:0.038,converge:0.38,tipMin:0.24,tipMax:0.98,rootMax:0.14,solidRoot:0.14,opMin:0.74,opMax:0.95,flyaways:26},
+  // Col 3: Gossamer backlit golden halo filaments & forehead baby wisps (~60 ultra-fine curled hairs)
+  {count:60,clumps:2,spread:0.220,baseW:0.34,wVar:0.11,lockAmp:0.110,lockFreq:1.28,waveAmp:0.044,converge:0.24,tipMin:0.24,tipMax:0.98,rootMax:0.16,solidRoot:0.05,opMin:0.66,opMax:0.92,flyaways:26}
 ]
 
 for(let c=0;c<4;c++){
   const rand=rng(202607+c*104729)
   const sp=specs[c]
   const lockPhase=rand()*Math.PI*2
-  // Sub-bundle centers evenly placed inside [0.22..0.78]
   const centers=Array.from({length:sp.clumps},(_,k)=>{
     const t=sp.clumps===1?0.5:k/(sp.clumps-1)
-    return 0.22+t*0.56+(rand()-0.5)*0.04
+    return (c<2?0.23+t*0.54:0.25+t*0.50)+(rand()-0.5)*0.03
   })
   const clumpPhase=centers.map(()=>lockPhase+(rand()-0.5)*0.55)
   const strands=[]
 
   for(let i=0;i<sp.count;i++){
     const ci=i%sp.clumps
-    const depth=0.25+0.75*(i/Math.max(1,sp.count-1))
+    const depth=0.14+0.86*(i/Math.max(1,sp.count-1))
     const g=(rand()+rand()+rand())/3-0.5 // concentrated around bundle core
     const isSolidRoot=rand()<sp.solidRoot
     strands.push({
@@ -131,7 +134,7 @@ for(let c=0;c<4;c++){
       wavePhase:clumpPhase[ci]+(rand()-0.5)*0.9,
       converge:sp.converge*(0.7+0.6*rand()),
       drift:(rand()-0.5)*0.055,
-      shade:0.62+0.38*rand(),
+      shade:0.42+0.58*rand(),
       depth,
       shift:0.10+0.80*rand(),
       opacity:sp.opMin+rand()*(sp.opMax-sp.opMin)

@@ -81,9 +81,9 @@ fn walnutGrain(u:f32,wrap:f32,side:f32,tex:vec3f)->vec4f{
   // Blend real valdora-walnut.webp scan variation with crisp laminated straight grain
   let scanTone=clamp((tex.r-.5)*1.45+(tex.g-.5)*.45,-.36,.36);
   // Deep saturated fiery golden-amber lacquered Italian walnut (matched to spyder/28.jpg — zero pale driftwood!)
-  let earlyCol=vec3f(.50,.135,.009);
-  let midCol=vec3f(.210,.046,.004);
-  let lateCol=vec3f(.048,.010,.001);
+  let earlyCol=vec3f(.55,.142,.007);
+  let midCol=vec3f(.230,.046,.003);
+  let lateCol=vec3f(.044,.009,.001);
   var col=mix(earlyCol,midCol,clamp(.42+.52*latewood-scanTone*.78,0.,1.));
   col=mix(col,lateCol,clamp(smoothstep(.60,.96,latewood)*.76+vessel*.60,0.,1.));
   // Authentic slight book-match tone shift across the central laminated glue joint

@@ -1,7 +1,7 @@
 // Original dial artwork. Printed marks are one atlas. The seven pointers
 // sit between the printed layer and the curved glass, in separate pivots.
 import * as T from 'three/webgpu'
-import {uv,texture,cubeTexture,reflectVector,positionViewDirection,normalView,sampler,uniform,wgslFn} from 'three/tsl'
+import {float,uv,texture,cubeTexture,reflectVector,positionViewDirection,normalView,sampler,uniform,wgslFn} from 'three/tsl'
 import {clamp,TAU} from './route.js'
 import {turned} from './trim.js'
 import {contacts,ease} from './intro/timeline.js'
@@ -186,7 +186,7 @@ fn instrument(art:texture_2d<f32>,s:sampler,st:vec2f,odometer:vec2f,direction:ve
     let rBlue=length(offset-vec2f(0.,191.));
     glow+=vec3f(.037,.29,1.53)*(1.-smoothstep(9.,16.,rBlue))*lamps.w;
   }
-  return ink*(.266*shade+.022)+glow;
+  return ink*(.272*shade+.006)+glow*.42;
 }`)
 // Concentric tooling on the aluminium centre of each hand.
 const radial=wgslFn(`
@@ -235,8 +235,10 @@ export function instruments(group,metal,bakelite,cube,sampleBias,light){
   rim.emissiveNode=light.polish(1.7,.039,.186)
   const glass=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false})
   const nv=normalView.dot(positionViewDirection).abs().clamp(0,1)
-  glass.opacityNode=nv.oneMinus().pow(2.4).mul(.08).add(.03)
-  glass.colorNode=light.polish(.85,.14,.42)
+  // Restrained cabin-hooded gauge glass sheen (crisp deep-black VDO dials without washed-out sky haze!)
+  const hoodShade=light.window?light.window.smoothstep(.24,.88).mul(.45).add(.14):float(.32)
+  glass.opacityNode=nv.oneMinus().pow(2.8).mul(.052).add(.010)
+  glass.colorNode=light.polish(2.2,.038,.11).mul(hoodShade)
   const ivory=new T.MeshBasicMaterial({color:0x998b6c})
   const red=new T.MeshBasicMaterial({color:0xbf2207})
   const tail=new T.MeshBasicMaterial({color:0x25221b})
