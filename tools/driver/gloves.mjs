@@ -13,8 +13,8 @@ export function refineHands(prim,close=false,contact,cup){
   const group=Array.from({length:count},(_,i)=>{
     const p=XYZ(points,i),key=p.toArray().map(v=>Math.round(v*1e6)).join()
     if(!seams.has(key)){
-      const [,,t,side]=weights.getElement(i,[])
-      const w=close?(side>.5?0:Math.min(1,Math.max(0,(t-.88)*12))):
+      const [,,t]=weights.getElement(i,[])
+      const w=close?Math.min(1,Math.max(0,(t-.88)*12)):
         Math.min(1,Math.max(0,(t-.22)*2.6))
       seams.set(key,{p,w,neighbours:new Set(),edges:new Map()})
     }

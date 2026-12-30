@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
-import {texture,positionGeometry,vec2,vec3,normalMap} from 'three/tsl'
+import {texture,positionGeometry,normalGeometry,vec2,vec3} from 'three/tsl'
 import {piece,block,sweep} from './automobile.js'
 import {layout} from './instruments.js'
-import {vinyl} from './trim.js'
+import {emboss,vinyl} from './trim.js'
 
 const half=Math.PI/2
 function rounded(x,y,w,h,r){
@@ -19,14 +19,22 @@ function rounded(x,y,w,h,r){
 // The padded top, radio speaker and the demister outlets all meet
 // on the same leather skin. Dimensions in metres, including the inset.
 export function dashTop(dash,a,bakelite,light){
-  const pad=new T.MeshPhysicalNodeMaterial({roughness:.683,specularIntensity:.267})
-  // Set the grain in dashboard space, including the radius at its lip.
+  const pad=new T.MeshPhysicalNodeMaterial({roughness:.62,specularIntensity:.21})
+  // Tri-planar dashboard-space pebble grain via screen-space emboss() —
+  // completely independent of merged Box/Shape/Extrude mesh UVs (eliminates TBN mismatch & plastic glare!).
   const p=positionGeometry
-  const st=vec2(p.x,p.z.sub(p.y.mul(.68))).mul(3.2)
-  const pebble=texture(a.hide,st).rgb
-  pad.colorNode=vec3(new T.Color(0x171c22)).mul(pebble.r.mul(.95).add(.525))
-  pad.normalNode=normalMap(pebble,vec2(.51))
-  pad.emissiveNode=light.polish(5.13,.0089,.026)
+  const a1=normalGeometry.abs()
+  const a2=a1.mul(a1)
+  const an=a2.mul(a2)
+  const w=an.div(an.x.add(an.y).add(an.z).max(.001))
+  const pebble=texture(a.hide,p.yz.mul(3.4)).rgb.mul(w.x)
+    .add(texture(a.hide,p.xz.mul(3.4)).rgb.mul(w.y))
+    .add(texture(a.hide,p.xy.mul(3.4)).rgb.mul(w.z)).toVar()
+  const fleck=pebble.r.add(pebble.g).sub(1)
+  pad.colorNode=vec3(new T.Color(0x161a1f)).mul(fleck.mul(.78).add(1))
+  pad.normalNode=emboss(fleck.mul(.00032))
+  pad.roughnessNode=fleck.mul(-.24).add(.58).clamp(.34,.84)
+  pad.emissiveNode=light.polish(5.2,.0065,.028).mul(fleck.mul(.5).add(1))
   const body=block(dash,pad,0,.828,-.508,1.312,.172,.36,.04)
   // Retain the compound radius and the underside of the pad. Replace
   // just the two central top triangles with the cut leather pattern.

@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {positionGeometry} from 'three/tsl'
 import {TessellateModifier} from 'three/addons/modifiers/TessellateModifier.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {block,piece,consolidate} from './automobile.js'
@@ -98,9 +99,14 @@ function spoke(group,s,t,material){
 
 export function wheelAssembly(a,{bakelite},light){
   const wheel=new T.Group()
-  const leather=vinyl(a,light,0x161514,.343,7.8)
-  const hard=vinyl(a,light,0x0c0d0e,.283,5.6)
-  const soft=vinyl(a,light,0x242323,.57,7.9)
+  // Hand-burnished 9-and-3 leather grip sheen on wheel rim vs matte pebbled horn pad (matching vdo-912-1969.webp!)
+  const leather=vinyl(a,light,0x141312,.36,8.2)
+  const wp=positionGeometry
+  const gripWear=wp.x.abs().smoothstep(.115,.182).mul(wp.y.abs().smoothstep(.115,0))
+  leather.roughnessNode=leather.roughnessNode.sub(gripWear.mul(.12)).clamp(.16,.84)
+  leather.emissiveNode=leather.emissiveNode.mul(gripWear.mul(.45).add(1))
+  const hard=vinyl(a,light,0x0b0c0d,.28,5.8)
+  const soft=vinyl(a,light,0x1c1c1c,.54,8.4)
   const cord=new T.MeshStandardMaterial({color:0x645542,roughness:.84})
   const binding=new T.MeshStandardMaterial({color:0x0c0b0a,roughness:.57})
   piece(wheel,rim(),leather,0,0,0)

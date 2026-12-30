@@ -48,26 +48,35 @@ function recess(skin){
 }
 
 export function furniture(a,light,trim){
-  const saddle=hide(a,light,0xcf8e43,.569)
-  const upholstery=hide(a,light,0xd6934e,.513,.946)
-  const cord=hide(a,light,0x794627,.71)
-  const pad=hide(a,light,0x121213,.927,1.29)
+  const saddle=hide(a,light,0xc88238,.48)
+  const upholstery=hide(a,light,0xcf873e,.44,.95)
+  const cord=hide(a,light,0x794627,.68)
+  const pad=hide(a,light,0x121213,.90,1.29)
   const black=new T.MeshStandardMaterial({color:0x080808,roughness:.94})
   const seam=new T.MeshStandardMaterial({color:0xead2a8,roughness:.72})
-  const alloy=bright(light,0xd2cfc5,.372,.207)
-  alloy.metalness=.734
-  // The brushed faces point at the leather seats. The broad lobe picks
-  // up their warm light even when the direct image misses the opening.
   const broad=light.bounce.dot(vec3(.314,.579,.107))
-  alloy.emissiveNode=alloy.emissiveNode.mul(.734).add(broad.mul(vec3(.741,.654,.551)))
   const brushed=texture(a.hide,positionGeometry.xy.mul(vec2(.29,13.1)))
-  const centre=positionGeometry.xy.length().smoothstep(.037,.064).mul(.411).add(.589)
-  alloy.colorNode=vec3(new T.Color(0xcac8c1)).mul(brushed.g.sub(.5).mul(2.01).add(1)).mul(centre)
-  alloy.emissiveNode=alloy.emissiveNode.mul(centre)
-  alloy.roughnessNode=brushed.g.sub(.5).mul(.5).add(.338).clamp(.226,.5)
+  function makeAlloy(withHubShadow){
+    const m=bright(light,0xd2cfc5,.372,.207)
+    m.metalness=.734
+    const baseEm=m.emissiveNode.mul(.734).add(broad.mul(vec3(.741,.654,.551)))
+    const col=vec3(new T.Color(0xcac8c1)).mul(brushed.g.sub(.5).mul(2.01).add(1))
+    if(withHubShadow){
+      const centre=positionGeometry.xy.length().smoothstep(.037,.064).mul(.411).add(.589)
+      m.colorNode=col.mul(centre)
+      m.emissiveNode=baseEm.mul(centre)
+    }else{
+      m.colorNode=col
+      m.emissiveNode=baseEm
+    }
+    m.roughnessNode=brushed.g.sub(.5).mul(.5).add(.338).clamp(.226,.5)
+    return m
+  }
+  const alloy=makeAlloy(true)
+  const ashtrayAlloy=makeAlloy(false)
   recess(saddle)
   const lean=new T.Vector2()
-  return {...trim,metal:plated(light,lean),saddle,upholstery,cord,pad,black,seam,alloy,lean}
+  return {...trim,metal:plated(light,lean),saddle,upholstery,cord,pad,black,seam,alloy,ashtrayAlloy,lean}
 }
 
 // One mesh per stitched run. The thread drops into the skin between

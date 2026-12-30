@@ -1,7 +1,7 @@
 // Original dial artwork. Printed marks are one atlas. The seven pointers
 // sit between the printed layer and the curved glass, in separate pivots.
 import * as T from 'three/webgpu'
-import {uv,texture,cubeTexture,reflectVector,positionViewDirection,sampler,uniform,wgslFn} from 'three/tsl'
+import {uv,texture,cubeTexture,reflectVector,positionViewDirection,normalView,sampler,uniform,wgslFn} from 'three/tsl'
 import {clamp,TAU} from './route.js'
 import {turned} from './trim.js'
 import {contacts,ease} from './intro/timeline.js'
@@ -233,8 +233,10 @@ export function instruments(group,metal,bakelite,cube,sampleBias,light){
   cap.colorNode=radial(uv(),positionViewDirection,reflection)
   const rim=new T.MeshStandardNodeMaterial({color:0x151514,metalness:.63,roughness:.244})
   rim.emissiveNode=light.polish(1.7,.039,.186)
-  const glass=new T.MeshBasicNodeMaterial({transparent:true,opacity:.044,depthWrite:false})
-  glass.colorNode=light.polish(1.32,.278,.729)
+  const glass=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false})
+  const nv=normalView.dot(positionViewDirection).abs().clamp(0,1)
+  glass.opacityNode=nv.oneMinus().pow(2.1).mul(.18).add(.052)
+  glass.colorNode=light.polish(.72,.32,.95)
   const ivory=new T.MeshBasicMaterial({color:0x998b6c})
   const red=new T.MeshBasicMaterial({color:0xbf2207})
   const tail=new T.MeshBasicMaterial({color:0x25221b})

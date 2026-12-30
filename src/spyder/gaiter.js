@@ -81,8 +81,11 @@ export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam,lean}){
   rim.position.copy(base)
   rim.rotation.x=-PI*.5
   dash.add(rim)
-  turned(rim,cord,0,0,0,[[0,-2],[69,-2],[69,-.2],[67,.42],[0,.42]],64)
-  turned(rim,black,0,0,0,[[0,-.4],[67.76,0],[67.5,.42],[62,.16],[0,.16]],64)
+  // Warm recessed saddle leather skirt under the chrome retaining bezel (replaces dark brown donut ring;
+  // plain MeshStandardMaterial avoids compiling an extra tri-planar hide shader pipeline!)
+  const skirt=new T.MeshStandardMaterial({color:0x9c622c,roughness:.52})
+  turned(rim,skirt,0,0,0,[[0,-2],[67.6,-2],[67.6,-.2],[66.8,.42],[0,.42]],64)
+  turned(rim,black,0,0,0,[[0,-.4],[67.15,0],[66.95,.42],[62,.16],[0,.16]],64)
   turned(rim,metal,0,0,0,[[59,-2],[64,-2],[66.85,.139],
     [67.39,.63],[67.5,1.3],[67.11,1.76],[66.89,2.07],[66.82,6.47],[66.49,7.61],
     [66.17,7.96],[65.64,8.21],[64.37,8.39],[62.51,8.37],[61.36,8.16],[60.84,7.77],
@@ -97,12 +100,13 @@ export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam,lean}){
   boot.name='Shift gaiter'
   boot.matrixAutoUpdate=false
   const {geo,dart}=folds()
-  const leather=hide(a,light,0xdb9147,.406,1.692)
+  // Pass base.y (0.578 m) so cavity shading evaluates at real console height instead of pinned dark footwell!
+  const leather=hide(a,light,0xd88d42,.38,1.52,base.y)
   const openness=uv().y
-  const creases=openness.smoothstep(.43,.95)
-  const shine=light.polish(4.94,.021,.168)
-  leather.colorNode=leather.colorNode.mul(openness)
-  leather.emissiveNode=leather.emissiveNode.mul(openness).add(shine.mul(creases))
+  const creases=openness.smoothstep(.40,.94)
+  const shine=light.polish(4.4,.024,.185)
+  leather.colorNode=leather.colorNode.mul(openness.mul(.78).add(.22))
+  leather.emissiveNode=leather.emissiveNode.mul(openness.mul(.78).add(.22)).add(shine.mul(creases))
   piece(boot,geo,leather,0,0,0)
   sweep(boot,cord,dart,.000398,69)
   piece(boot,new T.TorusGeometry(.01197,.00033,6,36),seam,0,.0792,0).rotation.x=-PI*.5

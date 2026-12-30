@@ -1,5 +1,5 @@
 import {allocationFailure} from '../gpu-allocation.js'
-import {BufferAttribute,BufferGeometry,Vector3} from 'three/webgpu'
+import {BufferAttribute,BufferGeometry,LinearFilter,LinearMipmapLinearFilter,NoColorSpace,Texture,Vector3} from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {compactPath,media} from '../media.js'
@@ -10,6 +10,7 @@ import {group,mesh} from '../encounters/shape.js'
 import {fabrics} from './materials.js'
 import {passenger} from './outfit.js'
 import {dress} from './skin.js'
+import {hairCards} from './hair.js'
 import {rig} from './rig.js'
 export {puppyVoice} from './bark.js'
 
@@ -80,10 +81,27 @@ async function models(signal){
     }
     return model
   }
+  async function loadHairAtlas(){
+    return media('textures/hair-cards.webp',async blob=>{
+      signal?.throwIfAborted()
+      const bitmap=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
+      if(abandoned){bitmap.close();return null}
+      images.add(bitmap)
+      const tex=new Texture(bitmap)
+      tex.flipY=false
+      tex.colorSpace=NoColorSpace
+      tex.minFilter=LinearMipmapLinearFilter
+      tex.magFilter=LinearFilter
+      tex.generateMipmaps=true
+      tex.onUpdate=releaseBitmap
+      tex.needsUpdate=true
+      return tex
+    },undefined,signal)
+  }
   try{
-    const [sofia,labradoodle]=await Promise.all([load('sofia'),load('labradoodle')])
+    const [sofia,labradoodle,hairAtlas]=await Promise.all([load('sofia'),load('labradoodle'),loadHairAtlas()])
     signal?.throwIfAborted()
-    return {sofia,labradoodle,...passenger()}
+    return {sofia,labradoodle,hairAtlas,...passenger()}
   }catch(error){
     // A sibling GLB may still be decoding when its partner fails.
     abandoned=true
@@ -107,11 +125,17 @@ const eye=new Vector3(),centre=new Vector3()
 function detail(renderer,scene,camera,geometry){
   // The rigs are posed in car space. Their origin is on the floor,
   // well away from the face in a portrait window close-up.
+  const n=geometry.userData.fullCount
+  // In directional shadow-map passes (orthographic camera), use the core hair volume LOD
+  // so 4096 shadow maps stay fast without alpha-testing fine flyaway wisps!
+  if(this.name==='SofiaHair'&&!camera.isPerspectiveCamera){
+    geometry.setDrawRange(0,n)
+    return
+  }
   if(geometry.boundingSphere)centre.copy(geometry.boundingSphere.center).applyMatrix4(this.matrixWorld)
   else centre.setFromMatrixPosition(this.matrixWorld)
   const d2=centre.distanceToSquared(eye.setFromMatrixPosition(camera.matrixWorld))
   const near=d2<Math.max(5,1.55*camera.projectionMatrix.elements[5]**2)
-  const n=geometry.userData.fullCount
   if(near)geometry.setDrawRange(n,geometry.index.count-n)
   else geometry.setDrawRange(0,n)
 }
@@ -157,7 +181,11 @@ export function passengers(body,light,coachwork,signal){
       coachwork.add(o)
       return o
     }
-    const actors=rig(root,fit,skins)
+    const actors=rig(root,fit,skins,girl=>{
+      const strands=hairCards(girl,light,parts.hairAtlas,coachwork)
+      strands.mesh.onBeforeRender=detail
+      return strands
+    })
     if(compactGraphics)coachLight(root,light)
     if(compile){
       root.visible=true

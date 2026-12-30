@@ -1,5 +1,6 @@
-import {MeshStandardNodeMaterial,DoubleSide} from 'three/webgpu'
-import {diffuseColor,faceDirection,normalWorld,positionGeometry,vec3,wgslFn} from 'three/tsl'
+import {MeshStandardNodeMaterial,DoubleSide,Vector3} from 'three/webgpu'
+import {cameraPosition,diffuseColor,faceDirection,normalWorld,positionGeometry,positionWorld,
+  uniform,vec3,wgslFn} from 'three/tsl'
 import {emboss} from '../trim.js'
 
 const weave=wgslFn(`
@@ -10,17 +11,32 @@ fn pullover(p:vec3f)->f32{
   return thread*(1.-smoothstep(.00086,.0028,max(length(dpdx(p)),length(dpdy(p)))));
 }`)
 
+// Warm dermal subsurface wrap + subtle peach-fuzz rim for procedural child hands
+const handSSS=wgslFn(`
+fn handSSS(base:vec3f,nW:vec3f,wPos:vec3f,camPos:vec3f,sunDir:vec3f,sunCol:vec3f,sky:vec3f)->vec3f{
+  let N=normalize(nW);
+  let V=normalize(camPos-wPos);
+  let L=normalize(sunDir);
+  let nl=dot(N,L);
+  let wrap=max(vec3f(0.),vec3f(smoothstep(-.45,.82,nl),smoothstep(-.18,.90,nl),smoothstep(-.06,.95,nl))-vec3f(max(0.,nl)));
+  let fuzz=pow(1.-max(0.,dot(N,V)),3.2)*smoothstep(-.2,.6,nl);
+  return base*wrap*vec3f(.42,.14,.06)*sunCol*.65+vec3f(.20,.14,.10)*fuzz*sunCol*.32+base*sky*.062*vec3f(1.08,.97,.90);
+}`)
+
 export function fabrics(light){
-  const sky=light.indirect(normalWorld).dot(vec3(.25,.65,.1))
-  function soft(roughness,wrap,grain){
-    const m=new MeshStandardNodeMaterial({vertexColors:true,roughness,side:DoubleSide})
-    if(grain){
-      const detail=grain.toVar()
-      m.colorNode=vec3(detail.add(1))
-      m.normalNode=emboss(detail.mul(.00062)).mul(faceDirection)
-    }
-    m.emissiveNode=diffuseColor.rgb.mul(sky).mul(wrap).mul(vec3(1.08,.99,.91))
-    return m
-  }
-  return {skin:soft(.69,.046),cloth:soft(.86,.023,weave(positionGeometry))}
+  const skyVec=light.indirect(normalWorld)
+  const sky=skyVec.dot(vec3(.25,.65,.1))
+  const sunDir=light.dir??uniform(new Vector3(0.45,0.55,-0.70).normalize())
+  const sunCol=light.sunColor??uniform(new Vector3(1.5,1.25,0.9))
+
+  const skinMat=new MeshStandardNodeMaterial({vertexColors:true,roughness:.52,side:DoubleSide})
+  skinMat.emissiveNode=handSSS(diffuseColor.rgb,normalWorld,positionWorld,cameraPosition,sunDir,sunCol,skyVec)
+
+  const clothMat=new MeshStandardNodeMaterial({vertexColors:true,roughness:.86,side:DoubleSide})
+  const detail=weave(positionGeometry).toVar()
+  clothMat.colorNode=vec3(detail.add(1))
+  clothMat.normalNode=emboss(detail.mul(.00062)).mul(faceDirection)
+  clothMat.emissiveNode=diffuseColor.rgb.mul(sky).mul(.023).mul(vec3(1.08,.99,.91))
+
+  return {skin:skinMat,cloth:clothMat}
 }

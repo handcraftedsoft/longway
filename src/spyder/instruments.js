@@ -1,7 +1,7 @@
 // Group the two large binnacles, the oil pressure gauge between them,
 // and the auxiliary bank above the centre stack on one printed sheet.
 import * as T from 'three/webgpu'
-import {wgslFn,sampler,texture,uniform,uv} from 'three/tsl'
+import {wgslFn,sampler,texture,uniform,uv,normalView,positionViewDirection} from 'three/tsl'
 import {piece} from '../automobile.js'
 import {artwork,turned} from '../trim.js'
 import {clamp,smooth} from '../math.js'
@@ -199,8 +199,10 @@ export function instruments(dash,interior,{metal,bakelite,pad},light){
     .add(light.polish(2.21,.0023,.041))
   const rim=new T.MeshStandardNodeMaterial({color:0x181819,roughness:.239,metalness:.52})
   rim.emissiveNode=light.polish(1.71,.033,.221)
-  const glass=new T.MeshBasicNodeMaterial({transparent:true,opacity:.053,depthWrite:false})
-  glass.colorNode=light.polish(.865,.197,.777)
+  const glass=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false})
+  const nv=normalView.dot(positionViewDirection).abs().clamp(0,1)
+  glass.opacityNode=nv.oneMinus().pow(2.1).mul(.18).add(.058)
+  glass.colorNode=light.polish(.62,.28,.96)
   const enamel=new T.MeshBasicMaterial({color:0xdccfba})
   const scarlet=new T.MeshBasicMaterial({color:0xd73b21})
   const pivots=[]

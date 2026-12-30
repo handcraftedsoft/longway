@@ -78,8 +78,12 @@ export function expression(v,play){
   const brow=3.49*surprise-1.46*rest+1.69*laugh
   const saccade=.34*sin(time*3.49)+.258*sin(time*1.63)
   const glanceAhead=band(.064,.467,.927,1.375,age)*(glance>0?1:0)
-  return {yaw,pitch,tilt,lid,smile,jaw,brow,laugh,rest,surprise,
-    cheek:.53*sin(time*1.45)+.39*chuckle,heave:.0021*sin(time*2.97)+.0025*chuckle,
+  // Subtle physiological resting breathing (~16 breaths/min = 1.68 rad/s) — soft chest/shoulder life!
+  const breath=(sin(time*1.68)+.18*sin(time*3.36-.4))*(1-.32*rest)
+  return {yaw,pitch:pitch+.0055*breath,tilt,lid,smile,jaw,brow,laugh,rest,surprise,
+    breath,
+    cheek:.53*sin(time*1.45)+.39*chuckle+.06*breath,
+    heave:.0021*sin(time*2.97)+.0025*chuckle+.0014*breath,
     eyeX:clamp(saccade-.85*glanceAhead-.694*wheel*road+.51*dog,-1.35,1.27),
     eyeY:clamp(.25*cos(time*2.913)+.73*surprise-.61*dog-.72*rest,-1.1,.98)}
 }

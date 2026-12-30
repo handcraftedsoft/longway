@@ -49,12 +49,13 @@ function arm(parent,fit,side){
   }
 }
 
-function child(parent,fit,skin){
+function child(parent,fit,skin,hair){
   const girl=group(parent)
   girl.name='Passenger'
   fit(girl,'outfit','cloth',centre)
   const child=fit(girl,'sofia')
   child.name='Sofia'
+  const strands=hair?.(girl)
   const arms=[-1,1].map(side=>arm(girl,fit,side))
   const head=new Object3D()
   skin.pose[0].makeTranslation(centre,1.013,.154)
@@ -66,6 +67,8 @@ function child(parent,fit,skin){
     const a=expression(v,action)
     const {lean}=action
     head.userData.expression=a
+    // Subtle chest/collar breathing rise synced with head heave
+    skin.pose[0].makeTranslation(centre,1.013+.0014*(a.breath||0),.154-.0006*(a.breath||0))
     head.rotation.set(a.pitch,a.yaw,a.tilt,'YXZ')
     // Rotate around the base of the neck. The upright posture, corner
     // lean and the small reaction to pitching all act before the face.
@@ -90,8 +93,9 @@ function child(parent,fit,skin){
     }
     muscle(8,a.eyeX,a.eyeY,0)
     for(const arm of arms)arm(lean)
+    strands?.update(head.matrix,v)
   }
-  return {girl,head,pose}
+  return {girl,head,hair:strands,pose}
 }
 
 // Key the turn, rise and reach in body space. In particular, the nose
@@ -215,10 +219,10 @@ function doodle(parent,fit,skin){
   return {dog,head,jaw,ears,pose}
 }
 
-export function rig(root,fit,{sofia,labradoodle}){
-  const girl=child(root,fit,sofia),puppy=doodle(root,fit,labradoodle)
+export function rig(root,fit,{sofia,labradoodle},hair){
+  const girl=child(root,fit,sofia,hair),puppy=doodle(root,fit,labradoodle)
   return {girl,puppy,savePose(){
-    if(root.visible){sofia.save();labradoodle.save()}
+    if(root.visible){sofia.save();labradoodle.save();girl.hair?.savePose()}
   },pose(v){
     const pose=play(v)
     girl.pose(pose,v)

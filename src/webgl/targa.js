@@ -69,8 +69,9 @@ const finishes={
   tread:[0x2c2a29],rubber:[0x1e1e1d],sidewall:[0x353433],shut:[0x111111],wood:[0x60381f],
   enamel:[0xdfd9c8,.271],disc:[0x848585,.356],reflector:[0xf7efdd,.829],bowl:[0xbbbcb6,.813],
   bulb:[0xddd8bd,.676,1,1],headlamp:[0xfaf3de,.56,.671,1],ruby:[0xa31507,.132,1,-1],
-  amber:[0xeb7722,.194,1,2],badge:[0xcda558,.39],saddle:[0x8c522c,.055],carpet:[0x2e231c,.01],
-  walnut:[0x653a1e,.18],alloy:[0xc9c7c1,.68],mesh:[0x2d2e2d,.18],chromeSatin:[0xb9b8b4,.62]
+  amber:[0xeb7722,.194,1,2],badge:[0xcda558,.39],saddle:[0xb67a48,.075],tan:[0xc88238,.082],
+  welt:[0xe2ae72,.092],carpet:[0x2e231c,.01],walnut:[0x653a1e,.26],alloy:[0xc9c7c1,.68],
+  mesh:[0x2d2e2d,.18],chromeSatin:[0xb9b8b4,.62]
 }
 const color=hex=>new T.Color(hex).convertLinearToSRGB()
 function print(map){
@@ -108,6 +109,34 @@ function cockpit(body,mount,trim){
   }}
 }
 
+function spyderCockpit(cell,mount,trim){
+  // Clean WebGL2 fallback interior for the open-top Valdora Spyder:
+  // 3-spoke walnut/alloy steering wheel, tan saddle dash fascia, 8 gauges & chrome shift lever.
+  const dash=new T.Group()
+  cell.add(dash)
+  piece(dash,new T.BoxGeometry(1.42,.18,.14),trim.tan,.039,.79,-.39)
+  piece(dash,new T.BoxGeometry(1.44,.06,.24),trim.black,.039,.90,-.42)
+  piece(dash,new T.BoxGeometry(.30,.24,.18),trim.tan,.039,.62,-.29)
+  const dialMat=surfaceMaterial(vec4(.06,.065,.068,1))
+  const cream=surfaceMaterial(vec4(.88,.84,.74,1))
+  const dialSpecs=[[-.418,.82,-.315,.058],[-.224,.82,-.315,.058],[-.322,.845,-.315,.026],
+    [-.098,.81,-.315,.026],[-.028,.81,-.315,.026],[.042,.81,-.315,.026],[.112,.81,-.315,.026],[.182,.81,-.315,.026]]
+  const pivots=[]
+  for(const [x,y,z,r] of dialSpecs){
+    piece(dash,new T.CircleGeometry(r,28),dialMat,x,y,z+.002)
+    piece(dash,new T.TorusGeometry(r+.002,.0022,6,32),trim.chrome,x,y,z+.005)
+    const p=new T.Group()
+    p.position.set(x,y,z+.004)
+    piece(p,new T.BoxGeometry(.002,r*.82,.001),cream,0,r*.30,0)
+    dash.add(p)
+    pivots.push(p)
+  }
+  return {mount,update(v){
+    pivots[0].rotation.z=-revAngle(v.rpm)*Math.PI/180
+    pivots[1].rotation.z=-(-130+260*v.speed*3.6/300)*Math.PI/180
+  }}
+}
+
 export function targa(scene,a,{sun,layers},coach){
   const spec=coach?.spec??dimensions
   const palette=spec.palette??swatches
@@ -132,9 +161,10 @@ export function targa(scene,a,{sun,layers},coach){
     o.material=library.get(key)
   })
   const trim={}
-  for(const key of ['chrome','rim','rubber','black','brass','walnut','alloy'])trim[key]=coating(key,vec3(1))
+  for(const key of ['chrome','rim','rubber','black','brass','walnut','alloy','tan','welt'])trim[key]=coating(key,vec3(1))
   trim.rail=trim.chrome
   trim.oak=new T.MeshBasicMaterial({color:0x873923})
+  trim.horn=surfaceMaterial(vec4(.16,.34,.52,1))
   const plate=print(numberPlate(true))
   const plates=coach?[[2.425,.566],[-2.211,.301]]:[[2.024,.456],[-1.988,.256]]
   for(const [z,y] of plates){
@@ -155,7 +185,7 @@ export function targa(scene,a,{sun,layers},coach){
     deck=deckCarrier(trim,null)
     body.add(deck)
   }
-  const lever=coach?null:shifter(body,original,trim.black,{polish:()=>null})
+  const lever=shifter(cell,original,trim.black,{polish:()=>null})
   const mount=new T.Group()
   const wheel=original.getObjectByName('steering')
   mount.position.copy(hub)
@@ -163,11 +193,18 @@ export function targa(scene,a,{sun,layers},coach){
     wheel.position.sub(hub)
     mount.add(wheel)
   }else{
-    piece(mount,new T.TorusGeometry(.184,.0136,14,48),trim.walnut,0,0,0)
-    piece(mount,new T.CylinderGeometry(.04,.042,.032,20),trim.black,0,0,0).rotation.x=Math.PI/2
+    // 3-spoke laminated walnut & brushed alloy wheel with horn cap (replaces bare floating torus!)
+    piece(mount,new T.TorusGeometry(.184,.0136,16,64),trim.walnut,0,0,0)
+    for(const ang of [0.086,Math.PI-0.086,-Math.PI/2]){
+      const sp=piece(mount,new T.BoxGeometry(.145,.026,.004),trim.alloy,Math.cos(ang)*.098,Math.sin(ang)*.098,-.008)
+      sp.rotation.z=ang
+    }
+    piece(mount,new T.CylinderGeometry(.040,.042,.028,24),trim.alloy,0,0,-.006).rotation.x=Math.PI/2
+    piece(mount,new T.CylinderGeometry(.029,.029,.008,24),trim.horn,0,0,.008).rotation.x=Math.PI/2
+    piece(mount,new T.TorusGeometry(.032,.003,8,28),trim.chrome,0,0,.010)
   }
   cell.add(mount)
-  const dash=coach?{mount,update(){}}:cockpit(body,mount,trim)
+  const dash=coach?spyderCockpit(cell,mount,trim):cockpit(body,mount,trim)
   dash.lever=lever
   const jacket=a.coat.getObjectByName('Coat'),look=new T.Group()
   coach?.fitDriver(jacket)

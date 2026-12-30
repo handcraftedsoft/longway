@@ -10,6 +10,7 @@ import {deckCarrier} from './deck.js'
 import {cameraPosition,cubeTexture,materialColor,mix,normalWorld,positionWorld,reflectVector,texture,vec3} from 'three/tsl'
 import {driver} from './driver.js'
 import {cabin} from './cabin.js'
+import {sheepskin} from './sheepskin.js'
 import * as T from 'three/webgpu'
 import {finishes} from './finish.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -394,7 +395,8 @@ export function automobile(scene,a,cube,light,views,coach) {
   }
   const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias,views,coach,cell)
   coach?.fitDriver(a.coat.getObjectByName('Coat'))
-  const occupant=driver(a,cell,original,cube)
+  const occupant=driver(a,cell,original,cube,light)
+  const fleece=!coach?sheepskin(body,light):null
   // One membership list for both motion vectors and the car's shadow.
   // The optional passengers can join after the driving view is compiled.
   const coachwork=new WeakSet()
@@ -402,7 +404,7 @@ export function automobile(scene,a,cube,light,views,coach) {
     coachwork.add(o)
     if(o.isMesh&&o.castShadow&&!o.isSkinnedMesh&&!o.geometry.userData.joints)shadowProxy(o.geometry)
   })
-  const vehicle={car,body,passenger,cell,dash,popups:raiseLights?.units,occupant,coachwork,rollingRadius,paintColor:ivory,wheels,bags,rack,deck,panel,cockpit:false,update(state,r){
+  const vehicle={car,body,passenger,cell,dash,popups:raiseLights?.units,occupant,fleece,coachwork,rollingRadius,paintColor:ivory,wheels,bags,rack,deck,panel,cockpit:false,update(state,r){
     vehicle.cockpit=!!state.cockpit
     const {s,offset=0,nod=0}=state
     const plane=position(state,r)
@@ -427,6 +429,7 @@ export function automobile(scene,a,cube,light,views,coach) {
     }
     dash.update(state)
     occupant.update(state)
+    fleece?.update(state)
     this.companions?.update(state)
     braking.value=state.brake||0
     finish.indicator.value=state.hands?.lamp||0

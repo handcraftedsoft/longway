@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {wgslFn,vec2,vec3,texture,positionGeometry,uniform,uv,mix,normalWorld,cameraPosition,positionWorld,reflectVector,vec4} from 'three/tsl'
+import {wgslFn,vec2,vec3,texture,positionGeometry,normalGeometry,uniform,uv,mix,normalWorld,cameraPosition,positionWorld,reflectVector,vec4} from 'three/tsl'
 import {emboss} from '../trim.js'
 import {tailoring} from './saddle.js'
 
@@ -27,69 +27,86 @@ fn throughGlass(point:vec3f,ray:vec3f,body:mat4x4f,open:f32)->f32{
   return glass*mix(.82,1.,smoothstep(.89,1.24,front.y));
 }`
 
-// Preserve the folds while reading the 300 mm scan in metres. The
-// saddle texture stores lightness in R and signed pore gradients in GB.
-export function hide(a,light,tint=0xb67a48,roughness=.571,grain=1){
+// Tri-planar normal-weighted texture lookup in local metres — eliminates
+// single-plane UV stretching across vertical, horizontal and curved bolsters!
+function triplanar(tex,p,scale){
+  const a1=normalGeometry.abs()
+  const a2=a1.mul(a1)
+  const an=a2.mul(a2)
+  const w=an.div(an.x.add(an.y).add(an.z).max(.001))
+  const sx=texture(tex,p.yz.mul(scale)).rgb
+  const sy=texture(tex,p.xz.mul(scale)).rgb
+  const sz=texture(tex,p.xy.mul(scale)).rgb
+  return sx.mul(w.x).add(sy.mul(w.y)).add(sz.mul(w.z))
+}
+
+// Preserve the folds while reading the 300 mm scan in metres with zero UV stretch.
+// yOffset lifts local-origin parts (like the shift gaiter at y=0.578) into cabin height
+// so footwell cavity darkening never turns the gaiter muddy dark brown!
+export function hide(a,light,tint=0xb67a48,roughness=.50,grain=1,yOffset=0){
   const material=new T.MeshStandardNodeMaterial({roughness})
   const p=positionGeometry
-  const plane=vec2(p.x.add(p.z.mul(.714)),p.y.sub(p.z.mul(.671)))
-  const sample=texture(a['valdora-saddle'],plane.mul(3.33333))
+  const sample=triplanar(a['valdora-saddle'],p,3.33333).toVar()
   const seed=sample.r.sub(.5),pores=sample.gb.sub(.5)
   const press=uniform(grain)
   const dye=uniform(new T.Color(tint))
   const sheen=uniform(roughness)
-  // Subtle macro-scale hide tension waves so flat panels break up specularly.
-  const wave=p.x.mul(27.).add(p.z.mul(19.)).sin().mul(p.y.mul(31.).cos()).mul(.045)
-  const speck=seed.mul(.56).add(pores.x.mul(.29)).add(wave).mul(press)
-  const cavity=p.y.smoothstep(.34,.74).mul(.56).add(.44)
+  // Subtle organic hide grain variation & supple leather tension waves
+  const wave=p.x.mul(27.).add(p.z.mul(19.)).sin().mul(p.y.mul(31.).cos()).mul(.038)
+  const speck=seed.mul(.62).add(pores.x.mul(.30)).add(wave).mul(press)
+  const cavity=p.y.add(yOffset).smoothstep(.34,.74).mul(.52).add(.48)
   material.colorNode=dye.mul(speck.add(1)).mul(cavity)
-  material.normalNode=emboss(seed.add(pores.y.mul(.25)).add(wave.mul(2.4)).mul(.00076).mul(press))
-  material.roughnessNode=sheen.sub(seed.mul(.44)).sub(pores.x.mul(.22)).sub(wave.mul(1.2)).clamp(.22,.92)
-  material.emissiveNode=light.polish(5.0,.0045,.064).mul(vec3(1.,.944,.897))
-    .add(light.bounce.mul(dye).mul(.062).mul(cavity)).mul(speck.add(1))
+  material.normalNode=emboss(seed.add(pores.y.mul(.28)).add(wave.mul(2.0)).mul(.00084).mul(press))
+  material.roughnessNode=sheen.sub(seed.mul(.46)).sub(pores.x.mul(.22)).sub(wave.mul(1.1)).clamp(.22,.88)
+  // Rich satin Italian saddle-leather grazing sheen matching real 1969 reference photos
+  material.emissiveNode=light.polish(4.4,.0065,.082).mul(vec3(1.,.935,.865))
+    .add(light.bounce.mul(dye).mul(.058).mul(cavity)).mul(speck.add(1))
   return material
 }
 
 export function walnut(a,light){
   const wood=new T.MeshPhysicalNodeMaterial({
-    roughness:.20,clearcoat:.98,clearcoatRoughness:.062,specularIntensity:.44
+    roughness:.14,clearcoat:1.0,clearcoatRoughness:.042,specularIntensity:.55
   })
   const p=positionGeometry
-  // Trace walnut veneer continuously along the torus circumference (uv.x)
-  // and around the grip cross-section (uv.y) for zero stretching or seams.
+  // Seamless C-infinity periodic torus parameterization:
+  //   U = integer 2x around wheel circumference (seamless across uv.x = 0 <-> 1)
+  //   V = periodic cosine map inside [0.08, 0.92] of the 1024x224 walnut veneer strip
+  //       (100% seamless across uv.y = 0 <-> 1 AND never crosses the non-tiling vertical crop border!)
   const longitudinal=uv().x
   const wrap=uv().y
   const section=p.xy.length().sub(.184)
   const side=p.z.mul(.65).sub(section.mul(.726))
-  const seam=side.mul(1491).sin().abs()
-  const figure=longitudinal.mul(18.8495).sin().mul(.042)
-  const row=wrap.mul(1.85).add(.18).add(figure)
+  // Fine dark central hardwood lamination inlay line (smooth, zero Nyquist aliasing)
+  const inlay=side.abs().smoothstep(.00045,.00125).mul(.30).add(.70)
+  const figure=longitudinal.mul(Math.PI*6).sin().mul(.048).add(longitudinal.mul(Math.PI*14).cos().mul(.018))
+  const row=wrap.mul(Math.PI*2).cos().mul(-.38).add(.50).add(figure).clamp(.04,.96)
   const fibres=texture(a['valdora-walnut'],vec2(longitudinal.mul(2.),row))
   const grain=fibres.r.sub(.5)
   const pore=fibres.g.sub(.5)
-  const lamination=seam.smoothstep(.13,.23).mul(.24).add(.78)
-  const varnish=grain.mul(2.95).add(pore.mul(.65)).add(.55).clamp(.015,.994)
-  const woodTone=mix(vec3(.082,.018,.003),vec3(.69,.275,.034),varnish)
-  // Subtle darker patina & polish where hands grip at 9 and 3 o'clock.
+  // Rich, warm, hand-rubbed Italian chestnut-amber mahogany walnut lacquer (matched to spyder/28.jpg!)
+  const varnish=grain.mul(2.55).add(pore.mul(.55)).add(.48).clamp(.03,.98)
+  const woodTone=mix(vec3(.048,.0085,.0012),vec3(.48,.148,.014),varnish)
+  // Subtle darker hand-worn patina & gloss along the 9 and 3 o'clock grip zones
   const gripZone=p.x.abs().smoothstep(.12,.182).mul(p.y.abs().smoothstep(.11,0))
-  const worn=section.mul(41.).add(.5).clamp().mul(.109).add(.936).mul(gripZone.mul(-.09).add(1))
-  wood.colorNode=woodTone.mul(lamination).mul(worn)
-  wood.normalNode=emboss(grain.mul(.000078).add(pore.mul(.000042)))
-  wood.roughnessNode=grain.mul(-.15).add(.19).sub(gripZone.mul(.06)).clamp(.08,.38)
-  wood.emissiveNode=light.polish(.46,.022,.28).add(woodTone.mul(.036).mul(light.bounce))
+  const worn=section.mul(41.).add(.5).clamp().mul(.109).add(.936).mul(gripZone.mul(-.08).add(1))
+  wood.colorNode=woodTone.mul(inlay).mul(worn)
+  wood.normalNode=emboss(grain.mul(.000062).add(pore.mul(.000038)))
+  wood.roughnessNode=grain.mul(-.11).add(.125).sub(gripZone.mul(.04)).clamp(.05,.28)
+  wood.emissiveNode=light.polish(.32,.034,.40).add(woodTone.mul(.032).mul(light.bounce))
   return wood
 }
 
 // Seats, door cards and console are part of the externally visible shell.
-// Preserve the scanned grain size, colour and roughness across the seam
-// where the fixed tunnel meets the stitched boot.
+// Tri-planar normal-weighted leather grain keeps bolsters, pleats, piping,
+// headrests and tunnel 100% stretch-free with authentic warm butterscotch satin sheen!
 export function dress(skin,a,p,light,body){
-  const plane=vec2(p.x.add(p.z.mul(.714)),p.y.sub(p.z.mul(.671)))
-  const sample=texture(a['valdora-saddle'],plane.mul(3.33333))
+  const sample=triplanar(a['valdora-saddle'],p,3.33333).toVar()
   const seed=sample.r.sub(.5),pores=sample.gb.sub(.5)
-  const speck=seed.mul(.557).add(pores.x.mul(.255))
+  const speck=seed.mul(.62).add(pores.x.mul(.28))
   const ring=p.xz.sub(vec2(-.025,.032)).length()
-  const edge=ring.smoothstep(.062,.085).mul(.74).add(.26)
+  // Tight crisp 4 mm contact shadow right at the chrome shift bezel (no muddy oversized dark halo!)
+  const edge=ring.smoothstep(.064,.073).mul(.46).add(.54)
   const top=p.y.smoothstep(.411,.451)
   const shadow=mix(1,edge,top)
   const footwell=p.y.smoothstep(.31,.72).mul(.46).add(.54)
@@ -97,24 +114,25 @@ export function dress(skin,a,p,light,body){
   const thread=work.w
   const dye=work.y.mul(shadow).mul(footwell)
   const wear=work.z
-  const tint=mix(vec3(1),vec3(1.42,1.74,2.1),thread)
+  // Rich warm Italian caramel-butterscotch leather saturation matching spyder/31.jpg & spyder/33.jpg
+  const saddleRich=vec3(.98,.81,.59)
+  const tint=mix(saddleRich,vec3(1.38,1.58,1.82),thread)
   skin.colorNode=skin.colorNode.mul(speck.add(1)).mul(dye).mul(tint)
-  const lacquer=wear.mul(.32).oneMinus()
-  skin.normalNode=emboss(seed.add(pores.y.mul(.24)).mul(.00074)
-    .mul(lacquer).add(work.x.mul(.00165)))
-  skin.roughnessNode=seed.mul(-.38).sub(pores.x.mul(.18)).add(.56).sub(wear.mul(.27)).add(thread.mul(.26)).clamp(.22,.82)
+  const lacquer=wear.mul(.34).oneMinus()
+  skin.normalNode=emboss(seed.add(pores.y.mul(.26)).mul(.00084)
+    .mul(lacquer).add(work.x.mul(.00185)))
+  // Satin bolster sheen (0.30..0.44 on smooth worn crests, 0.56..0.72 in deep stitched pleats)
+  skin.roughnessNode=seed.mul(-.40).sub(pores.x.mul(.18)).add(.47).sub(wear.mul(.24)).add(thread.mul(.30)).clamp(.20,.80)
   const cosine=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().clamp()
-  const polished=wear.mul(1.05).add(.82)
-  const grazing=cosine.oneMinus().pow(3).mul(9.2)
-  // Keep directional contrast in the open cockpit: reduce flat ambient
-  // amber fill in recesses while preserving warm sky sheen on bolsters.
+  const polished=wear.mul(1.18).add(.88)
+  const grazing=cosine.oneMinus().pow(2.8).mul(10.5)
   const ray=vec4(reflectVector,0).mul(body).xyz
   const side=ray.x.abs().mul(.41).add(ray.y.mul(.81)).sub(ray.z.mul(.31))
-  const sky=side.smoothstep(.22,.99).pow(3.7)
+  const sky=side.smoothstep(.20,.98).pow(3.4)
   const diffuse=light.indirect(normalWorld)
   const upFacing=normalWorld.y.mul(.5).add(.5).clamp(0,1)
-  const amber=diffuse.mul(vec3(1.,.82,.34)).mul(.135).mul(upFacing).mul(dye).mul(skin.colorNode)
-  const broad=diffuse.mul(sky.mul(.165).add(.004)).mul(wear).mul(dye).mul(vec3(1.,.893,.61))
+  const amber=diffuse.mul(vec3(1.,.78,.32)).mul(.115).mul(upFacing).mul(dye).mul(skin.colorNode)
+  const broad=diffuse.mul(sky.mul(.195).add(.005)).mul(wear).mul(dye).mul(vec3(1.,.90,.66))
   const polish=skin.emissiveNode.mul(grazing.add(polished)).mul(dye)
   skin.emissiveNode=polish.add(amber).add(broad)
 }
