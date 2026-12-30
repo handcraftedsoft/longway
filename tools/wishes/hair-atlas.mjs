@@ -57,34 +57,32 @@ function drawStrand(colIdx,cfg){
     const colHalf=COL*0.5-margin
     cx=colMid+Math.tanh((cx-colMid)/colHalf)*colHalf
 
-    const rootFade=Math.min(1,t/(cfg.solidRoot?0.12:0.18))
-    const tipFade=Math.pow(Math.max(0,Math.min(1,(1-t)/0.34)),1.15)
-    const tipTaper=1-Math.pow(Math.max(0,(t-0.28)/0.72),1.28)
-    const halfW=Math.max(0.32,cfg.width*SS*(0.66+0.34*Math.sin(t*Math.PI*0.85))*tipTaper)
+    const rootFade=Math.min(1,t/(cfg.solidRoot?0.09:0.18))
+    const tipFade=Math.pow(Math.max(0,Math.min(1,(1-t)/0.32)),1.16)
+    const tipTaper=1-Math.pow(Math.max(0,(t-0.34)/0.66),1.36)*0.70
+    const halfW=Math.max(0.32,cfg.width*SS*(0.68+0.32*Math.sin(t*Math.PI*0.84))*tipTaper)
     const covY=rootFade*tipFade*cfg.opacity
-    // Natural blonde melanin gradient: deeper warm honey root -> sunlit champagne tips
-    const colTone=Math.min(1,cfg.shade*(0.76+0.28*Math.pow(t,0.68)))
+    // Natural blonde melanin gradient: warm golden-honey root -> sunlit champagne tips
+    const colTone=Math.min(1,cfg.shade*(0.83+0.21*Math.pow(t,0.60)))
 
     const xi0=Math.max(x0+4,Math.floor(cx-halfW-1.2))
     const xi1=Math.min(x0+COL-5,Math.ceil(cx+halfW+1.2))
     for(let x=xi0;x<=xi1;x++){
       const d=Math.abs(x-cx)
-      const profile=Math.max(0,1-Math.pow(d/(halfW+0.42),2.1))
+      const profile=Math.max(0,1-Math.pow(d/(halfW+0.48),2.0))
       if(profile<=0.002)continue
       const a=Math.min(1,profile*covY)
-      // Crisp cylindrical cross-section per hair fiber (dark furrow at edges, bright specular ridge at center ->
-      // preserves individual fine strand definition instead of averaging 200 strands into flat paste!)
-      const uNorm=Math.min(1,d/Math.max(0.35,halfW))
-      const cyl=0.34+0.66*Math.sqrt(Math.max(0,1-uNorm*uNorm))
+      // Crisp cylindrical hair-fiber relief with natural inter-strand separation (reads as fine silky hairs, NEVER flat paper tape!)
+      const uNorm=Math.min(1,d/Math.max(0.32,halfW))
+      const cyl=0.35+0.65*Math.sqrt(Math.max(0,1-uNorm*uNorm))
       const idx=y*SW+x
       const prevA=aBuf[idx]
       const outA=a+prevA*(1-a)
       if(outA>1e-5){
-        // Front-most strand (sorted back-to-front by depth!) dominates R/G/B cleanly without grey-soup averaging!
         const wNew=Math.min(1,a*(0.82+0.18*cyl)/Math.max(0.18,outA))
         const wOld=1-wNew
         rBuf[idx]=colTone*cyl*wNew+rBuf[idx]*wOld
-        gBuf[idx]=cfg.depth*(0.45+0.55*cyl)*wNew+gBuf[idx]*wOld
+        gBuf[idx]=cfg.depth*(0.46+0.54*cyl)*wNew+gBuf[idx]*wOld
         bBuf[idx]=cfg.shift*wNew+bBuf[idx]*wOld
         aBuf[idx]=outA
       }
@@ -93,14 +91,14 @@ function drawStrand(colIdx,cfg){
 }
 
 const specs=[
-  // Col 0: Balanced 4-sub-lock fine silky fibers (~210 crisp cylindrical strands: full upper coverage + fine individual fiber grooves & feathery tips!)
-  {count:210,clumps:4,spread:0.130,baseW:0.66,wVar:0.17,lockAmp:0.085,lockFreq:1.22,waveAmp:0.027,converge:0.55,tipMin:0.34,tipMax:0.99,rootMax:0.09,solidRoot:0.65,opMin:0.88,opMax:0.98,flyaways:28},
-  // Col 1: Mid buoyant fine-strand curly lock (~175 crisp fibers with rich strand grooves & feathery tapered tips)
-  {count:175,clumps:4,spread:0.125,baseW:0.60,wVar:0.16,lockAmp:0.095,lockFreq:1.30,waveAmp:0.031,converge:0.51,tipMin:0.29,tipMax:0.99,rootMax:0.11,solidRoot:0.56,opMin:0.84,opMax:0.97,flyaways:28},
-  // Col 2: Airy sunlit curly outer tendrils (~98 whisper-thin separate curved hairs for silky translucent volume)
-  {count:98,clumps:3,spread:0.185,baseW:0.44,wVar:0.13,lockAmp:0.105,lockFreq:1.32,waveAmp:0.038,converge:0.38,tipMin:0.24,tipMax:0.98,rootMax:0.14,solidRoot:0.14,opMin:0.74,opMax:0.95,flyaways:26},
-  // Col 3: Gossamer backlit golden halo filaments & forehead baby wisps (~60 ultra-fine curled hairs)
-  {count:60,clumps:2,spread:0.220,baseW:0.34,wVar:0.11,lockAmp:0.110,lockFreq:1.28,waveAmp:0.044,converge:0.24,tipMin:0.24,tipMax:0.98,rootMax:0.16,solidRoot:0.05,opMin:0.66,opMax:0.92,flyaways:26}
+  // Col 0: Crisp 3-bundle wavy toddler curl lock (no empty center gap, crisp fine fiber grooves, soft converging tips!)
+  {count:245,clumps:3,cSpan:0.42,spread:0.145,baseW:0.65,wVar:0.16,lockAmp:0.095,lockFreq:1.25,waveAmp:0.028,converge:0.54,tipMin:0.54,tipMax:0.98,rootMax:0.10,solidRoot:0.66,opMin:0.86,opMax:0.97,flyaways:24},
+  // Col 1: Fine 4-bundle silky golden wave lock (crisp multi-strand separation, soft feathered curl tips, zero solid tape wall!)
+  {count:225,clumps:4,cSpan:0.48,spread:0.128,baseW:0.58,wVar:0.15,lockAmp:0.102,lockFreq:1.30,waveAmp:0.032,converge:0.50,tipMin:0.48,tipMax:0.98,rootMax:0.12,solidRoot:0.58,opMin:0.84,opMax:0.96,flyaways:26},
+  // Col 2: Airy sunlit curly outer tendrils (continuous-alpha Pass B for silky soft backlit 0.35 m edges & delicate tips)
+  {count:115,clumps:3,cSpan:0.44,spread:0.185,baseW:0.44,wVar:0.13,lockAmp:0.104,lockFreq:1.32,waveAmp:0.036,converge:0.36,tipMin:0.38,tipMax:0.98,rootMax:0.14,solidRoot:0.16,opMin:0.74,opMax:0.94,flyaways:32},
+  // Col 3: Gossamer backlit golden halo curls & delicate forehead baby wisps (continuous-alpha Pass B)
+  {count:74,clumps:2,cSpan:0.36,spread:0.215,baseW:0.35,wVar:0.11,lockAmp:0.106,lockFreq:1.28,waveAmp:0.040,converge:0.26,tipMin:0.34,tipMax:0.98,rootMax:0.16,solidRoot:0.08,opMin:0.66,opMax:0.91,flyaways:28}
 ]
 
 for(let c=0;c<4;c++){
@@ -109,7 +107,7 @@ for(let c=0;c<4;c++){
   const lockPhase=rand()*Math.PI*2
   const centers=Array.from({length:sp.clumps},(_,k)=>{
     const t=sp.clumps===1?0.5:k/(sp.clumps-1)
-    return (c<2?0.23+t*0.54:0.25+t*0.50)+(rand()-0.5)*0.03
+    return (0.5-sp.cSpan*0.5+t*sp.cSpan)+(rand()-0.5)*0.025
   })
   const clumpPhase=centers.map(()=>lockPhase+(rand()-0.5)*0.55)
   const strands=[]

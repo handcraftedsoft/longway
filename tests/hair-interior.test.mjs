@@ -6,16 +6,18 @@ import {
   MeshBasicMaterial,MeshBasicNodeMaterial,MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,
   Quaternion,Vector3,Vector4
 } from 'three/webgpu'
-import {uniform,vec3} from 'three/tsl'
+import {float,uniform,vec3} from 'three/tsl'
 import {NodeIO} from '@gltf-transform/core'
 import {KHRMeshQuantization,EXTMeshoptCompression,EXTTextureWebP} from '@gltf-transform/extensions'
 import {MeshoptDecoder} from 'meshoptimizer'
 import {picture} from '../src/picture.js'
 import {hairCards} from '../src/wishes/hair.js'
+import {dress as dressCompanion,stripClayHorn} from '../src/wishes/skin.js'
 import {expression} from '../src/wishes/expression.js'
 import {driverHair} from '../src/driver-hair.js'
 import {sheepskin} from '../src/sheepskin.js'
 import {hide,walnut} from '../src/spyder/upholstery.js'
+import {dashboard as spyderDashboard,furniture as spyderFurniture} from '../src/spyder/dashboard.js'
 import {folds,foldsMatrix} from '../src/spyder/gaiter.js'
 import {spec} from '../src/spyder.js'
 import {gestures} from '../src/reaches.js'
@@ -25,7 +27,9 @@ import {targa as webglTarga} from '../src/webgl/targa.js'
 const mockLight={
   indirect:()=>vec3(1),
   polish:()=>vec3(0),
-  bounce:vec3(0.2)
+  bounce:vec3(0.2),
+  frame:uniform(new Matrix4()),
+  window:float(0.5)
 }
 const mockTex=new DataTexture(new Uint8Array([128,128,128,255]),1,1)
 const mockAssets={'valdora-saddle':mockTex,'valdora-walnut':mockTex,hide:mockTex}
@@ -62,6 +66,9 @@ test('Sofia hair cards use lean two-pass MeshBasicNodeMaterial with Early-Z core
   assert.ok(hair.wispCount>=40&&hair.wispCount<=68,`Expected bounded lean translucent wisp budget (40..68) to prevent overdraw, got ${hair.wispCount}`)
   assert.ok(hair.count>=200,'Desktop two-pass helical hair groom should have dense crown + curly wisp coverage')
   assert.ok(hair.bow&&hair.bow.isMesh,'Sculpted front-right satin red ribbon bow mesh must be mounted')
+  assert.ok(hair.bow.geometry.getAttribute('position').count>=800,'Satin crimson ribbon bow should use smooth multi-segment loops')
+  const bowCol=hair.bow.material.color
+  assert.ok(bowCol.r>0.65&&bowCol.r>bowCol.g*4&&bowCol.r>bowCol.b*3,`Expected vivid crimson satin bow, got rgb(${bowCol.r.toFixed(2)},${bowCol.g.toFixed(2)},${bowCol.b.toFixed(2)})`)
   assert.ok(coachwork.has(hair.mesh)&&coachwork.has(hair.wisps))
   assert.equal(hair.mesh.castShadow,true)
   assert.equal(hair.mesh.receiveShadow,true)
@@ -431,6 +438,77 @@ test('WebGL2 targa() exercises real non-coach Targa and coach Spyder interior mo
     globalThis.document=prevDoc
     globalThis.Path2D=prevPath2D
   }
+})
+
+test('Spyder crash pad uses ultra-matte suede and sits elevated above shell_leather to eliminate grazing dash glare',()=>{
+  const prevDoc=globalThis.document
+  const noop=()=>{},grad=()=>({addColorStop:noop})
+  const ctx=new Proxy({},{get:(_,k)=>k==='createLinearGradient'||k==='createRadialGradient'?grad:noop,set:()=>true})
+  globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})}
+  try{
+    const trim=spyderFurniture(mockAssets,mockLight,{chrome:new MeshBasicMaterial(),dark:new MeshBasicMaterial(),bakelite:new MeshBasicMaterial(),diamond:new MeshBasicMaterial()})
+    assert.ok(trim.pad instanceof MeshPhysicalNodeMaterial,'Crash pad must use MeshPhysicalNodeMaterial')
+    assert.ok(trim.pad.roughness>=0.95&&trim.pad.ior<=1.08&&trim.pad.specularIntensity<=0.02&&trim.pad.envMapIntensity<=0.05,
+      `Expected ultra-matte suede crash pad, got rough=${trim.pad.roughness} ior=${trim.pad.ior} spec=${trim.pad.specularIntensity} env=${trim.pad.envMapIntensity}`)
+    const dash=new Group()
+    spyderDashboard(dash,trim)
+    const padMeshes=[]
+    dash.traverse(o=>{if(o.isMesh&&o.material===trim.pad)padMeshes.push(o)})
+    assert.ok(padMeshes.length>=3,'Crash pad top + twin stitched piping lines should be mounted')
+    let maxPadY=-Infinity
+    for(const m of padMeshes){
+      m.updateMatrixWorld(true)
+      const p=m.geometry.getAttribute('position')
+      const v=new Vector3()
+      for(let i=0;i<p.count;i++){
+        v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld)
+        if(v.y>maxPadY)maxPadY=v.y
+      }
+    }
+    assert.ok(maxPadY>=0.947,`Expected elevated crash pad clearing baseline dash lip (cellY>=0.947 vs old 0.9417), got ${maxPadY.toFixed(4)}`)
+  }finally{
+    globalThis.document=prevDoc
+  }
+})
+
+test('Sofia skin dress() uses zero fragment maskNode discard (preserving Apple Silicon TBDR HSR) and stripClayHorn drops only brown shoulder clay-horn triangles',()=>{
+  const g=new BufferGeometry()
+  // Tri 0 (coarse) & Tri 2 (fine): brown clay shoulder horn (x=85, y=-105, z=45 mm) -> must be stripped
+  // Tri 1 (coarse) & Tri 3 (fine): cream cardigan collar (x=35, y=-135, z=-15 mm, bright RGB 232,220,208) -> must stay
+  // Tri 4 (fine): sunlit face cheek (x=35, y=10, z=-50 mm, warm skin RGB 210,160,130) -> must stay
+  const pos=new Float32Array([
+    0.085,-0.105,0.045, 0.090,-0.108,0.048, 0.082,-0.112,0.042, // horn verts 0,1,2 -> uv (0,0) = brown
+    0.035,-0.135,-0.015, 0.042,-0.138,-0.012, 0.032,-0.142,-0.018, // cardigan verts 3,4,5 -> uv (1,0) = cream
+    0.035,0.010,-0.050, 0.040,0.008,-0.048, 0.032,0.015,-0.052  // face verts 6,7,8 -> uv (0,0) = brown/warm, y>0
+  ])
+  const uvs=new Float32Array([
+    0,0, 0,0, 0,0,
+    1,0, 1,0, 1,0,
+    0,0, 0,0, 0,0
+  ])
+  const nrm=new Float32Array(27).fill(0)
+  for(let i=2;i<27;i+=3)nrm[i]=1
+  const bones=new Float32Array(36).fill(0)
+  const weights=new Float32Array(36).fill(0)
+  for(let i=0;i<36;i+=4)weights[i]=1
+  g.setAttribute('position',new BufferAttribute(pos,3))
+  g.setAttribute('uv',new BufferAttribute(uvs,2))
+  g.setAttribute('normal',new BufferAttribute(nrm,3))
+  g.setAttribute('_bone',new BufferAttribute(bones,4))
+  g.setAttribute('_weight',new BufferAttribute(weights,4))
+  // coarse = 6 indices (Tri 0 horn + Tri 1 cardigan), fine = 9 indices (Tri 2 horn + Tri 3 cardigan + Tri 4 face)
+  g.setIndex(new BufferAttribute(new Uint16Array([0,1,2, 3,4,5,  0,1,2, 3,4,5, 6,7,8]),1))
+  // 2x2 RGBA albedo: (0,0)=dark brown clay hair (132,102,68), (1,0)=cream cardigan (232,220,208)
+  const rgba=new Uint8Array([
+    132,102,68,255,  232,220,208,255,
+    132,102,68,255,  232,220,208,255
+  ])
+  const newCoarse=stripClayHorn(g,rgba,2,2,6)
+  assert.equal(newCoarse,3,'Coarse range should drop horn tri and keep 1 cardigan tri (3 indices)')
+  assert.equal(g.index.count,9,'Total index count should drop both horn tris and keep cardigan + face (9 indices)')
+  const model={name:'sofia',geometry:g,material:{map:mockTex,normalMap:null},userData:{coarse:newCoarse}}
+  const dressed=dressCompanion(model,mockLight,4)
+  assert.equal(dressed.material.maskNode,null,'Sofia MeshStandardNodeMaterial must not set fragment maskNode discard')
 })
 
 test('Zero forbidden manufacturer brand references remain in authored modules and CREDITS',()=>{

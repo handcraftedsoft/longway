@@ -71,10 +71,10 @@ fn woolSample(p:vec3f,layer:f32,edgeMask:f32)->vec2f{
   let pocket=smoothstep(.18,.84,stapleA*.46+stapleB*.38+crimp*.16);
   let density=pow(pocket,1.08);
 
-  // Silky smooth perimeter alpha fade (eliminates left-edge jagged sawtooth shell stairs!)
+  // Tuck translucent upper fuzz fade cleanly inside rounded opaque pillow rim (eliminates B&W stipple fringe along door seam!)
   let cutoff=mix(.14,.54,pow(layer,1.05));
   let tuft=smoothstep(cutoff,cutoff+.36,density);
-  let edgeFade=smoothstep(.08,.44,edgeMask);
+  let edgeFade=smoothstep(.24,.58,edgeMask);
   let alpha=clamp(tuft*edgeFade*(.50-.17*layer),0.,1.);
   return vec2f(alpha,density);
 }`,[wnoise3])
@@ -136,7 +136,9 @@ function seatSurface(seatX){
     const inboard=s*Math.sign(seatX)<0?1:0
     const endRound=1-0.12*Math.pow(Math.max(0,Math.abs(v*2-1)-0.58)/0.42,2.0)
     const sideLobe=perimeterLobe(v*2.2,seed)*Math.pow(Math.abs(s),1.6)
-    const halfW=(inboard?0.258:0.240)*endRound+sideLobe
+    // Pull outboard edge cleanly inside door-armrest clearance (zero dark stipple z-fighting at left armrest seam!)
+    const armrestClear=inboard?0:0.014*smoothstepJS(0.45,0.86,v)
+    const halfW=(inboard?0.258:0.224-armrestClear)*endRound+sideLobe
     const dx=s*halfW
     const adx=Math.abs(dx)
     const frontLobe=perimeterLobe(u*2.0,seed+2.1)*(1-v)*(1-v)
@@ -149,8 +151,8 @@ function seatSurface(seatX){
     const bolsterRise=0.0245*smoothstepJS(0.122,0.194,adx)*(1-0.36*noseT)
     const flankDrop=adx>0.194?Math.pow((adx-0.194)/0.048,2)*0.016:0
     const edgeLatBase=1-smoothstepJS(0.72,1.0,Math.abs(s))
-    // Keep rear-left armrest hinge pocket plush & unbroken (zero dark stipple seam at seat hinge!)
-    const edgeLat=Math.max(edgeLatBase,smoothstepJS(0.66,0.88,v)*0.58)
+    // Keep inboard seam plush while letting outboard edge roll cleanly down inside door armrest clearance
+    const edgeLat=inboard?Math.max(edgeLatBase,smoothstepJS(0.66,0.88,v)*0.58):edgeLatBase
     const edgeLong=smoothstepJS(0.0,0.18,v)*(0.56+0.44*smoothstepJS(1.0,0.82,v))
     const edge=Math.max(0.06,edgeLat)*Math.max(0.10,edgeLong)
     // Plump pillowy thickness profile: thick cushioned 16 mm loft rolling softly down at outer rim!
@@ -177,7 +179,9 @@ function seatSurface(seatX){
     const topRound=1-0.08*Math.pow(Math.max(0,v-0.82)/0.18,2.0)
     const botRound=1-0.04*Math.pow(Math.max(0,0.16-v)/0.16,2.0)
     const sideLobe=perimeterLobe(v*2.4,seed+5.2)*Math.pow(Math.abs(s),1.6)*0.6
-    const width=(inboard?0.282:0.258)*topRound*botRound+sideLobe
+    // Extra 6 mm lower-outboard clearance cleanly clears the last 10 px black armrest-pocket speck
+    const armrestBackClear=inboard?0:0.007*(1-smoothstepJS(0.0,0.40,v))
+    const width=(inboard?0.282:0.242-armrestBackClear)*topRound*botRound+sideLobe
     const dx=s*width
     const adx=Math.abs(dx)
     const topLobe=perimeterLobe(u*2.0,seed+7.4)*Math.pow(v,2.2)
@@ -221,11 +225,12 @@ function buildLayerGeometry(seatX,sList,totalShells){
         for(let i=0;i<=cols;i++){
           const u=i/cols
           const pt=fn(u,v)
-          const h=layer*fuzzLoft*(0.06+0.94*Math.pow(pt.edge,0.75))
-          const fringe=(clampBackZ||v>0.55)?0:layer*0.0016
-          const px=pt.x+pt.nx*h+pt.rimRollX*fringe
-          const py=pt.y+pt.ny*h+pt.rimRollY*fringe-layer*layer*0.002
-          let pz=pt.z+pt.nz*h+pt.rimRollZ*fringe
+          // Taper translucent fuzz loft cleanly to 0 inside the rounded opaque cushion rim (zero overhanging stipple halo!)
+          const edgeInner=Math.max(0,(pt.edge-0.14)/0.86)
+          const h=layer*fuzzLoft*Math.pow(edgeInner,1.35)
+          const px=pt.x+pt.nx*h
+          const py=pt.y+pt.ny*h-layer*layer*0.0018
+          let pz=pt.z+pt.nz*h
           if(clampBackZ&&py>0.56){
             const maxZ=0.2796+(py-0.75)*0.2415+0.004
             if(pz>maxZ)pz=maxZ

@@ -20,7 +20,7 @@ fn gloveMask(hand:vec3f,cut:vec3f,leather:f32)->vec4f{
   let count=clamp(round((a.y+1.)/18.),-2.,1.);
   let port=length(vec2f((a.x-80.+max(0.,-count*count*count)*1.14)*.93,a.y+1.-18.*count))-4.85;
   let arch=length((a.xy-vec2f(41.,-5.))*vec2f(1.43,.84))-18.5;
-  // Strictly gate dorsal keyhole/knuckle-port cutouts away from thumb base (a.y>=10 -> zero right-thumb underside notch!)
+  // Strictly gate dorsal keyhole/knuckle-port cutouts away from thumb base (a.y>=10)
   let noThumb=1.-smoothstep(6.,14.,a.y);
   let window=min(-min(port+.4,arch),-a.z-3.8)-(1.-noThumb)*24.;
   let line=max(window,cut.x*32.);
@@ -104,7 +104,7 @@ fn hideAndCotton(
   let gloveCrease=knuckleFold*1.12+wristFold*.84+webFold*.95;
 
   let palmWrap=smoothstep(.018,-.028,hand.z);
-  let rimContact=smoothstep(.006,-.026,hand.z)*smoothstep(.062,.108,hand.x);
+  let rimContact=smoothstep(.004,.022,hand.z)*smoothstep(.062,.108,hand.x);
   // Rich warm vintage honey-cognac peccary leather (matched to ex_peccary.jpg)
   let cognacPeak=vec3f(.305,.124,.028);
   let espressoDark=vec3f(.080,.028,.006);
@@ -414,7 +414,6 @@ export function driver(a,body,original,cube,sceneLight){
   const restV=varying(rest)
   const armSumV=varying(weight.xyz.dot(vec3(1)))
   const neckClip=restV.y.greaterThan(.950).and(restV.xz.sub(vec2(-.333,.224)).length().lessThan(.089)).and(armSumV.lessThan(.15))
-  coat.maskNode=neckClip.not().and(inside.lessThan(.5).or(armSumV.greaterThan(.19)).or(restV.y.lessThan(.866)))
   const [left,right]=jacket.userData.arms.map(sleeveFrame)
   const sleeve=varying(weight.w.lessThan(.5).select(left.mul(vec4(rest,1)),right.mul(vec4(rest,1))).xyz)
   const point=varying(rest)
@@ -427,6 +426,8 @@ export function driver(a,body,original,cube,sceneLight){
   const projection=point.xy.add(point.z.mul(.84))
   const dyed=texture(old.map,uv()).rgb
   const gloves=dyed.r.sub(dyed.g.mul(.61)).smoothstep(.07,.291).mul(varying(weight.z).smoothstep(.03,.62))
+  // Keep solid closed glove geometry (ZERO backface see-through holes!)
+  coat.maskNode=neckClip.not().and(inside.lessThan(.5).or(armSumV.greaterThan(.19)).or(restV.y.lessThan(.866)))
   const cuts=varying(vec3(...positionDeltas.map(n=>n.w)))
   // Dual rotated photographic hide-grain samples (eliminates procedural checkerboard weave!)
   const grainS=texture(a.hide,hand.xy.add(hand.z.mul(0.65)).mul(11.0)).rgb
@@ -462,7 +463,11 @@ export function driver(a,body,original,cube,sceneLight){
   coat.emissiveNode=leatherPolish.add(fingerBounce).add(
     gloveSSS(normalWorld,positionWorld,cameraPosition,sunDir,sunCol,flesh,nail,gloves,light,cuts.x)
   )
-  coat.normalNode=folds(normalMap(texture(old.normalMap),vec2(.52)),positionView,fabric.a)
+  // Sanitize 7,037 corrupted inverted-Z (B < 0.5) normalMap pixels baked into coat.glb's thumb-crease UV island
+  // (flipped underside thumb normals 180 deg straight into overhead sun -> bright peach V-notch in all 3 cockpit views!)
+  const rawNMap=texture(old.normalMap)
+  const safeNMap=vec4(rawNMap.b.lessThan(.5).select(vec3(.5,.5,1.),rawNMap.rgb),rawNMap.a)
+  coat.normalNode=folds(normalMap(safeNMap,vec2(.52)),positionView,fabric.a)
   jacket.material=coat
   jacket.castShadow=jacket.receiveShadow=true
 

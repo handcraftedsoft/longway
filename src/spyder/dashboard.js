@@ -51,13 +51,13 @@ export function furniture(a,light,trim){
   const saddle=hide(a,light,0xc88238,.48)
   const upholstery=hide(a,light,0xcf873e,.46,.95)
   const cord=hide(a,light,0x794627,.68)
-  // Ultra-matte velvety pitch-black suede/Alcantara crash pad (low ior:1.04 + black specularColor kills grazing Fresnel F90 glare!)
+  // Ultra-matte velvety black suede/Alcantara crash pad (low ior + dark specularColor kills grazing Fresnel glare!)
   const pad=new T.MeshPhysicalNodeMaterial({
-    roughness:.99,metalness:0,ior:1.04,specularIntensity:.005,specularColor:new T.Color(0x060606),envMapIntensity:.02
+    roughness:.985,metalness:0,ior:1.03,specularIntensity:.004,specularColor:new T.Color(0x060606),envMapIntensity:.02
   })
   const padTex=texture(a.hide,positionGeometry.xz.add(positionGeometry.xy.mul(.35)).mul(5.2)).r.sub(.5)
   pad.colorNode=vec3(.0042,.0042,.0046).mul(padTex.mul(.45).add(1))
-  pad.roughnessNode=padTex.mul(-.04).add(.98).clamp(.94,.995)
+  pad.roughnessNode=padTex.mul(-.04).add(.97).clamp(.93,.995)
   pad.emissiveNode=vec3(0)
   const black=new T.MeshStandardMaterial({color:0x080808,roughness:.94})
   const seam=new T.MeshStandardMaterial({color:0xead2a8,roughness:.72})
@@ -120,14 +120,15 @@ export function threadLine(parent,material,a,b,pitch=.0051,r=.00029,normal=[0,0,
 function crashPad(dash,{pad,black,bakelite}){
   // The outboard ends of the dash roll into the curved windscreen.
   // The stitching follows the turn of the crash pad over the dials.
-  const top=block(dash,pad,center,.914,-.456,1.472,.067,.338,.029)
+  // Lift crash pad +7 mm above valdora.glb shell_leather (y_body 0.8351) so matte suede covers even outboard right edge!
+  const top=block(dash,pad,center,.921,-.456,1.472,.067,.338,.029)
   const p=top.geometry.attributes.position
   for(let i=0;i<p.count;i++){
     const x=p.getX(i)/.736,t=p.getZ(i)
     const front=Math.max(0,(.169-t)/.338)
     const wrap=.163*x*x+.141*x**6
     p.setZ(i,t+front*wrap)
-    p.setY(i,p.getY(i)-.014*x**4+.006*(1.-front)*Math.exp(-((x+.491)**2)/.13))
+    p.setY(i,p.getY(i)-.008*x**4+.006*(1.-front)*Math.exp(-((x+.491)**2)/.13))
   }
   top.geometry.computeVertexNormals()
   block(dash,black,center,.883,-.329,1.429,.013,.068,.006)
@@ -139,7 +140,7 @@ function crashPad(dash,{pad,black,bakelite}){
   }
   for(const x of [-.416,.039,.494]){
     const cup=new T.Group()
-    cup.position.set(x,x<0?.949:x===center?.947:.945,-.408)
+    cup.position.set(x,x<0?.956:x===center?.954:.952,-.408)
     cup.rotation.x=-PI*.5
     cup.rotation.z=(x-center)*-.188
     cup.scale.y=.758
