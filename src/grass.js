@@ -74,7 +74,7 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   let isLario=seed.extra.y>=39.5;
   if(${lario?'!isLario':'isLario'}){return;}
   let delta=distance(view.eye.xyz,seed.site.xyz);
-  let limit=${lario?'1820.':'829.'};
+  let limit=${lario?'2350.':'829.'};
   if(delta>limit){return;}
   let span=max(seed.site.w,seed.extra.x);
   if(delta*view.range.z>span){return;}
@@ -217,14 +217,17 @@ export function grass(renderer,scene,l,a){
     const kernel=compute(device,label+' / compact',scatterTrees(lario),[treeView,rootData,...stream])
     return {mesh,ind,stream,kernel}
   }
+  const installLario=(maps)=>{
+    if(larioImpMesh||!hasImpostors||!maps?.['lario-impostor-albedo']||!maps?.['lario-impostor-surface'])return
+    Object.assign(a,maps)
+    const lario=makeImpostorLayer('lario-impostor-albedo','lario-impostor-surface','Lario / octahedral forest',true,38000)
+    larioImpMesh=lario.mesh;larioSilhouettes=lario.ind;runLarioTrees=lario.kernel
+  }
   if(hasImpostors){
     treeView=makeBuffer(device,128,GPUBufferUsage.UNIFORM)
     const alpine=makeImpostorLayer('impostor-albedo','impostor-surface','Woodland / octahedral impostors',false,canopyCapacity)
     impMesh=alpine.mesh;impSilhouettes=alpine.ind;impAtlas=alpine.stream;runTrees=alpine.kernel
-    if(a['lario-impostor-albedo']&&a['lario-impostor-surface']){
-      const lario=makeImpostorLayer('lario-impostor-albedo','lario-impostor-surface','Lario / octahedral forest',true,24000)
-      larioImpMesh=lario.mesh;larioSilhouettes=lario.ind;runLarioTrees=lario.kernel
-    }
+    installLario(a)
   }
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide, fog:false})
   const root=attribute('site','vec4'),form=attribute('form','vec4')
@@ -282,5 +285,5 @@ export function grass(renderer,scene,l,a){
   }
   const eye=new T.Vector3()
   const cast=tuftShadow(renderer,a.flora,rootData)
-  return {roots,cull,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size)}
+  return {roots,cull,installLario,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size)}
 }

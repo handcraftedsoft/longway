@@ -45,11 +45,11 @@ function awning(m,x,y,z,w,tint){
     m.beam([a,y-1,z],[a,y-.585,z+1.34],.034,iron)
   }
 }
-function balcony(m,x,y,z,w,flowers){
+function balcony(m,x,y,z,w,flowers,sparse=false){
   m.box(x,y,z+.429,w,.15,.896,pietra,P.paving,2,.72,'b')
   m.box(x,y+.976,z+.834,w,.065,.064,iron)
-  if(!m.compact)m.box(x,y+.41,z+.834,w,.046,.045,iron)
-  const n=Math.ceil(w*(m.compact?2.28:4.84))
+  if(!m.compact&&!sparse)m.box(x,y+.41,z+.834,w,.046,.045,iron)
+  const n=Math.ceil(w*(m.compact?2.28:sparse?1.5:4.84))
   for(let j=0;j<=n;j++){
     const at=x+w*(j/n-.5)
     m.front(at,y+.534,z+.83,.038,.904,iron)
@@ -108,11 +108,11 @@ function upperWindow(m,x,y,z,w,h,cell,light,r){
 }
 // Build a small garden on the lip of each bench. The return walls are
 // deep enough for the courses to meet the ground below a corner lot.
-function belvedere(m,w,d,seed,trim){
+function belvedere(m,w,d,seed,trim,row=0){
   const r=rng(seed+777),reach=2.273+r()*.568
   const front=.5*d+reach,extra=.826+r()*.803,span=w+extra
   const tibur=dim(0xbab0a2,.87+.13*r())
-  m.box(0,-3.637,front-.5*(reach+.5),span,7.458,reach+.5,tibur,P.wall,2.44,.636,'bu')
+  m.box(0,-4.8,front-.5*(reach+.5),span,9.8,reach+.5,tibur,P.wall,2.44,.636,'bu')
   m.box(0,.228,front-.112,span+.114,.166,.449,trim,P.plaster,1.7,.77,'bu')
   const head=seed%4===2
   m.front(0,.687,front-.221,span,.739,tibur,P.wall,span/1.745,.417,.74)
@@ -122,13 +122,14 @@ function belvedere(m,w,d,seed,trim){
     m.box(x,.579,front-.237,.392,1.147,.375,tibur,P.plaster,.881,.554,'bu')
     m.box(x,1.237,front-.237,.535,.196,.528,trim,P.wall,1.581)
     if(r()<.467)m.box(x,1.525,front-.235,.376,.444,.379,dim(0x984e38,r()*.318+.762),P.plaster,1.46)
-    if(r()<.766){
+    if(r()<.766&&row<3){
       const width=.866+r()*1.376,h=width*(1.758+r())
       const g=dim(0xb1cba9,.693+r()*.271)
-      puff(m,r,2,x,h*.074,front-1.137,width,h,g,12)
+      puff(m,r,2,x,h*.074,front-1.137,width,h,g,row>=2?6:10)
     }
   }
-  const n=1+(w/1.841|0)
+  if(row>=3)return
+  const n=1+(w/(row>=2?2.8:1.95)|0)
   for(let i=0;i<n;i++){
     const x=span*((i+.5)/n-.5)
     if(r()<.791){
@@ -137,7 +138,7 @@ function belvedere(m,w,d,seed,trim){
       spray(m,5,x,.164,front+.14,v,v*.65,0,1.867,.093-r()*.274,0xb7c7a9,.875)
       if(head)spray(m,6,x,.018,front+.231,1.441,1.423,0,1.678,.063,white,.844)
     }
-    if(r()<.846)puff(m,r,2,x,.642,front-.841,1.253,1.346+r(),0xb9cbad,7)
+    if(r()<.846)puff(m,r,2,x,.642,front-.841,1.253,1.346+r(),0xb9cbad,row>=2?4:6)
   }
 }
 // Each limewashed front has its own trace of the shutters, balustrades
@@ -169,7 +170,7 @@ function villa(m,origin,opts){
   const trim=dim(ivory,.91+r()*.09)
   const rise=1.29+r()*.749
   m.origin(origin)
-  if(!near&&!m.compact)belvedere(m,opts.party?w-1.44:w,d,seed,trim)
+  if(!near&&!m.compact)belvedere(m,opts.party?w-1.44:w,d,seed,trim,opts.row||0)
   m.box(0,-cellar*.5,0,w+.14,cellar+.425,d+.17,pietra,P.wall,2.68,.67,'ut')
   if(m.compact)m.box(0,H*.5,0,w,H,d,color,P.plaster,3.149,.781,'ut')
   else plastered(m,opts,H)
@@ -248,9 +249,9 @@ function villa(m,origin,opts){
       const width=relief?w0*.503:w0
       if(!near&&!m.compact&&j===0){
         upperWindow(m,x,cy,z,w0,paneH,cell,light,details)
-        if(y===1&&col===style%3&&details()<.372){
+        if((y===1||y===3)&&col===style%3&&details()<.372){
           m.layer='trim'
-          balcony(m,x,cy-paneH/2,z+.026,w0+.036,false)
+          balcony(m,x,cy-paneH/2,z+.026,w0+.036,false,(opts.row||0)>=2)
           m.layer='structure'
         }
         continue
@@ -328,9 +329,13 @@ function campanile(m,p){
     }
     for(const side of [-1,1]){
       m.box(side*2.952,10.75,3.145,.367,21.507,.129,trim,P.plaster,4,.84,'b')
+      m.layer='trim'
       m.front(side*1.098,28.522,2.961,2.035,3.949,white,P.arch)
+      m.layer='structure'
     }
+    m.layer='trim'
     m.front(0,19.589,3.149,.872,2.366,white,P.arch)
+    m.layer='structure'
   }
   m.origin(p)
   m.frustum(0,30.994,0,4.943,4.943,2.112,.586,0xae5e3a,P.coppi,4,Math.PI*.25)
@@ -347,7 +352,9 @@ function portal(m,x){
   m.front(x,2.179,9.646,1.891,3.544,white,P.door)
   m.front(x,5.393,9.646,1.843,2.566,0x2e251f,P.timber)
   // A circular fanlight over a separate set of recessed oak slats.
+  m.layer='trim'
   m.front(x,spring,9.659,1.932,1.937,white,P.arch)
+  m.layer='structure'
   m.box(x,3.992,9.744,2.413,.224,.354,pietra,P.paving,2,.876,'b')
   m.box(x,.391,9.898,2.387,.103,.724,pietra,P.paving,1.93,.72,'b')
   if(m.compact){
@@ -401,7 +408,9 @@ function chiesa(m,p){
     portal(m,sign*5.459)
   }
   m.front(0,2.612,9.648,3.433,4.664,white,P.door)
+  m.layer='trim'
   m.front(0,7.706,9.647,2.87,2.87,white,P.rose)
+  m.layer='structure'
   if(!m.compact){
     const ring=(r,z)=>Array.from({length:33},(_,i)=>[r*Math.cos(i*Math.PI/16),7.706+r*Math.sin(i*Math.PI/16),z])
     m.pipe(ring(1.43,9.716),.129,pietra,7)
@@ -455,10 +464,10 @@ export function palazzi(m,line,ground){
     const xs=x.x+extent*Math.sin(x.yaw),s=x.s-extent*Math.cos(x.yaw)
     const seat=ground(s,xs-route(s).x)
     // Set the door at the surveyed front of the lot. The stepped rear
-    // descends into a deep stone cantina / retaining wall on the 30° slope.
+    // descends into a deep stone cantina / retaining wall on the steeper 38° slope.
     x.h=Math.max(x.h,seat.y)+.51
     const color=pick(borgo,r),tint=pick(roofs,r),cell=pick(shutters,r)
-    villa(m,x,{...plot,lot,color,tint,cell,cellar:m.compact?8.6:15.2,near:false,cafe:false})
+    villa(m,x,{...plot,lot,color,tint,cell,cellar:m.compact?8.6:19.8,near:false,cafe:false})
   },m.compact)
   // Flanking hillside-approach townhouses bridging the village edges cleanly
   // into the curving shore road without altering any baked waterfront lot IDs.
@@ -466,12 +475,12 @@ export function palazzi(m,line,ground){
     const edgeRng=rng(482917)
     for(const [from,to] of [[364,405],[748,786]]){
       for(let u=from;u<to;){
-        const bays=2+Math.floor(edgeRng()*3),w=bays*(2.45+edgeRng()*.55),d=6.4+edgeRng()*2.9
-        const levels=2+Math.floor(edgeRng()*3)
-        const setback=6.3+edgeRng()*1.6
-        const seed=edgeRng()*1e6|0,spin=(edgeRng()-.5)*.08
+        const bays=2+Math.floor(edgeRng()*3),w=bays*(2.45+edgeRng()*.55),d=6.2+edgeRng()*3.2
+        const levels=3+Math.floor(edgeRng()*3)
+        const setback=6.2+edgeRng()*2.2
+        const seed=edgeRng()*1e6|0,spin=(edgeRng()-.5)*.16
         const here=u+.5*w
-        u+=w+1.1+edgeRng()*1.6
+        u+=w+1.1+edgeRng()*1.8
         const p=line.at(here)
         const lot=uphill++
         if(!m.owns(p.s))continue
@@ -479,8 +488,8 @@ export function palazzi(m,line,ground){
         const seat=ground(x.s,x.x-route(x.s).x)
         x.h=Math.max(x.h,seat.y)+.25
         const color=pick(borgo,edgeRng),tint=pick(roofs,edgeRng),cell=pick(shutters,edgeRng)
-        const form=bays<=2&&seed%2?'gable':seed%3?'hip':'ridge'
-        villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:11.5,seed,near:false,cafe:false,form})
+        const form=['gable','stepped','turret','hip','ridge','dormer'][seed%6]
+        villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:14.5,seed,near:false,cafe:false,form,row:0})
       }
     }
   }
@@ -492,9 +501,9 @@ export function palazzi(m,line,ground){
     // assigns one address to each house in precisely this order.
     r()
     const tint=pick(roofs,r),cell=pick(shutters,r)
-    const levels=2+Math.floor(r()*3)
+    const levels=m.compact?2+Math.floor(r()*3):3+Math.floor(r()*2.85)
     const setback=6.18+r()*1.278
-    const seed=r()*1000000|0,spin=(r()-.5)*.056
+    const seed=r()*1000000|0,spin=(r()-.5)*.082
     const here=u+.5*w
     const pitch=Math.max(.674,1+line.at(here).k*(-setback-.5*d))
     u+=w/pitch+.796+r()**2*4.92

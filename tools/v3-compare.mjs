@@ -11,12 +11,13 @@ const REF2='/Users/digital_den_agent/src/endless_ride/references'
 mkdirSync(OUT,{recursive:true})
 mkdirSync(COMP,{recursive:true})
 
-// Fixed 12-camera 1920x1080 High suite paired like-for-like against real photographs.
+// Fixed 13-camera 1920x1080 High suite paired like-for-like against real photographs.
 const ALL_SHOTS=[
-  // Sheet 1: Porto Lario (4 views)
-  {id:'quay-street',   query:'car=spyder&branch=harbour&u=454&view=1', ref:REF+'/italy/port0.jpg', label:'Porto Lario / Quay Street', refLabel:'Photo / Lake Como Waterfront'},
-  {id:'quay-drone',    query:'car=spyder&branch=harbour&u=520&view=6', ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Quay Drone', refLabel:'Photo / Varenna from Lake Como'},
+  // Sheet 1: Porto Lario (5 views, lake-vista + drone views first)
+  {id:'lake-vista',    query:'car=spyder&branch=harbour&u=565&view=6', override:{side:385,height:18,back:28,target:[-60,88,0],fov:46}, ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Town & Mountain from Lake', refLabel:'Photo / Varenna from Lake Como'},
+  {id:'quay-drone',    query:'car=spyder&branch=harbour&u=520&view=6', ref:REF+'/italy/Varenna_skyline_from_ferry.jpg', label:'Porto Lario / Quay Drone', refLabel:'Photo / Varenna Hillside Skyline'},
   {id:'hillside',      query:'car=spyder&branch=harbour&u=390&view=6', ref:REF+'/italy/Varenna_skyline_from_ferry.jpg', label:'Porto Lario / Hillside', refLabel:'Photo / Varenna Hillside Skyline'},
+  {id:'quay-street',   query:'car=spyder&branch=harbour&u=454&view=1', ref:REF+'/italy/port0.jpg', label:'Porto Lario / Quay Street', refLabel:'Photo / Lake Como Waterfront'},
   {id:'harbour-water', query:'car=spyder&branch=harbour&u=590&view=4', ref:REF+'/italy/lake-town.jpg', label:'Porto Lario / Harbour Water & Boats', refLabel:'Photo / Varenna Harbour & Water'},
   // Sheet 2: Passo delle Torri & Forest (4 views)
   {id:'hairpin',       query:'car=spyder&branch=pass&u=1150&view=1',   ref:REF+'/italy/pass1.jpg', label:'Passo delle Torri / Hairpin Snow', refLabel:'Photo / Passo Giau Snow Road'},
@@ -47,6 +48,10 @@ if(!process.env.SKIP_CAPTURE){
       const url=URL_BASE+'?'+shot.query+'&quality=high&intro=0&paused&clean&rolling'
       await page.goto(url,{waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>window.endlessRoad?.started&&!document.querySelector('#loader')&&window.endlessRoad.settled,null,{timeout:90000})
+      if(shot.override){
+        await page.evaluate(ov=>{window.endlessRoad.director.override=ov;window.endlessRoad.redraw()},shot.override)
+        await page.waitForTimeout(450)
+      }
       await page.waitForTimeout(250)
       const outPath=OUT+'/'+shot.id+'.jpg'
       await page.screenshot({path:outPath,type:'jpeg',quality:95})
@@ -94,6 +99,6 @@ async function sheet(name,ids){
   console.log('sheet',outFile)
 }
 
-await sheet('village',['quay-street','quay-drone','hillside','harbour-water'])
+await sheet('village',['lake-vista','quay-drone','hillside','quay-street','harbour-water'])
 await sheet('pass-forest',['hairpin','summit-refuge','tower-closeup','forest'])
 await sheet('cabins',['spyder-cabin','targa-cabin','glove-closeup','wood-closeup'])

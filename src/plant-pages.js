@@ -4,7 +4,7 @@
 import {TILE,originAt} from './route.js'
 // A riding camera needs the current meadow and its two neighbours.
 export const meadowCapacity=116000
-export const canopyCapacity=64000
+export const canopyCapacity=88000
 export const meadowPerTile=Math.floor(meadowCapacity/3)
 const chunk=65536 // words, a multiple of both record sizes
 const group=128*4

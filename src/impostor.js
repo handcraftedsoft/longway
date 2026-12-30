@@ -129,9 +129,11 @@ fn impostorShade(
   let n=normalize(normSum+vec3f(0.,.001,0.));
   let nl=max(0.,dot(n,sunDir));
   let back=pow(max(dot(sunDir,-toEye),0.),4.);
-  let heightAO=.52+.48*smoothstep(.06,.82,cardUV.y);
-  let direct=sunColor*max(lit,.12)*(.14+.86*nl+.24*back*(1.-nl));
-  let amb=(sky*.50+vec3f(.055,.078,.048)*(.42+.58*n.y))*heightAO;
+  let heightAO=.54+.46*smoothstep(.04,.84,cardUV.y);
+  // Soften deep canopy self-shadow floor so shadowed village-ridge forest
+  // transitions naturally into the sunlit upper mountainside (no black collar).
+  let direct=sunColor*mix(.22,1.,lit)*(.16+.78*nl+.18*back*(1.-nl));
+  let amb=(sky*.58+vec3f(.042,.064,.048)*(.42+.58*n.y))*heightAO;
   let shaded=base*(direct+amb);
   return vec4f(aerial(shaded,p,eye,sunDir,gold),alpha);
 }`,[air,octBasis,octUnfold,octRotateY,octCoord])

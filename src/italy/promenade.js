@@ -131,19 +131,23 @@ function piazza(m,line){
   if(!m.compact)sagrato(m)
 }
 function alleys(m,line){
-  // Stepped granite lanes (contrade) with low stone parapet walls climb
-  // steeply between the stacked Lombardy townhouse clusters.
-  const lanes=m.compact?[424,492,636,682]:[386,424,464,496,598,636,682,728]
-  const steps=m.compact?20:44
-  for(const u of lanes){
+  // Steep stepped granite lanes (contrade) with weathered stone parapets and
+  // arched masonry sottoportici climb between the staggered townhouse clusters.
+  const lanes=m.compact?[424,492,636,682]:[384,418,452,486,518,544,596,630,666,704,742]
+  const steps=m.compact?20:54
+  for(const [idx,u] of lanes.entries()){
     const r=line.at(u)
     if(!m.owns(r.s))continue
     m.origin(besideLane(r,-15,.03,Math.PI*.5))
     for(let j=0;j<steps;j++){
-      const y=.085+j*(m.compact?.153:.215),z=6.547-j*.415
-      m.box(0,y,z,1.58,.36,.44,stone,P.paving,2,1,'ub')
-      if(!m.compact&&j%4===0){
-        for(const side of [-1,1])m.box(side*.92,y+.55,z-.62,.24,1.35,1.68,0xb8ae9f,P.wall,2.2,.74,'u')
+      const y=.085+j*(m.compact?.153:.272),z=6.547-j*.435
+      m.box(0,y,z,1.62,.42,.46,stone,P.paving,2,1,'ub')
+      if(!m.compact&&j%5===0){
+        for(const side of [-1,1])m.box(side*.96,y+.62,z-.68,.26,1.48,1.95,0xb8ae9f,P.wall,2.2,.74,'u')
+      }
+      if(!m.compact&&idx%2===0&&(j===14||j===32)){
+        m.box(0,y+3.35,z-.4,2.25,.85,1.85,0xd9c29f,P.plaster,2.4,.82,'u')
+        for(const side of [-1,1])m.box(side*.98,y+1.65,z-.4,.34,3.1,1.85,0xb5ab9c,P.wall,2.2,.76,'u')
       }
     }
   }

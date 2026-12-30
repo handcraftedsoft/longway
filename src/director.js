@@ -195,6 +195,10 @@ export class Director {
     if(vehicleView(shot)!==vehicleView(current))return shot
   }
   frame(v,dt,aspect=16/9,waitForCamera){
+    if(this.override){
+      v.cockpit=false
+      return {shot:{...this.override},cut:false,id:'override'}
+    }
     const r=roadFrame(v)
     // A stopped Cinema camera normally rests in Chase. Keep that rig
     // until the departing bird has cleared the luggage, including when

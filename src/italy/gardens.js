@@ -14,6 +14,8 @@ const laurel=[0x638232,0x556932,0x63762d,0x395330,0x364e33,0x294235,0x435930,0x6
 // sprays. In the upper gardens the scattered domes of bay and olive
 // leave small gaps to the lake.
 function foliage(m,r,col,x,y,z,h,w,spire=false,small=false){
+  const prevLayer=m.layer
+  if(!m.compact&&prevLayer==='structure')m.layer='shrubs'
   const angle=r()*PI*2,k=sin(angle),q=cos(angle)
   const lean=(r()-.5)*w*.76
   const rows=small?3:spire?m.compact?8:13:m.compact?5:7
@@ -26,6 +28,7 @@ function foliage(m,r,col,x,y,z,h,w,spire=false,small=false){
     const tint=.559+.689*t+.416*r()+.17*sin(a-.981)
     return [x+s*cos(a)+p*lean*k,y+h*p,z+s*sin(a)+p*lean*q,dim(col,tint)]
   })
+  m.layer=prevLayer
 }
 function cypress(m,site,seed,h){
   const r=rng(seed),w=h*(.088+.048*r())
@@ -128,10 +131,13 @@ export function gardens(m,line,seat,tile){
   }
   hangingGardens(m,line,ground)
   const r=rng(902367)
-  for(let i=0;i<377;i++){
+  // On desktop, keep near-road & lower-terrace 3D cypresses/shrubs while
+  // delegating far-uphill forest (d < -56) to GPU-instanced 2048px TreeGen impostors.
+  const count=m.compact?377:210
+  for(let i=0;i<count;i++){
     const u=139+r()*763,p=line.at(u)
     const inTown=u>=374&&u<=772
-    const d=inTown?-62-r()*39:-9-r()**1.78*(u<233?22:58)
+    const d=inTown?(m.compact?-62-r()*39:-48-r()*18):-9-r()**1.78*(u<233?22:48)
     const tall=i%5===0,height=tall?8+r()*10:.936+r()*3.71
     if(noise(u*.027,d*.027)<.286||!m.owns(p.s+p.ns*d))continue
     const plant=ground(p,d)
@@ -177,15 +183,15 @@ export function gardens(m,line,seat,tile){
   // outside the reclaimed quay wall where the hillside meets the lake.
   if(!m.compact){
     const shoreRng=rng(771341)
-    for(let i=0;i<42;i++){
-      const u=305+shoreRng()*86
-      const d=quayWidth(u)+.65+shoreRng()*5.4
+    for(let i=0;i<84;i++){
+      const u=298+shoreRng()*96
+      const d=quayWidth(u)+.35+shoreRng()*6.8
       const p=line.at(u)
       if(!m.owns(p.s))continue
       const site=ground(p,d)
-      if(site.h<4.6)continue
-      if(i%8===0)cypress(m,site,u*19+i,7.5+shoreRng()*4.5)
-      else shrub(m,site,u*37+i,1.15+shoreRng()*1.45)
+      if(site.h<4.15)continue
+      if(i%10===0)cypress(m,site,u*19+i,7.5+shoreRng()*4.5)
+      else shrub(m,site,u*37+i,1.35+shoreRng()*1.75)
     }
   }
   m.layer='structure'
@@ -206,89 +212,93 @@ export function gardens(m,line,seat,tile){
   }
 }
 
-// Full mountainside forest blanket around and above Porto Lario, paid for
-// with 64-view depth-correct TreeGen Studio octahedral impostors (32 bytes/tree,
-// 1 GPU-culled indirect draw call). Species IDs: 40 Sweet Chestnut, 41 Holm Oak,
-// 42 Mediterranean Olive, 43 Italian Cypress spire.
-// Bounding-sphere diameter / height ratios from src/impostor-meta.json so every
-// species renders at its true botanical silhouette (cypresses stay tall & narrow).
+// Continuous mountainside forest blanket climbing unbroken from the upper
+// Porto Lario villas right up to the Monte di Vezio ridgeline (~350 m),
+// paid for with 2048px 64-view depth-correct TreeGen Studio octahedral
+// impostors (32 bytes/tree, 1 GPU-culled indirect draw call).
+// Species IDs: 40 Sweet Chestnut, 41 Holm Oak, 42 Mediterranean Olive, 43 Italian Cypress.
 const larioSphereRatio=[1.50,1.30,1.49,1.07]
 function hillsideImpostors(m,line,seat,tile){
   const base=tile.id*TILE
   const out=[]
   const r=rng(612849)
+  const addAt=(s,off,speciesId,h,seed,tone)=>{
+    if(!m.owns(s))return
+    // Keep clear of the through highway (|off| > 13.5 m) and lake water.
+    if(Math.abs(off)<13.5)return
+    const root=seat(s,off)
+    if(!Number.isFinite(root.y)||root.y<5.4)return
+    const w=h*larioSphereRatio[speciesId-40]
+    out.push(root.x,root.y-h*.14,base-s,w,h,speciesId,seed,tone)
+  }
   const addTree=(u,d,speciesId,h,seed,tone)=>{
     const p=line.at(u)
     const site=besideLane(p,d)
     if(!m.owns(site.s))return
-    const mainX=route(site.s).x
-    const off=site.x-mainX
-    // Keep clear of the through highway (|off| > 13 m) and lake water.
-    if(Math.abs(off)<13.5)return
-    const root=seat(site.s,off)
-    if(root.y<5.4)return
-    const w=h*larioSphereRatio[speciesId-40]
-    out.push(root.x,root.y-h*.12,base-site.s,w,h,speciesId,seed,tone)
+    const off=site.x-route(site.s).x
+    addAt(site.s,off,speciesId,h,seed,tone)
   }
   const pickSpecies=(r)=>{
     const v=r()
-    return v<.45?40:v<.78?41:v<.89?42:43
+    return v<.45?40:v<.79?41:v<.90?42:43
   }
   const speciesHeight=(sp,r)=>{
-    if(sp===43)return 11.5+r()*7.5
-    if(sp===42)return 6.8+r()*4.2
-    if(sp===41)return 9.2+r()*6.5
-    return 10.0+r()*7.0
+    if(sp===43)return 11.5+r()*8.0
+    if(sp===42)return 7.0+r()*4.2
+    if(sp===41)return 9.6+r()*6.8
+    return 10.5+r()*7.5
   }
-  // 1. Dense continuous mountainside crest immediately behind the 5-tier
-  //    village (u=345..835, d=-57..-124) — thousands of overlapping Sweet Chestnut
-  //    and Holm Oak crowns with Olive understory and tall Italian Cypresses.
-  for(let i=0;i<4200;i++){
-    const u=345+r()*490
-    const d=-57-r()**1.12*67
+  // 1. Dense continuous mountainside brow directly behind the 3-6 storey
+  //    stacked village (u=335..845, d=-52..-126).
+  for(let i=0;i<4800;i++){
+    const u=335+r()*510
+    const d=-52-r()**1.06*74
     const k=noise(u*.028,d*.032)
     const sp=pickSpecies(r)
-    const h=speciesHeight(sp,r)*(.86+k*.30)
+    const h=speciesHeight(sp,r)*(.95+k*.32)
     addTree(u,d,sp,h,r(),.34+r()*.66)
   }
-  // 2. Towering western mountainside behind the through highway (u=160..980,
-  //    d=-148..-360) — forms the steep forested Monte di Vezio backdrop climbing
-  //    high behind the campanile and upper terraces in all bay & drone views.
-  for(let i=0;i<3200;i++){
-    const u=160+r()*820
-    const d=-148-r()**1.15*212
-    const k=noise(u*.019,d*.021)
+  // 2. Continuous unbroken forested Monte di Vezio mountainside climbing right
+  //    up west of the highway to the ~250 m foreground crest and ~360 m outer
+  //    ridgeline (s=5360..6580, off=-16..-660 m).
+  for(let i=0;i<11800;i++){
+    const s=5360+r()*1220
+    const off=-16-r()**1.06*644
+    const k=noise(s*.018,off*.020)
+    // Preserve crisp rocky limestone crag pockets only on small steep cliff bands.
+    if(k<.05&&off<-160&&i%4===0)continue
     const sp=pickSpecies(r)
-    const h=speciesHeight(sp,r)*(1.05+k*.35)
-    addTree(u,d,sp,h,r(),.32+r()*.68)
+    const lift=1.32+Math.min(.62,-off/660*.62)
+    const h=speciesHeight(sp,r)*lift*(.92+k*.28)
+    addAt(s,off,sp,h,r(),.30+r()*.70)
   }
   // 3. Left approach hillside (u=155..405) — keeps a clean corridor over the
-  //    flanking houses (d <= -44 for u > 345) while blanketing the hillside behind.
-  for(let i=0;i<1400;i++){
+  //    flanking houses while blanketing the hillside behind.
+  for(let i=0;i<1500;i++){
     const u=155+r()*250
-    const minD=u>342?-44:-12
-    const d=minD-r()**1.2*(128+minD)
+    const minD=u>342?-46:-12
+    const d=minD-r()**1.18*(128+minD)
     const sp=pickSpecies(r)
-    const h=speciesHeight(sp,r)*(.92+r()*.22)
+    const h=speciesHeight(sp,r)*(.94+r()*.24)
     addTree(u,d,sp,h,r(),.36+r()*.64)
   }
-  // 4. Right exit forested headland (u=750..960).
-  for(let i=0;i<1000;i++){
-    const u=750+r()*210
-    const minD=u<792?-42:-12
-    const d=minD-r()**1.2*(126+minD)
+  // 4. Right exit forested headland (u=750..965).
+  for(let i=0;i<1150;i++){
+    const u=750+r()*215
+    const minD=u<792?-44:-12
+    const d=minD-r()**1.18*(128+minD)
     const sp=pickSpecies(r)
-    const h=speciesHeight(sp,r)*(.92+r()*.22)
+    const h=speciesHeight(sp,r)*(.94+r()*.24)
     addTree(u,d,sp,h,r(),.36+r()*.64)
   }
-  // 5. Tall slender dark Italian Cypress spires & compact Olives woven directly
-  //    along the upper terrace retaining walls & behind the bell tower.
-  for(let i=0;i<520;i++){
-    const u=402+r()*380
-    const d=-36-r()**1.05*32
-    const sp=r()<.58?43:r()<.85?42:40
-    const h=sp===43?(11.0+r()*7.5):sp===42?(6.8+r()*3.8):(8.5+r()*4.5)
-    addTree(u,d,sp,h,r(),.34+r()*.56)
+  // 5. Lush cypress, olive & holm oak pockets weaving between mid & upper
+  //    terrace clusters (eliminates bare rocky gaps between staggered houses).
+  for(let i=0;i<780;i++){
+    const u=408+r()*372
+    const d=-28-r()**1.02*30
+    const sp=r()<.48?43:r()<.78?42:41
+    const h=sp===43?(11.0+r()*7.5):sp===42?(6.8+r()*3.6):(8.5+r()*4.2)
+    addTree(u,d,sp,h,r(),.32+r()*.54)
   }
   return out
 }

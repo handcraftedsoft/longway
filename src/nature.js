@@ -139,16 +139,21 @@ fn impostorTone(b:vec4f,site:vec4f,eye:vec3f,quad:vec2f)->vec4f{
   let d=length(eye-site.xyz);
   let spread=fract(11.31*seed);
   let lario=step(39.5,b.y);
-  // Porto Lario hillside forest stays crisp all the way across the bay (up to 1650 m).
-  let nearF=mix(527.+98.*spread,1180.+180.*spread,lario);
-  let farF=mix(751.+78.*spread,1620.+200.*spread,lario);
+  // Porto Lario hillside & Monte di Vezio forest stays crisp across the bay and
+  // up to the 350 m ridgeline (up to 2050 m from offshore lake views).
+  let nearF=mix(527.+98.*spread,1450.+220.*spread,lario);
+  let farF=mix(751.+78.*spread,2050.+250.*spread,lario);
   let fade=smoothstep(nearF,farF,d);
   let isLarch=(1.-lario)*step(.5,quad.x)*(1.-step(.5,quad.y));
   let spruceTint=mix(vec3f(.78,.88,.82),vec3f(.96,.98,.86),fract(seed*7.13));
   let alpineTint=mix(spruceTint,vec3f(.48,.68,.46),isLarch)*(.74+.42*b.w);
   let cypress=step(42.5,b.y);
-  let broadleaf=mix(vec3f(.78,.94,.66),vec3f(1.16,1.14,.82),fract(seed*7.13));
-  let larioTint=mix(broadleaf,vec3f(.58,.76,.56),cypress)*(.76+.46*b.w);
+  // Authentic deep cool Lake Como oak/chestnut/olive forest palette (never neon
+  // chartreuse) with subtle elevation cooling toward the blue-green ridgeline.
+  let elev=smoothstep(65.,320.,site.y);
+  let broadleaf=mix(vec3f(.34,.48,.34),vec3f(.56,.64,.42),fract(seed*7.13));
+  let ridgeCool=mix(broadleaf,broadleaf*vec3f(.78,.90,.96),elev*.55);
+  let larioTint=mix(ridgeCool,vec3f(.28,.40,.30),cypress)*(.76+.46*b.w);
   return vec4f(mix(alpineTint,larioTint,lario),fade);
 }`)
 

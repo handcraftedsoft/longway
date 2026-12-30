@@ -101,19 +101,21 @@ function shore(main,off,bank,q){
   const regular=mix(bank.h-.31,main.h-.29,grade)
   const rock=(noise(main.s*.041,off*.053)-.56)*5.3+(noise(main.s*.217,off*.13)-.49)*1.69
   const raw=regular+rock*band(4,34,width-21,width+4,off)
-  // Five steeper rising Varenna residential benches climbing the hillside
-  // immediately behind the quay, backed by a bold forested ridge.
-  const terrace=5.94+4.75*smooth(12,18,-side)+5.85*smooth(22,28,-side)+
-    6.45*smooth(32,38,-side)+7.05*smooth(43,50,-side)+7.55*smooth(55,63,-side)+
-    8.2*smooth(67,79,-side)+rock*.28
-  // Steep wooded ridges climb high behind the stacked roofs and wrap both
-  // flanks of the bay while dropping cleanly back before the main highway.
-  const grove=(12.6+7.4*noise(main.s*.031,off*.027)+3.6*Math.sin(main.s*.076))*
-    band(24,62,88,128,-side)*band(260,360,760,860,bank.u)*smooth(8,28,off)
-  const comb=24.8+5.8*Math.sin(bank.u*.042+1.42)+11.4*noise(main.s*.016,off*.036)
-  const spur=comb*band(52,86,104,142,-side)*band(280,385,745,845,bank.u)*smooth(14,44,off)
-  q.grove=band(18,38,132,170,-side)*band(190,310,795,915,bank.u)*smooth(8,22,off)
-  const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-86,-64,side))+grove+spur
+  // Steep Varenna residential slope climbing ~46 m directly behind the quay,
+  // backed by an immediate forested brow before tapering to the highway, and
+  // a soaring Monte di Vezio wooded mountain wall rising 270-390 m west of
+  // the highway (off < -14 m) with zero impact on the through road.
+  const terrace=5.94+6.2*smooth(11,17,-side)+7.4*smooth(21,28,-side)+
+    8.6*smooth(32,39,-side)+9.8*smooth(44,52,-side)+10.6*smooth(56,65,-side)+
+    11.5*smooth(68,81,-side)+rock*.32
+  // Immediate steep wooded crest rising high behind the stacked 3-6 storey roofs
+  // while tapering cleanly back to highway level before off = 10 m.
+  const grove=(21.5+11.2*noise(main.s*.029,off*.026)+5.2*Math.sin(main.s*.071))*
+    band(24,64,92,130,-side)*band(220,340,780,900,bank.u)*smooth(9,28,off)
+  const comb=34.5+8.4*Math.sin(bank.u*.038+1.42)+14.6*noise(main.s*.015,off*.034)
+  const spur=comb*band(50,86,106,142,-side)*band(240,365,765,885,bank.u)*smooth(14,44,off)
+  q.grove=band(18,38,132,172,-side)*band(180,305,800,925,bank.u)*smooth(8,22,off)
+  const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-88,-64,side))+grove+spur
   const outer=5+waterfront*3.15
   const bed=mix(bank.h-.37,-5,smooth(outer,outer+max(8,(bank.h-4.1)*1.68),side))
   const h=mix(fill,bed,smooth(-5,4,side))
@@ -156,6 +158,27 @@ export function earthworks(id,compact=false){
   const reach=pass?465:231
   let last,bank,profile
   function grade(r,off,q,dx){
+    if(!pass&&off<-14){
+      // Two-ridge Varenna / Monte di Vezio forested mountain wall rising west of
+      // the highway: steep foreground wooded dome (~245 m) + higher distant green
+      // ridgeline (~355 m) leaving clean alpine sky above the crest from the lake.
+      const baySpan=band(line.from-84,line.from+95,line.to-95,line.to+84,r.s)
+      if(baySpan>0){
+        const westSlope=smooth(-14,-56,off)
+        const hillNoise=noise(r.s*.0065,off*.0072)*44+noise(r.s*.018,off*.019)*18+
+          Math.sin(r.s*.0076+1.15)*26
+        const primaryRidge=(128+hillNoise)*smooth(-18,-235,off)*smooth(-510,-300,off)
+        const outerRidge=(198+hillNoise*1.12)*smooth(-250,-560,off)*smooth(-1320,-780,off)
+        q.y+=baySpan*westSlope*(primaryRidge+outerRidge)
+        const cover=baySpan*smooth(-14,-44,off)*smooth(-1180,-700,off)
+        q.grove=max(q.grove||0,cover)
+        // Keep the forested mountain floor dark mossy woodland humus, leaving
+        // natural limestone rock outcrops only on steep crag noise bands.
+        const crag=smooth(.58,.76,noise(r.s*.024,off*.029))
+        q.rock=mix(q.rock,min(q.rock,.18+.52*crag),cover)
+      }
+      return dx
+    }
     if(off<3.45||off>reach)return dx
     const influence=band(line.from-94,line.from-5,line.to+5,line.to+94,r.s)*smooth(3.43,3.634,off)
     if(!influence)return pass?dx*(1-apronHeight(r,off,q)):dx

@@ -45,9 +45,12 @@ function altana(m,w,d,H,tint,seed){
     m.box(x,H+2.831,0,.115,.125,2*len+.36,eaves,0,0,1,'s')
   }
   const leaves=0x738439
+  const prevLayer=m.layer
+  m.layer='trim'
   m.face([-span,H+2.85,len],[span,H+2.87,len],[span,H+2.86,-len],[-span,H+2.89,-len],
     leaves,P.leaves,3*span,3*len)
   m.front(0,H+2.785,len+.029,span*2.09,.797,leaves,P.leaves,span*1.712,1,.54)
+  m.layer=prevLayer
 }
 
 // A gable toward the water, sometimes set on a longer one-way pitch.
@@ -108,19 +111,79 @@ function padiglione(m,w,d,H,rise,tint,hip,paint,side){
   return (x,z)=>H+rise*min(1-abs(z)/b,(a-abs(x))/(a-ridge||1e-4))
 }
 
+// Raised Lombardy corner stair-tower / roof belvedere breaking flat rooflines.
+function torretta(m,w,d,H,tint,color,trim,r){
+  const side=r()<.5?-1:1
+  const tw=min(3.4,max(2.3,w*.38)),td=min(3.4,max(2.3,d*.42))
+  const th=2.15+r()*1.15,cx=side*(w*.5-tw*.52-.15),cz=(r()-.45)*(d*.22)
+  m.box(cx,H+th*.5-.2,cz,tw,th+.4,td,dim(color,.96),P.plaster,3.1,.78,'u')
+  m.box(cx,H+th-.12,cz,tw+.22,.16,td+.22,trim,P.plaster,3)
+  // Small louvered attic opening on the lake-facing turret wall.
+  m.front(cx,H+th*.55,cz+td*.5+.025,.78,.96,0x2c322f,P.louvre)
+  const capH=.85+r()*.55,a=tw*.5+.32,b=td*.5+.32
+  for(const s of [-1,1]){
+    m.face([cx-a,H+th,cz+s*b],[cx+a,H+th,cz+s*b],[cx,H+th+capH,cz],null,tint,P.coppi,2,1.5)
+    m.face([cx+s*a,H+th,cz+b],[cx+s*a,H+th,cz-b],[cx,H+th+capH,cz],null,dim(tint,.92),P.coppi,2,1.5)
+  }
+}
+
+// Projecting lake-facing cross-gable dormer cutting through a pitched roof.
+function dormer(m,w,d,H,rise,tint,color,trim,r){
+  const dw=min(2.8,max(1.85,w*.32)),dh=min(rise*.86,1.65)
+  const dx=(r()-.5)*max(0,w-dw-1.4),dz=d*.24
+  m.box(dx,H+dh*.46,dz,dw,dh*.92,d*.44,color,P.plaster,3,.8,'u')
+  m.front(dx,H+dh*.44,dz+d*.22+.022,dw*.48,dh*.58,0x2d3330,P.louvre)
+  const e=dw*.5+.26,peak=H+dh+.58,z0=dz-d*.22,z1=dz+d*.22+.26
+  for(const s of [-1,1]){
+    m.face([dx+s*e,H+dh*.88,z1],[dx+s*e,H+dh*.88,z0],[dx,peak,z0],[dx,peak,z1],dim(tint,.95),P.coppi,1.6,1.2)
+  }
+  m.face([dx-dw*.5,H+dh*.88,dz+d*.22],[dx+dw*.5,H+dh*.88,dz+d*.22],[dx,peak,dz+d*.22],null,color,P.plaster,1.5,1)
+  m.box(dx,peak+.03,dz+.1,.12,.1,z1-z0+.1,dim(cotto,.85),P.coppi,1,.8,'u')
+}
+
 export function tetto(m,opts,H,trim,seed){
   const {w,d,tint,color,near}=opts,r=rng(seed+5237)
   const alt=!near&&opts.form==='altana'
   if(alt)return altana(m,w,d,H,color,seed)
+  // Stepped split-level roofline: raise one irregular wing 1.4-2.4 m higher
+  // with its own ridge so adjacent houses never form uniform straight bands.
+  if(!near&&opts.form==='stepped'&&w>5.2){
+    const split=.42+r()*.20,wA=w*split,wB=w-wA,lift=1.35+r()*1.15
+    const xA=-w*.5+wA*.5,xB=w*.5-wB*.5,hi=seed%2
+    const riseA=min(2.35,max(1.1,d*(.24+r()*.22))),riseB=min(2.45,max(1.1,d*(.24+r()*.22)))
+    // Higher wing masonry riser + independent eaves/roof
+    const xHi=hi?xA:xB,wHi=hi?wA:wB,xLo=hi?xB:xA,wLo=hi?wB:wA
+    m.box(xHi,H+lift*.5,0,wHi+.08,lift+.2,d+.04,dim(color,.97),P.plaster,3.1,.78,'u')
+    m.box(xHi,H+lift-.07,0,wHi+.66,.14,d+.84,eaves,P.timber,2,1,'t')
+    const aH=wHi*.5+.36,bH=d*.5+.44,topH=H+lift+riseA,ridgeH=max(.2,aH-.55*bH)
+    for(const s of [-1,1]){
+      m.face([xHi-aH,H+lift,s*bH],[xHi+aH,H+lift,s*bH],[xHi+ridgeH,topH,0],[xHi-ridgeH,topH,0],tint,P.coppi,2*aH/2.5,hypot(bH,riseA)/2.5)
+      m.face([xHi+aH*s,H+lift,bH],[xHi+aH*s,H+lift,-bH],[xHi+ridgeH*s,topH,0],null,dim(tint,.93),P.coppi,2*bH/2.5,hypot(aH-ridgeH,riseA)/2.5)
+    }
+    m.box(xHi,topH+.03,0,2*ridgeH+.14,.11,.18,dim(cotto,.87),P.coppi,1,.8,'u')
+    // Lower wing contrasting hip/shed roof
+    const tintLo=dim(tint,.88+r()*.22)
+    m.box(xLo,H-.07,0,wLo+.62,.14,d+.84,eaves,P.timber,2,1,'t')
+    const aL=wLo*.5+.34,bL=d*.5+.44,topL=H+riseB,ridgeL=max(.2,aL-.45*bL)
+    for(const s of [-1,1]){
+      m.face([xLo-aL,H,s*bL],[xLo+aL,H,s*bL],[xLo+ridgeL,topL,0],[xLo-ridgeL,topL,0],tintLo,P.coppi,2*aL/2.5,hypot(bL,riseB)/2.5)
+      m.face([xLo+aL*s,H,bL],[xLo+aL*s,H,-bL],[xLo+ridgeL*s,topL,0],null,dim(tintLo,.94),P.coppi,2*bL/2.5,hypot(aL-ridgeL,riseB)/2.5)
+    }
+    m.box(xLo,topL+.03,0,2*ridgeL+.14,.11,.18,dim(cotto,.87),P.coppi,1,.8,'u')
+    flue(m,xHi+(r()-.5)*wHi*.35,H+lift+riseA*.65,(r()-.5)*d*.3,trim,seed+191)
+    return
+  }
   const cross=opts.form==='gable'||opts.form==='lean'
   const lean=opts.form==='lean'
   const half=cross?w*.5:d*.5
-  const rise=min(2.49,max(1.188,half*(.269+r()*.223)))*(lean?1.153:1)
-  const hip=opts.form==='ridge'?0:.564+r()*.41
+  const rise=min(2.68,max(1.08,half*(.25+r()*.27)))*(lean?1.153:1)
+  const hip=opts.form==='ridge'||opts.form==='dormer'?0:.52+r()*.44
   m.box(0,H-.074,0,w+(cross?.524:.771),.143,d+(cross?.764:.942),eaves,P.timber,2,1,'t')
   const top=cross?gable(m,w,d,H,rise,tint,trim,color,lean):
     padiglione(m,w,d,H,rise,tint,hip,color,near)
-  const vents=near&&w>10?2:seed%7===4?0:1
+  if(!near&&opts.form==='turret'&&w>4.6)torretta(m,w,d,H+rise*.22,dim(tint,.92),color,trim,r)
+  else if(!near&&opts.form==='dormer'&&!cross&&w>5.5)dormer(m,w,d,H,rise,tint,color,trim,r)
+  const vents=near&&w>10?2:seed%6===4?0:1
   for(let k=0;k<vents;k++){
     const x=(k||seed%2&&vents<2?1:-1)*(.083+.237*r())*w
     const z=(r()-.56)*d*.465

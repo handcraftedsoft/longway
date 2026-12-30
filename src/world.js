@@ -307,13 +307,16 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     device.queue.submit([encoder.finish()])
   }
   const fittings=sharedLoad(()=>library.load(compact?['borghi']:['borghi','intonaco','intonaco-n','saloni']))
-  // The harbour needs printed linens and leafy crowns. The pass uses
-  // snow and exposed stone already on hand in the winter corridor.
+  // The harbour needs printed linens, leafy crowns, and lazy-loaded desktop
+  // Lake Como impostor atlases (0 bytes added to initial startup download).
   const towns=sharedLoad(async()=>{
     const [{district},base,port]=await Promise.all([import('./italy/district.js'),fittings(),
-      compact?null:library.load(['fronde','botteghe','ormeggi'])])
+      compact?null:library.load(['fronde','botteghe','ormeggi','lario-impostor-albedo','lario-impostor-surface'])])
     signal.throwIfAborted()
-    if(port)reflection.moor(port.ormeggi)
+    if(port){
+      reflection.moor(port.ormeggi)
+      meadow.installLario(port)
+    }
     return district({...base,...port,compact},light,cube.texture)
   })
   const highlands=compact?towns:sharedLoad(async()=>{
@@ -430,7 +433,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       enqueue(road)
       if(district.length){
         enqueue(district[0])
-        for(const layer of ['glazing','canopy']){
+        for(const layer of ['glazing','canopy','trim','shrubs']){
           const mesh=district.find(o=>o.userData.layer===layer)
           if(mesh)enqueue(mesh)
         }
@@ -526,8 +529,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       group.visible=dist> -rearReach&&dist<terrainReach
       if(group.visible)for(const mesh of district){
         const kind=mesh.userData.layer
-        const reach=kind==='detail'?(quality==='low'?133:quality==='medium'?205:300):
-          kind==='trim'?(quality==='low'?234:quality==='medium'?419:603):terrainReach
+        const reach=kind==='detail'?(quality==='low'?133:quality==='medium'?205:260):
+          kind==='trim'?(quality==='low'?234:quality==='medium'?320:380):terrainReach
         mesh.visible=Math.abs(dist)<reach+TILE*.5
         if(kind==='watercraft')mesh.position.y=.052*Math.sin(1.63*time+id*17)+.016*Math.sin(time*3.71)
       }
@@ -576,16 +579,19 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     if(torri)torri.visible=active?torriNear:torriVisible
     // The road can reflect this probe, so it must use its uncoated
     // chip seal while the sky and the waterfall are being captured.
-    for(const {road,district,slip} of corridor.values()){
+    const carZ=auto.car.position.z
+    for(const {group,road,district,slip} of corridor.values()){
       if(slip?.userData.damp)slip.material=active?mats.road:mats.damp
       if(road.userData.damp)road.material=active?mats.road:mats.damp
+      const tileDist=Math.abs(group.position.z-TILE*.5-carZ)
       // Keep the embedded sash and the dark opening in the probe. Its
       // own glazing reads this cube and cannot render into it as well.
-      // Omit sub-pixel iron balusters/signs ('detail') and fine 'trim'
-      // from the 512px car-paint probe (keeping structure, canopy & boats).
+      // Omit sub-pixel detail/trim and distant canopy/shrubs/boats (> 210 m)
+      // from the 512px car-paint probe while keeping all building structure.
       for(const o of district){
-        if(o.userData.layer==='glazing')o.visible=!active
-        else if(o.userData.layer==='detail'||o.userData.layer==='trim'){
+        const k=o.userData.layer
+        if(k==='glazing')o.visible=!active
+        else if(k==='detail'||k==='trim'||((k==='canopy'||k==='shrubs'||k==='watercraft')&&tileDist>210)){
           if(active){o.userData._vis=o.visible;o.visible=false}
           else if(o.userData._vis!==undefined)o.visible=o.userData._vis
         }

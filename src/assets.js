@@ -15,7 +15,7 @@ export function openingModels(spyder){
 // Only the open roadster uses the fine upholstery and laminated rim.
 export const coachTextures=spyder=>spyder?['valdora-walnut','valdora-saddle']:[]
 const textures=['chip','chip-n','seal','foam','powder','scree','scree-n','talus','beds','splits','asphalt','asphalt-n','grass','meadow','pasture','rock','rock-n','ground','shale','shale-n','hide','flora','scrub','contact','clouds','cirrus']
-const desktopTextures=['impostor-albedo','impostor-surface','lario-impostor-albedo','lario-impostor-surface']
+const desktopTextures=['impostor-albedo','impostor-surface']
 const terrain=[...surveyMaps,'bars','soundings','karst','gorge']
 const inflate=blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 

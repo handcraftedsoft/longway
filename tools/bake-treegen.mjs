@@ -110,7 +110,7 @@ try{
       .webp({quality:90,alphaQuality:95,effort:5})
       .toFile(`public/textures/${packName}-albedo.webp`)
     await sharp(surfaceBuf,{raw:{width:sheetSize,height:sheetSize,channels:4}})
-      .webp({lossless:true,effort:5})
+      .webp({quality:94,alphaQuality:96,effort:5})
       .toFile(`public/textures/${packName}-surface.webp`)
     console.log('wrote',`public/textures/${packName}-{albedo,surface}.webp`)
   }

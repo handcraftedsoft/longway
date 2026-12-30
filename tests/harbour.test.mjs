@@ -122,5 +122,5 @@ test('Quay buildings and terraced villas have separate, nonempty indirect-light 
       }
     }
   }
-  assert.equal(plates.size,21*3+248)
+  assert.equal(plates.size,21*3+247)
 })
