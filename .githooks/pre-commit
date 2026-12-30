@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+GATES="/Users/digital_den_agent/bb_prompts/gates"
+if [ -d "$GATES" ]; then
+  node "$GATES/gate-desktop-high.mjs" --repo "$(pwd)" --track hair
+  node "$GATES/gate-test-integrity.mjs" --repo "$(pwd)" --base 62b9868 --min-tests 535
+fi
