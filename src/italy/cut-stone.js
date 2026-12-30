@@ -40,7 +40,7 @@ export function cutStone(maps,l,slot,tint){
   const ledge=rock.y.mul(.67).add(normalWorldGeometry.y.mul(.33))
     .add(rock.w.sub(1).mul(.146)).smoothstep(.717,.929)
   const wet=tint.mul(vec3(1.33,1.422,1.668)).mul(rock.w)
-  const firn=vec3(.589,.674,.781).mul(rock.w.mul(.169).add(.783))
+  const firn=vec3(.74,.77,.81).mul(rock.w.mul(.169).add(.783))
   const normal=rock.xyz.transformNormalByViewMatrix(cameraViewMatrix).normalize()
   return {colour:mix(wet,firn,ledge),normal}
 }

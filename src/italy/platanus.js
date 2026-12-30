@@ -111,7 +111,7 @@ export function platanus(m,p,seed){
   const w=(.203+r()*.102)*k
   const tone=seed%4
   const skin=[0xeadeb8,0xebead6,0xd6ccad,0xe3d4b4][tone]
-  const leaf=[0xdbe5d2,0xc8d2b8,0xe2d9bd,0xcfdbc6][tone]
+  const leaf=[0xb8c7b0,0xa8b89e,0xc0baa0,0xafbfa6][tone]
   foot(m,w*1.253,seed)
   const head=[lean,h,.183]
   const shaft=[[-.08,w*2.13,.523],[.093,1.71*w,.637],[.26,w*1.374,.79],[.73,w*1.035,.939],

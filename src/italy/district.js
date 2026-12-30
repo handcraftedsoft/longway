@@ -51,10 +51,10 @@ export function district(maps,l,cube){
       const snow=slot.equal(Q.firn)
       const sky=normalWorldGeometry.y.abs().smoothstep(.31,.924)
       const drift=grain.r.sub(.838).mul(2.31).add(.86).clamp(.22,1.16)
-      const ice=tint.mul(drift).mul(vec3(.987,1.052,1.109))
+      const ice=tint.mul(drift).mul(vec3(.99,1.00,1.02))
       material.colorNode=snow.select(ice,material.colorNode)
-      material.aoNode=snow.select(mix(.437,.162,sky),1)
-      material.emissiveNode=snow.select(ice.mul(mix(vec3(.073,.096,.206),vec3(.023,.086,.323),sky)),vec3(0))
+      material.aoNode=snow.select(mix(.62,.44,sky),1)
+      material.emissiveNode=snow.select(ice.mul(mix(vec3(.062,.068,.082),vec3(.072,.084,.106),sky)),vec3(0))
     }
     if(maps.intonaco){
       const base=maps.intonaco,relief=maps['intonaco-n']
@@ -132,8 +132,8 @@ export function district(maps,l,cube){
           .add(wX.mul(1.07).sub(wZ.mul(.41)).cos().mul(.82)).smoothstep(.88,1.58).mul(.13)
         const corteSlab=slot.equal(P.corte).select(bump.r.sub(.5).mul(.16).add(flagMid.mul(1.1)),0)
         const footWear=distance.y.sub(1.9).abs().smoothstep(1.85,.25).mul(.11)
-        const flagstone=flagBroad.add(flagMid).add(corteSlab).add(.855).sub(grimeSpot).sub(footWear).clamp(.62,1.02)
-        const patina=vec3(.96,.935,.895).sub(stain.mul(vec3(1.12,1.05,.96))).mul(flagstone)
+        const flagstone=flagBroad.add(flagMid).add(corteSlab).add(.705).sub(grimeSpot).sub(footWear).clamp(.52,.94)
+        const patina=vec3(.94,.915,.88).sub(stain.mul(vec3(1.28,1.20,1.10))).mul(flagstone)
         material.colorNode=walk.select(material.colorNode.mul(patina),material.colorNode)
         const wetEdge=positionWorld.y.smoothstep(4.85,4.15)
         material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.3)).add(grimeSpot.mul(.32)).clamp(.40,.94),material.roughnessNode))
@@ -197,24 +197,24 @@ export function district(maps,l,cube){
       const rock=texture(maps.shale,uv()).rgb
       const shelf=cutStone(maps,l,slot,tint)
       const cut=texture(maps.shale,uv().mul(vec2(1.625,2.614)).add(bank.mul(.16))).rgb
-      const blade=positionWorld.y.mul(11.5).add(bank.x.mul(3.4)).sin().mul(.5).add(.5)
+      const blade=positionWorld.y.mul(2.4).add(bank.x.mul(1.2)).sin().mul(.5).add(.5)
       const verticalCut=normalWorldGeometry.y.abs().smoothstep(.86,.22)
       const roadSpray=tint.r.smoothstep(.86,.42).mul(verticalCut)
-      const veins=cut.r.sub(.421).mul(1.88).add(rock.r.sub(.51).mul(1.18)).add(blade.sub(.5).mul(.36).mul(verticalCut))
-      const rawSnow=crust.g.mul(.84).add(.42).add(veins.mul(1.62)).clamp(.22,1.24).mul(vec3(1.01,1.065,1.095))
+      const veins=cut.r.sub(.45).mul(.32).add(rock.r.sub(.5).mul(.22)).add(blade.sub(.5).mul(.06).mul(verticalCut))
+      const rawSnow=crust.g.mul(.52).add(.66).add(veins.mul(.42)).clamp(.36,1.18).mul(vec3(1.01,1.015,1.025))
       const colour=mix(rawSnow,rawSnow.mul(vec3(.66,.63,.59)),roadSpray.mul(.72))
       material.colorNode=snow.select(tint.mul(colour),slate.select(shelf.colour,
         zinc.select(tint.mul(crust.r.add(.273)),material.colorNode)))
-      const n=bank.add(vec2(0,blade.sub(.5).mul(.14).mul(verticalCut))).clamp(0,1)
+      const n=bank.add(vec2(0,blade.sub(.5).mul(.035).mul(verticalCut))).clamp(0,1)
       const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-      const snowN=normalMap(vec3(n,z),vec2(4.25))
+      const snowN=normalMap(vec3(n,z),vec2(1.15))
       material.normalNode=slate.select(shelf.normal,snow.select(snowN,material.normalNode))
       material.roughnessNode=zinc.select(crust.r.mul(.205).add(.214),
         snow.select(crust.g.mul(.44).add(.38),material.roughnessNode))
       material.metalnessNode=zinc.select(.552,0)
       const sky=normalWorldGeometry.y.abs().smoothstep(.48,.927).mul(tint.r.smoothstep(.391,.784))
-      material.aoNode=snow.select(mix(.76,.07,sky),material.aoNode??1)
-      const bounce=tint.mul(colour).mul(mix(vec3(.048,.062,.162),vec3(.016,.088,.395),sky))
+      material.aoNode=snow.select(mix(.74,.48,sky),material.aoNode??1)
+      const bounce=tint.mul(colour).mul(mix(vec3(.062,.068,.084),vec3(.076,.090,.114),sky))
       material.emissiveNode=zinc.select(tint.mul(vec3(.074,.099,.133)).mul(crust.r.add(.27)),
         snow.select(bounce,slate.select(shelf.colour.mul(vec3(.052,.107,.184)),vec3(0))))
       const posters=maps.albergo
@@ -251,23 +251,26 @@ export function district(maps,l,cube){
     const tint=ink.rgb.pow(2.2)
     const volume=slot.greaterThanEqual(8)
     const narrow=slot.greaterThanEqual(2).and(slot.lessThanEqual(4))
-    const pigment=texture(map,uv()).bias(volume.select(-.787,-.291))
+    const pigment=texture(map,uv()).bias(volume.select(-.28,-.291))
     const face=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs()
     // A grazing slice tends to integrate all of its leaves into one
     // thin line. Let the perpendicular samples carry the crown here.
-    const alpha=face.smoothstep(.047,.319).mul(.863).add(.137)
+    const faceFade=volume.select(face.smoothstep(.16,.52),face.smoothstep(.047,.319))
+    const alpha=faceFade.mul(.863).add(.137)
     // Muted cool olive, cypress, and slate-green variation on near-brow 3D trees
     // calibrated to match the luminance of the cooled Monte di Vezio impostor forest
     // (avoiding dark ink-blot patches above the upper village roofs).
     const crownVar=positionWorld.x.mul(.13).add(positionWorld.z.mul(.09)).sin()
       .add(positionWorld.z.mul(.11).sub(positionWorld.x.mul(.07)).cos().mul(.6)).mul(.28).add(.5).clamp(0,1)
-    const leafTint=tint.mul(mix(vec3(.88,.94,.86),vec3(1.06,1.02,.88),crownVar))
+    const leafTint=tint.mul(mix(vec3(.78,.86,.82),vec3(.94,.95,.84),crownVar))
     canopy.colorNode=vec4(pigment.rgb.mul(leafTint),pigment.a.mul(volume.or(narrow).select(alpha,1)))
     const sunDot=normalWorld.dot(l.dir).max(0)
+    const wrapSun=normalWorld.dot(l.dir).mul(.5).add(.5)
     const backlight=pigment.rgb.mul(leafTint).mul(vec3(.10,.13,.08)).mul(sunDot.mul(.65).add(.35))
+    const canopyBounce=pigment.rgb.mul(leafTint).mul(vec3(.13,.17,.14)).mul(wrapSun.mul(.65).add(.35))
     const twig=output.rgb.min(pigment.rgb.mul(1.45)).add(backlight)
-    const grove=output.rgb.min(pigment.rgb.mul(leafTint).mul(2.65))
-      .mul(vec3(.92,.98,.92)).add(backlight.mul(.68))
+    const grove=output.rgb.min(pigment.rgb.mul(leafTint).mul(2.15))
+      .mul(vec3(.88,.94,.90)).add(canopyBounce)
     const bounced=volume.select(grove,twig)
     canopy.outputNode=vec4(air(bounced,positionWorld,cameraPosition,l.dir,l.gold),1)
   }

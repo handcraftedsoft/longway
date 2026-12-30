@@ -10,9 +10,9 @@ import {rng,route} from '../route.js'
 
 // Weathered Varenna ochres, aged mustard gold, warm limewash cream, dusty rose,
 // Venetian madder and muted Lombardy stone tones (sRGB tints over scanned plaster).
-const borgo=[0xddb254,0xd6a54a,0xe6d09e,0xc97b52,0xdbba7a,0xcf9b81,
-  0xe2d0b4,0xbf783f,0xe0be7d,0xb85e47,0xd5ac68,0xc99473,
-  0x9a4936,0xd9c29e,0x9aa390,0xd09a4a,0xc48767,0xd3b990]
+const borgo=[0xc69f4b,0xbf9342,0xcfb98d,0xb46d48,0xc3a56d,0xb88972,
+  0xc9b99e,0xaa6a38,0xc7a96f,0xa4543f,0xbe9a5c,0xb38366,
+  0x8a4230,0xc2ac8c,0x899280,0xba8942,0xaf785b,0xbda580]
 const roofs=[0x86644f,0x6e594d,0x9b6f51,0x5f4f45,0xa87b5a,0x574b42,
   0x825942,0x74685c,0x91664a,0x665649,0x9d7457,0x53473e]
 const shutters=[P.olive,P.olive,P.ocean,P.oxblood,P.olive,P.hotel]
@@ -173,11 +173,12 @@ function plastered(m,{w,d,color,near,lot},H){
 
 function villa(m,origin,opts){
   const {w,d,levels,color,tint,cell,bays,cellar,seed,near,cafe}=opts
-  const H=levels*3.04+(.103+(seed%83)*.0097),r=rng(seed)
+  const floorH=m.compact?3.04:3.24
+  const H=levels*floorH+(.103+(seed%83)*.0097),r=rng(seed)
   const carpentry=rng(seed+371)
   const variation=rng(seed+8117)
   const details=rng(seed+142081)
-  const flowering=cafe||variation()<(m.compact?.292:.112)
+  const flowering=cafe||variation()<(m.compact?.292:.34)||(!m.compact&&near&&(opts.lot%3===0))
   const trim=dim(ivory,.91+r()*.09)
   const rise=1.29+r()*.749
   m.origin(origin)
@@ -235,10 +236,10 @@ function villa(m,origin,opts){
         if(!m.compact&&j===0&&sign===1)plumbing(m,sign*(a/2-.233),z,H)
       }
       m.front(0,.471,z+.022,a,.76,pietra,P.wall,a/3.1,.3)
-      m.front(0,3.29,z+.015,a,.142,trim)
+      m.front(0,seed%3===1?6.53:3.29,z+.015,a,.142,trim)
     }
     for(let y=0;y<levels;y++)for(let col=0;col<n;col++){
-      const x=(col-(n-1)/2)*pitch,h=.18+3.04*y
+      const x=(col-(n-1)/2)*pitch,h=.18+floorH*y
       const show=near&&(m.compact?j<=1:j<3),store=y===0&&hasShop&&j===0
       const door=col===portal&&y===0&&!cafe
       if(door||store){
@@ -254,7 +255,7 @@ function villa(m,origin,opts){
       }
       const w0=Math.min(pitch*.83,cell===P.hotel?1.455:2.011)
       const tall=y===1&&!wing&&style!==1
-      const attic=!near&&levels>=4&&y===levels-1&&seed%3===0
+      const attic=levels>=4&&y===levels-1&&(near?(!m.compact&&n>=4&&seed%2===0):(seed%3===0))
       const paneH=attic?1.04:tall?2.186:1.583
       const cy=h+(attic?1.38:tall?1.182:1.501)
       const light=.641+.396*variation()
@@ -262,7 +263,14 @@ function villa(m,origin,opts){
       const width=relief?w0*.503:w0
       if(!near&&!m.compact){
         if(j===0){
-          if(n>=3&&(seed+y*7+col*11)%13===0&&!(col===0&&n===3))continue
+          if(n>=3&&(seed+y*7+col*11)%7===0&&!(col===0&&n===3))continue
+          if(y===levels-1&&col===Math.floor(n*.5)&&seed%3===0&&w0>1.1){
+            m.layer='trim'
+            m.front(x,cy+.06,z+.032,w0*.74,paneH+.12,white,P.arch)
+            m.layer='structure'
+            m.box(x,cy-paneH*.5-.04,z+.12,w0*.84,.10,.26,pietra,0,0,.769,'b')
+            continue
+          }
           upperWindow(m,x,cy,z,w0,paneH,cell,light,details,seed+y*3+col)
           if((y===1||y===3)&&col===style%3&&details()<.372){
             m.layer='trim'
@@ -274,6 +282,16 @@ function villa(m,origin,opts){
         if((seed+y*5+col*3+j)%3===0)continue
         upperWindow(m,x,cy,z,w0*.92,paneH,cell,light*.92,details,seed+y*7+col+j*13)
         continue
+      }
+      if(near&&!m.compact&&j===0){
+        if(y>=2&&n>=4&&(seed+y*7+col*11)%13===0)continue
+        if(y===levels-1&&col===portal&&seed%3===0&&w0>1.2){
+          m.layer='trim'
+          m.front(x,cy+.05,z+.036,w0*.68,paneH+.14,white,P.arch)
+          m.layer='structure'
+          m.box(x,cy-paneH*.5-.05,z+.125,w0*.78,.10,.28,trim,0,0,.9,'b')
+          continue
+        }
       }
       const joinery=show&&!m.compact&&(relief||cell===P.hotel)
       if(joinery)sash(m,x,cy,z,width,paneH,trim,seed,carpentry())
@@ -326,54 +344,54 @@ function villa(m,origin,opts){
 function campanile(m,p){
   const darkStone=0x665f55,midStone=0x787064,quoin=0x4c463e,trim=0xc9bda9,belfryStone=0x9d8f7b
   m.origin(p)
-  // Deep grounded weathered fieldstone shaft rising to y = 33.4 m
-  m.box(0,13.6,0,6.42,39.2,6.42,darkStone,P.wall,3.8,.74,'ut')
+  // Deep grounded weathered fieldstone shaft rising to y = 38.9 m
+  m.box(0,16.35,0,6.42,44.7,6.42,darkStone,P.wall,3.8,.74,'ut')
   // Clock storey in slightly lighter dressed ashlar + upper belfry in weathered sandstone
-  m.box(0,30.2,0,6.54,4.8,6.54,midStone,P.wall,3.6,.76)
-  m.box(0,35.8,0,6.12,6.4,6.12,belfryStone,P.wall,3.2,.80)
-  for(const y of [12.4,19.2,26.0,32.6,39.0]){
+  m.box(0,35.7,0,6.54,4.8,6.54,midStone,P.wall,3.6,.76)
+  m.box(0,41.3,0,6.12,6.4,6.12,belfryStone,P.wall,3.2,.80)
+  for(const y of [12.4,20.0,28.0,38.1,44.5]){
     m.box(0,y,0,6.92,.46,6.92,trim,P.wall,3.2,.82)
     m.box(0,y-.29,0,6.58,.14,6.58,quoin)
   }
   for(let i=0;i<4;i++){
     m.origin({...p,yaw:p.yaw+half*i})
-    // Clock dial set into dark weathered stonework at y = 30.2 m (aged warm stone tint)
-    m.front(0,30.2,3.30,3.42,3.42,0xbcb098,P.clock)
+    // Clock dial set into dark weathered stonework at y = 35.7 m (aged warm stone tint)
+    m.front(0,35.7,3.30,3.42,3.42,0xbcb098,P.clock)
     if(!m.compact){
-      const hoop=Array.from({length:33},(_,j)=>[1.74*Math.cos(j*Math.PI/16),30.2+1.74*Math.sin(j*Math.PI/16),3.33])
+      const hoop=Array.from({length:33},(_,j)=>[1.74*Math.cos(j*Math.PI/16),35.7+1.74*Math.sin(j*Math.PI/16),3.33])
       m.pipe(hoop,.095,trim,5)
       for(const k of [-1,1]){
-        m.box(2.36*k,28.9,3.48,.10,2.35,.13,0x3d362f)
-        m.box(2.36*k,27.7,3.58,.44,.22,.36,trim)
+        m.box(2.36*k,34.4,3.48,.10,2.35,.13,0x3d362f)
+        m.box(2.36*k,33.2,3.58,.44,.22,.36,trim)
       }
       // Stone belfry piers & capitals framing tall twin bell arches
       for(const X of [-2.26,0,2.26]){
-        m.box(X,35.6,3.16,.34,5.2,.36,trim,P.wall,1.6,.80,'b')
-        m.box(X,38.1,3.18,.48,.22,.46,trim)
-        m.box(X,33.1,3.18,.52,.26,.48,trim)
+        m.box(X,41.1,3.16,.34,5.2,.36,trim,P.wall,1.6,.80,'b')
+        m.box(X,43.6,3.18,.48,.22,.46,trim)
+        m.box(X,38.6,3.18,.52,.26,.48,trim)
       }
     }
     // Dark ashlar corner quoins running the full stone shaft height
     for(const side of [-1,1]){
-      m.box(side*3.04,16.2,3.24,.44,32.4,.16,quoin,P.wall,3.2,.78,'b')
+      m.box(side*3.04,18.95,3.24,.44,37.9,.16,quoin,P.wall,3.2,.78,'b')
       m.layer='trim'
-      m.front(side*1.12,35.7,3.08,2.04,4.85,white,P.arch)
+      m.front(side*1.12,41.2,3.08,2.04,4.85,white,P.arch)
       m.layer='structure'
     }
     // Tall narrow arched slit openings along the weathered stone shaft
     m.layer='trim'
-    m.front(0,22.4,3.23,.92,2.65,white,P.arch)
-    m.front(0,15.6,3.23,.82,2.25,white,P.arch)
+    m.front(0,26.8,3.23,.92,2.65,white,P.arch)
+    m.front(0,18.2,3.23,.82,2.25,white,P.arch)
     m.layer='structure'
   }
   m.origin(p)
-  // Steep weathered terracotta-brown Lombard conical spire & iron cross (~56 m total)
-  m.frustum(0,39.2,0,5.08,5.08,2.45,.62,0x8a4b35,P.coppi,4,Math.PI*.25)
-  m.frustum(0,41.65,0,2.52,2.52,2.05,.92,trim,P.wall,8)
-  m.frustum(0,43.7,0,2.78,2.78,10.2,0,0x7e4632,P.coppi,8)
-  m.box(0,54.5,0,.15,2.95,.15,iron)
-  m.box(0,55.15,0,1.58,.11,.13,iron)
-  m.frustum(0,53.85,0,.38,.38,.68,.26,0xb38f48)
+  // Steep weathered terracotta-brown Lombard conical spire & iron cross (~61.5 m total)
+  m.frustum(0,44.7,0,5.08,5.08,2.45,.62,0x8a4b35,P.coppi,4,Math.PI*.25)
+  m.frustum(0,47.15,0,2.52,2.52,2.05,.92,trim,P.wall,8)
+  m.frustum(0,49.2,0,2.78,2.78,10.2,0,0x7e4632,P.coppi,8)
+  m.box(0,60.0,0,.15,2.95,.15,iron)
+  m.box(0,60.65,0,1.58,.11,.13,iron)
+  m.frustum(0,59.35,0,.38,.38,.68,.26,0xb38f48)
 }
 // Both side doors have their own entrance. Carry the weight of each
 // arched opening on a continuous lintel with a pair of cut-stone jambs.
@@ -497,7 +515,7 @@ export function palazzi(m,line,ground){
     // descends into a deep stone cantina / retaining wall on the steeper 38° slope.
     x.h=Math.max(x.h,seat.y)+.51
     const color=pick(borgo,r),tint=pick(roofs,r),cell=pick(shutters,r)
-    villa(m,x,{...plot,lot,color,tint,cell,cellar:m.compact?8.6:19.8,near:false,cafe:false})
+    villa(m,x,{...plot,lot,color,tint,cell,cellar:m.compact?8.6:24.5,near:false,cafe:false})
   },m.compact)
   // Flanking hillside-approach townhouses bridging the village edges cleanly
   // into the curving shore road without altering any baked waterfront lot IDs.
@@ -518,7 +536,7 @@ export function palazzi(m,line,ground){
         const x=besideLane(p,-setback-d*.5,0,half+spin)
         const seat=ground(x.s,x.x-route(x.s).x)
         x.h=Math.max(x.h,seat.y)+.25
-        const form=['gable','stepped','turret','hip','ridge','dormer'][seed%6]
+        const form=['gable','stepped','dormer','hip','ridge','stepped'][seed%6]
         villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:14.5,seed,near:false,cafe:false,form,row:0})
       }
     }
@@ -529,7 +547,7 @@ export function palazzi(m,line,ground){
     const northLot=uphill++
     if(m.owns(northPt.s)){
       const nx=besideLane(northPt,14.2,3.32,half-.12)
-      villa(m,nx,{lot:northLot,levels:3,w:15.4,d:8.6,color:0xdec494,tint:0x865740,cell:P.olive,bays:5,cellar:8.4,seed:77801,near:false,cafe:false,form:'turret',row:0})
+      villa(m,nx,{lot:northLot,levels:3,w:15.4,d:8.6,color:0xdec494,tint:0x865740,cell:P.olive,bays:5,cellar:8.4,seed:77801,near:false,cafe:false,form:'stepped',row:0})
     }
     const southPt=line.at(356)
     const southLot=uphill++
@@ -563,7 +581,7 @@ export function palazzi(m,line,ground){
     const x=besideLane(p,-setback-d*.5,0,half+spin)
     const color=borgo[seed%borgo.length]
     const form=m.compact?(bays<=3&&seed%3===1?'gable':seed%3?'hip':'ridge'):
-      ['gable','stepped','turret','hip','dormer','ridge'][seed%6]
+      ['gable','stepped','dormer','hip','dormer','ridge'][seed%6]
     villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:1.786,seed,near:true,cafe,form})
   }
 }

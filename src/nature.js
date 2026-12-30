@@ -148,18 +148,22 @@ fn impostorTone(b:vec4f,site:vec4f,eye:vec3f,quad:vec2f)->vec4f{
   let spruceTint=mix(vec3f(.78,.88,.82),vec3f(.96,.98,.86),fract(seed*7.13));
   let alpineTint=mix(spruceTint,vec3f(.48,.68,.46),isLarch)*(.74+.42*b.w);
   let cypress=step(42.5,b.y);
-  // Muted cool Lake Como olive, dark holm-oak, and blue-slate pine mountain
-  // forest palette matching Varenna's slopes (low chroma, zero spring-green),
-  // with multi-scale ridge sun-and-shadow modulation and blue-slate elevation shift.
-  let elev=smoothstep(45.,315.,site.y);
-  let dapple=.74+.26*sin(site.x*.011+site.z*.009)*cos(site.z*.017-site.y*.013)
-    +.12*sin(site.x*.029-site.z*.023+site.y*.011);
-  let olive=vec3f(.210,.244,.170);
-  let holmOak=vec3f(.138,.186,.156);
-  let blueSlate=vec3f(.128,.172,.196);
-  let broadleaf=mix(holmOak,olive,fract(seed*7.13))*dapple;
-  let ridgeCool=mix(broadleaf,blueSlate*dapple,elev*.64);
-  let larioTint=mix(ridgeCool,vec3f(.108,.148,.134),cypress)*(.74+.48*b.w);
+  // Altitude-stratified Lake Como canopy: dark emerald-cypress low brow,
+  // richer cool slate-emerald foreground Monte di Vezio with strong grove
+  // contrast, and cooler blue-slate alpine woodland on the high outer ridge.
+  let lowMask=1.-smoothstep(48.,85.,site.y);
+  let highMask=smoothstep(185.,285.,site.y);
+  let dapple=.66+.34*sin(site.x*.013+site.z*.010)*cos(site.z*.019-site.y*.013)
+    +.14*sin(site.x*.031-site.z*.025+site.y*.012);
+  let olive=vec3f(.215,.240,.148);
+  let holmLow=vec3f(.105,.155,.118);
+  let vezioMid=vec3f(.118,.168,.136);
+  let ridgeHigh=vec3f(.115,.160,.178);
+  let broadleafLow=mix(holmLow,olive,fract(seed*7.13));
+  let broadleafMid=mix(vezioMid,vec3f(.180,.212,.146),fract(seed*5.31)*.58);
+  let baseCanopy=mix(broadleafMid,broadleafLow,lowMask);
+  let ridgeCool=mix(baseCanopy,ridgeHigh,highMask*.78)*dapple;
+  let larioTint=mix(ridgeCool,vec3f(.094,.134,.118),cypress)*(.72+.50*b.w);
   return vec4f(mix(alpineTint,larioTint,lario),fade);
 }`)
 

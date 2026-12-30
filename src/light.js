@@ -127,12 +127,12 @@ fn clearAir(dir:vec3f,sun:vec3f,gold:f32,lut:texture_2d<f32>,sm:sampler)->vec3f{
   let clear=mix(vec3f(.166,.438,.95),vec3f(.2,.28,.51),gold)*.151;
   let polarizer=1.-pow(abs(mu),3.);
   var color=extinction*vec3f(.397,.71,1.13)+clear;
-  color*=mix(vec3f(1.1,1.06,1.),vec3f(.215,.364,.706),smoothstep(.005,.319,dir.y)*(.277+.723*polarizer)*(1.-gold));
+  color*=mix(vec3f(1.1,1.06,1.),vec3f(.285,.435,.725),smoothstep(.005,.319,dir.y)*(.277+.723*polarizer)*(1.-gold));
   let fwd=pow(max(mu,0.),17.);
   let zenith=smoothstep(.004,.537,dir.y);
   let lift=vec3f(.021,.002,.0)*zenith;
   let scatter=color/(.968+color*vec3f(3.81,1.204,.738));
-  let alpine=(scatter*vec3f(1.05,.926,1.237)+lift)*mix(vec3f(1.13,1.32,1.26),vec3f(.982,.915,.775),zenith);
+  let alpine=(scatter*vec3f(1.02,.965,1.13)+lift)*mix(vec3f(1.13,1.32,1.26),vec3f(.982,.915,.775),zenith);
   // Deepen daylight skies across the broad arc away from the sun.
   // Preserve the forward-scattering lobe, the thin horizon and dusk.
   let arc=smoothstep(-.08,1.04,mu);
@@ -144,6 +144,8 @@ fn clearAir(dir:vec3f,sun:vec3f,gold:f32,lut:texture_2d<f32>,sm:sampler)->vec3f{
   let filterSky=mix(vec3f(.99),density,(.819+.181*overhead)*(1.-smoothstep(.985,.999,mu)));
   let lobe=fwd*mix(1.,fwd*fwd,dry);
   color=mix(alpine*filterSky,color,saturate(smoothstep(.11,.93,gold)+.627*lobe*(1.-gold)));
+  let horizonHaze=exp(-max(0.,dir.y)*9.0)*(1.-smoothstep(.05,.75,gold));
+  color=mix(color,vec3f(.52,.64,.76),horizonHaze*.48);
   color+=gold*vec3f(1.,.28,.04)*exp(-max(.0,dir.y)*10.)*(.8+fwd*4.);
   return color;
 }`)
@@ -163,7 +165,7 @@ fn seaLine(sky:vec3f,dir:vec3f,height:f32,ocean:f32)->vec3f{
   return mix(sky,sky*tint+haze,exposed);
 }`)
 const skyColor=wgslFn(`
-fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, t:f32, advection:vec2f, highDrift:vec2f, lut:texture_2d<f32>, sm:sampler, clouds:texture_2d<f32>, cl:sampler, high:texture_2d<f32>, hi:sampler,
+fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, highland:f32, t:f32, advection:vec2f, highDrift:vec2f, lut:texture_2d<f32>, sm:sampler, clouds:texture_2d<f32>, cl:sampler, high:texture_2d<f32>, hi:sampler,
   field:texture_2d<f32>,cloudSampler:sampler,atlas:vec4f,shiftA:vec3f,shiftB:vec3f,ocean:f32) -> vec3f{
   let dir=normalize(p-eye);
   let mu=dot(dir,sun);
@@ -179,9 +181,10 @@ fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, t:f32, advection:vec2f, 
   let az=atan2(line.x,-line.z)*.15915494+.167;
   let el=clamp(asin(line.y)*.69,.01,.998);
   let film=textureSampleLevel(high,hi,vec2f(az,el),.08);
-  let cirrus=smoothstep(.685,.984,film.r+film.b*.17-q.g*.09)*smoothstep(.03,.24,dir.y);
+  let cirrus=smoothstep(.46,.92,film.r+film.b*.22-q.g*.07)*smoothstep(.02,.22,dir.y);
   let value=mix(vec3f(.78,.835,.92),white,saturate(film.g+film.b*.13));
-  color=mix(color,value*mix(1.,.67,gold),cirrus*(.022+.349*gold));
+  let cirrusWeight=mix(.22+.24*highland,.36,gold);
+  color=mix(color,value*mix(1.,.67,gold),cirrus*cirrusWeight);
   let prev=column(dir,field,cloudSampler,atlas.x,atlas.w,shiftA,eye.y*.001);
   var next=prev;
   if(atlas.y!=atlas.x){
@@ -255,7 +258,7 @@ export function lighting(scene,a,renderer,quality){
   l.direct=p=>shadeClouds(p,l.dir,l.wind,l.highland,clouds,sampler(clouds))
   const cloud=cumulus(renderer,a.clouds,quality)
   l.preset=cloud.preset
-  sky.colorNode=skyColor(positionWorld,cameraPosition,l.dir,l.gold,l.t,l.wind,l.cirrus,lut,sampler(lut),clouds,sampler(clouds),high,sampler(high),
+  sky.colorNode=skyColor(positionWorld,cameraPosition,l.dir,l.gold,l.highland,l.t,l.wind,l.cirrus,lut,sampler(lut),clouds,sampler(clouds),high,sampler(high),
     cloud.samples,sampler(cloud.samples),cloud.state,cloud.a,cloud.b,l.ocean)
   const dome=new T.Mesh(new T.SphereGeometry(37400,48,28),sky)
   dome.frustumCulled=false;dome.renderOrder=3

@@ -6,18 +6,18 @@ import {rng} from '../route.js'
 // setbacks, varied footprints, contour-following rotations, and narrow vertical
 // stepped alleys (vicoli) slicing between clusters rather than straight rows.
 const fullBelts=[
-  [356,784,15.6],
-  [364,778,24.8],
-  [374,770,34.4],
-  [388,758,44.6],
-  [404,744,55.2]
+  [356,784,15.8],
+  [364,778,26.2],
+  [374,770,37.2],
+  [388,758,49.0],
+  [404,744,62.0]
 ]
 const compactBelts=[
   [388,764,20.67],
   [405,744,35.81],
   [424,723,50.24]
 ]
-const kinds=['hip','gable','stepped','ridge','turret','dormer','lean','altana','stepped','gable','lean','hip']
+const kinds=['hip','gable','stepped','ridge','stepped','dormer','lean','altana','stepped','gable','lean','hip']
 export function terraces(line,visit,compact=false){
   const belts=compact?compactBelts:fullBelts
   for(const [row,[first,last,depth]] of belts.entries()){
@@ -44,7 +44,7 @@ export function terraces(line,visit,compact=false){
         }else{
           const roll=r()
           const tallBoost=(bays<=2&&seed%3===0)?1:0
-          const base=roll<.14&&row<=1?2:roll<.36?3:roll<.69?4:roll<.90?5:6
+          const base=roll<.10&&row<=1?3:roll<.32?4:roll<.72?5:6
           levels=Math.min(6,Math.max(2,base+tallBoost-(row===4&&roll>.78?1:0)))
         }
         const form=kinds[seed%kinds.length]

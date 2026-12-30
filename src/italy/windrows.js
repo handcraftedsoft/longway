@@ -11,9 +11,9 @@ import {pattern as P,pocket} from './patterns.js'
 // Distance from the cut, fraction of peak thickness, response to salt.
 const sections=[
   [-.29,-.138,0x524941],[-.16,.052,0x756d69],[-.037,.138,0xb4a798],
-  [.018,.309,0xb9b1a3],[.094,.594,0xe1e3e6],[.206,.931,0xeaf1ff],
-  [.438,1.,0xf7fbff],[.76,.758,0xf2f6ff],[1.193,.431,0xf2f9ff],
-  [1.738,.149,0xfcfbff],[2.47,-.235,0xfffcff]
+  [.018,.309,0xb9b1a3],[.094,.594,0xdfe1e3],[.206,.931,0xe6e8ea],
+  [.438,1.,0xf1f2f3],[.76,.758,0xedeeef],[1.193,.431,0xebedef],
+  [1.738,.149,0xf4f4f4],[2.47,-.235,0xf7f7f6]
 ]
 
 // The blade leaves a fairly regular kerb on the lane side. Behind it
@@ -72,12 +72,12 @@ export function windrows(m,line,tile){
       const chunk=noise(1.176*u+7*inner,k*.453)
       const dirty=noise(.622*u,k*1.14+inner)
       const seam=noise(4.87*u,inner*.081+k)*2-1
-      const chaos=.29*(chunk-.46)+.092*seam
+      const chaos=.29*(chunk-.46)+.038*seam
       const lateral=x+off*spread+chaos*smooth(.03,.952,off)
       const churn=noise(3.27*u+inner,k*.74)
       const ledge=k>=4?.169*(dirty-.42):.092*(dirty-.54)
-      const dome=v+.396*(chunk-.5)+.277*(dirty-.5)+.298*seam
-      const face=mix(v+.132*seam,dome,smooth(-.091,.576,off))
+      const dome=v+.396*(chunk-.5)+.277*(dirty-.5)+.105*seam
+      const face=mix(v+.048*seam,dome,smooth(-.091,.576,off))
       const salt=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
       const y=h*face+salt+.082*(churn-.5)+ledge
       const merge=smooth(.541,1.712,off+.184*(chunk-.39)+.172*(dirty-.5))

@@ -9,7 +9,7 @@ export const weatherX=.8703*32.4+1.047,weatherZ=.6376*32.4+9.25
 export const windX=-2.7,windZ=1.18
 // Drier air across the high saddle breaks up the cumulus and lets
 // more sun reach both the direct and bounced light receivers.
-export const drying=.144
+export const drying=.30
 export const weatherBias=name=>'log2(f32(textureDimensions('+name+',0).x)/1536.)'
 export const cloudProfile=`
 fn shadowInAir(p:vec3f,sun:vec3f,advection:vec2f,highland:f32,clouds:texture_2d<f32>,sm:sampler)->f32{

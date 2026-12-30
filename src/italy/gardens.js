@@ -117,6 +117,56 @@ function planeTree(m,p,seed){
   foliage(m,r,col,lean,h*.707,.19,h*.396,w*.774)
 }
 
+// Branched 3D Mediterranean holm oak for foreground hillside crowns beneath
+// elevated cameras where flat cross-cards would show hard alpha edges.
+function holmOak(m,site,seed,h){
+  const r=rng(seed),barkCol=0x594a38
+  const prevLayer=m.layer
+  m.origin(site)
+  const fork=h*.34
+  limb(m,[0,-1.1,0],[.15,fork,-.08],h*.042,h*.026,barkCol,5)
+  const boughs=5
+  for(let i=0;i<boughs;i++){
+    const a=i*2.39996+r()*.52,reach=h*(.26+.14*r()),rise=h*(.24+.22*r())
+    const mid=[cos(a)*reach*.52,fork+rise*.56,sin(a)*reach*.52]
+    const tip=[cos(a)*reach,fork+rise,sin(a)*reach]
+    limb(m,[.1,fork-.1,-.05],mid,h*.022,h*.012,barkCol,4)
+    limb(m,mid,tip,h*.012,h*.006,barkCol,4)
+    const leafCol=[0x3c4e36,0x354732,0x42543a,0x4a5b40][(seed+i)%4]
+    puff(m,r,i%2?2:3,tip[0],tip[1]-h*.06,tip[2],h*(.38+.12*r()),h*(.31+.10*r()),leafCol,14)
+  }
+  puff(m,r,2,0,fork+h*.22,0,h*.46,h*.38,0x3e5138,12)
+  m.layer=prevLayer
+}
+
+// Weathered medieval grey-stone watchtower & low curtain wall (Castello di Vezio
+// silhouette) crowning the asymmetric foreground Monte di Vezio knoll.
+// Strictly uses P.wall/P.plaster (never P.lime) so indirect-light plate count stays 313.
+function castello(m,seat){
+  const s=5845,off=-215
+  if(!m.owns(s))return
+  const root=seat(s,off)
+  if(!Number.isFinite(root.y)||root.y<40)return
+  const prevLayer=m.layer
+  m.layer='structure'
+  m.origin({x:root.x,s,h:root.y,yaw:.22})
+  const stone=0x7c766c,trim=0x9a9386
+  // Battered stone keep base & square tower shaft
+  m.box(0,5.2,0,6.0,15.5,6.0,stone,P.wall,3.2,.78,'u')
+  m.box(0,13.1,0,6.5,.65,6.5,trim,P.wall,2.6,.84,'u')
+  // Crenelated stone merlons around the summit parapet
+  for(const side of [-1,1]){
+    for(const k of [-2.2,0,2.2]){
+      m.box(k,14.1,side*2.95,1.15,1.35,.55,stone,P.wall,1.4,.80,'u')
+      m.box(side*2.95,14.1,k,.55,1.35,1.15,stone,P.wall,1.4,.80,'u')
+    }
+  }
+  // Low flanking ruined curtain wall & buttress shoulder
+  m.box(-7.8,1.2,1.6,10.2,6.8,2.2,dim(stone,.92),P.wall,3.0,.74,'u')
+  m.box(6.4,.6,-1.2,7.2,5.6,2.0,dim(stone,.88),P.wall,3.0,.72,'u')
+  m.layer=prevLayer
+}
+
 export function gardens(m,line,seat,tile){
   // Reuse the normal grass and hebe batches, their wind and shadow
   // passes and their fixed-capacity buffers for the finer silhouettes.
@@ -244,17 +294,18 @@ export function gardens(m,line,seat,tile){
       const site=besideLane(p,d,.55)
       cypress(m,site,u*107+Math.round(d*10),h)
     }
-    // Crisp 3D broadleaf crowns on the southern headland directly beneath the
-    // hillside drone camera so foreground foliage has true 3D depth (no magnified impostors).
-    for(const [u,d,h,id] of [
-      [338,10.8,11.5,1],[341,15.6,12.8,0],[347,10.5,10.6,2],[363,10.2,12.0,1],
-      [367,16.4,11.8,0],[373,13.2,11.2,2],[378,10.0,10.8,1],[383,12.4,9.8,0]
+    // Real 3D branched holm oaks on the southern headland directly beneath the
+    // hillside drone camera (replacing flat groveTree cross-cards).
+    for(const [u,d,h] of [
+      [338,10.8,11.5],[341,15.6,12.8],[347,10.5,10.6],[363,10.2,12.0],
+      [367,16.4,11.8],[373,13.2,11.2],[378,10.0,10.8],[383,12.4,9.8]
     ]){
       const p=line.at(u)
       if(!m.owns(p.s))continue
       const site=besideLane(p,d,.45)
-      groveTree(m,site,id,h,h*1.12,(u*1.9)%6.28,[0x4f634c,0x455a47,0x586b52][id%3])
+      holmOak(m,site,u*137+Math.round(d*10),h)
     }
+    castello(m,seat)
   }
   m.layer='structure'
   bank(m,line,seat,tile,leaf,clumps)
@@ -331,28 +382,35 @@ function hillsideImpostors(m,line,seat,tile){
     const h=speciesHeight(sp,r)*(.94+k*.34)
     addTree(u,d,sp,h,r(),.34+r()*.66)
   }
-  // 2a. DENSE continuous forested Monte di Vezio foreground cone (off=-16..-385)
-  //     packing >92% canopy coverage so the whole dome reads as one lush unbroken
-  //     olive-slate forest with only crisp narrow limestone rock ribs peeking out.
-  for(let i=0;i<13800;i++){
+  // 2a. Dense forested Monte di Vezio foreground cone (off=-16..-365) with
+  //     exposed fractured limestone crag scars (scar>.34 fully cleared) and
+  //     small organic terraced olive clearings breaking up uniform green dome.
+  for(let i=0;i<12400;i++){
     const s=5340+r()*1260
-    const off=-16-r()**1.02*370
+    const off=-16-r()**1.02*350
     const k=noise(s*.018,off*.020)
     const scar=vezioCrag(s,off)
-    if(scar>.68&&i%2!==0)continue
-    const sp=pickSpecies(r,true)
-    const lift=1.34+Math.min(.42,-off/370*.42)
-    const scarScale=scar>.46?.48:1
+    if(scar>.34)continue
+    if(scar>.20&&i%3!==0)continue
+    const clearing=off<-55&&off>-210&&noise(s*.022,off*.025)<.19
+    if(clearing&&i%10>=3)continue
+    const sp=clearing?42:pickSpecies(r,true)
+    const lift=1.34+Math.min(.42,-off/360*.42)
+    const scarScale=scar>.20?.45:1
     const h=speciesHeight(sp,r)*lift*(.86+k*.36)*scarScale
     addAt(s,off,sp,h,r(),.28+r()*.72)
   }
-  // 2b. Wooded outer pre-Alpine shoulders behind Monte di Vezio (off=-375..-880).
+  // 6 dark Italian cypresses crowning the Castello di Vezio watchtower knoll.
+  for(const [ds,doff,ch] of [[-9,-4,18.5],[10,-6,21.0],[-14,7,17.0],[13,5,19.5],[-3,11,16.5],[6,-12,20.0]]){
+    addAt(5845+ds,-215+doff,43,ch,r(),.22+r()*.30)
+  }
+  // 2b. Taller wooded outer pre-Alpine ridge behind the Vezio saddle (off=-440..-1080).
   for(let i=0;i<5400;i++){
-    const s=5260+r()*1420
-    const off=-375-r()**1.04*505
+    const s=5360+r()*1300
+    const off=-435-r()**1.04*645
     const k=noise(s*.016,off*.018)
     const sp=pickSpecies(r,true)
-    const lift=1.72+Math.min(.55,(-off-375)/505*.55)
+    const lift=1.72+Math.min(.55,(-off-435)/645*.55)
     const h=speciesHeight(sp,r)*lift*(.84+k*.36)
     addAt(s,off,sp,h,r(),.26+r()*.70)
   }

@@ -176,7 +176,7 @@ export function tetto(m,opts,H,trim,seed){
   if(alt)return altana(m,w,d,H,color,seed)
   // Stepped split-level roofline: raise one irregular wing 1.4-2.4 m higher
   // with its own ridge so adjacent houses never form uniform straight bands.
-  if(!near&&opts.form==='stepped'&&w>5.2){
+  if((!near&&opts.form==='stepped'&&w>5.2)||(near&&!m.compact&&opts.form==='stepped'&&w>7.8)){
     const split=.42+r()*.20,wA=w*split,wB=w-wA,lift=1.35+r()*1.15
     const xA=-w*.5+wA*.5,xB=w*.5-wB*.5,hi=seed%2
     const riseA=min(2.35,max(1.1,d*(.24+r()*.22))),riseB=min(2.45,max(1.1,d*(.24+r()*.22)))
@@ -205,13 +205,13 @@ export function tetto(m,opts,H,trim,seed){
   const cross=opts.form==='gable'||opts.form==='lean'
   const lean=opts.form==='lean'
   const half=cross?w*.5:d*.5
-  const rise=min(2.68,max(1.08,half*(.25+r()*.27)))*(lean?1.153:1)
+  const rise=min(2.85,max(1.08,half*(.25+r()*.31)))*(lean?1.153:1)+(near?(seed%5-2)*.14:0)
   const hip=opts.form==='ridge'||opts.form==='dormer'?0:.52+r()*.44
   m.box(0,H-.074,0,w+(cross?.524:.771),.143,d+(cross?.764:.942),eaves,P.timber,2,1,'t')
   const top=cross?gable(m,w,d,H,rise,tint,trim,color,lean):
     padiglione(m,w,d,H,rise,tint,hip,color,near)
   if(!near&&opts.form==='turret'&&w>4.6)torretta(m,w,d,H+rise*.22,dim(tint,.92),color,trim,r)
-  else if(!near&&opts.form==='dormer'&&!cross&&w>5.5)dormer(m,w,d,H,rise,tint,color,trim,r)
+  else if(opts.form==='dormer'&&!cross&&((!near&&w>5.5)||(near&&!m.compact&&w>7.8)))dormer(m,w,d,H,rise,tint,color,trim,r)
   const vents=near&&w>9.5?3:w>7.8&&seed%3!==0?2:seed%7===4?0:1
   for(let k=0;k<vents;k++){
     const x=(k===2?0:(k||seed%2&&vents<2?1:-1))*(.09+.24*r())*w

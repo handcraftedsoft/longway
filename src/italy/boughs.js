@@ -93,20 +93,28 @@ export function pergola(m,r,w,z){
     const reach=.41+r()*.447
     const outer=[tip[0]+.164,tip[1]+.121,tip[2]+reach]
     limb(m,tip,outer,.041,.024,0x7a6543,4)
-    const tint=dim(0xe5f5e9,.88+r()*.139)
-    for(let j=0;j<7;j++){
+    const tint=dim(0xe4d5fa,.86+r()*.14)
+    for(let j=0;j<6;j++){
       const a=(r()-.5)*2.184
       spray(m,5,tip[0]+(r()-.5)*.738,tip[1]+r()*.406,tip[2]+reach*r(),
-        span*.884,span*(.471+r()*.46),a,r()*.762-.234,r()*.6-.32,tint,.592)
+        span*.884,span*(.471+r()*.46),a,r()*.762-.234,r()*.6-.32,dim(0xd9ebd7,.88+r()*.139),.592)
     }
-    if(r()<.912)spray(m,6,outer[0],outer[1]-.716-.364*r(),outer[2]+.24,
-      1.56,1.086+r()*.704,.24*r()-.12,1.77,.124*r()-.068,0xf8f5fc,.964)
-    if(i<2||i===count-1&&r()>.4){
+    if(r()<.94)spray(m,6,outer[0],outer[1]-.716-.364*r(),outer[2]+.24,
+      1.68,1.22+r()*.74,.24*r()-.12,1.77,.124*r()-.068,tint,.964)
+    if(i<2||i===count-1&&r()>.35){
       for(let j=0,jj=2+Math.floor(r()*4);j<jj;j++)
         spray(m,j===jj-1?6:5,tip[0]+r()*.14,Math.max(1.45,tip[1]-.508*j-.691),tip[2]+.197+j*.047,
-          .686+r()*.677,.914+r()*.268,0,1.706,r()*.371-.18,0xf5eff5,.86)
+          .74+r()*.68,.98+r()*.30,0,1.706,r()*.371-.18,j===jj-1?0xd8c4f4:0xe5dff2,.88)
     }
     root=tip
+  }
+  // Vertical climbing stem reaching up to the 2nd-storey balcony with violet racemes
+  const stemX=(r()>.5?-1:1)*(w*.42)
+  limb(m,[stemX,3.55,z+.22],[stemX*.92,6.25,z+.24],.052,.028,timber,4)
+  for(let k=0;k<4;k++){
+    const yy=4.35+k*.58
+    spray(m,k%2===0?6:5,stemX*.95+(k%2?-.28:.24),yy,z+.28+.06*k,
+      1.12,.92,(k%2-.5)*.28,1.72,(k%2-.5)*.22,k%2===0?0xd8c4f4:0xd5e4d2,.90)
   }
   m.layer=layer
 }
@@ -130,14 +138,15 @@ export function groveTree(m,root,id,h,w,theta,colour){
   function panel(i,a,b,c,f,shade){
     m.face(a,b,c,f,colour,8+8*id+i,.125,-.125,shade,.625+id*.125,i*.125)
   }
+  const flare=w*.07,dFlare=d*.07
   for(let i=0;i<3;i++){
     const z=(i-1)*d/3,x=(i-1)*w/3
-    panel(i,[-w/2,low,z],[w/2,low,z],[w/2,top,z],[-w/2,top,z],.56)
-    panel(i+3,[x,low,-d/2],[x,low,d/2],[x,top,d/2],[x,top,-d/2],.56)
+    panel(i,[-w/2,low,z],[w/2,low,z],[w/2+flare,top,z],[-w/2-flare,top,z],.50)
+    panel(i+3,[x,low,-d/2],[x,low,d/2],[x,top,d/2+dFlare],[x,top,-d/2-dFlare],.50)
   }
   for(let i=0;i<2;i++){
     const y=low+h*(i?.796:.51)
-    panel(i+6,[-w/2,y,-d/2],[w/2,y,-d/2],[w/2,y,d/2],[-w/2,y,d/2],.92)
+    panel(i+6,[-w/2-flare*.5,y,-d/2-dFlare*.5],[w/2+flare*.5,y,-d/2-dFlare*.5],[w/2+flare*.5,y,d/2+dFlare*.5],[-w/2-flare*.5,y,d/2+dFlare*.5],.92)
   }
   m.layer=layer
 }

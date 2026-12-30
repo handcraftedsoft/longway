@@ -35,7 +35,7 @@ fn dolomite(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,marble:vec3f,granite:vec3f,face:
   let drift=smoothstep(118.,311.,p.y+117.*cloud.g-51.);
   let path=smoothstep(.297,.682,(1.-sky.r)*.526+ledge*.741-.352+grit*.641+worn);
   let ice=max(powder,path*.868)*drift;
-  let white=vec3f(.699,.813,.925)*(.726+.224*marble.r+.17*fine.g+.099*gravel.r);
+  let white=vec3f(.85,.87,.90)*(.726+.224*marble.r+.17*fine.g+.099*gravel.r);
   let rockTone=mix(limestone,vec3f(.122,.103,.096)*weather,.194);
   let broken=rockTone*clamp(1.+.849*planes+.65*(gravel.r-.48),.275,1.795);
   let albedo=mix(broken,white,ice);
@@ -43,7 +43,7 @@ fn dolomite(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,marble:vec3f,granite:vec3f,face:
   let ao=mix(.24,1.,saturate(sky.r*1.54));
   let vis=smoothstep(.239,.778,sky.g+.127*planes)*smoothstep(-.13,.21,dot(rock,sun));
   let diffuse=light*max(.0,dot(normal,sun))*vis;
-  let bounce=(vec3f(.148,.206,.349)*(.42+.67*saturate(normal.y))+vec3f(.075,.06,.046))*ao;
+  let bounce=(vec3f(.18,.215,.27)*(.42+.67*saturate(normal.y))+vec3f(.075,.06,.046))*ao;
   let reach=clamp(1.+(grit-.08)*1.76,.42,1.236);
   let d=distance(p,eye);
   let surface=albedo*(bounce+diffuse)*mix(reach,1.,ice*.734);

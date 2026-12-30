@@ -48,7 +48,7 @@ fn front(p:vec3f)->f32{
   return saturate((cover-.649)*3.13);
 }
 fn density(p:vec3f,cover:f32,fine:bool)->f32{
-  let h=p.y-2.119;
+  let h=p.y-2.119-view.sun.w*.45;
   let base=smoothstep(-.045,.351,h+cover*.11);
   let taper=1.-smoothstep(.33*cover,1.164+cover*1.728,h);
   let shear=p+vec3f(-.274*h,.0,.113*h);
@@ -62,7 +62,7 @@ fn density(p:vec3f,cover:f32,fine:bool)->f32{
     wall+=dot(broken-.47,vec4f(.197,.143,.102,.078))+
           dot(flakes-.471,vec4f(.078,.056,.043,.031));
   }
-  return base*taper*smoothstep(-.018,.18,wall);
+  return base*taper*smoothstep(-.025,.26,wall);
 }
 fn lightTransmission(p:vec3f,sun:vec3f,cover:f32)->vec2f{
   // Short probes resolve scallops. The longest sees a neighbouring turret.
@@ -116,7 +116,7 @@ fn march(@builtin(global_invocation_id) id:vec3u){
     t+=interval;
   }
   // Suppress isolated wisps smaller than the ray sample spacing.
-  let packetWeight=smoothstep(.047,.214,1.-trans);
+  let packetWeight=smoothstep(.07,.34,1.-trans);
   textureStore(sky,dst,vec4f(field,1.-trans)*packetWeight);
 }`
 

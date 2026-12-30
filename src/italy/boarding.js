@@ -65,9 +65,9 @@ export function boarding(m,p,width,length,flip){
   preserver(m,x,1.455,z+.094)
   const pole=sign*2.263
   m.pipe([[pole,1.86,.057],[pole,4.6,.057]],.049,iron,6)
-  m.box(pole,4.146,.071,1.142,1.028,.084,iron)
-  m.front(pole,4.146,.117,1.07,.947,0xd6cab2,P.timetable)
-  m.face([pole+.535,3.671,.024],[pole-.535,3.671,.024],[pole-.535,4.622,.024],[pole+.535,4.622,.024],0xd6cab2,P.timetable)
-  m.box(pole,4.55,.074,1.15,.14,.095,0x243848)
+  m.box(pole,4.146,.071,1.142,1.028,.084,0x4e3c2c)
+  m.front(pole,4.146,.117,1.07,.947,0x8c8474,P.timetable)
+  m.face([pole+.535,3.671,.024],[pole-.535,3.671,.024],[pole-.535,4.622,.024],[pole+.535,4.622,.024],0x8c8474,P.timetable)
+  m.box(pole,4.62,.074,1.22,.16,.18,0x263844)
   m.layer='structure'
 }

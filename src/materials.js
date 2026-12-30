@@ -39,20 +39,17 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let wet=weather.x*smoothstep(.32,.69,noise0.g+local.r*.144);
   let roadAge=clamp(.79+.354*noise0.r+.091*noise0.b+.31*(local.r-.5),.713,1.27);
   let gravel=mix(vec3f(.115,.139,.152),vec3f(.143,.159,.173),smoothstep(.306,.744,noise0.b));
-  let mineral=mix(gravel,gravel*vec3f(1.01,.985,.965),town);
+  let mineral=mix(gravel,gravel*vec3f(.85,.84,.83),town);
   let bloom=1.-smoothstep(.29,.394,local.r+.108*(grit.g-.51)+.203*(local.a-.51));
   let scuff=bloom*(1.-smoothstep(.108,.283,wheel))*(.5+.409*abrasion);
-  let macadam=mineral*fleck*chips*roadAge*(1.-tire*mix(.217,.36,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
+  let macadam=mineral*fleck*chips*roadAge*(1.-tire*mix(.217,.42,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
   // Weathered village street: non-periodic utility-trench asphalt patches,
   // centreline oil drip strip, and dusty/damp gutter silt along the limestone kerb.
-  let patchPhase=v.y*.11+v.x*.43+noise0.r*3.1;
-  let patchB=v.y*.07-v.x*.61+noise0.b*2.7;
-  let patchGrid=sin(patchPhase)+.72*cos(patchB);
-  let townPatch=town*smoothstep(.68,1.05,patchGrid)*smoothstep(.28,.72,noise0.g);
+  let townPatch=town*smoothstep(.56,.74,noise0.g*.62+grit.r*.38)*smoothstep(.32,.68,local.a);
   let centreOil=town*(1.-smoothstep(.08,.58,abs(x-1.64)))*(.12+.14*noise0.r);
-  let channel=town*smoothstep(2.72,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
-  let soot=vec3f(1.)-vec3f(.48,.53,.56)*channel;
-  let patched=macadam*(1.-.26*townPatch-centreOil);
+  let channel=town*smoothstep(2.65,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
+  let soot=vec3f(1.)-vec3f(.56,.60,.62)*channel;
+  let patched=macadam*(1.-.30*townPatch-centreOil);
   let asphalt=patched*(1.-local.g*.687)*(1.-local.b*.39)*soot;
   let along=max(.026,.5*fwidth(v.y));
   let dash=(marking(v.y+.06+along,10.,3.)-marking(v.y+.06-along,10.,3.))/(2.*along);
@@ -334,12 +331,12 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let chalk=dot(rockBed,vec3f(.299,.58,.121))*vec3f(.924,.929,.971);
   let shaleFace=mix(chalk,stone*vec3f(.87,.833,.796),.35)*
     clamp(1.+.81*(breakage-.5)+.86*(block.g-.47)-.217*edgePack,.34,1.62);
-  let ice=vec3f(.81,.915,1.06)*(.76+.29*depth+.19*(snowDetail.b-.681))*(1.-.11*trough-.09*trackGroove);
+  let ice=vec3f(.93,.945,.975)*(.76+.29*depth+.19*(snowDetail.b-.681))*(1.-.11*trough-.09*trackGroove);
   let surface=mix(mix(rockBed,shaleFace,torri),mix(dust*depth,ice,torri),snow);
   let side=clamp(n.y*.54+.529,0.,1.);
   let ao=mix(1.,clamp(.346+.63*plate.a,.42,1.19),ledge*(1.-toe)*(1.-snow))*mix(.54,1.,side)*(.67+.46*fine.g+.22*scale.b)*mix(1.,.38+.79*fissure,ledge)*(1.-.22*trough*snow-.16*trackGroove*snow);
-  let skyLight=mix(incoming*.245+vec3f(.062,.075,.085)*ledge,vec3f(.145,.258,.465),snow*.64);
-  let reflectedSky=vec3f(.078,.195,.585)*(.64+.48*side);
+  let skyLight=mix(incoming*.245+vec3f(.062,.075,.085)*ledge,vec3f(.19,.225,.285),snow*.64);
+  let reflectedSky=vec3f(.185,.220,.285)*(.64+.48*side);
   let shade=mix(skyLight,reflectedSky,torri*(.38+.62*snow))*ao*cavity;
   let slopeLight=max(dot(dn,sun),0.);
   let direct=(1.-roots.g*.397)*slopeLight*(.76+.372*noise0.r)*visibility*(.31+.69*cavity)*
@@ -404,7 +401,7 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   // and layered Lake Como ridge haze + mid-valley mist ribbon (linear radiance).
   let vezio=smoothstep(5220.,5420.,station)*(1.-smoothstep(6480.,6680.,station))*smoothstep(-12.,-44.,v.x);
   if(vezio>.001){
-    let scarMask=vezio*smoothstep(.58,.90,biome.r)*(1.-smoothstep(.18,.56,-biome.g));
+    let scarMask=vezio*smoothstep(.42,.78,biome.r)*(1.-smoothstep(.18,.56,-biome.g));
     // Keep the steep forested slope beneath the canopy dark mossy woodland
     // understory so tiny gaps between crowns read as deep canopy shadow, NOT bare grey rock.
     let mossTone=mix(vec3f(.013,.022,.015),vec3f(.028,.040,.025),clamp(.45+.45*(noise0.g-.4)+.35*(scale.r-.5),0.,1.));
@@ -414,18 +411,18 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
       let strataBand=.5+.5*sin(p.y*.52+p.z*.11+noise0.r*4.4+scale.r*2.2);
       let vertCrack=smoothstep(.64,.92,sin(p.z*.38+noise0.g*5.2)*.5+.5);
       let fissureDark=max(smoothstep(.62,.92,strataBand)*smoothstep(.30,.72,scale.r),vertCrack*.55);
-      let limeAlbedo=mix(vec3f(.052,.056,.054),vec3f(.128,.130,.122),clamp(.42+.46*fissure+.26*(marble.r-.45),0.,1.))*(1.-.48*fissureDark);
-      let scarLit=limeAlbedo*(incoming*.28+vec3f(.05,.07,.09)*side+light*max(0.,dot(dn,sun))*visibility*(.74+.26*cavity));
+      let limeAlbedo=mix(vec3f(.038,.042,.040),vec3f(.078,.080,.074),clamp(.42+.46*fissure+.26*(marble.r-.45),0.,1.))*(1.-.48*fissureDark);
+      let scarLit=limeAlbedo*(incoming*.26+vec3f(.045,.058,.070)*side+light*max(0.,dot(dn,sun))*visibility*(.70+.30*cavity));
       hill=mix(hill,scarLit,scarMask*.88);
     }
-    let distHaze=smoothstep(415.,1860.,d);
-    let elevHaze=smoothstep(155.,460.,p.y);
-    let ridgeGap=smoothstep(790.,1340.,d)*smoothstep(130.,320.,p.y);
-    let mistBandY=smoothstep(145.,240.,p.y)*(1.-smoothstep(275.,420.,p.y));
+    let distHaze=smoothstep(660.,1860.,d);
+    let farRidge=smoothstep(650.,980.,d);
+    let elevHaze=smoothstep(220.,460.,p.y);
+    let mistBandY=smoothstep(160.,255.,p.y)*(1.-smoothstep(295.,430.,p.y));
     let mistWave=.68+.32*sin(p.z*.0016+p.x*.0011);
-    let valleyRibbon=smoothstep(760.,1240.,d)*mistBandY*mistWave*.46*vezio;
-    let mistAmt=saturate(.04*elevHaze+.20*distHaze+.22*ridgeGap)*vezio;
-    let lakeMist=mix(vec3f(.125,.175,.255),incoming*.52+vec3f(.06,.09,.14),.38);
+    let valleyRibbon=farRidge*mistBandY*mistWave*.30*vezio;
+    let mistAmt=saturate(.04*elevHaze+.16*distHaze+.40*farRidge)*vezio;
+    let lakeMist=mix(vec3f(.18,.24,.34),vec3f(.22,.29,.40),farRidge);
     hill=mix(hill,lakeMist,mistAmt);
     hill=mix(hill,vec3f(.305,.375,.470),valleyRibbon);
   }
@@ -513,7 +510,7 @@ export function surfaceMaterials(a,l,cube,limited=false) {
   // The broad plaster fronts and limestone kerbs return warm light
   // down to the tar, especially beneath the crowns on the promenade.
   const piazza=weather.w.negate().sub(1).clamp(0,1)
-  const plasterReturn=vec3(.042,.036,.030).mul(piazza)
+  const plasterReturn=vec3(.018,.015,.012).mul(piazza)
   road.emissiveNode=road.colorNode.mul(poolsOfLight(l,weather.z,v.x).add(plasterReturn))
   // Road cuts across distant headlands share the air of their slope.
   // Sample scattering and transmittance on the 2 m grid, then apply

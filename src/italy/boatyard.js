@@ -293,7 +293,7 @@ export function flotilla(m,line){
   }
   // Small covered dinghies at rings below the town, many of them
   // canvas-down. Do not put the bow anchors through the public steps.
-  for(const [u,k] of [[430,1],[454,0],[461,1],[465,-1],[469,1],[473,-1],[478,0],[483,1],[539,-1],[544,1],[614,1],[618,1],[623,0],[701,-1],[706,0],[713,1]]){
+  for(const [u,k] of [[430,1],[451.5,-1],[454,0],[463.5,1],[465,-1],[469,1],[473,-1],[478,0],[483,1],[539,-1],[544,1],[614,1],[618,1],[623,0],[701,-1],[706,0],[713,1]]){
     const p=line.at(u)
     if(!m.owns(p.s))continue
     const r=rng(u*321)

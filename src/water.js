@@ -69,8 +69,10 @@ fn wave(p:vec3f,eye:vec3f,region:vec2f,t:f32,noise:vec3f,detail:vec3f,field:vec4
     // Wind lifts little trains of short waves between the bigger crests.
     // Rotate both the sampling position and its gradient. Whole numbers
     // of periods in 9 km keep all three scales continuous across datums.
-    let a=(q.x*vec2f(1099.,-447.)+q.y*vec2f(447.,1099.))/9000.;
-    let b=(q.x*vec2f(2129.,1691.)+q.y*vec2f(-1691.,2129.))/9000.;
+    let warpA=(noise.rg-.5)*.42+(detail.rb-.5)*.18;
+    let warpB=(noise.bg-.5)*.36-(detail.rg-.5)*.20;
+    let a=(q.x*vec2f(1099.,-447.)+q.y*vec2f(447.,1099.))/9000.+warpA;
+    let b=(q.x*vec2f(2129.,1691.)+q.y*vec2f(-1691.,2129.))/9000.+warpB;
     let slopeA=textureSampleLevel(spectrum,sm,a+t*vec2f(.045,.019)+.125*field.xy,0.).xy;
     let slopeB=textureSampleLevel(spectrum,sm,b+t*vec2f(.084,-.023)+.093*slopeA,0.).xy;
     let shortA=vec2f(.926,.377)*slopeA.x+vec2f(-.377,.926)*slopeA.y;
@@ -78,7 +80,7 @@ fn wave(p:vec3f,eye:vec3f,region:vec2f,t:f32,noise:vec3f,detail:vec3f,field:vec4
     let scale=vec2f(1.)-smoothstep(vec2f(.044,.018),vec2f(1.19,.395),vec2f(footprint));
     let chop=.18+1.12*gust+.261*wind;
     let fetch=.5+.56*smoothstep(4.,56.,region.x);
-    let strength=(1.-smoothstep(1.331,2.91,footprint))*chop*fetch*smoothstep(.03,1.,-region.y);
+    let strength=(1.-smoothstep(1.331,2.91,footprint))*chop*fetch*smoothstep(.03,1.,-region.y)*.78;
     slope+=((shortA*.742*scale.x+shortB*.61*scale.y)+field.xy*.395)*strength;
   }
   return normalize(vec3f(slope.x,1.,slope.y));
@@ -305,7 +307,7 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   if(cove>.001){
     let lightDepth=max(.79,z)*mix(1.36,1.04,viewing);
     let columnT=exp(-lightDepth*vec3f(.68,.30,.29));
-    let basin=mix(vec3f(.0022,.0102,.0118),vec3f(.015,.034,.029),columnT);
+    let basin=mix(vec3f(.0016,.0112,.0076),vec3f(.010,.029,.0185),columnT);
     let fineWave=dot(wind.xy,vec2f(.556,.83));
     let backscatter=basin*(.26+.74*visible)*(.76+.36*gust+.28*detail.g+.48*fineWave);
     let skyLight=pow(max(0.,n.y),56.);
@@ -315,20 +317,22 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let slope=abs(dot(wind.xy,v.xz));
     let nearHorizon=1.-smoothstep(.028,.363,viewing);
     let masking=mix(1.,clamp(.64+.18*streak-.68*slope+.46*fineWave,.18,.92),nearHorizon);
-    let glancing=clamp(.048+.935*pow(1.-viewing,3.8)+.036*skyLight,.036,.96)*masking;
+    let glancing=clamp(.035+.88*pow(1.-viewing,4.0)+.024*skyLight,.03,.92)*masking;
     let slip=1.-smoothstep(.039,.302,travel);
     let sheltered=mix(glancing,.12+.84*pow(1.-viewing,3.25),.883*slip);
     // Preserve warm ochre village & deep dark-green mountain reflections in Como cove.
     let viewUp=smoothstep(.263,.593,viewing);
-    let skyReturn=mix(sheen,dot(sheen,vec3f(.26,.62,.12))*vec3f(.82,.87,.88),.18*viewUp);
-    let glass=mix(backscatter,skyReturn*vec3f(.58,.66,.64),sheltered);
+    let skyReturn=mix(sheen,dot(sheen,vec3f(.26,.62,.12))*vec3f(.72,.84,.78),.36*viewUp);
+    let reflTint=mix(vec3f(.24,.37,.30),vec3f(.34,.46,.40),nearHorizon);
+    let glass=mix(backscatter,skyReturn*reflTint,sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
     let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);
     let rim=max(0.,max(contact.g,contact.b)-1.04*contact.r);
     let crest=smoothstep(.219,.911,.847*raft.r+.561*detail.g+fineWave*.926-.321);
     let splash=vec3f(.107,.118,.112)*rim*crest*crest*crest*(.45+.55*visible);
-    let glint=visible*sky*(pow(nl,492.)*3.61+pow(nl,4876.)*55.);
+    let glintMask=smoothstep(.26,.82,detail.g*.62+raft.r*.38);
+    let glint=visible*sky*glintMask*(pow(nl,640.)*.48+pow(nl,3800.)*6.0);
     let moorings=glass*(1.-.883*cavity)+splash+glint*vec3f(1.,.891,.683);
     colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);

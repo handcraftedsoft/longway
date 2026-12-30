@@ -10,7 +10,7 @@ import {band,rng} from '../route.js'
 import {pattern as P,pocket as Q} from './patterns.js'
 import {besideLane,dim} from './kit.js'
 
-const stone=0xcfc5b6,marble=0xeee2ce,iron=0x28302d,oxide=0x9a3b2e
+const stone=0xcfc5b6,marble=0xeee2ce,iron=0x28302d,oxide=0xa62f26
 export const quayWidth=u=>5.2+(6.81+1.37*Math.sin(.036*u))*band(364,409,742,785,u)
 const front=(m,p,off,y)=>{
   m.origin(p)
@@ -79,7 +79,7 @@ function waterside(m,line){
       ribbon(verge-.436,top+.011,verge+.041,top+.011,marble,P.plaster,2.381,after+.011,far-.436,after+.011,far+.041)
       if(u<380||u>=767||u>=500&&u<520||u>=569&&u<583||u>=658&&u<674)continue
       if(!m.compact&&(u>=490&&u<502||u>=519&&u<535||u>=586&&u<606||u>=677&&u<693))continue
-      if(!m.compact&&(supported(u)||[433,552,643,732].some(j=>u>=j-3&&u<j+3)))continue
+      if(!m.compact&&(supported(u)||[433,460,552,643,732].some(j=>u>=j-3&&u<j+3)))continue
       // Oxide-red balustrade modelled after a lakeside passerella.
       m.layer='trim'
       const x=verge-.237,r=far-.237
@@ -190,6 +190,39 @@ function waterfrontMasonry(m,line){
     for(const sx of [-len*.44,len*.44]){
       m.box(sx,drop+.32,reach-.24,.38,.58,.38,0x706a5f,P.wall,1.2,.78,'u')
     }
+    // Lakeside timber-and-iron café veranda shelter on the central seawall bastion (u=560)
+    if(u===560){
+      m.layer='trim'
+      const vw=7.8,vd=3.0,vy=drop+.08
+      for(const px of [-vw*.46,0,vw*.46])for(const pz of [.28,vd]){
+        m.box(px,vy+1.45,pz,.09,2.9,.09,iron,0,0,.78,'u')
+      }
+      // Cream canvas pitched veranda awning & front scalloped valance
+      m.face([-vw*.5,vy+2.58,vd+.22],[vw*.5,vy+2.58,vd+.22],[vw*.5,vy+3.08,0],[-vw*.5,vy+3.08,0],0xe6dbc4,P.linen,3,1.4,.94)
+      m.face([-vw*.5,vy+2.38,vd+.22],[vw*.5,vy+2.38,vd+.22],[vw*.5,vy+2.58,vd+.22],[-vw*.5,vy+2.58,vd+.22],0xd5c7ab,P.linen,3,.4,.86)
+      // Open waist-high iron balustrade along the veranda edge (keeps church sightline airy)
+      m.box(0,vy+.92,vd,.08,.07,.08,iron,0,0,.78,'u')
+      m.box(0,vy+.92,vd,vw-.2,.06,.06,iron,0,0,.78,'u')
+      m.box(0,vy+.48,vd,vw-.2,.04,.04,iron,0,0,.78,'u')
+      for(let bi=-4;bi<=4;bi++)m.box(bi*(vw*.105),vy+.48,vd,.035,.88,.035,iron,0,0,.78,'u')
+      m.layer='structure'
+    }
+  }
+  // 2b. Sloping cobbled stone boat-slipway ramp descending cleanly into Lake Como
+  //     beside the central bastion (u=556), grounded to the submerged bed.
+  const slipP=line.at(556)
+  if(m.owns(slipP.s)){
+    m.origin(besideLane(slipP,quayWidth(556),0,half))
+    // Solid continuous ramped masonry slipway block + side stone curb walls
+    m.face([-2.4,-.22,0],[2.4,-.22,0],[2.4,-2.28,7.4],[-2.4,-2.28,7.4],0x9e9585,P.setts,2.6,3.4,.80)
+    for(const side of [-1,1]){
+      m.box(side*2.32,-1.35,3.7,.28,2.65,7.4,tidalStone,P.tidal,2.0,.72,'u')
+    }
+    m.box(0,-2.65,3.7,4.9,1.25,7.6,tidalStone,P.tidal,2.2,.66,'u')
+    m.layer='detail'
+    m.box(.25,-1.28,3.95,3.6,.34,1.12,0x2f5343,P.timber,1.8,.76,'u')
+    m.box(.25,-1.08,3.95,3.0,.14,.84,0x6e5138,P.timber,1.5,.72,'u')
+    m.layer='structure'
   }
   // 3. Tall wooded northern lakeside villa headland (u=754..814) — Villa Cipressi /
   //    Villa Monastero style tiered stone promontory rising +3.2 m above quay level

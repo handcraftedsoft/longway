@@ -14,11 +14,11 @@ mkdirSync(COMP,{recursive:true})
 // Fixed 13-camera 1920x1080 High suite paired like-for-like against real photographs.
 const ALL_SHOTS=[
   // Sheet 1: Porto Lario (5 views, lake-vista + drone views first)
-  {id:'lake-vista',    query:'car=spyder&branch=harbour&u=565&view=6', override:{side:385,height:18,back:28,target:[-60,88,0],fov:46}, ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Town & Mountain from Lake', refLabel:'Photo / Varenna from Lake Como'},
-  {id:'quay-drone',    query:'car=spyder&branch=harbour&u=520&view=6', ref:REF+'/italy/Varenna_skyline_from_ferry.jpg', label:'Porto Lario / Quay Drone', refLabel:'Photo / Varenna Hillside Skyline'},
+  {id:'lake-vista',    query:'car=spyder&branch=harbour&u=565&view=6', override:{side:350,height:15,back:24,target:[-55,82,0],fov:48}, ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Town & Mountain from Lake', refLabel:'Photo / Varenna from Lake Como'},
+  {id:'quay-drone',    query:'car=spyder&branch=harbour&u=520&view=6', ref:REF+'/italy/Varenna_elevated_from_Vezio.jpg', label:'Porto Lario / Quay Drone', refLabel:'Photo / Varenna Elevated Waterfront'},
   {id:'hillside',      query:'car=spyder&branch=harbour&u=390&view=6', ref:REF+'/italy/Varenna_skyline_from_ferry.jpg', label:'Porto Lario / Hillside', refLabel:'Photo / Varenna Hillside Skyline'},
   {id:'quay-street',   query:'car=spyder&branch=harbour&u=454&view=1', ref:REF+'/italy/port0.jpg', label:'Porto Lario / Quay Street', refLabel:'Photo / Lake Como Waterfront'},
-  {id:'harbour-water', query:'car=spyder&branch=harbour&u=590&view=4', ref:REF+'/italy/lake-town.jpg', label:'Porto Lario / Harbour Water & Boats', refLabel:'Photo / Varenna Harbour & Water'},
+  {id:'harbour-water', query:'car=spyder&branch=harbour&u=555&view=6', override:{side:70,height:.6,back:24,target:[-6,15.5,-24],fov:46}, ref:REF+'/italy/lake-town.jpg', label:'Porto Lario / Harbour Water & Boats', refLabel:'Photo / Varenna Harbour & Water'},
   // Sheet 2: Passo delle Torri & Forest (4 views)
   {id:'hairpin',       query:'car=spyder&branch=pass&u=1150&view=1',   ref:REF+'/italy/pass1.jpg', label:'Passo delle Torri / Hairpin Snow', refLabel:'Photo / Passo Giau Snow Road'},
   {id:'summit-refuge', query:'car=spyder&branch=pass&u=1302&view=1',   ref:REF+'/italy/fedare0.jpg', label:'Passo delle Torri / Summit Refuge', refLabel:'Photo / Rifugio Fedare in Snow'},

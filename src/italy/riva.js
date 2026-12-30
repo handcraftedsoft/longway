@@ -7,7 +7,7 @@ import {pattern as P} from './patterns.js'
 import {rng} from '../route.js'
 
 const {sin,cos,PI}=Math
-const stone=0xbdb19d,iron=0x41433d,red=0x904033,bronze=0x786751
+const stone=0xbdb19d,iron=0x41433d,red=0xa23026,bronze=0x786751
 const half=PI*.5
 function ladder(m,x,z,top=0){
   for(const side of [-1,1]){
@@ -42,7 +42,7 @@ function planter(m,x,y,z,r,width){
 }
 const range=(u,start,end)=>u>=start&&u<end
 export function supported(u){
-  return range(u,440,491)||range(u,608,632)||range(u,692,719)
+  return range(u,440,458)||range(u,464,491)||range(u,608,632)||range(u,692,719)
 }
 function catwalk(m,line,width){
   for(let u=440;u<720;u+=3){
@@ -137,7 +137,7 @@ export function riva(m,line,width){
   const root=u=>besideLane(line.at(u),width(u),0,half)
   catwalk(m,line,width)
   m.layer='trim'
-  for(const u of [433,552,643,732]){
+  for(const u of [433,460,552,643,732]){
     const p=root(u)
     if(!m.owns(p.s))continue
     m.origin(p)
@@ -156,7 +156,7 @@ export function riva(m,line,width){
     const p=root(u)
     if(!m.owns(p.s)||supported(u))continue
     const r=rng(Math.floor(u*7))
-    const clear=[433,509,552,576,643,666,732].every(x=>Math.abs(x-u)>6)
+    const clear=[433,460,509,552,576,643,666,732].every(x=>Math.abs(x-u)>6)
     if(!clear)continue
     m.origin(p)
     const ivy=.248*sin(u*.431)+.174*sin(u*.091)+r()*.308
