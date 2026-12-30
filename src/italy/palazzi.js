@@ -159,7 +159,18 @@ function belvedere(m,w,d,seed,trim,row=0){
 // shelves occupy the spare channel of the existing 2048px craft sheet.
 function plastered(m,{w,d,color,near,lot},H){
   const a=.5*w,b=.5*d
-  m.box(0,H/2,0,w,H,d,color,P.plaster,3.149,.781,near?'utfs':'utf')
+  if(!near&&!m.compact){
+    // Split uphill plaster side walls into flush lower body + 0.95 m top cast-shadow
+    // band directly beneath projecting eaves (outward-winding top-first, t=2.0).
+    m.box(0,H/2,0,w,H,d,color,P.plaster,3.149,.781,'utfs')
+    const e=Math.max(.4,H-.95),span=3.149
+    m.face([-a,0,-b],[-a,0,b],[-a,e,b],[-a,e,-b],color,P.plaster,d/span,e/span,.781)
+    m.face([-a,H,b],[-a,H,-b],[-a,e,-b],[-a,e,b],color,P.plaster,d/span,.95/span,.34,2)
+    m.face([a,0,b],[a,0,-b],[a,e,-b],[a,e,b],color,P.plaster,d/span,e/span,.781)
+    m.face([a,H,-b],[a,H,b],[a,e,b],[a,e,-b],color,P.plaster,d/span,.95/span,.34,2)
+  }else{
+    m.box(0,H/2,0,w,H,d,color,P.plaster,3.149,.781,near?'utfs':'utf')
+  }
   function panel(i,y,size,cols,rows,x,z,X,Z){
     if(i>=rows*cols)throw Error('Façade outside its light map shelf')
     const pad=size===256?6:3,span=(size-2*pad)/2048
@@ -464,6 +475,12 @@ function chiesa(m,p){
     m.box(0,top+.06,0,a*2+.24,.24,.34,0xc4bbb0,P.wall,1.6,.86,'u')
   }
   m.face([-7.727,10.798,9.64],[7.727,10.798,9.64],[0,14.36,9.64],null,whitewash,P.plaster,2,1)
+  if(!m.compact){
+    // Deep horizontal cornice shadow band + raking gable verge cast shadows on chiesa facade.
+    m.face([7.72,10.44,9.652],[-7.72,10.44,9.652],[-7.72,9.48,9.652],[7.72,9.48,9.652],whitewash,P.plaster,4,.32,.36,2)
+    m.face([0,14.36,9.655],[-7.72,10.80,9.655],[-7.72,9.95,9.655],[0,13.51,9.655],whitewash,P.plaster,2,.28,.36,2)
+    m.face([7.72,10.80,9.655],[0,14.36,9.655],[0,13.51,9.655],[7.72,9.95,9.655],whitewash,P.plaster,2,.28,.36,2)
+  }
   m.box(0,10.648,9.816,15.992,.426,.932,rose)
   m.box(0,.031,9.786,15.665,.63,.948,pietra)
   for(const sign of [-1,1]){

@@ -16,13 +16,19 @@ import {mountainGrid,U,V,sightlines,ridgeLines,deltaRanges} from './mountain-gri
 // sloped (~10-15°) forested pre-Alpine Lombard ridge matching Varenna's backdrop.
 const PRE_ALPINE={xRef:654,sRef:5885,floorY:340,baseTan:.258,peakTan:.145,azPeak:.48,azWidth:.58,smoothK:170,excess:.18}
 export function preAlpineHeight(x,y,s){
-  if(y<=PRE_ALPINE.floorY)return y
+  if(y<=220)return y
   const dx=Math.max(550,PRE_ALPINE.xRef-x),ds=s-PRE_ALPINE.sRef
   const dist=Math.hypot(dx,ds),az=ds/dx
   const p=(az-PRE_ALPINE.azPeak)/PRE_ALPINE.azWidth
   const westW=smooth(-100,-700,x)*smooth(9200,7800,s)
-  // Terrain-locked 2D ridge modulation + higher excess (0.18) preserve organic
-  // massif.bin peak/saddle silhouettes instead of shaving far peaks into a smooth arc.
+  // Asymmetric multi-scale domain warp on the near right-hand ribbed massif face
+  // (x in [-780,-60], s in [6150,7350]) merges periodic 75-110 m glacier chutes
+  // into irregular Lombardy shoulders without disturbing far skyline metrics.
+  const nearRibMask=smooth(-60,-180,x)*smooth(-780,-420,x)*smooth(6150,6360,s)*smooth(7350,6950,s)*smooth(220,330,y)
+  const wPhase=1.7*Math.sin(s*.0029+x*.0021)+.9*Math.cos(s*.0053-x*.0037)
+  const ribWarp=nearRibMask*(42*Math.sin(s*.0061-x*.0034+wPhase)+24*Math.cos(s*.0117+x*.0071-wPhase*.6)-36)
+  const yW=Math.min(y,Math.max(220,y+ribWarp))
+  if(yW<=PRE_ALPINE.floorY)return yW
   const ridge2D=westW*.015*(.50*Math.sin(x*.0043+s*.0031)+.32*Math.cos(x*.0091-s*.0063)+.18*Math.sin(x*.0173+s*.0127))
   const tanAng=PRE_ALPINE.baseTan+PRE_ALPINE.peakTan*Math.exp(-p*p)+
     .007*Math.sin(az*5.0+.5)+.004*Math.cos(az*11.0-.6)+ridge2D
@@ -31,19 +37,24 @@ export function preAlpineHeight(x,y,s){
   const northWave=(1-westW)*(58*Math.sin(x*.0024+s*.0009)+32*Math.cos(x*.0051-s*.0016))
   const exc=PRE_ALPINE.excess*(westW+(1-westW)*.86)
   const ceilY=22+dist*tanAng-farDrop-eastDrop+northWave
-  const h=Math.max(PRE_ALPINE.smoothK-Math.abs(y-ceilY),0)/PRE_ALPINE.smoothK
-  const capped=Math.min(y,ceilY)-h*h*PRE_ALPINE.smoothK*.25+Math.max(0,y-ceilY)*exc
-  return Math.min(y,Math.max(PRE_ALPINE.floorY,capped))
+  const h=Math.max(PRE_ALPINE.smoothK-Math.abs(yW-ceilY),0)/PRE_ALPINE.smoothK
+  const capped=Math.min(yW,ceilY)-h*h*PRE_ALPINE.smoothK*.25+Math.max(0,yW-ceilY)*exc
+  return Math.min(yW,Math.max(PRE_ALPINE.floorY,capped))
 }
 const preAlpineY=wgslFn(`
 fn preAlpineY(x:f32,y:f32,s:f32)->f32{
-  if(y<=${PRE_ALPINE.floorY}.){return y;}
+  if(y<=220.){return y;}
   let dx=max(550.,${PRE_ALPINE.xRef}.-x);
   let ds=s-${PRE_ALPINE.sRef}.;
   let dist=sqrt(dx*dx+ds*ds);
   let az=ds/dx;
   let p=(az-${PRE_ALPINE.azPeak})/${PRE_ALPINE.azWidth};
   let westW=smoothstep(-100.,-700.,x)*smoothstep(9200.,7800.,s);
+  let nearRibMask=smoothstep(-60.,-180.,x)*smoothstep(-780.,-420.,x)*smoothstep(6150.,6360.,s)*smoothstep(7350.,6950.,s)*smoothstep(220.,330.,y);
+  let wPhase=1.7*sin(s*.0029+x*.0021)+.9*cos(s*.0053-x*.0037);
+  let ribWarp=nearRibMask*(42.*sin(s*.0061-x*.0034+wPhase)+24.*cos(s*.0117+x*.0071-wPhase*.6)-36.);
+  let yW=min(y,max(220.,y+ribWarp));
+  if(yW<=${PRE_ALPINE.floorY}.){return yW;}
   let ridge2D=westW*.015*(.50*sin(x*.0043+s*.0031)+.32*cos(x*.0091-s*.0063)+.18*sin(x*.0173+s*.0127));
   let tanAng=${PRE_ALPINE.baseTan}+${PRE_ALPINE.peakTan}*exp(-p*p)+.007*sin(az*5.+.5)+.004*cos(az*11.-.6)+ridge2D;
   let farDrop=westW*smoothstep(.02,.28,az)*max(0.,dist-2650.)*.028;
@@ -51,9 +62,9 @@ fn preAlpineY(x:f32,y:f32,s:f32)->f32{
   let northWave=(1.-westW)*(58.*sin(x*.0024+s*.0009)+32.*cos(x*.0051-s*.0016));
   let exc=${PRE_ALPINE.excess}*(westW+(1.-westW)*.86);
   let ceilY=22.+dist*tanAng-farDrop-eastDrop+northWave;
-  let h=max(${PRE_ALPINE.smoothK}.-abs(y-ceilY),0.)/${PRE_ALPINE.smoothK}.;
-  let capped=min(y,ceilY)-h*h*${PRE_ALPINE.smoothK}.*.25+max(0.,y-ceilY)*exc;
-  return min(y,max(${PRE_ALPINE.floorY}.,capped));
+  let h=max(${PRE_ALPINE.smoothK}.-abs(yW-ceilY),0.)/${PRE_ALPINE.smoothK}.;
+  let capped=min(yW,ceilY)-h*h*${PRE_ALPINE.smoothK}.*.25+max(0.,yW-ceilY)*exc;
+  return min(yW,max(${PRE_ALPINE.floorY}.,capped));
 }`)
 const veil=wgslFn(marineVeil)
 // Interpolate premultiplied atmospheric light, without the sky shader's
@@ -536,15 +547,21 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
     // Tighten near ramp (380..820 m) so elevated hillside views never leak bare
     // pale-grey NZ alpine rock through the saddle behind Castello di Vezio.
     let backMask=larioView*smoothstep(380.,820.,eyeDist);
-    // Isolate western Vezio massif (p.x <= -320, lake-vista 1.1-4.8 km) from
-    // eastern quay-street shoreline headland (p.x = +1167..+1550, ~1670 m) so
-    // western Lake Como ravines carry soft misty blue-slate haze while the close
-    // eastern headland stays rich dark forested olive (zero extra samplers).
-    let westMassif=smoothstep(100.,-320.,p.x);
-    let gully=saturate(ravine*1.08+(1.-nrm.b)*.68);
-    let spurNorm=normalize(mix(base,n,.48));
-    let spurSun=shadow*max(0.,dot(spurNorm,sun));
-    let ravineAO=pow(max(.14,nrm.b),mix(1.28,1.02,westMassif))*(1.-mix(.38,.18,westMassif)*gully);
+    // Isolate western Vezio massif (p.x <= -60, lake-vista 0.9-4.8 km) from
+    // eastern quay-street shoreline headland (p.x = +1167..+1550, ~1670 m) and
+    // domain-warp periodic vertical glacier-chute normals into asymmetric Lombardy
+    // forested spurs under soft blue-slate Lake Como mist (zero extra samplers).
+    let westMassif=smoothstep(350.,-60.,p.x);
+    let gully=saturate(ravine*mix(1.08,.38,westMassif)+(1.-nrm.b)*mix(.68,.30,westMassif));
+    let warpBase=normalize(vec3f(
+      base.x*mix(1.,.85,westMassif)+westMassif*((weather.r-.5)*.38+(breakup.g-.5)*.26),
+      max(.38,base.y*mix(1.,1.15,westMassif)),
+      base.z*mix(1.,.42,westMassif)+westMassif*((weather.g-.5)*.42+(breakup.r-.5)*.24)
+    ));
+    let spurNorm=normalize(mix(warpBase,n,.48));
+    let preShadow=mix(shadow,mix(.52,1.,shadow),westMassif);
+    let spurSun=preShadow*max(0.,dot(spurNorm,sun));
+    let ravineAO=pow(max(.14,nrm.b),mix(1.28,.96,westMassif))*(1.-mix(.38,.16,westMassif)*gully);
     let microCanopy=clamp(.56+.92*(leaves.r-.44)+.74*(scrub.g-.44)+.68*(bank.g-.49)+.54*(shoal.g-.48),.32,1.38);
     let woodHue=smoothstep(.18,.84,weather.g*.48+breakup.r*.36+gully*.22);
     let forestDark=mix(vec3f(.013,.023,.027),vec3f(.024,.037,.039),westMassif);
@@ -553,11 +570,11 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
     let cliffBand=smoothstep(.56,.88,1.-base.y+.22*(fissure-.08));
     let preLime=mix(vec3f(.054,.062,.070),vec3f(.116,.126,.136),smoothstep(.25,.82,sediment+.25*breakup.r))*(.72+.45*fissure);
     let preAlbedo=mix(preForest,preLime,cliffBand*.26);
-    let preLight=(sky*.96+vec3f(.028,.044,.064))*(mix(.34,.52,westMassif)+mix(.66,.48,westMassif)*ravineAO)+radiance*spurSun*(mix(.98,.84,westMassif)-.22*gully);
+    let preLight=(sky*.96+vec3f(.028,.044,.064))*(mix(.34,.54,westMassif)+mix(.66,.46,westMassif)*ravineAO)+radiance*spurSun*(mix(.98,.82,westMassif)-.18*gully);
     let preShaded=preAlbedo*preLight;
     let hiAir=smoothstep(140.,280.,eye.y);
-    let nearStart=mix(1750.,1020.,westMassif);
-    let nearEnd=mix(3400.,2750.,westMassif);
+    let nearStart=mix(1750.,760.,westMassif);
+    let nearEnd=mix(3400.,2650.,westMassif);
     let layer1=smoothstep(mix(nearStart,2100.,hiAir),mix(nearEnd,4600.,hiAir),eyeDist);
     let layer2=smoothstep(2400.,5400.,eyeDist);
     let valleyMist=smoothstep(165.,340.,p.y)*(1.-smoothstep(420.,900.,p.y))*smoothstep(mix(1850.,1250.,westMassif),3200.,eyeDist)*(1.-.78*hiAir);

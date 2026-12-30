@@ -56,8 +56,9 @@ fn inside(st:vec2f, p:vec3f, eye:vec3f, n:vec3f, facing:vec4f,
     }
   }
   let facingSky=smoothstep(-.02,.08,-v.y);
-  let outer=clamp(.058+.794*pow(1.-incoming.z,4.28),.0,.772);
-  let horizon=min(vec3f(2.836),reflection)*(.836+.254*facingSky);
+  let outer=clamp(mix(.08,.16,facingSky)+.78*pow(1.-incoming.z,3.15),.0,.82);
+  let bow=1.+.22*sin(st.x*7.5+st.y*5.2+variety.x*6.28);
+  let horizon=min(vec3f(3.2),reflection*bow)*(.92+.34*facingSky);
   var paneLight=mix(interior,horizon,outer);
   // A little gold lining inside some shop windows.
   if(!flat&&variety.z>.388){
@@ -73,7 +74,7 @@ export function windows(rooms,cube,l){
   const material=new T.MeshBasicNodeMaterial({fog:false})
   material.name='Town / windows'
   const room=texture(rooms)
-  const glint=cubeTexture(cube,reflectVector,1.14)
+  const glint=cubeTexture(cube,reflectVector,.45)
   material.colorNode=indoors(uv(),positionWorld,cameraPosition,normalWorld,varying(attribute('ink','vec4')),
     room,sampler(room),glint.rgb,l.dir,l.gold)
   return material

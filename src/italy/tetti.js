@@ -13,11 +13,11 @@ function gutter(m,a,b){
 
 // Five distinct weathered Lombardy chimney styles (terracotta pots, gabled
 // Lake Como comignolo, squat stone slab, stepped twin flues, and plastered crown).
-function flue(m,x,y,z,paint,seed){
+function flue(m,x,y,z,paint,seed,lift=0){
   const r=rng(seed+375),style=Math.abs(seed)%5
   const w=.38+r()*.28,d=.36+r()*.22
   const vent=dim(0x211b16,.75+.25*r())
-  const h=(style===0?1.15:style===2?.62:.82)+r()*(style===0?1.15:.75)
+  const h=(style===0?1.15:style===2?.62:.82)+r()*(style===0?1.15:.75)+lift
   const k=y+h
   const bodyCol=style===2?0x8a8174:style===0?0x9e5e46:dim(paint,.86+.14*r())
   const bodyPat=style===2?P.wall:P.plaster
@@ -39,7 +39,7 @@ function flue(m,x,y,z,paint,seed){
   }else if(style===2){
     // Squat stone chimney with wide weathered grey slate rain slab on corner piers
     for(const sx of [-1,1])for(const sz of [-1,1]){
-      m.box(x+sx*(w*.36),k+.13,z+sz*(d*.36),.09,.24,.09,0x6e665c,P.wall)
+      m.box(x+sx*(w*.36),k+.13,z+sz*(d*.36),.09,.24,.09,0x6e665c,P.wall,0,1,'ut')
     }
     m.box(x,k+.27,z,w+.24,.08,d+.22,0x5a5d5b,P.slate,1.2,.8,'u')
   }else if(style===3){
@@ -187,6 +187,21 @@ function dormer(m,w,d,H,rise,tint,color,trim,r){
   m.box(dx,peak+.03,dz+.1,.12,.1,z1-z0+.1,dim(cotto,.85),P.coppi,1,.8,'u')
 }
 
+// Cast-iron framed Lombardy roof skylight / attic hatch (abbaino) emitted on
+// m.layer='detail' (0 T33 structure verts, opaqueMat HSR, breaks ruler-clean slopes).
+function skylight(m,cx,cz,topFn,w,d,seed){
+  const y0=topFn(cx,cz+.42),y1=topFn(cx,cz-.42)
+  const lift=.09,frame=0x48433d,glass=0x263440
+  const hw=.46,hd=.42
+  m.face([cx-hw,y0+lift,cz+hd],[cx+hw,y0+lift,cz+hd],[cx+hw,y1+lift,cz-hd],[cx-hw,y1+lift,cz-hd],glass,P.hotel,1,1,.78)
+  m.beam([cx-hw,y0+lift,cz+hd],[cx+hw,y0+lift,cz+hd],.075,frame,0,.09)
+  m.beam([cx-hw,y1+lift,cz-hd],[cx+hw,y1+lift,cz-hd],.075,frame,0,.09)
+  m.beam([cx-hw,y0+lift,cz+hd],[cx-hw,y1+lift,cz-hd],.075,frame,0,.09)
+  m.beam([cx+hw,y0+lift,cz+hd],[cx+hw,y1+lift,cz-hd],.075,frame,0,.09)
+  m.beam([cx,y0+lift+.01,cz+hd],[cx,y1+lift+.01,cz-hd],.04,frame,0,.04)
+  if(seed%2===0)m.beam([cx-hw,(y0+y1)*.5+lift+.01,cz],[cx+hw,(y0+y1)*.5+lift+.01,cz],.04,frame,0,.04)
+}
+
 export function tetto(m,opts,H,trim,seed){
   const {w,d,tint,color,near}=opts,r=rng(seed+5237)
   const alt=!near&&opts.form==='altana'
@@ -196,7 +211,8 @@ export function tetto(m,opts,H,trim,seed){
   if((!near&&opts.form==='stepped'&&w>5.2)||(near&&!m.compact&&opts.form==='stepped'&&w>7.8)){
     const split=.42+r()*.20,wA=w*split,wB=w-wA,lift=1.35+r()*1.15
     const xA=-w*.5+wA*.5,xB=w*.5-wB*.5,hi=seed%2
-    const riseA=min(2.35,max(1.1,d*(.24+r()*.22))),riseB=min(2.45,max(1.1,d*(.24+r()*.22)))
+    const riseA=near?min(2.35,max(1.1,d*(.24+r()*.22))):min(3.95,max(2.20,(d*.5+.54)*(.60+r()*.18)))
+    const riseB=near?min(2.45,max(1.1,d*(.24+r()*.22))):min(3.85,max(2.15,(d*.5+.54)*(.58+r()*.18)))
     // Higher wing masonry riser + independent eaves/roof
     const xHi=hi?xA:xB,wHi=hi?wA:wB,xLo=hi?xB:xA,wLo=hi?wB:wA
     m.box(xHi,H+lift*.5,0,wHi+.08,lift+.2,d+.04,dim(color,.97),P.plaster,3.1,.78,'u')
@@ -218,13 +234,21 @@ export function tetto(m,opts,H,trim,seed){
       for(const z of [bL,-bL])m.beam([xLo+aL*s,H+.03,z],[xLo+ridgeL*s,topL+.05,0],.20,dim(0xc89a78,.90),P.coppi,.16)
     }
     m.box(xLo,topL+.05,0,2*ridgeL+.18,.16,.24,dim(0xc89a78,.92),P.coppi,1,.82,'u')
-    flue(m,xHi+(r()-.5)*wHi*.35,H+lift+riseA*.65,(r()-.5)*d*.3,trim,seed+191)
+    flue(m,xHi+(r()-.5)*wHi*.35,H+lift+riseA*.65,(r()-.34)*d*.28,trim,seed+191,near?0:.35)
+    if(!m.compact){
+      const prevL=m.layer;m.layer='detail'
+      if(wLo>2.8)flue(m,xLo+(r()-.5)*wLo*.32,H+riseB*.62,(r()-.34)*d*.26,color,seed+439,near?0:.35)
+      const topLo=(x,z)=>H+riseB*min(1-abs(z)/bL,(aL-abs(x-xLo))/(aL-ridgeL||1e-4))
+      if(d>6.4&&wLo>3.0)skylight(m,xLo,d*.22,topLo,wLo,d,seed+7)
+      m.layer=prevL
+    }
     return
   }
   const cross=opts.form==='gable'||opts.form==='lean'
   const lean=opts.form==='lean'
   const half=cross?w*.5:d*.5
-  const rise=min(2.85,max(1.08,half*(.25+r()*.31)))*(lean?1.153:1)+(near?(seed%5-2)*.14:0)
+  const rise=(!near&&!cross)?min(4.10,max(2.20,(half+.58)*(.60+r()*.18))):
+    min(2.85,max(1.08,half*(.25+r()*.31)))*(lean?1.153:1)+(near?(seed%5-2)*.14:0)
   const hip=opts.form==='ridge'||opts.form==='dormer'?0:.52+r()*.44
   m.box(0,H-.074,0,w+(cross?.76:1.00),.143,d+(cross?.98:1.18),eaves,P.timber,2,1,'t')
   const top=cross?gable(m,w,d,H,rise,tint,trim,color,lean):
@@ -234,8 +258,32 @@ export function tetto(m,opts,H,trim,seed){
   const vents=near&&w>9.5?3:w>7.8&&seed%3!==0?2:seed%7===4?0:1
   for(let k=0;k<vents;k++){
     const x=(k===2?0:(k||seed%2&&vents<2?1:-1))*(.09+.24*r())*w
-    const z=(r()-.54)*d*.465
-    flue(m,x,top(x,z),z,(seed+k)%3?trim:color,seed+723*k+k*13)
+    const z=near?(r()-.54)*d*.465:(r()-.34)*d*.36
+    flue(m,x,top(x,z),z,(seed+k)%3?trim:color,seed+723*k+k*13,near?0:.35)
+  }
+  if(!m.compact){
+    // Extra foreground/upper-roof skylights, companion chimneys & clay ridge breathers
+    // emitted strictly on detail layer (0 T33 structure verts, 0 extra batches!).
+    const prevL=m.layer;m.layer='detail'
+    if(!cross&&(w>6.4||d>7.4)&&seed%5!==0){
+      const sx=(seed%2?1:-1)*min(w*.22,1.9),sz=(seed%3===0?-1:1)*d*.22
+      skylight(m,sx,sz,top,w,d,seed)
+      if(near&&w>10.5)skylight(m,-sx*.9,d*.22,top,w,d,seed+31)
+    }
+    if(w>7.2&&(near||seed%3===0)){
+      const cx=(seed%2?-1:1)*w*.28,cz=(seed%3===1?-.16:.18)*d
+      flue(m,cx,top(cx,cz),cz,color,seed+1187,near?0:.35)
+    }
+    // Staggered clay ridge breather tiles along foreground/upper ridge colmo
+    if(!cross&&w>5.8){
+      const ridgeHalf=max(.2,w*.5+.50-hip*(d*.5+.58))
+      const caps=w>9.5?3:2
+      for(let c=0;c<caps;c++){
+        const rx=(c/(caps-1||1)*2-1)*min(ridgeHalf*.68,w*.28)
+        m.frustum(rx,H+rise+.10,0,.11,.11,.24,.72,0xa86246,P.coppi,5)
+      }
+    }
+    m.layer=prevL
   }
   if(near&&!cross){
     for(let i=-w*.5;i<=w*.5;i+=.598)

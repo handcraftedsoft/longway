@@ -453,19 +453,49 @@ export function gardens(m,line,seat,tile){
       const w=h*(.96+goreRng()*.20)
       groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
     }
+    // Parallax-verified 3D woodland screening the bypass & harbour slip-ramp
+    // Y-fork in hillside.jpg while keeping targa-cabin (s=5400) 100% clear:
+    // - bypass-gore crowns (+11.5..+14.5 m east of main road, >=1.9 m clear of
+    //   guardrail) project across the bypass tarmac from NE hillside vantage;
+    // - slip-lake & slip-gore crowns (u=78..222, hOff +/- 6.8 m) directly bridge
+    //   the harbour slip-ramp 13-69 m east of main road (T30/T31 canopy, +0 draws).
+    for(const [s,off,h,w] of [
+      [5548,11.5,15.5,12.0],[5564,12.2,17.0,13.0],[5582,13.0,18.5,14.0],
+      [5600,13.5,19.5,15.0],[5620,14.0,20.0,16.0],[5642,14.5,20.5,16.5],[5660,14.5,21.0,17.0]
+    ]){
+      if(!m.owns(s))continue
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<5.5)continue
+      groveTree(m,{x:root.x,s,h:root.y,yaw:(s*.37)%6.28},Math.round(s)%3,h,w,(s*.53)%6.28,groveTints[Math.round(s)%4])
+    }
+    for(let u=78;u<=222;u+=18){
+      const hp=line.at(u)
+      if(!m.owns(hp.s))continue
+      const hOff=hp.x-route(hp.s).x
+      const t=(u-78)/144
+      for(const side of [-1,1]){
+        if(side<0&&u<96)continue
+        const off=hOff+side*6.8
+        const root=seat(hp.s,off)
+        if(!Number.isFinite(root.y)||root.y<4.6)continue
+        const h=side>0?(14.5+t*4.0):(12.5+t*5.0)
+        const w=side>0?(14.5+t*4.5):(12.5+t*5.5)
+        groveTree(m,{x:root.x,s:hp.s,h:root.y,yaw:(u*.41+side)%6.28},(u+side+3)%3,h,w,(u*.29)%6.28,groveTints[(u+1)%4])
+      }
+    }
     // Approach dark maquis scrub along s=5225..5485 shore skirt & uphill cutbank:
-    // lakeside strictly clamped below road guardrail (root.y + h <= rRoad.h - 1.8)
-    // and uphill kept low (1.3-3.1 m on off=-23..-10.8) so targa-cabin stays clean.
+    // lakeside strictly clamped below road guardrail (root.y + h <= rRoad.h - 1.1)
+    // and uphill kept low (1.2-3.1 m on off=-23..-10.8) so targa-cabin stays clean.
     const maqRng=rng(831927)
-    for(let i=0;i<140;i++){
+    for(let i=0;i<185;i++){
       const s=5225+maqRng()*260
       if(!m.owns(s))continue
-      const off=12.0+maqRng()*22.0
+      const off=11.0+maqRng()*23.0
       const rRoad=route(s)
       const root=seat(s,off)
-      if(!Number.isFinite(root.y)||root.y<4.4||root.y>rRoad.h-3.2)continue
-      const h=Math.min(8.5,Math.max(2.2,(rRoad.h-1.8)-root.y))*(.78+maqRng()*.22)
-      const w=h*(1.12+maqRng()*.28)
+      if(!Number.isFinite(root.y)||root.y<4.4||root.y>rRoad.h-1.5)continue
+      const h=Math.min(8.5,Math.max(1.3,(rRoad.h-1.1)-root.y))*(.78+maqRng()*.22)
+      const w=h*(1.45+maqRng()*.45)
       groveTree(m,{x:root.x,s,h:root.y,yaw:maqRng()*6.28},i%3,h,w,maqRng()*6.28,groveTints[i%4])
     }
     for(let i=0;i<150;i++){
@@ -687,9 +717,8 @@ function hillsideImpostors(m,line,seat,tile){
   ]){
     addAt(cs,coff,43,ch,r(),.22+r()*.32)
   }
-  // 2b. Mid-valley wooded foothill & near-far ridge impostor coverage (4,000 trees)
-  // Smoothly taper heights across the high mid-valley crest (off<-520) so NO
-  // oversized dark outlier crowns poke above the saddle while keeping zero bald holes.
+  // 2b. Mid-valley wooded foothill impostor coverage strictly inside off>=-640
+  // (eliminating floating off=-698..-846 saddle crowns poking above Vezio in lake-vista).
   for(let i=0;i<4000;i++){
     const s=5465+r()*960
     const off=-445-r()**1.04*435
@@ -697,9 +726,9 @@ function hillsideImpostors(m,line,seat,tile){
     const sp=pickSpecies(r,true)
     const baseH=sp===43?13.5+r()*6.5:sp===42?10.0+r()*5.0:14.0+r()*8.5
     const seed=r(),tone=.26+r()*.70
-    const crestTaper=off<-520?Math.max(.42,1-(-off-520)/420):1
-    const capH=off<-640?12.2:18.5
-    const h=Math.min(capH,baseH*(.88+k*.24)*crestTaper)
+    if(off<-640)continue
+    const crestTaper=off<-520?Math.max(.42,1-(-off-520)/240):1
+    const h=Math.min(18.5,baseH*(.88+k*.24)*crestTaper)
     addAt(s,off,sp,h,seed,tone)
   }
   // 3. Left approach hillside & rocky shore headland (u=155..405) — keeps a clean
@@ -831,8 +860,8 @@ function hangingGardens(m,line,ground){
     if(k<.154&&i%3)continue
     const s=rng(1547+9247*i)
     const pick=s(),id=pick<.29?0:pick<.73?1:pick<.876?2:3
-    const h=(9.8+10.5*s())*(.913+k*.32)*(id===3?.869:1)
-    const w=h*(.96+s()*.52)*(id===2?.811:1.)
+    const h=(m.compact?(9.8+10.5*s()):(7.0+5.4*s()))*(.913+k*.32)*(id===3?.869:1)
+    const w=h*(m.compact?(.96+s()*.52):(.82+s()*.26))*(id===2?.811:1.)
     const tint=[0x394840,0x425148,0x34433c,0x48564b,0x374744,0x4c584c]
     const yaw=s()*6.28,color=tint[s()*6|0]
     if(!m.compact)groveTree(m,a,id,h,w,yaw,color)

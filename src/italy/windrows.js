@@ -72,26 +72,33 @@ export function windrows(m,line,tile){
       const k=ribs[side===1?j:ribs.length-1-j]
       const [off,v,dye]=sections[k]
       const {u,h,x,spread,cut,cutback,drift}=row
-      // Sub-Nyquist wavelengths (>=2.5 m on step=0.495 m) prevent vertical
-      // accordion/barcode pleats on the ~82 deg plough-cut wall (k=1..4).
-      const chunk=noise(.36*u+7*inner,k*.453)
-      const dirty=noise(.32*u,k*1.14+inner)
-      const seam=noise(.56*u,inner*.081+k)*2-1
-      const flake=noise(.44*u+inner*1.3,k*1.71)-.5
-      const shearBite=k>=2&&k<=4?.018*flake+.016*(chunk-.5):k>=5&&k<=6?.065*flake+.045*(chunk-.5):0
-      const chaos=(k<=4?.045:.18)*(chunk-.46)+.012*seam+shearBite
-      const lateral=x+off*spread+chaos*smooth(-.02,.92,off)
-      const churn=noise(.60*u+inner,k*.74)
-      const ledge=k>=5?.16*(dirty-.44)+.055*flake:k>=2?.025*(dirty-.50):.065*(dirty-.54)
-      const dome=v+.32*(chunk-.5)+.26*(dirty-.5)+.06*seam+.06*flake
-      const face=mix(v+.018*seam,dome,smooth(.02,.52,off))
+      // Strictly Nyquist-safe sculpted rotary-plough wall & crest (all freqs
+      // <= 0.39*u -> wavelengths >= 2.56 m on step=0.495 m -> ZERO barcode pleats!)
+      // with full sculpted lateral scoops & uneven 2.5-6 m crest bites across k=3..7.
+      const macro=noise(.16*u+3.1*inner,k*.28)
+      const chunk=noise(.28*u+7*inner,k*.41)
+      const dirty=noise(.34*u,k*.88+inner)
+      const seam=noise(.24*u,inner*.081+k*.55)*2-1
+      const flake=noise(.39*u+inner*1.3,k*1.12)-.5
+      const bite=k>=3&&k<=5?(.11*(chunk-.48)+.065*flake+.055*seam):
+        k>=6&&k<=7?(.16*(chunk-.46)+.085*flake+.07*seam):
+        k===2?(.038*(chunk-.48)+.022*flake):0
+      const rawLat=x+off*spread+bite*smooth(-.08,.06,off)
+      const lateral=k>=1&&k<=5?Math.max(3.55,rawLat):rawLat
+      const churn=noise(.32*u+inner,k*.64)
+      const ledge=k>=4&&k<=6?(.24*(macro-.46)+.16*(chunk-.48)+.12*(dirty-.48)+.07*flake):
+        k===3?(.09*(chunk-.48)+.045*flake):
+        k===7?(.18*(dirty-.46)+.10*(macro-.5)+.06*flake):
+        k===2?.03*(dirty-.5):.05*(dirty-.54)
+      const dome=v+.34*(chunk-.5)+.28*(dirty-.5)+.08*seam+.08*flake
+      const face=mix(v+.03*seam,dome,smooth(.02,.52,off))
       const salt=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
-      const y=h*face+salt+.032*(churn-.5)+ledge
+      const y=h*face+salt+.055*(churn-.5)+ledge
       const merge=smooth(.541,1.712,off+.184*(chunk-.39)+.172*(dirty-.5))
       const level=merge||!k?base(row,side*lateral,.016*seam):0
       const taper=level-.043+.079*(chunk-.5)+.081*(dirty-.48)-.28*(1-cut)
       const skirt=mix(y,taper,merge)
-      const lip=k===0?level-.104:k===sections.length-1?level-.047:Math.min(skirt,1.137)
+      const lip=k===0?level-.104:k===sections.length-1?level-.047:Math.min(skirt,1.22)
       const earth=.68+.18*dirty+.14*churn
       const cutFace=mix(earth,.92+.08*chunk+.06*(churn-.5),smooth(.04,.28,v+(.52-dirty)*.14+.06*drift))
       const tint=mix(cutFace,.98+.04*(dirty-.52),smooth(.36,1.15,off))
@@ -107,21 +114,23 @@ export function windrows(m,line,tile){
       const r=rng(Math.imul(i,1522819)+inner)
       const dirty=noise(.357*u,inner+.163)
       const {x,h,cut}=berm(u,inner,side,line)
-      if(cut<.21||layby(u)||dirty<.531+r()*2.083)continue
+      const hiZone=u>1080&&u<1340
+      const thresh=hiZone?(.40+r()*1.18):(.531+r()*1.92)
+      if(cut<.21||(side>0&&layby(u)>(hiZone?1.5:.01))||dirty<thresh)continue
       m.origin(line.at(u))
       const count=1+Math.floor(r()*2.6)
       for(let j=0;j<count;j++){
-        const radius=.055+r()**1.65*(.13+.14*h)
-        const ox=Math.max(3.50+radius,x-.30+.30*r())
+        const radius=.06+r()**1.6*(.14+.15*h)
+        const ox=Math.max(3.50+radius,x-.32+.32*r())
         const oz=(r()-.5)*.726,angle=.73*r(),shear=.76*r()-.41
-        const value=.52+.46*r()
-        // The top ring closes on one point. A broad shoulder under it
-        // makes a broken clot of dirty slush/ice rather than a pointed spike.
-        m.rings(3,5,P.firn,radius*3.27,(t,a)=>{
-          const k=radius*(1-t**3)*(.71+.58*r())
+        const value=.54+.44*r()
+        // Angular chiseled slumped snow clods along cut toe (rings(2,5) = 13v/506 B,
+        // 33% lighter than rings(3,5) so dense foreground toes save -57 KiB on Pass!).
+        m.rings(2,5,P.firn,radius*3.27,(t,a)=>{
+          const k=radius*(1-t**2.6)*(.72+.54*r())
           const u=k*Math.cos(a+angle),v=k*Math.sin(a+angle)
-          const y=radius*(1.146-(1.-t)**1.9*2.11+(t===1?0:.349*(r()-.6)))-.061
-          return [side*ox+u+y*shear,y,oz+v*1.423,dim(0xd9d7d2,value*(.44+.60*t))]
+          const y=radius*(1.14-(1.-t)**1.85*2.05+(t===1?0:.34*(r()-.6)))-.06
+          return [side*ox+u+y*shear,y,oz+v*1.423,dim(0xd9d7d2,value*(.48+.56*t))]
         })
       }
     }

@@ -237,7 +237,7 @@ export function earthworks(id,compact=false){
         const midFoothill=band(5320,5780,6160,6540,r.s)
         const gentlePeak=band(5840,6060,6200,6460,r.s)*38
         const softWave=14*Math.sin(r.s*.0038+.65)+12*noise(r.s*.004,off*.005)
-        const outerRidge=midFoothill*(306+gentlePeak+softWave+hillNoise*.55)*
+        const outerRidge=midFoothill*(282+gentlePeak+softWave+hillNoise*.55)*
           smooth(-430,-720,off)*smooth(-1580,-1040,off)
         const scar=vezioCrag(r.s,off)
         // Asymmetric stepped cliff escarpment (lifts upper brow, drops lower toe so

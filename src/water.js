@@ -174,137 +174,15 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   let bedrock=40.*mix(sounding*sounding,inflow.x*inflow.x,branch);
   let bottom=mix(depth,min(depth,bedrock),shoreTest);
   let z=max(.043,bottom+.36*(noise.b-.535)+.17*(detail.g-.56)+wind.z);
-  let pigment=.7*noise.g+.29*detail.b+.17*noise.r;
-  let colour=smoothstep(.16,.79,mix(pigment,.322*noise.g+.267*detail.b+.278*noise.r+.242*gust+.031,glacier));
-  // Suspended flour scatters blue-green even in shade. Deeper water
-  // absorbs red first. Near the shore the riverbed shows through.
-  let lightPath=z/max(.67,abs(v.y));
-  let trans=exp(-mix(vec3f(.219,.138,.095),vec3f(.387,.113,.083),sea)*lightPath);
-  let deep=mix(vec3f(.148,.302,.318),vec3f(.009,.036,.058),sea);
-  let edge=mix(vec3f(.337,.551,.506),vec3f(.047,.143,.161),sea);
-  let turbidity=.51*colour+.21*noise.b+.28*gust;
-  let body=mix(deep,edge,trans)*mix(.796+.396*turbidity+.105*noise.b,.935+.133*turbidity+.035*noise.b,glacier);
-  let bed=pebbles*pebbles*vec3f(.413,.428,.35)*(.5+.53*noise.g);
-  // In the shallows, grey rock flour picks up the colour of the
-  // submerged stones. Open water between the heads is a deeper blue.
-  // A plume travels down the near shore from the head of the lake,
-  // thinning out across the deeper trough and turning the water silver.
-  let plume=smoothstep(8890.,9835.,station+147.*(noise.r-.5)-.256*max(0.,site.x-191.));
-  // Two smaller sources feed the shelf below the head of the lake.
-  // The river crosses the road at 8240 m. Its pale fan curves down
-  // the basin past the outlet under the falls, widening as it slows.
-  let drift=max(0.,site.x-18.);
-  let fork=station-8240.+.74*drift+164.*(noise.g-.5)+72.*(noise.r-.5);
-  let tongue=1.-smoothstep(37.+.31*drift,218.+1.224*drift,abs(fork));
-  let margin=1.-smoothstep(2.21,20.8,z);
-  let freshet=1.-smoothstep(273.,1250.,abs(station-6925.+.352*drift+106.*(noise.b-.5)));
-  // The two sources overlap across the windward shore before the
-  // upstream plume fills the basin. Use its own falloff so that no
-  // strip of clear blue opens between them well away from the road.
-  let along=smoothstep(4230.,5940.,station)*(1.-smoothstep(.09,.973,plume));
-  let head=smoothstep(8450.,9310.,station);
-  let powder=along*saturate(.133+.347*freshet+.223*margin+.366*tongue+.084*gust+.146*head);
-  let delta=plume+.271*(1.-smoothstep(5200.,6050.,station));
-  let remote=smoothstep(72.,311.,site.x)*(1.-smoothstep(3.,11.,z));
-  let mud=saturate(.61*delta+.362*remote+.27*colour+.176*gust+.557*powder);
-  let shadeLake=mix(vec3f(.517,.765,.927),vec3f(1.187,1.079,1.024),mud);
-  let ice=mix(body*mix(vec3f(1.),shadeLake,glacier),bed,.634*exp(-2.*z));
-  // At the high outflows fine suspended flour is almost opaque in a
-  // metre. Forest and coastal rivers carry much less suspended material.
-  let runoff=mix(vec3f(.011,.058,.071),vec3f(.033,.137,.141),.5*colour+.5*exp(-z));
-  let shoal=1.-smoothstep(.15,1.54,z);
-  let boil=smoothstep(.431,.717,.713*detail.b+.284*noise.b+.117*detail.r);
-  let melt=mix(vec3f(.102,.251,.247),vec3f(.54,.661,.59),.58*turbidity+.15*boil+.178*shoal);
-  let shallow=.717*exp(-1.89*z)+.092;
-  let channel=mix(runoff+shallow*bed,mix(melt,bed,shallow*.642),silt);
-  let cold=mix(ice,channel,river)*mix(.766+.301*noise.b+.154*detail.g,.925+.104*noise.b+.08*detail.g,glacier);
-  // A hydraulic jump aerates in place. Bubbles persist in the
-  // lee of obstacles as the faster channels pass through clear.
-  let wake=flow.z;
-  let jump=flow.w;
-  let crest=.421*detail.g+.327*noise.r+.185*detail.b+.211*noise.g;
-  let chop=smoothstep(.063,.181,abs(wind.a)+.29*abs(wind.z)+.062*boil);
-  let churn=saturate(.737*wake+.716*jump+.251*shoal+.149*chop);
-  let turbulence=smoothstep(.795,1.041,crest+.343*churn);
-  let froth=smoothstep(.441,.732,.418*noise.r+.403*detail.g+.343*detail.b-.071*noise.b+.286*chop-.139);
-  let aeration=river*saturate(.109+.83*churn)*froth;
-  let surf=sea*smoothstep(.048,.115,wind.w)*smoothstep(.523,.748,detail.g+.27*noise.r);
-  let foam=mix(smoothstep(.63,.891,noise.g*.57+detail.r*.55),turbulence,river)+surf*2.7;
-  let near=(1.-smoothstep(.04,.62,z))*(.82+.46*sea);
-  let base=mix(cold,vec3f(1.18,1.23,1.258),saturate(foam*(.134*sea+river*.891+near)+aeration*.857));
   let nl=max(0.,dot(n,normalize(light+v)));
   let sky=smoothstep(.391,1.88,dot(reflected,vec3f(.259,.596,.145)));
-  let sparkle=(pow(nl,720.)*5.4+pow(nl,3360.)*54.)*sky*visible;
-
   let viewing=clamp(dot(v,mix(vec3f(0.,1.,0.),n,.48+.49*glacier)),0.,1.);
-  let f=.024+.953*pow(1.-viewing,4.75);
-  let horizon=smoothstep(52.,356.,distance);
-  let offshore=.75+.216*horizon+.038*colour;
-  let weight=clamp(f*mix(mix(offshore,.97,sea),.379-.113*silt,river)+.065*(1.-river),.034,.982);
-  let scatter=base*(.31+.692*visible)*(1.-gold*.51);
   let sheen=reflected*mix(vec3f(.956,.972,.991),vec3f(.943,.995,1.),sea);
-  // In the lee of a headland the surface goes almost still. In open
-  // water the reflected field broadens and suspended silt remains visible.
-  let breeze=.82*gust+.18*smoothstep(.31,.731,noise.b*.62+noise.g*.32+detail.r*.15);
   let streak=smoothstep(.216,.793,detail.g+.211*(noise.b-.57));
-  let silk=clamp(.661+.637*streak+.895*wind.x+.591*wind.y,.641,1.367);
-  let streaks=.348+.643*breeze+.177*(silk-.981);
-  let flour=mix(vec3f(.035,.091,.084),vec3f(.118,.159,.135),mud)*
-    horizon*streaks*(.54+.514*visible)*(.853+.331*colour);
-  let alpine=sheen*(1.+.21*glacier)+glacier*flour*(.436+.592*breeze);
-  let gloss=min(.973,weight*(1.+glacier*(.135-.303*breeze)));
-  let peak=mix(scatter,min(vec3f(9.),alpine),gloss*(1.-.53*near));
-  // Warm glints on short wind ripples. The last few decimetres over
-  // newly deposited shingle are translucent and in contact shadow.
-  let goldRay=pow(nl,142.)*smoothstep(.57,.814,detail.g*.812+.41*noise.b+.096*wind.a);
-  let shoalStone=bed*vec3f(.792,.944,1.06)*(.42+.761*visible);
-  let beach=1.-smoothstep(.043,1.418,z+.193*wind.r+.29*(detail.g-.5));
-  let glacialSun=peak+goldRay*visible*vec3f(2.137,1.856,1.67)*(.263+.741*breeze);
-  let cresting=smoothstep(.384,.763,wind.a*2.69+.483*streak+.844*wind.r-.486*wind.g);
-  let pearlescent=(.02+.89*smoothstep(.02,.116,abs(wind.a)))*cresting;
-  let current=.886+.112*silk+.495*pearlescent*visible;
-  let siltLine=.42*noise.b+.31*detail.r+.27*gust+.082*wind.a;
-  let slip=smoothstep(.273,.657,siltLine);
-  let fines=mix(vec3f(.317,.448,.423),vec3f(.601,.634,.524),slip)*(.37+.68*visible);
-  let mixed=mix(glacialSun*current,fines,.527*plume*(1.-.797*gloss));
-  // Silty water still carries the reflected ridge. Breaking wavelets
-  // interrupt the mirror and show the illuminated column beneath it.
-  let lee=smoothstep(.33,.962,.473*margin+.32*slip+.263*gust+.132*colour);
-  let swirl=smoothstep(.083,.866,.176*silk+.228*slip+.175*breeze+.17*colour+.341*raft.g);
-  let column=mix(vec3f(.201,.397,.364),vec3f(.677,.703,.574),saturate(.57*powder+.392*swirl));
-  let milky=column*(.384+.679*visible)*(.794+.358*swirl+.396*pearlescent);
-  let concentration=powder*(.628+.298*swirl-.37*gloss*(1.-.553*lee));
-  // At a low angle to the lake, unresolved crests catch the bright
-  // sky above the ridge. Preserve the reflected profile of the bank
-  // and the broken solar path on moving water.
   let area=max(length(dpdx(p.xz)),.32*length(dpdy(p.xz)));
-  let facet=dot(wind.xy,light.xz);
-  let broken=smoothstep(.086,.167,2.34*facet+.57*wind.w+.079*(raft.b-.427));
-  let skyLit=smoothstep(.31,.794,.39*detail.r+.327*noise.r+.346*raft.b);
-  let path=pow(nl,41.);
-  let crestLight=mix(broken,.111,smoothstep(.26,5.6,area));
-  let flash=powder*visible*(.327+.621*breeze)*
-    ((crestLight-.114)*(.451+1.18*path)+.26*(skyLit-.522)+.84*path);
-  let suspended=mix(mixed,milky,concentration)+vec3f(1.,.963,.892)*max(-.067,flash);
-  let shoals=mix(suspended,mix(ice*.63,shoalStone,.695),.923*beach);
-  // Riffles form over submerged ribs. Keep the leading edge on the
-  // shoal as the fine surface streaks run out into the main basin.
-  let riffle=branch*inflow.y*smoothstep(.21,.96,z)*(1.-smoothstep(1.93,3.1,z));
-  let white=smoothstep(.344,.729,.718*cresting+.316*streak+.29*detail.b+.37*raft.x-.164);
-  let lake=mix(shoals,vec3f(1.472,1.591,1.609)*(.277+.723*visible),.617*riffle*white);
-  let glaze=river*max(turbulence,smoothstep(.658,.941,crest)*smoothstep(.02,.121,wind.a));
-  let stream=mix(mix(peak,lake,glacier),vec3f(1.782,1.794,1.88)*(.247+.764*visible),max(glaze*.744,aeration*.654));
-  var colourOut=stream+sparkle*vec3f(1.,.82-gold*.37,.55-gold*.33);
-  var reflectance=gloss;
-  // The warm, sheltered pocket behind the Porto Lario jetty is outside
-  // the glacial plume. Fine sediment settles between the moorings.
-  // A blue-green return from below carries broken, oblique reflections
-  // of the boats, red roofs and the hill behind the village.
+  // Compute Porto Lario cove mask up front so Lake Como pixels (cove == 1)
+  // uniformly skip ~240 lines of Lake Pukaki glacial-plume, river & sea ALU.
   let scatterFront=station+139.*(noise.x-.5)+87.*(noise.b-.5)+69.*(raft.r-.5);
-  // When the camera itself sits inside Porto Lario bay (eyeStation 5440..6680),
-  // extend Lake Como's deep slate-navy basin across the entire visible lake
-  // (preventing distant water in elevated hillside/quay views from reverting
-  // to Lake Pukaki's bright milky-white glacial silt plume; targa-cabin s=5400 untouched).
   let eyeStation=32400.*fract((station+p.z-eye.z)/32400.);
   let portoView=smoothstep(5440.,5600.,eyeStation)*(1.-smoothstep(6420.,6680.,eyeStation));
   let highAerial=portoView*smoothstep(95.,200.,eye.y);
@@ -312,6 +190,172 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   let cove=max(portoCove,glacier*smoothstep(4850.,5550.,scatterFront)*
     (1.-smoothstep(6350.,7150.,scatterFront))*
     (1.-smoothstep(950.,2250.,site.x+152.*(noise.g-.5)+71.*(raft.b-.5))));
+  var colourOut=vec3f(0.);
+  var reflectance=0.;
+  var gloss=0.;
+  if(cove<.9995){
+    let pigment=.7*noise.g+.29*detail.b+.17*noise.r;
+    let colour=smoothstep(.16,.79,mix(pigment,.322*noise.g+.267*detail.b+.278*noise.r+.242*gust+.031,glacier));
+    let lightPath=z/max(.67,abs(v.y));
+    let trans=exp(-mix(vec3f(.219,.138,.095),vec3f(.387,.113,.083),sea)*lightPath);
+    let deep=mix(vec3f(.148,.302,.318),vec3f(.009,.036,.058),sea);
+    let edge=mix(vec3f(.337,.551,.506),vec3f(.047,.143,.161),sea);
+    let turbidity=.51*colour+.21*noise.b+.28*gust;
+    let body=mix(deep,edge,trans)*mix(.796+.396*turbidity+.105*noise.b,.935+.133*turbidity+.035*noise.b,glacier);
+    let bed=pebbles*pebbles*vec3f(.413,.428,.35)*(.5+.53*noise.g);
+    let plume=smoothstep(8890.,9835.,station+147.*(noise.r-.5)-.256*max(0.,site.x-191.));
+    let drift=max(0.,site.x-18.);
+    let fork=station-8240.+.74*drift+164.*(noise.g-.5)+72.*(noise.r-.5);
+    let tongue=1.-smoothstep(37.+.31*drift,218.+1.224*drift,abs(fork));
+    let margin=1.-smoothstep(2.21,20.8,z);
+    let freshet=1.-smoothstep(273.,1250.,abs(station-6925.+.352*drift+106.*(noise.b-.5)));
+    let along=smoothstep(4230.,5940.,station)*(1.-smoothstep(.09,.973,plume));
+    let head=smoothstep(8450.,9310.,station);
+    let powder=along*saturate(.133+.347*freshet+.223*margin+.366*tongue+.084*gust+.146*head);
+    let delta=plume+.271*(1.-smoothstep(5200.,6050.,station));
+    let remote=smoothstep(72.,311.,site.x)*(1.-smoothstep(3.,11.,z));
+    let mud=saturate(.61*delta+.362*remote+.27*colour+.176*gust+.557*powder);
+    let shadeLake=mix(vec3f(.517,.765,.927),vec3f(1.187,1.079,1.024),mud);
+    let ice=mix(body*mix(vec3f(1.),shadeLake,glacier),bed,.634*exp(-2.*z));
+    let runoff=mix(vec3f(.011,.058,.071),vec3f(.033,.137,.141),.5*colour+.5*exp(-z));
+    let shoal=1.-smoothstep(.15,1.54,z);
+    let boil=smoothstep(.431,.717,.713*detail.b+.284*noise.b+.117*detail.r);
+    let melt=mix(vec3f(.102,.251,.247),vec3f(.54,.661,.59),.58*turbidity+.15*boil+.178*shoal);
+    let shallow=.717*exp(-1.89*z)+.092;
+    let channel=mix(runoff+shallow*bed,mix(melt,bed,shallow*.642),silt);
+    let cold=mix(ice,channel,river)*mix(.766+.301*noise.b+.154*detail.g,.925+.104*noise.b+.08*detail.g,glacier);
+    let wake=flow.z;
+    let jump=flow.w;
+    let crest=.421*detail.g+.327*noise.r+.185*detail.b+.211*noise.g;
+    let chop=smoothstep(.063,.181,abs(wind.a)+.29*abs(wind.z)+.062*boil);
+    let churn=saturate(.737*wake+.716*jump+.251*shoal+.149*chop);
+    let turbulence=smoothstep(.795,1.041,crest+.343*churn);
+    let froth=smoothstep(.441,.732,.418*noise.r+.403*detail.g+.343*detail.b-.071*noise.b+.286*chop-.139);
+    let aeration=river*saturate(.109+.83*churn)*froth;
+    let surf=sea*smoothstep(.048,.115,wind.w)*smoothstep(.523,.748,detail.g+.27*noise.r);
+    let foam=mix(smoothstep(.63,.891,noise.g*.57+detail.r*.55),turbulence,river)+surf*2.7;
+    let near=(1.-smoothstep(.04,.62,z))*(.82+.46*sea);
+    let base=mix(cold,vec3f(1.18,1.23,1.258),saturate(foam*(.134*sea+river*.891+near)+aeration*.857));
+    let sparkle=(pow(nl,720.)*5.4+pow(nl,3360.)*54.)*sky*visible;
+    let f=.024+.953*pow(1.-viewing,4.75);
+    let horizon=smoothstep(52.,356.,distance);
+    let offshore=.75+.216*horizon+.038*colour;
+    let weight=clamp(f*mix(mix(offshore,.97,sea),.379-.113*silt,river)+.065*(1.-river),.034,.982);
+    let scatter=base*(.31+.692*visible)*(1.-gold*.51);
+    let breeze=.82*gust+.18*smoothstep(.31,.731,noise.b*.62+noise.g*.32+detail.r*.15);
+    let silk=clamp(.661+.637*streak+.895*wind.x+.591*wind.y,.641,1.367);
+    let streaks=.348+.643*breeze+.177*(silk-.981);
+    let flour=mix(vec3f(.035,.091,.084),vec3f(.118,.159,.135),mud)*
+      horizon*streaks*(.54+.514*visible)*(.853+.331*colour);
+    let alpine=sheen*(1.+.21*glacier)+glacier*flour*(.436+.592*breeze);
+    gloss=min(.973,weight*(1.+glacier*(.135-.303*breeze)));
+    let peak=mix(scatter,min(vec3f(9.),alpine),gloss*(1.-.53*near));
+    let goldRay=pow(nl,142.)*smoothstep(.57,.814,detail.g*.812+.41*noise.b+.096*wind.a);
+    let shoalStone=bed*vec3f(.792,.944,1.06)*(.42+.761*visible);
+    let beach=1.-smoothstep(.043,1.418,z+.193*wind.r+.29*(detail.g-.5));
+    let glacialSun=peak+goldRay*visible*vec3f(2.137,1.856,1.67)*(.263+.741*breeze);
+    let cresting=smoothstep(.384,.763,wind.a*2.69+.483*streak+.844*wind.r-.486*wind.g);
+    let pearlescent=(.02+.89*smoothstep(.02,.116,abs(wind.a)))*cresting;
+    let current=.886+.112*silk+.495*pearlescent*visible;
+    let siltLine=.42*noise.b+.31*detail.r+.27*gust+.082*wind.a;
+    let slip=smoothstep(.273,.657,siltLine);
+    let fines=mix(vec3f(.317,.448,.423),vec3f(.601,.634,.524),slip)*(.37+.68*visible);
+    let mixed=mix(glacialSun*current,fines,.527*plume*(1.-.797*gloss));
+    let lee=smoothstep(.33,.962,.473*margin+.32*slip+.263*gust+.132*colour);
+    let swirl=smoothstep(.083,.866,.176*silk+.228*slip+.175*breeze+.17*colour+.341*raft.g);
+    let column=mix(vec3f(.201,.397,.364),vec3f(.677,.703,.574),saturate(.57*powder+.392*swirl));
+    let milky=column*(.384+.679*visible)*(.794+.358*swirl+.396*pearlescent);
+    let concentration=powder*(.628+.298*swirl-.37*gloss*(1.-.553*lee));
+    let facet=dot(wind.xy,light.xz);
+    let broken=smoothstep(.086,.167,2.34*facet+.57*wind.w+.079*(raft.b-.427));
+    let skyLit=smoothstep(.31,.794,.39*detail.r+.327*noise.r+.346*raft.b);
+    let path=pow(nl,41.);
+    let crestLight=mix(broken,.111,smoothstep(.26,5.6,area));
+    let flash=powder*visible*(.327+.621*breeze)*
+      ((crestLight-.114)*(.451+1.18*path)+.26*(skyLit-.522)+.84*path);
+    let suspended=mix(mixed,milky,concentration)+vec3f(1.,.963,.892)*max(-.067,flash);
+    let shoals=mix(suspended,mix(ice*.63,shoalStone,.695),.923*beach);
+    let riffle=branch*inflow.y*smoothstep(.21,.96,z)*(1.-smoothstep(1.93,3.1,z));
+    let white=smoothstep(.344,.729,.718*cresting+.316*streak+.29*detail.b+.37*raft.x-.164);
+    let lake=mix(shoals,vec3f(1.472,1.591,1.609)*(.277+.723*visible),.617*riffle*white);
+    let glaze=river*max(turbulence,smoothstep(.658,.941,crest)*smoothstep(.02,.121,wind.a));
+    let stream=mix(mix(peak,lake,glacier),vec3f(1.782,1.794,1.88)*(.247+.764*visible),max(glaze*.744,aeration*.654));
+    colourOut=stream+sparkle*vec3f(1.,.82-gold*.37,.55-gold*.33);
+    reflectance=gloss;
+    if(river>.99&&station<${outwash.to+500}.){
+      let lift=p.y-${outwash.water};
+      let lace=.471*(raft.r-.41)+.362*(raft.g-.413)+.28*(detail.b-.51)+.236*(detail.g-.52);
+      let boilUp=1.341*(noise.g-.49)+1.58*(detail.r-.47)+1.676*wind.a+.461*(raft.b-.44);
+      let peakHeight=smoothstep(-.087,.191,lift+.158*boilUp+.084*lace);
+      let lips=.356*peakHeight+.399*jump+.285*wake+.116*shoal+.152*chop;
+      let brokenR=smoothstep(.275,.593,lips+1.21*lace+.167*boilUp);
+      let streaksR=smoothstep(.251,.58,.293*chop+.171*peakHeight+1.087*lace+.168*churn);
+      let bubbles=saturate(.519*brokenR+.349*streaksR+.177*glaze);
+      let ridge=vec3f(1.11,1.112,1.109)*(.561+.477*peakHeight+1.176*lace);
+      let rippleR=clamp(.526+.368*boilUp+1.204*lace+.392*peakHeight,.16,1.43);
+      let bedLight=mix(peak,vec3f(.56,.637,.566)*(.212+.819*visible),.428)*rippleR;
+      let toe=1.-smoothstep(-.104,.461,bottom+lift+.077*boilUp);
+      let slack=1.-smoothstep(.193,.627,flow.x);
+      let gap=smoothstep(-.153,.574,.639-peakHeight-1.39*lace);
+      let thin=saturate(.879*toe+(.771-.27*toe)*slack*gap);
+      let under=mix(bed*1.146,vec3f(.09,.133,.136),.285)*(.127+.61*visible);
+      let tumbling=mix(mix(bedLight,ridge*(.239+.761*visible),bubbles),under,thin);
+      let glint=smoothstep(.789,1.15,2.61*facet+.766*chop+1.37*lace+.16*peakHeight);
+      let bright=tumbling+vec3f(1.,.957,.903)*(sparkle+glint*visible*(.881+path*5.17))*(1.-.779*thin);
+      colourOut=mix(colourOut,bright,1.-smoothstep(.171,1.15,area));
+    }
+    if(sea>.001){
+      let braid=raft.x-.389;
+      let lace=.78*braid+.429*(raft.y-.461)+.574*(raft.z-.49)+.252*(noise.r-.45)+.056*wind.a;
+      let train=sin(breakers.x+.386*lace+.73*wind.a+1.91*(noise.g-.48));
+      let shortWaves=sin(breakers.y+lace+.194*wind.b);
+      let shelf=1.-smoothstep(13.,64.,breakers.z+26.*(noise.g-.48));
+      let wash=1.-smoothstep(1.55,16.42,breakers.w+8.2*lace);
+      let reef=max(wash,1.-smoothstep(.8,6.4,z));
+      let shoalsS=saturate(.732*reef+.659*shelf);
+      let ridge=smoothstep(.418,.951,train+.303*shortWaves+.28*lace);
+      let foamFront=smoothstep(.353,1.081,shoalsS*(.147+ridge+.924*lace));
+      let runup=(1.-smoothstep(.14,1.49,z))*smoothstep(.12,.58,lace+.476+.26*shortWaves);
+      let trail=smoothstep(.153,.514,lace+.075*train+.096*shortWaves+.282*wind.r);
+      let tidalPool=smoothstep(.226,.677,lace+.45+.19*shortWaves+.171*train);
+      let apron=saturate(.814*foamFront+.571*runup+.542*shoalsS*trail+.574*wash*tidalPool);
+      let cap=(1.-smoothstep(93.,340.,distance))*smoothstep(.062,.143,wind.a)*smoothstep(.174,.419,lace+.183*train);
+      let sunlit=mix(vec3f(1.245,1.43,1.55),vec3f(1.43,.978,.783),gold);
+      let whitewater=sunlit*(.249+.612*visible)*(.648+.32*lace+.331*ridge+.227*raft.y);
+      let brine=vec3f(.027,.107,.128)*(.273+.364*gust+.327*noise.g);
+      let glow=vec3f(.086,.117,.132)*shelf*(.261+.68*raft.z)*foamFront;
+      let oceanTint=mix(vec3f(.59,.71,.846),vec3f(.819,.84,.89),horizon);
+      let breezeLine=.633*gust+.367*streak;
+      let grazing=(1.-smoothstep(.075,.409,v.y))*smoothstep(39.,143.,distance);
+      let horizonLight=dot(peak,vec3f(.268,.592,.14));
+      let masking=grazing*(.719+.226*breezeLine)*smoothstep(.132,1.18,horizonLight);
+      let reflectedSea=peak*mix(vec3f(1.),vec3f(.205,.301,.443),masking);
+      let sunImage=colourOut-peak;
+      let fetch=smoothstep(20100.,21440.,station)*(1.-smoothstep(28910.,29960.,station));
+      let outer=fetch*smoothstep(20.,71.,breakers.z)*(1.-smoothstep(288.,675.,breakers.z));
+      let windSea=(1.-smoothstep(294.,827.,distance))*(1.-smoothstep(2.7,13.,area));
+      let packet=sin(.287*breakers.x+.131*breakers.y+.81*(noise.g-.5));
+      let phase=.657*breakers.x+.216*breakers.y+1.872*(noise.b-.5)+.76*packet;
+      let swellB=-.168*breakers.x+.786*breakers.y+1.48*(noise.r-.49);
+      let split=sin(.881*breakers.x-.457*breakers.y+4.22*noise.g);
+      let undulation=sin(phase)+.291*sin(swellB)+.19*split;
+      let swellSlope=cos(phase)+.612*cos(swellB)+.357*wind.y+.193*split;
+      let gustPatch=smoothstep(.382,.693,.674*noise.g+.441*(noise.b-.45)+
+        .138*gust+.178*packet+.113*split);
+      let shadow=windSea*outer*clamp(.839+(.081+.096*gustPatch)*swellSlope+
+        .257*lace+.157*(streak-.5)+.081*packet,.542,1.226);
+      let crestSide=smoothstep(.793,1.143,undulation+.184*lace);
+      let rip=smoothstep(1.008,1.329,undulation+.612*lace+.389*wind.a);
+      let front=rip*gustPatch*smoothstep(.169,.66,lace+.481+.29*wind.b);
+      let fringe=outer*windSea*(.467*front+.062*crestSide*trail);
+      let shelter=1.-outer*windSea+shadow;
+      let bodyColour=(reflectedSea*shelter+sunImage)*oceanTint+brine*(.581+.29*shelf)+glow;
+      let spindrift=whitewater*vec3f(1.35,1.47,1.66)+vec3f(.239,.266,.342);
+      let line=mix(bodyColour,max(spindrift,bodyColour),saturate(fringe));
+      colourOut=mix(colourOut,mix(line,whitewater,saturate(apron+.73*cap)),sea);
+      reflectance*=1.-saturate(max(apron,fringe))*sea;
+    }
+  }
   if(cove>.001){
     // On high-aerial hillside views looking past unloaded southern tiles (s<5220),
     // bypass Lake Pukaki's phantom alluvial-fan depth so no bright shallow band
@@ -386,93 +430,7 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let moorings=glass*(1.-.883*cavity)+splash+specOut;
     colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);
-  }
-  if(river>.99&&station<${outwash.to+500}.){
-    // The jump stands above a submerged sill. The broken white film
-    // slides off its upstream lip into the faster, silty channel.
-    let lift=p.y-${outwash.water};
-    let lace=.471*(raft.r-.41)+.362*(raft.g-.413)+.28*(detail.b-.51)+.236*(detail.g-.52);
-    let boilUp=1.341*(noise.g-.49)+1.58*(detail.r-.47)+1.676*wind.a+.461*(raft.b-.44);
-    let peakHeight=smoothstep(-.087,.191,lift+.158*boilUp+.084*lace);
-    let lips=.356*peakHeight+.399*jump+.285*wake+.116*shoal+.152*chop;
-    let broken=smoothstep(.275,.593,lips+1.21*lace+.167*boilUp);
-    let streaks=smoothstep(.251,.58,.293*chop+.171*peakHeight+1.087*lace+.168*churn);
-    let bubbles=saturate(.519*broken+.349*streaks+.177*glaze);
-    let ridge=vec3f(1.11,1.112,1.109)*(.561+.477*peakHeight+1.176*lace);
-    let ripple=clamp(.526+.368*boilUp+1.204*lace+.392*peakHeight,.16,1.43);
-    let bedLight=mix(peak,vec3f(.56,.637,.566)*(.212+.819*visible),.428)*ripple;
-    // Silt settles in the slack shallows and below the crest in the
-    // lee. A thin clean film reveals wet chips at the edge of the bar.
-    let toe=1.-smoothstep(-.104,.461,bottom+lift+.077*boilUp);
-    let slack=1.-smoothstep(.193,.627,flow.x);
-    let gap=smoothstep(-.153,.574,.639-peakHeight-1.39*lace);
-    let thin=saturate(.879*toe+(.771-.27*toe)*slack*gap);
-    let under=mix(bed*1.146,vec3f(.09,.133,.136),.285)*(.127+.61*visible);
-    let tumbling=mix(mix(bedLight,ridge*(.239+.761*visible),bubbles),under,thin);
-    let glint=smoothstep(.789,1.15,2.61*facet+.766*chop+1.37*lace+.16*peakHeight);
-    let bright=tumbling+vec3f(1.,.957,.903)*(sparkle+glint*visible*(.881+path*5.17))*(1.-.779*thin);
-    colourOut=mix(colourOut,bright,1.-smoothstep(.171,1.15,area));
-  }
-  if(sea>.001){
-    // Steepening water folds across the reef. The front is a bright
-    // tearing line. Entrained air dissolves in the receding trough.
-    let braid=raft.x-.389;
-    let lace=.78*braid+.429*(raft.y-.461)+.574*(raft.z-.49)+.252*(noise.r-.45)+.056*wind.a;
-    let train=sin(breakers.x+.386*lace+.73*wind.a+1.91*(noise.g-.48));
-    let shortWaves=sin(breakers.y+lace+.194*wind.b);
-    let shelf=1.-smoothstep(13.,64.,breakers.z+26.*(noise.g-.48));
-    let wash=1.-smoothstep(1.55,16.42,breakers.w+8.2*lace);
-    let reef=max(wash,1.-smoothstep(.8,6.4,z));
-    let shoals=saturate(.732*reef+.659*shelf);
-    let ridge=smoothstep(.418,.951,train+.303*shortWaves+.28*lace);
-    let foamFront=smoothstep(.353,1.081,shoals*(.147+ridge+.924*lace));
-    let runup=(1.-smoothstep(.14,1.49,z))*smoothstep(.12,.58,lace+.476+.26*shortWaves);
-    let trail=smoothstep(.153,.514,lace+.075*train+.096*shortWaves+.282*wind.r);
-    let tidalPool=smoothstep(.226,.677,lace+.45+.19*shortWaves+.171*train);
-    let apron=saturate(.814*foamFront+.571*runup+.542*shoals*trail+.574*wash*tidalPool);
-    let cap=(1.-smoothstep(93.,340.,distance))*smoothstep(.062,.143,wind.a)*smoothstep(.174,.419,lace+.183*train);
-    let sunlit=mix(vec3f(1.245,1.43,1.55),vec3f(1.43,.978,.783),gold);
-    let whitewater=sunlit*(.249+.612*visible)*(.648+.32*lace+.331*ridge+.227*raft.y);
-    let brine=vec3f(.027,.107,.128)*(.273+.364*gust+.327*noise.g);
-    let glow=vec3f(.086,.117,.132)*shelf*(.261+.68*raft.z)*foamFront;
-    let oceanTint=mix(vec3f(.59,.71,.846),vec3f(.819,.84,.89),horizon);
-    // From a low road the unresolved face of the swell masks part
-    // of the bright horizon. More sky is visible between gusts.
-    // Preserve the reflected sun and the dark sides of the capes.
-    let breezeLine=.633*gust+.367*streak;
-    let grazing=(1.-smoothstep(.075,.409,v.y))*smoothstep(39.,143.,distance);
-    let horizonLight=dot(peak,vec3f(.268,.592,.14));
-    let masking=grazing*(.719+.226*breezeLine)*smoothstep(.132,1.18,horizonLight);
-    let reflectedSea=peak*mix(vec3f(1.),vec3f(.205,.301,.443),masking);
-    let sunImage=colourOut-peak;
-    // A longer swell runs obliquely to the shoaling train. The lee
-    // sides reflect less of the sky and the crests break in gusts.
-    // Both phases follow the same basin coordinates as the geometry.
-    // The northern reach and the sheltered inlet beyond the last
-    // headland have a short fetch. Keep the wash local to the rocks.
-    let fetch=smoothstep(20100.,21440.,station)*(1.-smoothstep(28910.,29960.,station));
-    let outer=fetch*smoothstep(20.,71.,breakers.z)*(1.-smoothstep(288.,675.,breakers.z));
-    let windSea=(1.-smoothstep(294.,827.,distance))*(1.-smoothstep(2.7,13.,area));
-    let packet=sin(.287*breakers.x+.131*breakers.y+.81*(noise.g-.5));
-    let phase=.657*breakers.x+.216*breakers.y+1.872*(noise.b-.5)+.76*packet;
-    let swellB=-.168*breakers.x+.786*breakers.y+1.48*(noise.r-.49);
-    let split=sin(.881*breakers.x-.457*breakers.y+4.22*noise.g);
-    let undulation=sin(phase)+.291*sin(swellB)+.19*split;
-    let swellSlope=cos(phase)+.612*cos(swellB)+.357*wind.y+.193*split;
-    let gustPatch=smoothstep(.382,.693,.674*noise.g+.441*(noise.b-.45)+
-      .138*gust+.178*packet+.113*split);
-    let shadow=windSea*outer*clamp(.839+(.081+.096*gustPatch)*swellSlope+
-      .257*lace+.157*(streak-.5)+.081*packet,.542,1.226);
-    let crestSide=smoothstep(.793,1.143,undulation+.184*lace);
-    let rip=smoothstep(1.008,1.329,undulation+.612*lace+.389*wind.a);
-    let front=rip*gustPatch*smoothstep(.169,.66,lace+.481+.29*wind.b);
-    let fringe=outer*windSea*(.467*front+.062*crestSide*trail);
-    let shelter=1.-outer*windSea+shadow;
-    let bodyColour=(reflectedSea*shelter+sunImage)*oceanTint+brine*(.581+.29*shelf)+glow;
-    let spindrift=whitewater*vec3f(1.35,1.47,1.66)+vec3f(.239,.266,.342);
-    let line=mix(bodyColour,max(spindrift,bodyColour),saturate(fringe));
-    colourOut=mix(colourOut,mix(line,whitewater,saturate(apron+.73*cap)),sea);
-    reflectance*=1.-saturate(max(apron,fringe))*sea;
+    gloss=mix(gloss,glancing,cove);
   }
   // Seen at a grazing angle the long waves hide most of the sunlit
   // glacial flour. Keep the reflected shore even beyond the sheltered

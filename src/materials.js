@@ -443,6 +443,17 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
     let mossTone=mix(nearMoss,farMoss,farRidge);
     let forestFloor=mossTone*(incoming*.19+vec3f(.018,.028,.030)*side+light*max(0.,dot(vezioN,sun))*visibility*.46);
     hill=mix(hill,forestFloor,vezioZone*(1.-scarMask)*.96);
+    // High-aerial craggy dark maquis & exposed rock breakup across the s=5150..5660
+    // approach embankment (strictly eye.y > 150 m -> zero change in targa-cabin).
+    let hiEmbank=smoothstep(150.,250.,eye.y)*smoothstep(5150.,5220.,station)*(1.-smoothstep(5620.,5700.,station))*smoothstep(-38.,-22.,v.x)*(1.-smoothstep(34.,48.,v.x));
+    if(hiEmbank>.001){
+      let maqPatch=smoothstep(.28,.72,thicket.g*.55+scale.r*.45+.30*sin(p.z*.19+p.x*.15+noise0.r*4.5));
+      let cragRock=vec3f(.038,.037,.034)*(.55+.9*fissure);
+      let darkMaq=mix(vec3f(.003,.008,.005),cragRock,smoothstep(.44,.82,steep+.32*maqPatch)*maqPatch);
+      let embN=normalize(vezioN+vec3f(scale.r-.5,0.,thicket.g-.5)*1.35);
+      let embLit=darkMaq*(incoming*.20+vec3f(.020,.028,.030)*side+light*max(0.,dot(embN,sun))*visibility*.52);
+      hill=mix(hill,embLit,hiEmbank*.94);
+    }
     if(scarMask>.001){
       // Rugged vegetated Como dolomite crag drop-offs: dark-weathered grey limestone
       // etched by deep vertical karst fractures & mossy olive-slate horizontal ledges

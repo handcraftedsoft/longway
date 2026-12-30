@@ -646,6 +646,59 @@ function caffe(m,line){
   }
   m.layer='structure'
 }
+// Casual summer Lake Como strollers on the near/mid promenade (detail layer,
+// opaqueMat HSR, ~180v/figure -> 0 extra draws, 0 B Compact, clear of benches/lamps/road).
+function strollers(m,line){
+  if(m.compact)return
+  const prevL=m.layer
+  m.layer='detail'
+  function walker(topCol,bottomCol,hairCol,pose,scale=1,hatCol=0){
+    const s=scale,skin=0xd4a482,shoe=0x3a2e26
+    // Striding legs & summer shoes
+    const stride=pose===1?0:.11*s
+    for(const [sx,dz] of [[-.10*s,stride],[.10*s,-stride]]){
+      m.rings(3,6,0,1,(t,a)=>{
+        const r=(t<.16?.075:.068-.010*t)*s
+        return [sx+Math.cos(a)*r,t*.84*s,dz*(1-t*.7)+Math.sin(a)*r*(t<.16?1.35:1),t<.16?shoe:bottomCol]
+      })
+    }
+    // Shirt / sundress torso
+    m.rings(4,7,0,1,(t,a)=>{
+      const rx=(.15+.048*Math.sin(t*Math.PI))*s,rz=(.095+.032*Math.sin(t*Math.PI))*s
+      return [Math.cos(a)*rx,(.80+t*.60)*s,Math.sin(a)*rz,dim(topCol,.88+.16*t)]
+    })
+    // Head + hair / straw sunhat
+    m.rings(3,7,0,1,(t,a)=>{
+      const r=.098*Math.sin((.15+.75*t)*Math.PI)*s
+      return [Math.cos(a)*r,(1.42+t*.22)*s,Math.sin(a)*r,t>.52?hairCol:skin]
+    })
+    if(hatCol)m.frustum(0,1.59*s,0,.19*s,.19*s,.045*s,.55,hatCol,0,8)
+    // Natural arms (pose 0=walking, 1=leaning toward water rail, 2=holding small bag)
+    const armC=dim(topCol,.92)
+    if(pose===1){
+      m.pipe([[-.18*s,1.32*s,0],[-.21*s,1.08*s,.12*s],[-.16*s,1.02*s,.28*s]],.042*s,armC,5)
+      m.pipe([[.18*s,1.32*s,0],[.21*s,1.08*s,.12*s],[.16*s,1.02*s,.28*s]],.042*s,armC,5)
+    }else{
+      m.pipe([[-.18*s,1.32*s,0],[-.22*s,1.06*s,-stride*.7],[-.19*s,.84*s,-stride]],.042*s,armC,5)
+      m.pipe([[.18*s,1.32*s,0],[.22*s,1.06*s,stride*.7],[.19*s,.84*s,stride]],.042*s,armC,5)
+      if(pose===2)m.box(.23*s,.72*s,stride,.11*s,.24*s,.22*s,0x6e472c,0,0,.8,'u')
+    }
+  }
+  for(const [u,off,yawOff,topC,botC,hairC,pose,sc,hatC] of [
+    [474.8,7.2,.08,0xdcccb2,0x344658,0x3b2c22,0,1.01,0],
+    [475.5,8.1,-.10,0xb25444,0xd6cbb6,0x583c28,2,.95,0xdfcca6],
+    [480.5,8.6,1.35,0x496678,0xc4b59c,0x2d241e,1,.99,0],
+    [485.8,7.0,3.04,0x4d6b56,0x383a3e,0x4a3424,0,1.02,0],
+    [486.6,6.1,3.18,0xd8a85a,0x3e4d5e,0x2a201b,2,.94,0],
+    [504.5,7.5,.15,0xc66b52,0x35404a,0x4e3828,0,.98,0xdcc8a2]
+  ]){
+    const p=line.at(u)
+    if(!m.owns(p.s))continue
+    m.origin(besideLane(p,off,.156,yawOff))
+    walker(topC,botC,hairC,pose,sc,hatC)
+  }
+  m.layer=prevL
+}
 const white=0xffffff
 export function promenade(m,line){
   waterside(m,line)
@@ -673,5 +726,6 @@ export function promenade(m,line){
   }
   m.layer='structure'
   caffe(m,line)
+  strollers(m,line)
   if(!m.compact)mercato(m,line)
 }

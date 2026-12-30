@@ -187,8 +187,8 @@ export function forecourt(m,tile,rnd,line){
       const innerLip=smooth(0,.16,sOff)*smooth(1,.82,sOff)
       const outerRise=smooth(.36,.78,sOff)*smooth(1,.84,sOff)
       const crestH=mix(.54,.62,sin(t*PI)**.7)*innerLip+mix(.45,.86,sin(t*PI)**.85)*outerRise
-      const n1=noise(u*.62,off*.52),n2=noise(u*2.15,off*1.90),n3=noise(u*4.6,off*4.1)
-      const shelf=.12*sin(u*1.15+n1*3.4)
+      const n1=noise(u*.24,off*.26),n2=noise(u*.42,off*.44),n3=noise(u*.72,off*.72)
+      const shelf=.12*sin(u*.42+n1*3.2)
       const y=gY+crestH*endFade*(.66+.42*n1+.24*n2+.14*(n3-.5)+shelf)-.16*(1-endFade*Math.min(1,innerLip*3.5))
       const gritty=sOff<.10
       const col=dim(gritty?0xbcbbb4:0xf5f7fa,.80+.18*innerLip+.12*(n2-.5))
