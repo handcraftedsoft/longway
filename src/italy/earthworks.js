@@ -138,6 +138,9 @@ function shore(main,off,bank,q){
 const vezioScars=[
   // Prominent mid-right horizontally bedded limestone cliff band right of campanile
   [6035,-122,62,24,.04],
+  // Broad lower-right Como limestone cliff scar sweeping visibly above the right
+  // quarter of Varenna (matching Varenna_view_from_Lake_Como.jpg pale right cliff)
+  [6085,-92,48,19,-.08],
   // Upper-right stepped cliff strata on right shoulder
   [6170,-174,56,22,-.05],
   // Mid-left fractured limestone bluff below Castello knoll
@@ -152,21 +155,22 @@ const vezioScars=[
   [5695,-90,38,16,.04]
 ]
 export function vezioCrag(s,off){
-  if(off>-48||off<-350||s<5560||s>6320)return 0
+  if(off>-42||off<-350||s<5560||s>6320)return 0
   let peak=0
   for(const [cs,co,rs,ro,tilt] of vezioScars){
     const ds=(s-cs)/rs,doff=(off-co+(s-cs)*tilt)/ro
     const d2=ds*ds+doff*doff
     if(d2>=2.4)continue
     const dist=Math.sqrt(d2)
-    // Irregular crag fracturing + stepped horizontal shrub-bearing bedding ledges
-    // (preserving rock crest anchors at (6035,-122), (5850,-210), and (5780,-124)).
-    const jag=((noise(s*.036,off*.044)-.5)*.86+(noise(s*.12,off*.13)-.5)*.54)*smooth(.08,.40,dist)
+    // Broad geological crag fracturing + stepped horizontal shrub-bearing ledges
+    // (Nyquist-safe wavelength so 6.7 m terrain triangles never crease into facets;
+    // preserves rock crest anchors at (6035,-122), (5850,-210), and (5780,-124)).
+    const jag=((noise(s*.032,off*.038)-.5)*.74+(noise(s*.042,off*.046)-.5)*.26)*smooth(.10,.42,dist)
     const face=smooth(1.06,.16,dist+jag)
     if(face<=0)continue
-    const benchPhase=Math.sin((off+122)*.29+noise(s*.030,off*.035)*3.4)
-    const ledgeCut=smooth(.38,.88,benchPhase)*smooth(.14,.46,dist)
-    const v=face*(1-.62*ledgeCut)
+    const benchPhase=Math.sin((off+122)*.24+noise(s*.026,off*.030)*2.8)
+    const ledgeCut=smooth(.42,.88,benchPhase)*smooth(.16,.48,dist)
+    const v=face*(1-.54*ledgeCut)
     if(v>peak)peak=v
   }
   return peak
@@ -236,13 +240,15 @@ export function earthworks(id,compact=false){
         const outerRidge=midFoothill*(306+gentlePeak+softWave+hillNoise*.55)*
           smooth(-430,-720,off)*smooth(-1580,-1040,off)
         const scar=vezioCrag(r.s,off)
-        const cragRib=scar*(11.5+5.5*(noise(r.s*.09,off*.11)-.35))*smooth(-225,-175,off)
+        // Smooth Nyquist-safe geological rib relief (prevents sharp 69° single-cell
+        // triangle facets on the 6.7 m terrain mesh while keeping broad bedded ledges).
+        const cragRib=scar*(4.8+2.4*(noise(r.s*.026,off*.030)-.35))*smooth(-225,-175,off)
         const sculpted=r.h+primaryRidge+knoll+outerRidge+cragRib
         q.y=mix(q.y,sculpted,baySpan*westSlope)
         const cover=baySpan*smooth(-14,-42,off)*smooth(-1480,-880,off)
         // Keep the forested mountain floor dark mossy woodland humus (low rock),
-        // exposing stratified grey limestone clearly on fractured cliff faces.
-        const scarMask=smooth(.24,.50,scar)
+        // exposing stratified weathered limestone clearly on bedded cliff faces.
+        const scarMask=smooth(.20,.46,scar)
         q.grove=max(q.grove||0,cover*(1-scarMask))
         q.rock=mix(q.rock,mix(.08,.98,scarMask),cover)
       }

@@ -348,15 +348,22 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let rim=max(0.,max(contact.g,contact.b)-1.04*contact.r);
     let crest=smoothstep(.219,.911,.847*raft.r+.561*detail.g+fineWave*.926-.321);
     let splash=vec3f(.107,.118,.112)*rim*crest*crest*crest*(.45+.55*visible);
-    // Footprint-filtered high-angle backlit capillary sparkle (zero extra fetches):
-    // crisp silver wave-facet glints dancing across sunlit quay-drone water without
-    // washing out shaded or away-from-sun hillside views.
-    let aaGlint=1.-smoothstep(.35,3.2,area);
-    let sunSide=smoothstep(.15,.72,nl);
-    let capWave=smoothstep(.58,.90,detail.g*.48+raft.r*.34+fineWave*.38);
-    let capGlint=visible*sky*viewUp*aaGlint*sunSide*capWave*(.24+.85*pow(nl,28.));
-    let glintMask=smoothstep(.28,.84,detail.g*.56+raft.r*.36+fineWave*.22);
-    let glint=visible*sky*glintMask*(pow(nl,140.)*.36*viewUp+pow(nl,540.)*(.55+1.65*viewUp)+pow(nl,2800.)*(6.5+14.5*viewUp))+capGlint;
+    // Footprint-filtered high-angle backlit capillary sparkle (zero extra fetches,
+    // factored powers save ALU): crisp fine silver diamond glints dancing across
+    // sunlit quay-drone water while staying calm on high-aerial hillside views.
+    let droneView=viewUp*(1.-highAerial);
+    let aaGlint=1.-smoothstep(.45,5.2,area);
+    let nl2=nl*nl;let nl4=nl2*nl2;let nl8=nl4*nl4;let nl16=nl8*nl8;
+    let sunBand=smoothstep(.46,.84,nl);
+    let capSeed=detail.g*.46+raft.r*.34+abs(fineWave)*.42;
+    let capSpark=pow(smoothstep(.60,.89,capSeed),3.8);
+    let fineSpark=pow(smoothstep(.68,.93,detail.g*.54+raft.r*.30-fineWave*.32),4.2);
+    let capGlint=visible*droneView*aaGlint*(sunBand*capSpark*(.44+1.9*nl16)+smoothstep(.34,.70,nl)*fineSpark*.42);
+    let glintMask=smoothstep(.38,.86,detail.g*.52+raft.r*.34+fineWave*.24);
+    let p140=pow(nl,140.);
+    let p560=p140*p140*p140*p140;
+    let p2800=p560*p560*p560*p560*p560;
+    let glint=visible*sky*glintMask*(p140*.30*droneView+p560*(.48+1.15*droneView)+p2800*(5.0+6.8*droneView))+capGlint;
     let moorings=glass*(1.-.883*cavity)+splash+glint*vec3f(1.,.96,.88);
     colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);

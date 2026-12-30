@@ -53,6 +53,10 @@ fn impostorShade(
   if(fade>.98){return vec4f(0.,0.,0.,0.);}
   let delta=eye-p;
   let dist=length(delta);
+  // Enforce a hard near-camera impostor safety guard on Porto Lario so magnified
+  // octahedral billboards can never appear close-up in front of any camera.
+  let nearGuard=select(1.,smoothstep(38.,58.,dist),larioMode>.5);
+  if(nearGuard<.02){return vec4f(0.,0.,0.,0.);}
   let toEye=delta/max(.0001,dist);
   let cYaw=yawCS.x;let sYaw=yawCS.y;
   let localEye=octRotateY(toEye,cYaw,-sYaw);
@@ -75,10 +79,9 @@ fn impostorShade(
   var normSum=vec3f(0.);
   var cov=0.;
   let isHelper=helper>.5;
-  // Keep near/mid 2048px crowns razor-crisp (mip 0 below 760 m so elevated
-  // quay-drone/hillside views never blur), gently step mip up beyond 800 m,
-  // and tighten 3->2->1 view blend radii (170 m / 285 m).
-  let mip=select(clamp(log2(max(1.,(dist-140.)*.0016)),0.,1.35),1.5,isHelper);
+  // Keep near/mid 2048px crowns crisp (mip 0 below 625 m) and preserve good
+  // texture-cache locality at distance; tighten 3->2->1 view blend radii.
+  let mip=select(clamp(log2(max(1.,dist*.0016)),0.,1.35),1.5,isHelper);
   let pad=.5*exp2(mip)/128.;
   let nearSteps=select(select(select(0,1,dist<170.),2,dist<85.),0,isHelper);
   var ids=array<vec2f,3>(id0,id1,id2);
@@ -134,20 +137,21 @@ fn impostorShade(
     normSum+=nWorld*weight;
     cov+=weight;
   }
-  let alpha=cov*(1.-fade);
+  let alpha=cov*(1.-fade)*nearGuard;
   if(alpha<.02){return vec4f(0.,0.,0.,0.);}
   // TreeGen capture encodes sqrt(linearBase); squaring albedo during accumulation
   // already restores true linear reflectance (no second sqrt!).
   // On Porto Lario / Monte di Vezio, desaturate TreeGen's bright spring-green leaf
-  // atlas before tinting so crowns read as natural muted olive & blue-slate forest.
+  // atlas before tinting so crowns read as natural olive & blue-slate forest with
+  // lively sunlit olive tops contrasting against shadowed ravines.
   let rawBase=colSum/max(.0001,cov);
   let lum=dot(rawBase,vec3f(.2126,.7152,.0722));
-  let cleanBase=mix(rawBase,vec3f(lum),.44*larioMode);
+  let cleanBase=mix(rawBase,vec3f(lum),.36*larioMode);
   let base=cleanBase*tint;
   let n=normalize(normSum+vec3f(0.,.001,0.));
   let nl=max(0.,dot(n,sunDir));
   let back=pow(max(dot(sunDir,-toEye),0.),4.);
-  let heightAO=.52+.48*smoothstep(.04,.86,cardUV.y);
+  let heightAO=.46+.54*smoothstep(.04,.86,cardUV.y);
   // Eliminate the 325 m shadow-cascade step on Monte di Vezio: fade cast
   // cascade darkening smoothly into natural slope-normal shading before the
   // cascade cutoff so the brow behind the roofs and the upper dome read as
@@ -155,14 +159,15 @@ fn impostorShade(
   let shadowFade=smoothstep(170.,305.,dist);
   let larioLit=mix(mix(.68,1.,lit),1.,shadowFade);
   let sunLit=select(mix(.44,1.,lit),larioLit,larioMode>.5);
-  let direct=sunColor*sunLit*(.08+mix(.88,1.06,larioMode)*nl+.14*back*(1.-nl));
-  let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.022,.034,.044),larioMode);
-  let amb=(sky*mix(.64,.56,larioMode)+shadowBounce*(.42+.58*n.y))*heightAO;
+  let direct=sunColor*sunLit*(.06+mix(.88,1.18,larioMode)*nl+.16*back*(1.-nl));
+  let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.020,.032,.042),larioMode);
+  let amb=(sky*mix(.64,.54,larioMode)+shadowBounce*(.42+.58*n.y))*heightAO;
   var shaded=base*(direct+amb);
   // Cool blue-grey Lake Como distance haze on the mid-valley foothill ridge
-  // (>700 m) matching massif.js's hazy pre-Alpine mountains behind it.
+  // (>700 m) for low lake-level views; gated off for high aerial hillside views.
   if(larioMode>.5){
-    let farRidge=smoothstep(700.,1250.,dist);
+    let lowView=1.-smoothstep(120.,240.,eye.y);
+    let farRidge=smoothstep(700.,1250.,dist)*lowView;
     let mistAmt=.22*farRidge;
     let lakeMist=vec3f(.062,.098,.138);
     shaded=mix(shaded,lakeMist,mistAmt);

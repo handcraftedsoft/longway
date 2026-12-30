@@ -78,23 +78,35 @@ test('Passo forecourt renders curved winter cars and low sculpted snowbanks insi
   assert.ok(detailVerts>5000,'Expected rich forecourt detail geometry, got '+detailVerts)
 })
 
-test('Tile 29 woodland continuity clothes southern approach without violating outer-ridge Tile 29 cap',()=>{
-  const g=earthworks(29,false)
-  const tile=makeTile(29,true,undefined,false,g)
-  const m=masonry(g,false)
-  const seat=footing(tile.ground,29)
-  const prev=tile.conifers.length
-  gardens(m,g.line,seat,tile)
-  let inland=0,coastal=0,farOuter=0
-  for(let i=prev;i<tile.conifers.length;i+=8){
-    const x=tile.conifers[i],s=29*TILE-tile.conifers[i+2],sp=tile.conifers[i+5]
-    if(sp<40)continue
-    const off=x-route(s).x
-    if(off<-350)farOuter++
-    else if(off<0)inland++
-    else coastal++
+test('Octahedral impostors stay >=80 m from driven main highway and clear of quay-drone brow across Tiles 29..34',()=>{
+  const line=path('harbour',0)
+  const pDrone=line.at(565)
+  let t29Inland=0,t29FarOuter=0,tooCloseMain=0,t29Coastal=0,tooCloseDrone=0
+  for(const id of [29,30,31,32,33,34]){
+    const g=earthworks(id,false)
+    const tile=makeTile(id,true,undefined,false,g)
+    const m=masonry(g,false)
+    const seat=footing(tile.ground,id)
+    const prev=tile.conifers.length
+    gardens(m,g.line,seat,tile)
+    for(let i=prev;i<tile.conifers.length;i+=8){
+      const x=tile.conifers[i],s=id*TILE-tile.conifers[i+2],sp=tile.conifers[i+5]
+      if(sp<40)continue
+      const off=x-route(s).x
+      if(Math.abs(off)<80)tooCloseMain++
+      if(id===29){
+        if(off<-350)t29FarOuter++
+        else if(off<0)t29Inland++
+        else t29Coastal++
+      }
+      // Check horizontal clearance around quay-drone elevated vantage (u=565, side=-46)
+      const dx=x-(pDrone.x-46),ds=s-pDrone.s
+      if(Math.hypot(dx,ds)<36)tooCloseDrone++
+    }
   }
-  assert.equal(farOuter,0,'Tile 29 must never place far outer-ridge impostors past off=-350')
-  assert.ok(inland>=1000,'Expected dense Tile 29 inland hillside woodland, got '+inland)
-  assert.ok(coastal>=200,'Expected Tile 29 coastal shoulder trees hiding road cut, got '+coastal)
+  assert.equal(t29FarOuter,0,'Tile 29 must never place far outer-ridge impostors past off=-350')
+  assert.equal(t29Coastal,0,'Tile 29 must place zero coastal impostors near targa-cabin (s=5400), found '+t29Coastal)
+  assert.equal(tooCloseMain,0,'Zero octahedral impostors may sit within 80 m of the driven main highway, found '+tooCloseMain)
+  assert.equal(tooCloseDrone,0,'Zero octahedral impostors may sit on the close quay-drone brow (<36 m), found '+tooCloseDrone)
+  assert.ok(t29Inland>=1000,'Expected dense Tile 29 inland hillside woodland (>=80 m inland), got '+t29Inland)
 })

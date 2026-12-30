@@ -159,33 +159,35 @@ function castello(m,seat){
   const prevLayer=m.layer
   m.layer='structure'
   m.origin({x:root.x,s,h:root.y,yaw:.22})
-  const stone=0xb9b1a3,trim=0xcfc8ba,shadow=0x7c766b
-  // Prominent sunlit weathered limestone square watchtower & battered bastion
-  // clearly legible from both Lake Como lake-vista (960x540 sheet) and hillside.
-  m.box(0,9.4,0,8.6,23.5,8.6,stone,P.wall,3.2,.86,'u')
-  m.box(0,21.4,0,9.3,.85,9.3,trim,P.wall,2.6,.90,'u')
+  const stone=0xc8c0b1,trim=0xd9d2c4,shadow=0x888175
+  // Solid battered pale-limestone bastion plinth lifting the medieval square
+  // watchtower & curtain walls cleanly above the hilltop scrub so the keep
+  // reads unmistakably from both Lake Como lake-vista and hillside vantages.
+  m.box(0,1.6,0,14.2,9.8,14.2,dim(stone,.92),P.wall,3.4,.82,'u')
+  m.box(0,12.2,0,9.4,26.8,9.4,stone,P.wall,3.2,.88,'u')
+  m.box(0,25.8,0,10.2,.95,10.2,trim,P.wall,2.6,.92,'u')
   // Bold crenelated stone merlons around the summit parapet
   for(const side of [-1,1]){
-    for(const k of [-3.1,0,3.1]){
-      m.box(k,22.7,side*4.2,1.65,1.85,.78,stone,P.wall,1.4,.88,'u')
-      m.box(side*4.2,22.7,k,.78,1.85,1.65,stone,P.wall,1.4,.88,'u')
+    for(const k of [-3.4,0,3.4]){
+      m.box(k,27.2,side*4.6,1.8,2.0,.84,stone,P.wall,1.4,.90,'u')
+      m.box(side*4.6,27.2,k,.84,2.0,1.8,stone,P.wall,1.4,.90,'u')
     }
     // Tall dark recessed arrow-slit & upper watch openings on tower faces
-    m.front(0,15.4,side*4.34,.88,2.25,0x22201d)
-    m.front(0,9.6,side*4.34,.68,1.65,0x22201d)
+    m.front(0,18.8,side*4.74,.96,2.45,0x22201d)
+    m.front(0,12.4,side*4.74,.74,1.80,0x22201d)
   }
   // Stepped stone curtain walls & fortified terrace hugging the rocky summit knoll
-  m.box(-11.4,2.8,1.8,15.6,9.4,3.0,dim(stone,.92),P.wall,3.0,.78,'u')
-  m.box(9.8,2.0,-1.4,12.4,8.2,2.8,dim(stone,.88),P.wall,3.0,.76,'u')
-  m.box(-1.5,-1.0,6.0,21.0,6.0,5.2,shadow,P.wall,3.2,.74,'u')
+  m.box(-12.6,4.2,1.6,17.8,11.0,3.4,dim(stone,.93),P.wall,3.0,.82,'u')
+  m.box(11.0,3.4,-1.2,14.8,9.8,3.2,dim(stone,.90),P.wall,3.0,.80,'u')
+  m.box(-1.2,.4,6.4,23.6,7.6,5.6,shadow,P.wall,3.2,.78,'u')
   // Lush Mediterranean olive & holm-oak scrub clothing the rocky knoll shoulders
-  // right up to the bastion walls (eliminating the bare pale-green dome on hillside!).
+  // right up to the bastion walls (kept low on lakeward front so keep stays clear!).
   const kr=rng(5845215)
   for(const [ds,doff,sh] of [
-    [-16,10,4.8],[-10,14,4.2],[0,15,3.8],[11,13,4.4],[18,8,5.2],
-    [-22,3,5.8],[21,-2,5.6],[-24,-10,6.2],[-14,-18,5.6],[4,-19,5.4],
-    [16,-15,6.0],[-28,12,6.4],[25,11,5.8],[-8,22,4.8],[8,21,4.6],
-    [-19,20,5.4],[19,18,5.2],[-26,-20,6.5],[24,-22,6.4],[0,-25,6.0]
+    [-16,10,3.4],[-10,14,3.1],[0,16,2.9],[11,13,3.2],[18,8,3.8],
+    [-22,3,5.2],[21,-2,5.0],[-24,-10,5.8],[-14,-18,5.4],[4,-19,5.2],
+    [16,-15,5.6],[-28,12,5.4],[25,11,5.2],[-8,22,3.4],[8,21,3.3],
+    [-19,20,4.2],[19,18,4.0],[-26,-20,6.2],[24,-22,6.0],[0,-25,5.8]
   ]){
     const sp=seat(s+ds,off+doff)
     if(Number.isFinite(sp.y)&&sp.y>40)shrub(m,{x:sp.x,s:s+ds,h:sp.y,yaw:kr()*6.28},Math.round((s+ds)*13+doff*7),sh)
@@ -290,6 +292,8 @@ export function gardens(m,line,seat,tile){
       cypress(m,site,u*131+Math.round(d*10),h)
     }
     // Broad dense 3D holm-oak & stone-pine crowns billowing over the northern promontory
+    // (pure crisp 3D canopy — zero close octahedral impostor blur near the headland!)
+    const headGroveRng=rng(831947)
     for(const [u,d,h,yLift,id] of [
       [750,12.2,17.5,2.8,1],[754,16.4,19.2,3.3,0],[759,15.2,21.4,3.5,1],[764,19.8,18.8,2.8,2],
       [769,21.5,17.2,2.0,1],[776,22.0,16.4,1.8,0],[784,21.2,18.2,2.2,0],[789,16.6,21.8,3.4,1],
@@ -300,6 +304,81 @@ export function gardens(m,line,seat,tile){
       if(!m.owns(p.s))continue
       const site=besideLane(p,d,yLift)
       groveTree(m,site,id,h,h*1.16,(u*1.7)%6.28,[0x526550,0x495e4c,0x5a6c55][id%3])
+    }
+    for(let i=0;i<44;i++){
+      const u=742+headGroveRng()*112,d=7.4+headGroveRng()*17.5
+      if(u>769&&u<787&&d>9.4&&d<18.6)continue
+      const p=line.at(u)
+      if(!m.owns(p.s))continue
+      const frontVilla=u>763&&u<792&&d>15.5
+      const site=besideLane(p,d,u>756&&u<802&&d<19?2.8:1.2)
+      const h=frontVilla?8.5+headGroveRng()*4.5:13.5+headGroveRng()*9.5
+      groveTree(m,site,i%3,h,h*1.15,headGroveRng()*6.28,[0x4c604b,0x566951,0x435645,0x617356][i%4])
+    }
+    // Crisp 3D woodland belt clothing the |off| < 80 m corridor behind Porto Lario
+    // (s=5585..6340) plus southern inland hillside (s=5225..5585, off=-28..-84)
+    // and coastal shoulder strictly BEHIND targa-cabin (s=5225..5380) so hillside.jpg
+    // reads as one continuous dark-emerald Como forest while targa-cabin (s=5400)
+    // stays 100% open & crisp with zero impostors within 80 m of the main highway!
+    const beltRng=rng(714829)
+    const groveTints=[0x3e4537,0x464d3e,0x363d31,0x4d5444,0x3b4235,0x525848]
+    for(let i=0;i<780;i++){
+      const s=5585+beltRng()*755
+      if(!m.owns(s))continue
+      // Inland & village-brow flanks on both sides of the main highway (|off| in 14.5..82 m)
+      const side=i<410?-1:1
+      const off=side*(14.8+beltRng()*67.0)
+      if(side>0){
+        // Stay uphill behind the harbour village roofs (never overlap quay houses or quay-drone brow)
+        const uApprox=Math.max(150,Math.min(920,(s-5460)*1.08))
+        const hp=line.at(uApprox)
+        const dFromHarbour=(route(s).x+off)-hp.x
+        if(dFromHarbour>-48)continue
+        if(uApprox>492&&uApprox<622&&dFromHarbour>-74)continue
+      }else if(vezioCrag(s,off)>.30){
+        continue
+      }
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<5.8)continue
+      const sunnyPatch=noise(s*.015,off*.018)>.58
+      const col=sunnyPatch?groveTints[i%2===0?3:5]:groveTints[i%3]
+      const h=13.5+beltRng()*11.0
+      const w=h*(.84+beltRng()*.18)
+      groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
+    }
+    // Southern inland slope (s=5225..5585, off=-28..-84) & south-of-targa coastal
+    // slope (s=5225..5375, off=+11..+38, strictly behind s=5400 camera!) in 3D groveTrees.
+    for(let i=0;i<240;i++){
+      const s=5225+beltRng()*360
+      if(!m.owns(s))continue
+      const off=-28-beltRng()*56
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<6.0)continue
+      const col=groveTints[i%4]
+      const h=14.0+beltRng()*11.0
+      const w=h*(.84+beltRng()*.18)
+      groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
+    }
+    for(let i=0;i<90;i++){
+      const s=5225+beltRng()*150
+      if(!m.owns(s))continue
+      const off=11.0+beltRng()*26.0
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<4.5)continue
+      const col=groveTints[i%3]
+      const h=13.5+beltRng()*10.0
+      const w=h*(.85+beltRng()*.16)
+      groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
+    }
+    // Crisp 3D southern headland grove (u=245..375, s>=5655 — well clear of targa-cabin s=5400)
+    for(let i=0;i<46;i++){
+      const u=245+headGroveRng()*130,d=8.5+headGroveRng()*22.5
+      const p=line.at(u)
+      if(!m.owns(p.s)||p.s<5655)continue
+      const site=ground(p,d)
+      if(!Number.isFinite(site.h)||site.h<4.6)continue
+      const h=11.5+headGroveRng()*8.5
+      groveTree(m,site,i%3,h,h*.88,headGroveRng()*6.28,[0x3e4537,0x464d3e,0x363d31,0x4d5444][i%4])
     }
     for(let i=0;i<36;i++){
       const u=748+headRng()*68,d=7.8+headRng()*16.5
@@ -333,13 +412,15 @@ export function gardens(m,line,seat,tile){
       holmOak(m,site,u*137+Math.round(d*10),h)
     }
     // Lightweight 3D backlit broadleaf framing crowns across the ENTIRE
-    // quay-drone brow (u=504..606, d=-46..-64) including bottom-left & right
-    // corners (~120 canopy verts/tree -> +600v on T33, well inside 3,710v headroom).
+    // quay-drone brow (u=504..612, d=-35..-68) including bottom-left & right
+    // corners so elevated vantage corners show crisp backlit 3D twigs, NEVER blobs.
     for(const [u,d,h] of [
       [505,-48,11.8],[512,-53,12.4],[519,-49,11.4],[526,-56,12.0],[532,-48,11.2],
       [538,-54,12.2],[545,-50,11.6],[552,-56,12.0],[558,-50,11.8],[564,-54,12.2],
       [570,-49,11.4],[576,-56,11.8],[582,-51,12.0],[588,-55,11.6],[594,-49,11.2],
-      [600,-54,11.5],[606,-50,10.8],[516,-62,12.6]
+      [600,-54,11.5],[606,-50,10.8],[516,-62,12.6],
+      [554,-40,10.4],[562,-38,10.8],[570,-39,11.0],[578,-41,10.6],
+      [586,-38,10.8],[594,-40,10.5],[602,-42,10.4],[610,-46,11.0]
     ]){
       const p=line.at(u)
       if(!m.owns(p.s))continue
@@ -386,14 +467,22 @@ function hillsideImpostors(m,line,seat,tile){
   const r=rng(612849)
   const addAt=(s,off,speciesId,h,seed,tone)=>{
     if(!m.owns(s))return
-    // Keep clear of the through highway (|off| > 13.5 m) and lake water.
-    if(Math.abs(off)<13.5)return
+    // Enforce strict >=80 m minimum distance from the driven main highway
+    // centreline (no octahedral impostor ever appears close-up in targa-cabin
+    // or along the driven road), and zero coastal-side impostors south of bay.
+    if(Math.abs(off)<81)return
+    if(s<5580&&off>0)return
     const root=seat(s,off)
     if(!Number.isFinite(root.y)||root.y<5.4)return
+    if(Math.abs(root.x-route(s).x)<80.5)return
     const w=h*larioSphereRatio[speciesId-40]
     out.push(root.x,root.y-h*.14,base-s,w,h,speciesId,seed,tone)
   }
   const addTree=(u,d,speciesId,h,seed,tone)=>{
+    // Enforce >=48 m clearance from the harbour road AND keep the entire
+    // quay-drone foreground brow (u=490..625, d>-84) 100% free of impostors.
+    if(Math.abs(d)<48)return
+    if(u>490&&u<625&&d>-84)return
     const p=line.at(u)
     const site=besideLane(p,d)
     if(!m.owns(site.s))return
@@ -434,46 +523,49 @@ function hillsideImpostors(m,line,seat,tile){
     addTree(u,d,sp,h,r(),.34+r()*.66)
   }
   // 2a. Dense forested Monte di Vezio foreground cone & right shoulder
-  //     (off=-16..-445, resident Tiles 30..35) with Castello di Vezio keep
-  //     clearly framed by cypresses/olives and fractured dolomite crags (scar>.36).
-  for(let i=0;i<14800;i++){
+  //     (off=-80..-445, strictly >=80 m from driven main highway; resident Tiles
+  //     30..35) with Castello di Vezio keep clearly framed by shoulder cypresses
+  //     and broad vegetated Como limestone cliffs (scar>.30).
+  for(let i=0;i<14200;i++){
     const s=5420+r()*1030
-    const off=-16-r()**1.02*430
+    const off=-80-r()**1.02*366
     const k=noise(s*.018,off*.020)
     // Keep big non-cypress oaks 36 m clear of Castello watchtower (cypresses & 3D
     // olive shrubs clothe the rocky knoll shoulders right up to the bastion walls!).
     const castDist=Math.hypot(s-5845,off+215)
     if(castDist<36)continue
-    const frontCastello=s>5795&&s<5895&&off>-215&&off<-148
+    const frontCastello=s>5795&&s<5895&&off>-215&&off<-135
     const scar=vezioCrag(s,off)
-    if(scar>.36)continue
-    if(scar>.22&&i%2!==0)continue
-    const clearing=off<-55&&off>-210&&noise(s*.022,off*.025)<.12
-    if(clearing&&i%10>=3)continue
-    const sp=frontCastello||clearing||scar>.22?42:pickSpecies(r,true)
+    if(scar>.30)continue
+    if(scar>.18&&i%2!==0)continue
+    const clearing=off<-82&&off>-225&&noise(s*.019,off*.022)<.20
+    if(clearing&&i%10>=4)continue
+    const sunlitOlive=off<-85&&off>-245&&noise(s*.014+3.1,off*.017)>.62
+    const sp=frontCastello||clearing||scar>.18?42:sunlitOlive&&r()<.65?42:pickSpecies(r,true)
     const lift=1.06+Math.min(.20,-off/430*.20)
-    const scarScale=scar>.22?.46:1
-    const rawH=frontCastello?4.8+r()*3.4:speciesHeight(sp,r)*lift*(.86+k*.32)*scarScale
+    const scarScale=scar>.18?.46:1
+    const rawH=frontCastello?4.4+r()*1.8:speciesHeight(sp,r)*lift*(.86+k*.32)*scarScale
     const h=Math.max(4.4,Math.min(32,rawH))
-    addAt(s,off,sp,h,r(),.26+r()*.74)
+    const tone=sunlitOlive?(.54+r()*.46):(.26+r()*.74)
+    addAt(s,off,sp,h,r(),tone)
   }
   // Focused right-shoulder fill keeping the right wooded flank unbroken (s=6100..6460)
   for(let i=0;i<1000;i++){
     const s=6100+r()*360
     const off=-110-r()*340
-    if(vezioCrag(s,off)>.36)continue
+    if(vezioCrag(s,off)>.30)continue
     const sp=pickSpecies(r,true)
     const h=Math.max(10.0,Math.min(28,speciesHeight(sp,r)*1.08))
     addAt(s,off,sp,h,r(),.26+r()*.68)
   }
-  // 22 Mediterranean Italian cypresses (sp===43) framing the Castello di Vezio
-  // watchtower & rocky knoll shoulders (matching Castello_di_Vezio_e_Varenna.jpg),
-  // plus crag-clinging cypress spires dotting the mid-right/mid-left dolomite bluffs.
+  // 20 Mediterranean Italian cypresses (sp===43) flanking the Castello di Vezio
+  // watchtower & rocky knoll shoulders (strictly flanking |ds|>=14 or behind
+  // tower so ZERO cypresses block the keep silhouette from lake-vista!).
   for(const [ds,doff,ch] of [
-    [-11,-4,20.5],[12,-5,22.0],[-17,6,18.0],[16,5,19.5],[-15,-14,18.5],[11,-15,20.0],
-    [-22,-2,17.0],[22,2,18.5],[-26,10,16.5],[26,9,17.0],[-19,16,14.5],[18,15,15.5],
-    [-28,-14,17.5],[27,-12,18.0],[-8,-24,19.0],[9,-23,18.5],[-30,0,17.0],[30,-4,17.5],
-    [-14,22,13.5],[12,21,14.0],[-24,-22,18.0],[20,-21,17.5]
+    [-15,-5,20.5],[15,-6,22.0],[-19,4,17.5],[18,3,18.5],[-16,-14,18.5],[14,-15,20.0],
+    [-23,-2,17.0],[23,1,18.5],[-27,8,16.5],[27,7,17.0],[-22,13,14.5],[21,12,15.0],
+    [-28,-14,17.5],[27,-12,18.0],[-10,-24,19.0],[10,-23,18.5],[-30,0,17.0],[30,-4,17.5],
+    [-24,-22,18.0],[22,-21,17.5]
   ]){
     addAt(5845+ds,-215+doff,43,ch,r(),.20+r()*.34)
   }
@@ -522,73 +614,23 @@ function hillsideImpostors(m,line,seat,tile){
     const h=sp===43?(11.0+r()*7.5):sp===42?(6.8+r()*3.6):(8.5+r()*4.2)
     addTree(u,d,sp,h,r(),.32+r()*.54)
   }
-  // 6. Low coastal olives, holm oaks & cypresses along BOTH wooded headlands.
-  //    Southern lakeside approach bluff (s=5405..5755, off=+14..+145) blankets
-  //    the coastal promontory on Tile 30/31 in dense Mediterranean woodland
-  //    (strictly s >= 5405 -> zero trees on Tile 29, keeping >= 6.8 m clear of
-  //    the harbour turnoff asphalt via line.at!).
-  for(let i=0;i<720;i++){
-    const u=18+r()*322
-    const p=line.at(u)
-    if(p.s<5405)continue
-    const sideSign=i<440?1:-1
-    const d=sideSign*(6.8+r()**1.15*(sideSign>0?32:48))
-    const site=besideLane(p,d)
-    if(!m.owns(site.s)||site.s<5405)continue
-    const off=site.x-route(site.s).x
-    if(Math.abs(off)<13.5)continue
-    const root=seat(site.s,off)
-    if(!Number.isFinite(root.y)||root.y<4.4)continue
-    const sp=r()<.32?43:r()<.74?41:r()<.90?40:42
-    const h=sp===43?(11.5+r()*8.5):(7.5+r()*9.0)
-    const w=h*larioSphereRatio[sp-40]
-    out.push(root.x,root.y-h*.14,base-site.s,w,h,sp,r(),.22+r()*.56)
-  }
-  // 6b. Seamless southern approach woodland across Tile 29 (s=5222..5420,
-  //     strictly off >= -330 so farOnTile29 === 0 stays invariant!) clothing
-  //     both the inland hillside and the lakeside coastal shoulder (off=+9.2..+36)
-  //     with tall 20-28 m holm oaks & cypresses so zero bare Tile-29 road cut
-  //     or s=5220/5400 seam shows from elevated hillside views.
-  for(let i=0;i<2500;i++){
+  // 6b. Seamless southern inland hillside woodland across Tile 29 (s=5222..5420,
+  //     strictly off in [-330, -82] so farOnTile29 === 0 AND zero impostors sit
+  //     within 80 m of targa-cabin s=5400 or on the coastal lake side!).
+  for(let i=0;i<2400;i++){
     const s=5222+r()*198
-    const off=-12.5-r()**1.04*318
-    if(!m.owns(s))continue
-    const root=seat(s,off)
-    if(!Number.isFinite(root.y)||root.y<5.4)continue
+    const off=-82-r()**1.04*248
     const sp=pickSpecies(r,true)
     const h=Math.max(9.0,Math.min(29,speciesHeight(sp,r)*1.08))
-    const w=h*larioSphereRatio[sp-40]
-    out.push(root.x,root.y-h*.14,base-s,w,h,sp,r(),.22+r()*.64)
-  }
-  for(let i=0;i<560;i++){
-    const s=5222+r()*235
-    if(!m.owns(s))continue
-    const off=(s>5400?14.0:9.2)+r()**1.10*(s>5400?32:26)
-    const root=seat(s,off)
-    if(!Number.isFinite(root.y)||root.y<4.4)continue
-    const sp=r()<.32?43:r()<.76?41:r()<.92?40:42
-    const h=sp===43?(19.0+r()*9.0):(17.0+r()*11.0)
-    const w=h*larioSphereRatio[sp-40]
-    out.push(root.x,root.y-h*.14,base-s,w,h,sp,r(),.20+r()*.52)
+    addAt(s,off,sp,h,r(),.22+r()*.64)
   }
   // Organic olive/holm-oak shrub tufts tucked into the margins of the mid-slope
-  // dolomite bluffs (only where scar <= 0.40 so exposed cliff faces stay open).
+  // dolomite bluffs (only where scar <= 0.34 so exposed cliff faces stay open).
   for(let i=0;i<160;i++){
-    const s=5740+r()*340,off=-92-r()*75
+    const s=5740+r()*360,off=-88-r()*75
     const sc=vezioCrag(s,off)
-    if(sc<.18||sc>.39)continue
+    if(sc<.16||sc>.34)continue
     addAt(s,off,42,4.4+r()*3.2,r(),.24+r()*.42)
-  }
-  for(let i=0;i<660;i++){
-    const u=740+r()*132
-    const d=6.2+r()*19.5
-    // Keep the northern headland villa walls unobstructed while building a
-    // tall, dense dark-green wooded crown across the entire promontory.
-    if(u>769&&u<787&&d>9.4&&d<18.6)continue
-    const sp=r()<.42?43:r()<.80?41:40
-    const frontVilla=u>763&&u<792&&d>15.5
-    const h=sp===43?(frontVilla?9.0+r()*5.5:16.0+r()*12.0):(frontVilla?7.5+r()*5.0:12.5+r()*11.5)
-    addTree(u,d,sp,h,r(),.24+r()*.52)
   }
   // 7. Mid/upper-terrace Italian Cypress accents (d <= -25) rendered as
   //    2048px TreeGen impostors (sp === 43); near-road accents (d > -25) are

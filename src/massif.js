@@ -538,17 +538,18 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
     let preAlbedo=mix(preForest,preLime,cliffBand*.32);
     let preLight=(sky*.78+vec3f(.020,.032,.042))*(.28+.72*ravineAO)+radiance*spurSun*(1.18-.36*gully);
     let preShaded=preAlbedo*preLight;
-    // Transparent layered Lake Como aerial perspective (avoiding double-hazing with
-    // aerial() so distant left peaks retain visible ravines & forest texture).
-    let layer1=smoothstep(1050.,3000.,eyeDist);
+    // Transparent layered Lake Como aerial perspective (tightened for high aerial
+    // hillside views so southern far-terrain slopes match Tile 29/30 woodland cleanly).
+    let hiAir=smoothstep(140.,280.,eye.y);
+    let layer1=smoothstep(mix(1050.,1850.,hiAir),mix(3000.,4400.,hiAir),eyeDist);
     let layer2=smoothstep(2600.,6200.,eyeDist);
-    let valleyMist=smoothstep(150.,320.,p.y)*(1.-smoothstep(400.,920.,p.y))*smoothstep(1050.,2500.,eyeDist);
+    let valleyMist=smoothstep(150.,320.,p.y)*(1.-smoothstep(400.,920.,p.y))*smoothstep(1050.,2500.,eyeDist)*(1.-.78*hiAir);
     let mistWave=.72+.28*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
     let mistTone=mix(vec3f(.092,.146,.212),vec3f(.138,.196,.268),layer2);
     let ribbonTone=vec3f(.195,.252,.322);
-    let preRidge=mix(mix(preShaded,mistTone,saturate(.06+.14*layer1+.12*layer2)),ribbonTone,valleyMist*mistWave*.20);
+    let preRidge=mix(mix(preShaded,mistTone,saturate(mix(.06,.02,hiAir)+.14*layer1+.12*layer2)),ribbonTone,valleyMist*mistWave*.20);
     finalShore=mix(shore,preRidge,backMask);
-    airWeight=atmosphere*(1.-.42*backMask);
+    airWeight=atmosphere*(1.-mix(.42,.68,hiAir)*backMask);
   }
   return mix(finalShore,aerial(finalShore,p,eye,sun,gold),airWeight);
 }`,[air,alluvium])

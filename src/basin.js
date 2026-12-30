@@ -51,7 +51,9 @@ export function basinData(id,lap,compact=false) {
         }
         positions.push(landform.x+off,h,base-station)
         coords.push(course,mode*pool)
-        depth.push(Math.min(62,h-q.y+pool*Math.max(0,course-r.shore-(sign<0?179:22))*.147))
+        const rawDepth=Math.min(62,h-q.y+pool*Math.max(0,course-r.shore-(sign<0?179:22))*.147)
+        const westLakebed=!delta&&sign>0&&((off<0&&s-base<=5401)||(off<=28&&s-base<=5230))
+        depth.push(westLakebed?Math.max(rawDepth,18):rawDepth)
         if(i<rows&&j+1<cols){
           const k=offset+i*cols+j,l=k+cols
           index.push(k,k+1,l,l,k+1,l+1)
@@ -72,6 +74,17 @@ export function basinData(id,lap,compact=false) {
     const widths=[0,4,5,6,7,8,9,10,11,12,13,14,15,17,19,22,25,30,35,40,46,52,58,64,70,78,86,95,105,117,132,151,173,201,240,308,500,900,1500,size]
     const usual=widths.map(v=>sign*v)
     let start=from
+    // On Lake Como south of Porto Lario (s=4200..5400), extend the western lake
+    // surface smoothly to off=-260 so real deep-navy water covers the submerged
+    // massif.bin lakebed past non-resident Tile 29 (eliminating the curved edge
+    // in high-aerial hillside views while keeping p[0] at s=3560 off=0 invariant!).
+    if(sign>0&&start<4200){
+      const pitch=compact?10:6
+      const westExt=[-260,-180,-110,-55,-20,...usual]
+      ribbon(start,4200,usual,pitch,false)
+      ribbon(4200,5400,westExt,pitch,false)
+      start=5400
+    }
     for(const c of crossings){
       if(c.water!==h)continue
       const join=c.from-151,exit=c.to+164

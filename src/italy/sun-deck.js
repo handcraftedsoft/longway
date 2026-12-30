@@ -151,37 +151,52 @@ export function sunDeck(m,rnd){
   m.front(-1.689,.988,14.386,.751,1.094,0xffffff,P.menu)
   rack(m,-4.898,-.019,17.634,rnd)
   rack(m,4.95,-.019,17.55,rnd)
-  // Seated & standing alpine hikers/skiers enjoying the sunlit wooden terrace
-  // plus a rustic wooden corner lantern post (matching Rifugio Fedare terrace).
+  // Lively crowd of standing alpine skiers & hikers along the sunlit wooden
+  // terrace railing (desktop !m.compact keeps compact pass memory well under cap;
+  // all standing so every jacket & hat reads clearly above the 1.07 m snow rail!).
   m.layer='detail'
   // Rustic timber corner lantern post at the outer left corner of the sun deck
   m.box(-8.55,y+1.65,16.45,.14,3.3,.14,oak,P.timber,1.4,.75,'u')
   m.box(-8.55,y+3.35,16.45,.52,.58,.52,0xe8d9b8,0,0,.92,'u')
   m.frustum(-8.55,y+3.65,16.45,.46,.46,.42,0,oak,P.timber,4,PI*.25)
-  for(const [fx,fy,fz,jacket,hat,sc,seated] of [
-    [-7.3,y,15.7,0x2d587a,0xd0962a,1.02,false],
-    [-6.1,y,15.6,0xa8362a,0x263240,.94,false],
-    [-4.8,y,15.7,0xc69234,0x2e4c3a,.98,false],
-    [-3.4,y,15.8,0x315f44,0xa43428,1.04,false],
-    [-4.6,y,13.6,0xa43628,0x263240,.96,true],
-    [0.9,y,15.2,0x384856,0xa8362a,1.00,false],
-    [3.2,y,15.7,0x2f5f44,0xc8942c,.93,false],
-    [4.6,y,15.7,0xa6342a,0xe6dfd2,1.03,false],
-    [4.6,y,13.5,0xb88630,0x2e4c3a,.95,true],
-    [6.1,y,15.6,0x2d587a,0xa43428,.99,false]
-  ]){
-    const h0=seated?.36:.82
-    if(!seated)for(const sx of [-.10*sc,.10*sc]){
-      m.rings(2,5,0,1,(t,a)=>[fx+sx+Math.cos(a)*.075*sc,fy+t*.82*sc,fz+Math.sin(a)*.075*sc,t<.25?0x262220:0x262b33])
+  if(!m.compact){
+    for(const [fx,fy,fz,jacket,hat,sc,hasSki] of [
+      [-7.8,y,15.8,0x2d587a,0xd0962a,1.04,true],
+      [-7.0,y,15.5,0xb4382a,0xe8e0d2,.96,false],
+      [-6.2,y,15.9,0xc89232,0x25313e,1.02,false],
+      [-5.4,y,15.6,0x2f5f44,0xa8362a,.95,true],
+      [-4.6,y,15.9,0x364452,0xd49e34,1.05,false],
+      [-3.9,y,15.4,0xa63628,0x263240,.98,false],
+      [-3.1,y,15.8,0xd6cbb8,0x8f2e26,1.02,true],
+      [-2.3,y,15.6,0x2c5678,0xc89230,.94,false],
+      [ 0.4,y,15.3,0x9e3428,0xe6dfd0,1.01,false],
+      [ 1.3,y,15.5,0x384856,0xc8962e,.97,true],
+      [ 2.2,y,15.8,0x2f5f44,0xa43428,1.04,false],
+      [ 2.9,y,15.5,0xc48e30,0x263240,.95,false],
+      [ 3.6,y,15.9,0xb03428,0xe6dfd2,1.03,true],
+      [ 4.3,y,15.6,0x2c5678,0xd09832,.96,false],
+      [ 5.0,y,15.9,0x405446,0xb23828,1.05,false],
+      [ 5.7,y,15.5,0xa8382c,0x283442,.98,true],
+      [ 6.4,y,15.8,0x325e7c,0xd6a036,1.02,false],
+      [ 7.1,y,15.6,0x943026,0xe8e2d6,.96,false],
+      [ 7.7,y,15.8,0x364654,0xc89232,1.03,false],
+      [-5.2,y,14.5,0xb8462c,0x2a4838,1.00,false]
+    ]){
+      for(const sx of [-.10*sc,.10*sc]){
+        m.rings(2,5,0,1,(t,a)=>[fx+sx+Math.cos(a)*.075*sc,fy+t*.84*sc,fz+Math.sin(a)*.075*sc,t<.25?0x262220:0x262b33])
+      }
+      m.rings(3,6,0,1,(t,a)=>{
+        const rx=(.17+.05*Math.sin(t*PI))*sc,rz=(.11+.03*Math.sin(t*PI))*sc
+        return [fx+Math.cos(a)*rx,fy+(.84+t*.64)*sc,fz+Math.sin(a)*rz,dim(jacket,.86+.18*t)]
+      })
+      m.rings(2,6,0,1,(t,a)=>{
+        const r=.105*Math.sin((.18+.72*t)*PI)*sc
+        return [fx+Math.cos(a)*r,fy+(1.48+t*.25)*sc,fz+Math.sin(a)*r,t>.52?hat:0xd1a282]
+      })
+      if(hasSki){
+        m.beam([fx+.26*sc,fy,fz+.14],[fx+.20*sc,fy+1.86*sc,fz-.04],.068,0xb83624,0,.022)
+      }
     }
-    m.rings(3,6,0,1,(t,a)=>{
-      const rx=(.16+.05*Math.sin(t*PI))*sc,rz=(.10+.03*Math.sin(t*PI))*sc
-      return [fx+Math.cos(a)*rx,fy+(h0+t*.62)*sc,fz+Math.sin(a)*rz,dim(jacket,.86+.18*t)]
-    })
-    m.rings(2,6,0,1,(t,a)=>{
-      const r=.10*Math.sin((.18+.72*t)*PI)*sc
-      return [fx+Math.cos(a)*r,fy+(h0+.64+t*.24)*sc,fz+Math.sin(a)*r,t>.55?hat:0xd1a282]
-    })
   }
   m.layer='trim'
   woodpile(m,rnd)
