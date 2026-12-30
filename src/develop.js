@@ -49,8 +49,8 @@ fn optics(image:texture_2d<f32>, samp:sampler,p:vec2f,stepUV:vec2f,glow:vec3f) -
   let r2=dot(p-.5,p-.5);
   let contrast=abs(dot(c-low,vec3f(.25,.5,.25)));
   let detail=clamp((c-low)*mix(.18,.032,smoothstep(.027,.145,contrast)),vec3f(-.018),vec3f(.063));
-  let result=c+detail+vec3f(.103,.088,.082)*glow;
-  return max(vec3f(0.),result*(1.-1.11*r2*r2)*vec3f(1.021,1.021,.982));
+  let result=c+detail+vec3f(.078,.068,.064)*glow;
+  return max(vec3f(0.),result*(1.-1.11*r2*r2)*vec3f(1.018,1.018,.984));
 }`)
 // Retain the black level and mid-grey chosen by the reflected-light meter.
 // A wide exposure range (e.g. glacier behind a shaded cabin) reduces
@@ -90,9 +90,9 @@ fn silver(p:vec2f,frame:f32)->f32{
 export const response=`
 fn dye(value:vec3f)->vec3f{
   let lum=dot(value,vec3f(.2126,.7152,.0722));
-  let c=(mix(vec3f(lum),value,1.168)-.41)*1.205+.402;
+  let c=(mix(vec3f(lum),value,1.145)-.41)*1.225+.400;
   let join=.032;
-  let black=.012;
+  let black=.010;
   let y=sqrt(join*join+.0022);
   let gradient=join/y;
   let p=max(c,vec3f(join));

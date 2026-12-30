@@ -305,7 +305,7 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   if(cove>.001){
     let lightDepth=max(.79,z)*mix(1.36,1.04,viewing);
     let columnT=exp(-lightDepth*vec3f(.62,.28,.23));
-    let basin=mix(vec3f(.0038,.0155,.0215),vec3f(.025,.051,.046),columnT);
+    let basin=mix(vec3f(.0028,.0125,.0175),vec3f(.020,.045,.041),columnT);
     let fineWave=dot(wind.xy,vec2f(.556,.83));
     let backscatter=basin*(.29+.71*visible)*(.76+.36*gust+.28*detail.g+.48*fineWave);
     let skyLight=pow(max(0.,n.y),56.);
@@ -320,8 +320,8 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let sheltered=mix(glancing,.046+.85*pow(1.-viewing,3.85),.883*slip);
     // Preserve deeper mountain & dark-olive lake reflection in Como cove.
     let viewUp=smoothstep(.263,.593,viewing);
-    let skyReturn=mix(sheen,dot(sheen,vec3f(.226,.684,.09))*vec3f(.82,.88,.91),.22*viewUp);
-    let glass=mix(backscatter,skyReturn*vec3f(.54,.72,.80),sheltered);
+    let skyReturn=mix(sheen,dot(sheen,vec3f(.226,.684,.09))*vec3f(.80,.86,.90),.24*viewUp);
+    let glass=mix(backscatter,skyReturn*vec3f(.39,.57,.67),sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
     let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);
