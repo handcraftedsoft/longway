@@ -148,12 +148,14 @@ fn impostorTone(b:vec4f,site:vec4f,eye:vec3f,quad:vec2f)->vec4f{
   let spruceTint=mix(vec3f(.78,.88,.82),vec3f(.96,.98,.86),fract(seed*7.13));
   let alpineTint=mix(spruceTint,vec3f(.48,.68,.46),isLarch)*(.74+.42*b.w);
   let cypress=step(42.5,b.y);
-  // Authentic deep cool Lake Como oak/chestnut/olive forest palette (never neon
-  // chartreuse) with subtle elevation cooling toward the blue-green ridgeline.
-  let elev=smoothstep(65.,320.,site.y);
-  let broadleaf=mix(vec3f(.34,.48,.34),vec3f(.56,.64,.42),fract(seed*7.13));
-  let ridgeCool=mix(broadleaf,broadleaf*vec3f(.78,.90,.96),elev*.55);
-  let larioTint=mix(ridgeCool,vec3f(.28,.40,.30),cypress)*(.76+.46*b.w);
+  // Deep cool Lake Como Holm-Oak / Chestnut / Cypress mountain forest palette
+  // matching Varenna's dark-emerald wooded slopes, with organic macro slope
+  // sun-and-shadow modulation and blue-green alpine haze on the upper ridgeline.
+  let elev=smoothstep(75.,335.,site.y);
+  let dapple=.82+.28*sin(site.x*.013+site.z*.011)*cos(site.z*.019-site.y*.014);
+  let broadleaf=mix(vec3f(.21,.34,.23),vec3f(.36,.45,.28),fract(seed*7.13))*dapple;
+  let ridgeCool=mix(broadleaf,broadleaf*vec3f(.72,.88,1.02),elev*.58);
+  let larioTint=mix(ridgeCool,vec3f(.17,.28,.20),cypress)*(.74+.48*b.w);
   return vec4f(mix(alpineTint,larioTint,lario),fade);
 }`)
 

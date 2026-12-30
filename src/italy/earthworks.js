@@ -168,7 +168,8 @@ export function earthworks(id,compact=false){
         const hillNoise=noise(r.s*.0065,off*.0072)*44+noise(r.s*.018,off*.019)*18+
           Math.sin(r.s*.0076+1.15)*26
         const primaryRidge=(128+hillNoise)*smooth(-18,-235,off)*smooth(-510,-300,off)
-        const outerRidge=(198+hillNoise*1.12)*smooth(-250,-560,off)*smooth(-1320,-780,off)
+        const northShoulder=smooth(5880,6260,r.s)*68
+        const outerRidge=(198+northShoulder+hillNoise*1.12)*smooth(-250,-560,off)*smooth(-1320,-780,off)
         q.y+=baySpan*westSlope*(primaryRidge+outerRidge)
         const cover=baySpan*smooth(-14,-44,off)*smooth(-1180,-700,off)
         q.grove=max(q.grove||0,cover)

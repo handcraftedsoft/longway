@@ -238,9 +238,13 @@ function hillsideImpostors(m,line,seat,tile){
     const off=site.x-route(site.s).x
     addAt(site.s,off,speciesId,h,seed,tone)
   }
-  const pickSpecies=(r)=>{
+  const pickSpecies=(r,mountain=false)=>{
     const v=r()
-    return v<.45?40:v<.79?41:v<.90?42:43
+    // On the steep Lake Como mountainside, Holm Oak (dark evergreen) dominates
+    // over Sweet Chestnut, Olive, and tall Italian Cypress — matching Varenna's
+    // deep cool dark-emerald wooded slopes.
+    if(mountain)return v<.56?41:v<.80?40:v<.90?42:43
+    return v<.48?41:v<.78?40:v<.89?42:43
   }
   const speciesHeight=(sp,r)=>{
     if(sp===43)return 11.5+r()*8.0
@@ -249,56 +253,67 @@ function hillsideImpostors(m,line,seat,tile){
     return 10.5+r()*7.5
   }
   // 1. Dense continuous mountainside brow directly behind the 3-6 storey
-  //    stacked village (u=335..845, d=-52..-126).
-  for(let i=0;i<4800;i++){
-    const u=335+r()*510
-    const d=-52-r()**1.06*74
+  //    stacked village (u=330..850, d=-50..-128) — replaces 1,300 heavy 3D
+  //    far-brow groveTrees with unified 2048px TreeGen impostors so tone &
+  //    shading blend seamlessly into the upper Monte di Vezio mountain.
+  for(let i=0;i<5600;i++){
+    const u=330+r()*520
+    const d=-50-r()**1.05*78
     const k=noise(u*.028,d*.032)
-    const sp=pickSpecies(r)
-    const h=speciesHeight(sp,r)*(.95+k*.32)
+    const sp=pickSpecies(r,true)
+    const h=speciesHeight(sp,r)*(.96+k*.32)
     addTree(u,d,sp,h,r(),.34+r()*.66)
   }
   // 2. Continuous unbroken forested Monte di Vezio mountainside climbing right
   //    up west of the highway to the ~250 m foreground crest and ~360 m outer
   //    ridgeline (s=5360..6580, off=-16..-660 m).
-  for(let i=0;i<11800;i++){
+  for(let i=0;i<12400;i++){
     const s=5360+r()*1220
-    const off=-16-r()**1.06*644
+    const off=-16-r()**1.05*644
     const k=noise(s*.018,off*.020)
     // Preserve crisp rocky limestone crag pockets only on small steep cliff bands.
     if(k<.05&&off<-160&&i%4===0)continue
-    const sp=pickSpecies(r)
-    const lift=1.32+Math.min(.62,-off/660*.62)
+    const sp=pickSpecies(r,true)
+    const lift=1.34+Math.min(.64,-off/660*.64)
     const h=speciesHeight(sp,r)*lift*(.92+k*.28)
     addAt(s,off,sp,h,r(),.30+r()*.70)
   }
-  // 3. Left approach hillside (u=155..405) — keeps a clean corridor over the
-  //    flanking houses while blanketing the hillside behind.
-  for(let i=0;i<1500;i++){
+  // 3. Left approach hillside & rocky shore headland (u=155..405) — keeps a clean
+  //    corridor over the flanking houses while clothing the southern headland.
+  for(let i=0;i<1650;i++){
     const u=155+r()*250
-    const minD=u>342?-46:-12
+    const minD=u>342?-46:-10
     const d=minD-r()**1.18*(128+minD)
-    const sp=pickSpecies(r)
+    const sp=pickSpecies(r,true)
     const h=speciesHeight(sp,r)*(.94+r()*.24)
     addTree(u,d,sp,h,r(),.36+r()*.64)
   }
   // 4. Right exit forested headland (u=750..965).
-  for(let i=0;i<1150;i++){
+  for(let i=0;i<1200;i++){
     const u=750+r()*215
-    const minD=u<792?-44:-12
+    const minD=u<792?-44:-10
     const d=minD-r()**1.18*(128+minD)
-    const sp=pickSpecies(r)
+    const sp=pickSpecies(r,true)
     const h=speciesHeight(sp,r)*(.94+r()*.24)
     addTree(u,d,sp,h,r(),.36+r()*.64)
   }
   // 5. Lush cypress, olive & holm oak pockets weaving between mid & upper
   //    terrace clusters (eliminates bare rocky gaps between staggered houses).
-  for(let i=0;i<780;i++){
+  for(let i=0;i<820;i++){
     const u=408+r()*372
     const d=-28-r()**1.02*30
-    const sp=r()<.48?43:r()<.78?42:41
+    const sp=r()<.48?43:r()<.76?42:41
     const h=sp===43?(11.0+r()*7.5):sp===42?(6.8+r()*3.6):(8.5+r()*4.2)
     addTree(u,d,sp,h,r(),.32+r()*.54)
+  }
+  // 6. Low coastal olives & cypresses along the southern shore road bank
+  //    (u=230..365, d=+6..+15) so the left headland meets the lake organically.
+  for(let i=0;i<160;i++){
+    const u=230+r()*135
+    const d=6.2+r()*10.5
+    const sp=r()<.35?43:r()<.70?42:41
+    const h=sp===43?(9.0+r()*5.5):(5.5+r()*3.5)
+    addTree(u,d,sp,h,r(),.34+r()*.50)
   }
   return out
 }
@@ -355,18 +370,23 @@ function hangingGardens(m,line,ground){
   // A deep belt of mixed age woodland runs behind the village. Its
   // density follows moist ground. Keep the old highway and the roofs
   // clear even as the two roads bend toward one another on a later lap.
+  // On desktop, keep ~180 near-brow 3D groveTrees right above the upper roofs
+  // (providing all 40 backlit canopy variants up close) and let the unified
+  // 2048px TreeGen impostor forest carry the continuous upper slope & mountain
+  // — cutting ~3 MiB of harbour geometry, ~200k verts/frame, and eliminating
+  // the dark 3D-vs-impostor seam behind the village.
   const forest=rng(247136)
-  const trees=m.compact?741:1450
+  const trees=m.compact?741:180
   for(let i=0;i<trees;i++){
-    const u=332+forest()*478,d=m.compact?-61.6-forest()**1.52*43.6:-56.0-forest()**1.32*64.
+    const u=348+forest()*448,d=m.compact?-61.6-forest()**1.52*43.6:-50.0-forest()**1.15*18.
     const a=root(u,d)
     if(!a||route(a.s).x+14.4>a.x)continue
     const k=noise(.034*u,.052*d)
     if(k<.154&&i%3)continue
     const s=rng(1547+9247*i)
     const pick=s(),id=pick<.29?0:pick<.73?1:pick<.876?2:3
-    const h=(11.2+14.2*s())*(.913+k*.379)*(id===3?.869:1)
-    const w=h*(1.02+s()*.68)*(id===2?.811:1.)
+    const h=(9.8+10.5*s())*(.913+k*.32)*(id===3?.869:1)
+    const w=h*(.96+s()*.52)*(id===2?.811:1.)
     const tint=[0x58745b,0x617a62,0x728966,0x557474,0x496150,0x8c976b]
     const yaw=s()*6.28,color=tint[s()*6|0]
     if(!m.compact)groveTree(m,a,id,h,w,yaw,color)

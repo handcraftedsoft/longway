@@ -222,7 +222,7 @@ export function district(maps,l,cube){
     const backlight=pigment.rgb.mul(leafTint).mul(vec3(.19,.24,.11)).mul(sunDot.mul(.65).add(.35))
     const twig=output.rgb.min(pigment.rgb.mul(2.35)).add(backlight)
     const grove=output.rgb.min(pigment.rgb.mul(leafTint).mul(2.65))
-      .mul(vec3(.52,.66,.54)).add(backlight.mul(.62))
+      .mul(vec3(.62,.74,.58)).add(backlight.mul(.68))
     const bounced=volume.select(grove,twig)
     canopy.outputNode=vec4(air(bounced,positionWorld,cameraPosition,l.dir,l.gold),1)
   }
