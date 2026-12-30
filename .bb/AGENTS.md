@@ -1,0 +1,11 @@
+# Endless Road v3 (World Track — `v3-gemini`) — Non-Negotiable Guardrails
+
+1. Load and follow the `astra-realism-method` skill on every visual, shader, asset, or performance turn.
+2. **You are NOT authorized to declare this task, a priority, or a milestone "done" or "complete."** Only the independent `claude-opus-5-5` World Reviewer thread can issue `VERDICT: APPROVE_ROUND` or `VERDICT: APPROVE_MILESTONE`, and only Denis approves final completion. End every turn as `STATUS: READY_FOR_GATE (Iteration N)` with your top-5 remaining visual defects.
+3. **Track scope (World ONLY)**: Porto Lario, Monte di Vezio, Passo delle Torri, Silver Forest, water, sky, lighting, GPU performance, and phone/WebGL2 tiers. **Do NOT touch** passenger hair/skin/neck, driver gloves, or Spyder/Targa cabin polish (owned by `v3-hair-interior`).
+4. **Desktop High baseline is locked** (`src/picture.js`): `cube >= 512`, `sun >= 4096`, `sky >= 5120`, `shown >= 5200000`, `drawn >= 3700000`, `scale === 1`, `mirror.js F >= 1120`, `rearview.js 619×170 / 220×220`. Never cut Desktop High settings to hit 24 fps.
+5. **Never weaken, skip, delete, or game tests** (`>= 535` tests), and never ship unreferenced dead assets or `existsSync`-only hollow tests. Every new test must import and exercise executable `../src/*.js` or `../tools/*.mjs` code.
+6. **Like-for-like comparisons only**: render all 11 locked native `1920×1080` world cameras (`v3-reference-manifest.json`) freshly after the latest `src/` edit. Check `ps aux` before GPU benchmarks so two Playwright GPU jobs do not contend on the Mac mini.
+7. **Before every commit and before handing off a round**, run `/Users/digital_den_agent/bb_prompts/gates/run-round-gates.sh --repo . --track world --tag <NN-iterN> --trace <perf-json>` and confirm exit code 0.
+8. **Preview-only & clean IP**: commit/push ONLY to `v3-gemini` (never `main`, never `v3-hair-interior`, never force-push, never deploy to production `endlessroad-alps.vercel.app`). CC0/MIT/self-made assets only in `public/CREDITS.txt`; keep `"Porsche"` and manufacturer marks out of assets and UI.
+9. Use internal read-only sub-agents (`.agents/agents/*.md`) for parallel sourcing/perf/lookdev audits — never let sub-agents edit tracked files or run GPU renders. Update `.cache/v3/BUILD.md` every round.
