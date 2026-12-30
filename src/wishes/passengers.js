@@ -128,7 +128,7 @@ function detail(renderer,scene,camera,geometry){
   const n=geometry.userData.fullCount
   // Use core volume LOD in orthographic sun shadows AND planar mirror passes
   // so mirrors/shadows never waste GPU time on fine flyaway strands.
-  if(this.name==='SofiaHairWisps'&&!camera.isPerspectiveCamera){
+  if(this.name==='SofiaHairWisps'&&(!camera.isPerspectiveCamera||renderer?.getRenderTarget?.()?.isPlanar)){
     geometry.setDrawRange(0,0)
     return
   }

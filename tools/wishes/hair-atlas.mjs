@@ -57,10 +57,10 @@ function drawStrand(colIdx,cfg){
     const colHalf=COL*0.5-margin
     cx=colMid+Math.tanh((cx-colMid)/colHalf)*colHalf
 
-    const rootFade=Math.min(1,t/(cfg.solidRoot?0.10:0.16))
-    const tipFade=Math.pow(Math.max(0,Math.min(1,(1-t)/0.28)),1.15)
-    const tipTaper=1-Math.pow(Math.max(0,(t-0.30)/0.70),1.30)
-    const halfW=Math.max(0.30,cfg.width*SS*(0.64+0.36*Math.sin(t*Math.PI*0.85))*tipTaper)
+    const rootFade=Math.min(1,t/(cfg.solidRoot?0.12:0.18))
+    const tipFade=Math.pow(Math.max(0,Math.min(1,(1-t)/0.34)),1.15)
+    const tipTaper=1-Math.pow(Math.max(0,(t-0.28)/0.72),1.28)
+    const halfW=Math.max(0.32,cfg.width*SS*(0.66+0.34*Math.sin(t*Math.PI*0.85))*tipTaper)
     const covY=rootFade*tipFade*cfg.opacity
     // Natural blonde melanin gradient: deeper warm honey root -> sunlit champagne tips
     const colTone=Math.min(1,cfg.shade*(0.76+0.28*Math.pow(t,0.68)))
@@ -89,14 +89,14 @@ function drawStrand(colIdx,cfg){
 }
 
 const specs=[
-  // Col 0: Silky fine wavy blonde core strands (~136 fine separate hairs, soft feathered roots & staggered tips)
-  {count:136,clumps:3,spread:0.21,baseW:0.76,wVar:0.26,lockAmp:0.125,lockFreq:1.48,waveAmp:0.032,converge:0.46,tipMin:0.46,tipMax:0.99,rootMax:0.09,solidRoot:0.55,opMin:0.80,opMax:0.97,flyaways:14},
-  // Col 1: Mid curly fine strands (~102 crisp separate hairs with bouncy S-wave & long staggered tips)
-  {count:102,clumps:3,spread:0.19,baseW:0.62,wVar:0.22,lockAmp:0.142,lockFreq:1.60,waveAmp:0.038,converge:0.48,tipMin:0.40,tipMax:0.99,rootMax:0.11,solidRoot:0.40,opMin:0.76,opMax:0.95,flyaways:14},
-  // Col 2: Outer translucent sunlit strands (~64 ultra-fine separate hairs for glowing rim light)
-  {count:64,clumps:3,spread:0.18,baseW:0.48,wVar:0.18,lockAmp:0.155,lockFreq:1.70,waveAmp:0.044,converge:0.40,tipMin:0.34,tipMax:0.98,rootMax:0.14,solidRoot:0.15,opMin:0.70,opMax:0.94,flyaways:14},
-  // Col 3: Gossamer backlit halo & cheek wisps (~34 whisper-thin individual hairs)
-  {count:34,clumps:2,spread:0.22,baseW:0.36,wVar:0.14,lockAmp:0.150,lockFreq:1.58,waveAmp:0.052,converge:0.24,tipMin:0.30,tipMax:0.98,rootMax:0.18,solidRoot:0.05,opMin:0.64,opMax:0.90,flyaways:14}
+  // Col 0: 5 finely separated golden sub-wisps (~185 fine strands with real longitudinal air slits & staggered curl tips -> zero flat paper ribbons!)
+  {count:185,clumps:5,spread:0.145,baseW:0.78,wVar:0.24,lockAmp:0.148,lockFreq:1.58,waveAmp:0.036,converge:0.44,tipMin:0.28,tipMax:0.99,rootMax:0.12,solidRoot:0.46,opMin:0.84,opMax:0.98,flyaways:28},
+  // Col 1: Mid buoyant separated golden curls (~150 delicate hairs with airy gaps & soft wispy staggered ends)
+  {count:150,clumps:5,spread:0.135,baseW:0.66,wVar:0.20,lockAmp:0.168,lockFreq:1.68,waveAmp:0.040,converge:0.46,tipMin:0.26,tipMax:0.99,rootMax:0.14,solidRoot:0.36,opMin:0.80,opMax:0.97,flyaways:28},
+  // Col 2: Airy sunlit curly outer tendrils (~84 delicate separate curled hairs for soft translucent volume)
+  {count:84,clumps:3,spread:0.18,baseW:0.56,wVar:0.18,lockAmp:0.172,lockFreq:1.70,waveAmp:0.044,converge:0.38,tipMin:0.26,tipMax:0.98,rootMax:0.14,solidRoot:0.16,opMin:0.72,opMax:0.95,flyaways:24},
+  // Col 3: Gossamer backlit golden halo ringlets & forehead wisps (~48 whisper-thin curled hairs)
+  {count:48,clumps:2,spread:0.22,baseW:0.44,wVar:0.15,lockAmp:0.172,lockFreq:1.64,waveAmp:0.048,converge:0.26,tipMin:0.26,tipMax:0.98,rootMax:0.16,solidRoot:0.05,opMin:0.66,opMax:0.92,flyaways:24}
 ]
 
 for(let c=0;c<4;c++){

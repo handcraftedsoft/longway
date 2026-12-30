@@ -23,7 +23,7 @@ fn woolRelief(n:vec3f,p:vec3f,h:f32)->vec3f{
   let a=cross(v,n);let b=cross(n,u);
   let det=dot(u,a);
   let slope=(a*dpdx(h)+b*dpdy(h))*sign(det)/max(abs(det),1.e-11);
-  return normalize(n-slope*min(.42,.20/max(length(slope),.001)));
+  return normalize(n-slope*min(.62,.34/max(length(slope),.001)));
 }`)
 
 // Fast 2-octave velvety fine-crimp Merino wool curl field (60% less ALU than 4-octave!).
@@ -64,28 +64,30 @@ fn woolSample(p:vec3f,layer:f32,edgeMask:f32)->vec2f{
     sin(p.x*150.+p.y*130.)*.0018
   );
   let q=p+swirl*(.55+.45*layer);
-  // Soft macro fleece cloud (~18 mm) + fine curly Merino staple crimp (~5 mm) + micro fiber fuzz
-  let cloud=wnoise3(q*68.+vec3f(1.3,layer*.45,2.7));
-  let staple=wnoise3(q*235.+vec3f(4.7,layer*1.3,-3.1));
-  let crimp=.5+.5*sin(q.x*580.+sin(q.y*420.+q.z*360.)*1.4)*cos(q.z*560.-q.y*440.);
-  let density=smoothstep(.10,.92,cloud*.38+staple*.44+crimp*.18);
+  // Soft macro fleece pillows (~18 mm) + curly Merino staple locks (~6 mm) + micro wool crimp
+  let cloud=wnoise3(q*62.+vec3f(1.3,layer*.45,2.7));
+  let staple=wnoise3(q*195.+vec3f(4.7,layer*1.3,-3.1));
+  let crimp=.5+.5*sin(q.x*520.+sin(q.y*380.+q.z*340.)*1.6)*cos(q.z*500.-q.y*410.);
+  // Carve deeper natural curly lambskin pockets between plush clustered wool tufts (0 extra noise ops!)
+  let pocket=smoothstep(.16,.86,cloud*.42+staple*.44+crimp*.14);
+  let density=pow(pocket,1.18);
 
   // Soft translucent upper wool fuzz & tight curly rounded perimeter (zero misty grey overhang!)
-  let cutoff=mix(.14,.56,pow(layer,1.05));
-  let tuft=smoothstep(cutoff,cutoff+.36,density);
+  let cutoff=mix(.15,.58,pow(layer,1.05));
+  let tuft=smoothstep(cutoff,cutoff+.34,density);
   let edgeFade=smoothstep(.06,.30,edgeMask);
-  let alpha=clamp(tuft*edgeFade*(.50-.18*layer),0.,1.);
+  let alpha=clamp(tuft*edgeFade*(.52-.18*layer),0.,1.);
   return vec2f(alpha,density);
 }`,[wnoise3])
 
-// Warm, creamy, luminous unbleached Merino lambskin (rich curly pile depth without grey camo patches!)
+// Warm, creamy, luminous unbleached Merino lambskin with deeper honey-ecru curly pockets between tufts!
 const woolAlbedo=wgslFn(`
 fn woolAlbedo(layer:f32,edgeMask:f32,density:f32)->vec3f{
-  let rootAO=mix(.68,1.,pow(layer,.60));
-  let tuftMod=.86+.26*density;
-  let warmValley=vec3f(.72,.66,.52);
-  let ivoryTip=vec3f(.98,.95,.86);
-  let base=mix(warmValley,ivoryTip,clamp(pow(layer,.56)*.72+density*.34,0.,1.))*rootAO*tuftMod;
+  let rootAO=mix(.58,1.,pow(layer,.58));
+  let tuftMod=.76+.34*density;
+  let warmValley=vec3f(.55,.49,.37);
+  let ivoryTip=vec3f(.89,.86,.77);
+  let base=mix(warmValley,ivoryTip,clamp(pow(layer,.52)*.64+density*.42,0.,1.))*rootAO*tuftMod;
   let softHem=smoothstep(.00,.24,edgeMask);
   return base*mix(.90,1.,softHem);
 }`)
@@ -108,11 +110,11 @@ function smoothstepJS(a,b,x){
   return t*t*(3-2*t)
 }
 
-// Gentle billowy wool-pillow undulation (smooth rounded cushioning swells across the hide!)
+// Billowy wool-pillow undulation (chunkier organic lambskin cushioning swells!)
 function woolPillows(x,y,z){
-  const a=sin(x*36+z*26+y*22)*cos(z*41-x*21+y*29)
-  const b=sin(x*68-y*54+z*48)*0.45
-  return 0.0085+0.0048*(a+b)
+  const a=sin(x*38+z*28+y*24)*cos(z*43-x*23+y*31)
+  const b=sin(x*74-y*60+z*52)*0.48
+  return 0.0095+0.0064*(a+b)
 }
 
 // Smooth organic rounded pelt outline scallop (gentle +/- 7 mm soft fleece lobes — ZERO spiky triangles!)
@@ -166,31 +168,35 @@ function seatSurface(seatX){
   const tilt=0.237,ct=cos(tilt),st=sin(tilt)
   function backPoint(u,v){
     const s=u*2-1
-    // Generously rounded shoulders & lumbar curve + gentle organic hide contour
-    const topRound=1-0.20*Math.pow(Math.max(0,v-0.62)/0.38,2.0)
-    const botRound=1-0.10*Math.pow(Math.max(0,0.20-v)/0.20,2.0)
+    // Full bolster drape all the way up to the top shoulder crest (y=1.005 m measured in targa.glb),
+    // rolling smoothly UP AND OVER the rounded upper backrest shoulder (v in [0.84, 1.0])!
+    const topT=Math.max(0,(v-0.84)/0.16)
+    const topRound=1-0.08*Math.pow(Math.max(0,v-0.82)/0.18,2.0)
+    const botRound=1-0.05*Math.pow(Math.max(0,0.16-v)/0.16,2.0)
     const sideLobe=perimeterLobe(v*2.4,seed+5.2)*Math.pow(Math.abs(s),1.6)
-    const width=0.236*topRound*botRound+sideLobe
+    const width=0.258*topRound*botRound+sideLobe
     const dx=s*width
     const adx=Math.abs(dx)
     const topLobe=perimeterLobe(u*2.0,seed+7.4)*Math.pow(v,2.2)
-    const y=0.526+v*0.406+topLobe
+    // Climb from lumbar (0.526 m) over the top shoulder crest (1.012 m) with rounded top wrap
+    const y=0.526+Math.min(v,0.88)*0.530+(v>0.88?(v-0.88)*0.18:0)+topLobe
     const centerZ=0.2796+(y-0.75)*0.2415
-    const bolsterFwd=0.040*smoothstepJS(0.110,0.194,adx)
-    const outerWrap=adx>0.194?Math.pow((adx-0.194)/0.048,2)*0.012:0
-    const topRoll=v>0.82?Math.pow((v-0.82)/0.18,2)*0.009:0
-    const edgeLat=1-smoothstepJS(0.72,1.0,Math.abs(s))
-    const edgeLong=smoothstepJS(0.0,0.14,v)*smoothstepJS(1.0,0.80,v)
-    const edge=Math.max(0.06,edgeLat)*Math.max(0.10,edgeLong)
+    const bolsterFwd=0.056*smoothstepJS(0.100,0.204,adx)*(1-0.40*topT)
+    const outerWrap=adx>0.204?Math.pow((adx-0.204)/0.056,2)*0.010:0
+    // Roll smoothly over the top backrest shoulder crest (+26 mm wrap toward top-rear while staying <= maxZ!)
+    const topRoll=topT*topT*0.026
+    const edgeLat=1-smoothstepJS(0.74,1.0,Math.abs(s))
+    const edgeLong=smoothstepJS(0.0,0.12,v)*smoothstepJS(1.0,0.90,v)
+    const edge=Math.max(0.08,edgeLat)*Math.max(0.12,edgeLong)
     const pillowThick=0.014*Math.pow(edge,0.42)+woolPillows(seatX+dx,y,centerZ)*(0.45+0.55*edge)
-    const z=Math.min(centerZ+0.003,centerZ-bolsterFwd+outerWrap+topRoll-0.004-pillowThick)
-    const rimRollX=Math.sign(s)*Math.pow(Math.abs(s),3.2)*0.55
-    const rimRollY=v>0.80?((v-0.80)/0.20)*0.52:0
+    const z=Math.min(centerZ+0.003,centerZ-bolsterFwd+outerWrap+topRoll-0.004-pillowThick*(1-0.65*topT))
+    const rimRollX=Math.sign(s)*Math.pow(Math.abs(s),3.2)*0.52
+    const rimRollY=topT*0.72
     const innerSlope=-Math.sign(s)*smoothstepJS(0.116,0.168,adx)*(1-smoothstepJS(0.168,0.196,adx))*0.38
     const outerSlope=Math.sign(s)*smoothstepJS(0.184,Math.max(0.195,width),adx)*0.68
     const nx=innerSlope+outerSlope+rimRollX
-    const ny=st+0.30*smoothstepJS(0.82,1.0,v)+rimRollY
-    const nz=-ct*(1-Math.abs(outerSlope)*0.32)
+    const ny=st+0.78*topT+rimRollY
+    const nz=-ct*(1-Math.abs(outerSlope)*0.32)*(1-0.82*topT)
     const nLen=Math.hypot(nx,ny,nz)
     return {x:seatX+dx,y,z,nx:nx/nLen,ny:ny/nLen,nz:nz/nLen,edge,rimRollX,rimRollY,rimRollZ:0}
   }
@@ -264,9 +270,9 @@ export function sheepskin(body,light,coachwork){
   const bMeta=varying(attribute('woolMeta','vec2'))
   const bLocal=varying(positionGeometry)
   const bSample=woolField(bLocal,bMeta.x,bMeta.y).toVar()
-  baseMat.colorNode=woolAlbedo(bMeta.x.add(.22),bMeta.y,bSample.y)
-  baseMat.normalNode=woolRelief(normalViewGeometry,positionView,bSample.y.mul(.00024))
-  baseMat.emissiveNode=woolVelvet(bMeta.x.add(.20),bSample.y,normalWorld,positionWorld,cameraPosition,sky,gold)
+  baseMat.colorNode=woolAlbedo(bMeta.x.add(.18),bMeta.y,bSample.y)
+  baseMat.normalNode=woolRelief(normalViewGeometry,positionView,bSample.y.mul(.00042))
+  baseMat.emissiveNode=woolVelvet(bMeta.x.add(.16),bSample.y,normalWorld,positionWorld,cameraPosition,sky,gold)
 
   // Layers 1..3: soft continuous-alpha fine-wool translucent halo shells (zero binary holes/flakes!)
   const furMat=new T.MeshStandardNodeMaterial({
@@ -275,9 +281,9 @@ export function sheepskin(body,light,coachwork){
   const fMeta=varying(attribute('woolMeta','vec2'))
   const fLocal=varying(positionGeometry)
   const fSample=woolField(fLocal,fMeta.x,fMeta.y).toVar()
-  furMat.opacityNode=fSample.x.mul(1.18).clamp(0,1)
+  furMat.opacityNode=fSample.x.mul(1.22).clamp(0,1)
   furMat.colorNode=woolAlbedo(fMeta.x,fMeta.y,fSample.y)
-  furMat.normalNode=woolRelief(normalViewGeometry,positionView,fSample.y.mul(fMeta.x.mul(.00014).add(.00012)))
+  furMat.normalNode=woolRelief(normalViewGeometry,positionView,fSample.y.mul(fMeta.x.mul(.00022).add(.00018)))
   furMat.emissiveNode=woolVelvet(fMeta.x,fSample.y,normalWorld,positionWorld,cameraPosition,sky,gold)
 
   const group=new T.Group()

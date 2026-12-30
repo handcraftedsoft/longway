@@ -1,9 +1,9 @@
 // Layered short textured hair cards for the driver (portrait.glb).
-// Self-contained procedural 256x256 DataTexture (0 KB network cost, instant, Node-testable).
+// Self-contained mipmapped 256x256 DataTexture (zero sub-pixel stipple aliasing at cabin-wide!).
 // Parented to the driver's head pivot (`top` inside `look`), so `look.visible = !v.cockpit`
 // hides it completely in cockpit views (0.00 ms cockpit cadence cost).
 import {
-  BufferAttribute,BufferGeometry,DataTexture,DoubleSide,LinearFilter,
+  BufferAttribute,BufferGeometry,DataTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,
   Mesh,MeshBasicNodeMaterial,NoColorSpace,RGBAFormat,Sphere,UnsignedByteType,Vector3
 } from 'three/webgpu'
 import {
@@ -27,29 +27,30 @@ function buildShortHairAtlas(){
   const W=256,H=256
   const r=new Float32Array(W*H),g=new Float32Array(W*H),b=new Float32Array(W*H),a=new Float32Array(W*H)
   const rand=prng(19690427)
-  // 96 dense silky tapered short dark strands for smooth continuous-alpha layering (zero stipple dots!)
-  for(let i=0;i<96;i++){
-    const depth=0.22+0.78*(i/95)
-    const u0=0.12+0.76*rand()
-    const waveAmp=0.008+0.020*rand()
+  // 52 cohesive, naturally tapered soft dark espresso lock strands (wider 1.3-2.1 px + mipmaps ->
+  // silky anti-aliased silhouette breakup with ZERO sub-pixel stipple noise at cabin-wide distance!)
+  for(let i=0;i<52;i++){
+    const depth=0.22+0.78*(i/51)
+    const u0=0.16+0.68*rand()
+    const waveAmp=0.010+0.024*rand()
     const waveFreq=0.45+0.55*rand()
     const phase=rand()*PI*2
-    const drift=(rand()-0.5)*0.06
-    const rootY=(rand()*0.14)*H
-    const tipY=(0.48+0.48*rand())*H
+    const drift=(rand()-0.5)*0.08
+    const rootY=(rand()*0.12)*H
+    const tipY=(0.54+0.44*rand())*H
     const len=max(1,tipY-rootY)
-    const baseW=0.58+0.42*rand()
+    const baseW=1.35+0.85*rand()
     const shade=0.68+0.32*rand()
     const shift=0.18+0.64*rand()
     for(let y=Math.max(0,Math.floor(rootY));y<=Math.min(H-1,Math.ceil(tipY));y++){
       const t=(y-rootY)/len
-      const cx=Math.max(8,Math.min(W-9,(u0+drift*t*t+sin(t*waveFreq*PI*2+phase)*waveAmp*t)*W))
-      const rf=min(1,t/0.22),tf=Math.pow(max(0,min(1,(1-t)/0.44)),1.10)
-      const hw=max(0.40,baseW*(1-0.68*t*t))
-      const cov=rf*tf*(0.62+0.36*depth)
-      for(let x=Math.max(4,Math.floor(cx-hw-1.4));x<=Math.min(W-5,Math.ceil(cx+hw+1.4));x++){
+      const cx=Math.max(10,Math.min(W-11,(u0+drift*t*t+sin(t*waveFreq*PI*2+phase)*waveAmp*t)*W))
+      const rf=min(1,t/0.20),tf=Math.pow(max(0,min(1,(1-t)/0.44)),1.15)
+      const hw=max(0.55,baseW*(1-0.72*t*t))
+      const cov=rf*tf*(0.66+0.34*depth)
+      for(let x=Math.max(4,Math.floor(cx-hw-2.0));x<=Math.min(W-5,Math.ceil(cx+hw+2.0));x++){
         const d=abs(x-cx)
-        const prof=max(0,1-(d/(hw+0.75))**2)
+        const prof=max(0,1-(d/(hw+1.0))**2)
         if(prof<0.01)continue
         const sa=min(1,prof*cov)
         const idx=y*W+x
@@ -73,15 +74,13 @@ function buildShortHairAtlas(){
   }
   const tex=new DataTexture(out,W,H,RGBAFormat,UnsignedByteType)
   tex.colorSpace=NoColorSpace
-  tex.minFilter=LinearFilter
+  tex.minFilter=LinearMipmapLinearFilter
   tex.magFilter=LinearFilter
-  tex.generateMipmaps=false
+  tex.generateMipmaps=true
   tex.needsUpdate=true
   return tex
 }
 
-// Exact measured radial envelope of portrait.glb hair region (face=+Z, back=-Z):
-// back (az=±π) = 0.112 m @ y=0.16, 0.111 @ y=0.20, 0.085 @ y=0.24; side = 0.088/0.087/0.066 m.
 function driverScalpR(az,y){
   const back=max(0,-cos(az)),side=abs(sin(az)),front=max(0,cos(az))
   const dyTop=max(0,(y-0.175)/0.094)
@@ -101,38 +100,36 @@ fn dHair(
   let T=normalize(sT+N*(tex.b-.5)*.22);
   let vCoord=hData.x;
   let seed=hData.y;
-  // Desaturated cool dark espresso-charcoal (zero orange-copper glint under low golden sun!)
-  let rootCol=vec3f(.0020,.0019,.0018);
-  let tipCol=vec3f(.0046,.0041,.0036)*(.82+.32*tex.r)*(.88+.22*seed);
-  let pigment=mix(rootCol,tipCol,smoothstep(.24,.96,vCoord));
-  let occ=.54+.46*tex.g;
+  // Soft desaturated cool espresso-brown with natural root-to-tip depth (zero orange/stipple glint!)
+  let rootCol=vec3f(.0024,.0022,.0020);
+  let tipCol=vec3f(.0062,.0052,.0042)*(.82+.32*tex.r)*(.88+.22*seed);
+  let pigment=mix(rootCol,tipCol,smoothstep(.20,.96,vCoord));
+  let occ=.52+.48*tex.g;
 
   let nl=dot(N,L);
-  let sinTi=clamp(dot(L,T),-.99,.99);
-  let sinTo=clamp(dot(V,T),-.99,.99);
-  let th=.5*(asin(sinTi)+asin(sinTo));
-  // Neutral graphite-silver cuticle R sheen (cool enough to prevent orange shift)
-  let dR=(th+.08)/.24;
+  let sinTi=clamp(dot(L,T),-.98,.98);
+  let sinTo=clamp(dot(V,T),-.98,.98);
+  let th=(sinTi+sinTo)*.54;
+  let dR=(th+.08)/.26;
   let mR=exp(-.5*dR*dR);
-  let sunNeutral=mix(sunCol,vec3f(dot(sunCol,vec3f(.30,.55,.15))),.62);
-  let lobeR=vec3f(.0092,.0090,.0088)*mR*smoothstep(-.20,.70,nl)*occ;
-  // Subtle desaturated backlit tip halo (zero orange feathers)
-  let back=pow(max(0.,dot(-V,L)+.18)/1.18,4.0)*pow(1.-abs(dot(N,V)),2.6);
-  let lobeTT=vec3f(.0075,.0065,.0055)*back*smoothstep(.58,1.,vCoord)*(.25+.45*gold);
+  let sunNeutral=mix(sunCol,vec3f(dot(sunCol,vec3f(.30,.55,.15))),.58);
+  let lobeR=vec3f(.0105,.0098,.0090)*mR*smoothstep(-.20,.70,nl)*occ;
+  let back=pow(max(0.,dot(-V,L)+.20)/1.20,3.8)*pow(1.-abs(dot(N,V)),2.4);
+  let lobeTT=vec3f(.0085,.0072,.0058)*back*smoothstep(.52,1.,vCoord)*(.28+.48*gold);
 
-  let diff=pigment*(.26+.74*max(0.,nl))*occ;
+  let diff=pigment*(.28+.72*max(0.,nl))*occ;
   let amb=pigment*skyBounce*(.52+.48*clamp(N.y*.5+.5,0.,1.))*occ;
   return sunNeutral*(diff+lobeR+lobeTT)+amb;
 }`)
 
-// Smooth continuous anti-aliased strand alpha (ZERO IGN stipple dots on crown or nape!)
+// Silky mipmapped continuous anti-aliased lock alpha (zero stipple dots, soft organic silhouette breakup!)
 const driverHairAlpha=wgslFn(`
 fn dHairAlpha(alpha:f32,vCoord:f32,uCoord:f32)->f32{
-  let rootFade=smoothstep(.00,.20,vCoord);
-  let tipFade=pow(smoothstep(1.,.36,vCoord),1.12);
-  let edgeFade=smoothstep(.04,.20,uCoord)*smoothstep(.96,.80,uCoord);
-  let strand=smoothstep(.06,.76,alpha);
-  return clamp(strand*rootFade*tipFade*edgeFade*.92,0.,1.);
+  let rootFade=smoothstep(.00,.22,vCoord);
+  let tipFade=pow(smoothstep(1.,.32,vCoord),1.15);
+  let edgeFade=smoothstep(.04,.22,uCoord)*smoothstep(.96,.78,uCoord);
+  let strand=smoothstep(.08,.72,alpha);
+  return clamp(strand*rootFade*tipFade*edgeFade*.94,0.,1.);
 }`)
 
 export function driverHair(portrait,light){
@@ -143,42 +140,40 @@ export function driverHair(portrait,light){
   let cardCount=0
 
   function addCard(az,y,len,width,lift){
-    // Sit softly along scalp profile so short tufts blend smoothly with sculpted hair
-    const r0=driverScalpR(az,y)+0.0012
+    const r0=driverScalpR(az,y)+0.0010
     const sx=sin(az)*r0,sz=cos(az)*r0
     if(sz>0.032&&y<0.205)return
     if(abs(sx)>0.064&&y<0.165&&sz>-0.025)return
     const seed=rand()
     const base=pos.length/3
-    // Flow direction: backward (-Z) and downward (-Y) with slight natural parting
     const partSign=sx>=0?1:-1
     let px=sx,py=y,pz=sz
-    let dx=partSign*0.18*(y>0.21?1:0.35)+(rand()-0.5)*0.22
-    let dy=-0.72+(y>0.22?0.26:0)+(sz>0?0.35:0)
-    let dz=-0.62+(rand()-0.5)*0.22
+    // Tousled swept-back short hair breaking up the smooth sculpted helmet silhouette organically
+    let dx=partSign*0.24*(y>0.20?1:0.42)+(rand()-0.5)*0.28
+    let dy=-0.62+(y>0.21?0.34:0)+(sz>0?0.38:0)
+    let dz=-0.68+(rand()-0.5)*0.24
     const dLen=Math.hypot(dx,dy,dz)||1
     dx/=dLen;dy/=dLen;dz/=dLen
 
     let nx=sin(az),ny=max(0.05,(y-0.14)*6.0),nz=cos(az)
     const nLen=Math.hypot(nx,ny,nz)||1
     nx/=nLen;ny/=nLen;nz/=nLen
-    // Tangent across card width
     let bx=dy*nz-dz*ny,by=dz*nx-dx*nz,bz=dx*ny-dy*nx
     const bLen=Math.hypot(bx,by,bz)||1
     bx/=bLen;by/=bLen;bz/=bLen
 
     for(let k=0;k<=SEGS;k++){
       const t=k/SEGS
-      const curveLift=lift*sin(t*PI*0.85)-0.005*t*t
+      // Generous soft lock lift (3-8 mm) breaks up the sculpted helmet contour with real feathery hair tips!
+      const curveLift=lift*sin(t*PI*0.78)-0.004*t*t
       let cx=px+dx*(len*t)+nx*curveLift
-      // Hard hairline floor above bare nape skin (nape center >= 0.112 m, behind-ear sides >= 0.126 m!)
       const sideLift=max(0,min(1,(abs(cx)-0.028)/0.032))*0.014
       const cy=max(0.112+sideLift,py+dy*(len*t)+ny*curveLift-0.004*t*t)
       let cz=pz+dz*(len*t)+nz*curveLift
       const rStep=Math.hypot(cx,cz)||1e-4
       const rMin=driverScalpR(Math.atan2(cx,cz),cy)+0.001
       if(rStep<rMin){cx*=rMin/rStep;cz*=rMin/rStep}
-      const hw=width*0.5*(0.58+0.58*sin(t*PI*0.72))*(1-0.46*t*t)
+      const hw=width*0.5*(0.52+0.64*sin(t*PI*0.70))*(1-0.52*t*t)
       for(let c=0;c<COLS;c++){
         const side=c===0?-1:1
         pos.push(cx+bx*side*hw,max(0.110+sideLift,cy+by*side*hw),cz+bz*side*hw)
@@ -195,21 +190,22 @@ export function driverHair(portrait,light){
     cardCount++
   }
 
-  // Crown layered fine tapered strands (denser silky coverage, smooth soft silhouette)
-  for(let i=0;i<112;i++){
-    const f=(i+0.5)/112
-    const az=(-1+2*f)*PI+(rand()-0.5)*0.16
-    const y=0.208+0.048*rand()
-    addCard(az,y,0.024+0.013*rand(),0.0072+0.0030*rand(),0.0008+0.0013*rand())
+  // Lean ~180 wider naturally tousled short locks (2.1x fewer transparent cards -> faster cabin-wide
+  // + real soft silhouette breakup instead of stippled helmet!)
+  for(let i=0;i<62;i++){
+    const f=(i+0.5)/62
+    const az=(-1+2*f)*PI+(rand()-0.5)*0.18
+    const y=0.206+0.048*rand()
+    addCard(az,y,0.030+0.016*rand(),0.0125+0.0045*rand(),0.0032+0.0042*rand())
   }
-  // Mid/back occipital & temple coverage strictly ABOVE the nape hairline (zero dots on bare neck skin!)
-  for(const yTier of [0.198,0.176,0.156,0.136,0.122]){
-    const n=yTier>0.15?64:50
+  for(const yTier of [0.196,0.172,0.148,0.126]){
+    const n=yTier>0.15?36:28
     for(let i=0;i<n;i++){
       const f=(i+0.5)/n
-      const az=PI*0.26+f*PI*1.48+(rand()-0.5)*0.12
-      const len=yTier<0.13?0.013+0.006*rand():0.022+0.012*rand()
-      addCard(az,yTier+(rand()-0.5)*0.009,len,0.0068+0.0028*rand(),0.0007+0.0012*rand())
+      const az=PI*0.26+f*PI*1.48+(rand()-0.5)*0.14
+      const len=yTier<0.135?0.016+0.008*rand():0.028+0.014*rand()
+      const lift=yTier<0.135?0.0018+0.0018*rand():0.0028+0.0036*rand()
+      addCard(az,yTier+(rand()-0.5)*0.010,len,0.0115+0.0042*rand(),lift)
     }
   }
 
@@ -235,7 +231,7 @@ export function driverHair(portrait,light){
   const sTan=varying(attribute('strandTangent','vec3'))
   const texSample=texture(atlas,uvNode)
   const flutter=timeU.mul(14).add(positionGeometry.x.mul(37)).add(positionGeometry.z.mul(29)).sin()
-    .mul(hMeta.x.mul(hMeta.x)).mul(windU).mul(0.0020)
+    .mul(hMeta.x.mul(hMeta.x)).mul(windU).mul(0.0025)
   mat.positionNode=positionGeometry.add(vec3(flutter,flutter.mul(0.3),flutter.mul(-0.6)))
   mat.opacityNode=driverHairAlpha(texSample.a,hMeta.x,uvNode.x)
   mat.colorNode=driverHairShade(

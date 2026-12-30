@@ -80,10 +80,10 @@ fn walnutGrain(u:f32,wrap:f32,side:f32,tex:vec3f)->vec4f{
   let vessel=smoothstep(.74,.96,poreWave)*poreAA;
   // Blend real valdora-walnut.webp scan variation with crisp laminated straight grain
   let scanTone=clamp((tex.r-.5)*1.45+(tex.g-.5)*.45,-.36,.36);
-  // Deep saturated golden-amber lacquered Italian walnut (matched to spyder/28.jpg — zero pale driftwood!)
-  let earlyCol=vec3f(.54,.175,.016);
-  let midCol=vec3f(.255,.068,.007);
-  let lateCol=vec3f(.062,.015,.002);
+  // Deep saturated fiery golden-amber lacquered Italian walnut (matched to spyder/28.jpg — zero pale driftwood!)
+  let earlyCol=vec3f(.50,.135,.009);
+  let midCol=vec3f(.210,.046,.004);
+  let lateCol=vec3f(.048,.010,.001);
   var col=mix(earlyCol,midCol,clamp(.42+.52*latewood-scanTone*.78,0.,1.));
   col=mix(col,lateCol,clamp(smoothstep(.60,.96,latewood)*.76+vessel*.60,0.,1.));
   // Authentic slight book-match tone shift across the central laminated glue joint
@@ -116,7 +116,7 @@ export function walnut(a,light){
   wood.normalNode=emboss(w.a)
   wood.roughnessNode=w.a.mul(-180.).add(.12).sub(gripZone.mul(.025)).clamp(.07,.19)
   // Tight crisp glassy clearcoat highlight without milky diffuse haze (deep glowing amber walnut!)
-  wood.emissiveNode=light.polish(.18,.006,.072).mul(vec3(1.06,.94,.76)).add(w.rgb.mul(.032).mul(light.bounce))
+  wood.emissiveNode=light.polish(.09,.004,.045).mul(vec3(1.08,.90,.68)).add(w.rgb.mul(.028).mul(light.bounce))
   return wood
 }
 
@@ -156,7 +156,7 @@ export function dress(skin,a,p,light,body){
   const upFacing=normalWorld.y.mul(.5).add(.5).clamp(0,1)
   // Calm horizontal centre-tunnel wash so tunnel saddle leather matches warm caramel console face!
   const tunnelCalm=p.x.abs().smoothstep(.11,.17).max(p.y.smoothstep(.58,.66))
-  const horizScale=mix(.48,1.,tunnelCalm)
+  const horizScale=mix(.30,1.,tunnelCalm)
   const shadowWarm=diffuse.dot(vec3(.28,.62,.10)).mul(vec3(.13,.076,.032)).mul(dye).mul(horizScale)
   const amber=diffuse.mul(vec3(1.,.78,.32)).mul(.065).mul(upFacing).mul(dye).mul(skin.colorNode).mul(horizScale)
   const broad=diffuse.mul(sky.mul(.090).add(.004)).mul(wear).mul(dye).mul(vec3(1.,.90,.66)).mul(horizScale)

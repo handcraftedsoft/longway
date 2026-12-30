@@ -49,23 +49,25 @@ test('Desktop High picture budgets remain locked at or above baseline while comp
   assert.ok(phoneHigh.cube<high.cube&&phoneHigh.sun<high.sun&&phoneHigh.sky<high.sky)
 })
 
-test('Sofia hair cards use two-pass MeshBasicNodeMaterial with compact scalp, rounded crown, curly back locks, half-rate Verlet interpolation, and wind response',()=>{
+test('Sofia hair cards use lean two-pass MeshBasicNodeMaterial with Early-Z core ordering, bounded translucent wisps, rounded crown, curly back locks, half-rate Verlet interpolation, and wind response',()=>{
   const parent=new Group()
   const coachwork=new Set()
   const hair=hairCards(parent,mockLight,null,coachwork)
   assert.ok(hair.material instanceof MeshBasicNodeMaterial,'Hair cards must avoid wasted PCSS/GGX PBR on overdraw')
+  assert.equal(hair.material.depthWrite,true,'Pass A core cards must write depth for Early-Z')
   assert.ok(hair.wisps&&hair.wisps.material instanceof MeshBasicNodeMaterial,'Translucent outer wisps pass must exist')
   assert.equal(hair.wisps.material.transparent,true)
   assert.equal(hair.wisps.material.depthWrite,false)
-  assert.ok(hair.scalp&&hair.scalp.material instanceof MeshBasicNodeMaterial,'Compact inner scalp dome must exist')
-  assert.ok(hair.count>=250,'Desktop two-pass hair groom should have rich core + fine wisp strands')
-  assert.ok(coachwork.has(hair.mesh)&&coachwork.has(hair.wisps)&&coachwork.has(hair.scalp))
+  assert.ok(hair.coreCount>=110,`Expected >=110 opaque-cutout core curls, got ${hair.coreCount}`)
+  assert.ok(hair.wispCount>=40&&hair.wispCount<=68,`Expected bounded lean translucent wisp budget (40..68) to prevent overdraw, got ${hair.wispCount}`)
+  assert.ok(hair.count>=165,'Desktop two-pass hair groom should have full core + curly wisp coverage')
+  assert.ok(coachwork.has(hair.mesh)&&coachwork.has(hair.wisps))
   assert.equal(hair.mesh.castShadow,true)
   assert.equal(hair.mesh.receiveShadow,true)
   assert.equal(hair.wisps.castShadow,true)
   assert.equal(hair.wisps.receiveShadow,true)
-  // LOD contract: fine index count > 2 * coarse index count on core, wisps, AND scalp
-  for(const g of [hair.geometry,hair.wisps.geometry,hair.scalp.geometry]){
+  // LOD contract: fine index count > 2 * coarse index count on both core and wisps
+  for(const g of [hair.geometry,hair.wisps.geometry]){
     const coarseCount=g.userData.fullCount
     const fineCount=g.index.count-coarseCount
     assert.ok(fineCount>2*coarseCount&&coarseCount>0&&coarseCount%3===0)
@@ -77,13 +79,15 @@ test('Sofia hair cards use two-pass MeshBasicNodeMaterial with compact scalp, ro
   const posAttr=hair.geometry.getAttribute('position')
   const prevAttr=hair.geometry.getAttribute('prevPosition')
   const restPos=new Float32Array(posAttr.array)
-  let maxLocalY=-Infinity
+  let maxLocalY=-Infinity,minLocalX=Infinity,maxLocalX=-Infinity
   let backMinX=Infinity,backMaxX=-Infinity,backCount=0
   let backMinZ=Infinity,backMaxZ=-Infinity
   for(let i=0;i<posAttr.count;i++){
     const x=restPos[i*3],y=restPos[i*3+1],z=restPos[i*3+2]
     assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z))
     if(y-1.013>maxLocalY)maxLocalY=y-1.013
+    if(x-0.324<minLocalX)minLocalX=x-0.324
+    if(x-0.324>maxLocalX)maxLocalX=x-0.324
     if(z>0.154+0.03){
       backCount++
       if(x<backMinX)backMinX=x;if(x>backMaxX)backMaxX=x
@@ -91,6 +95,7 @@ test('Sofia hair cards use two-pass MeshBasicNodeMaterial with compact scalp, ro
     }
   }
   assert.ok(maxLocalY>=0.088,`Expected rounded crown peak >= 0.088 m above head origin, got ${maxLocalY.toFixed(4)}`)
+  assert.ok(maxLocalX-minLocalX>=0.20,`Expected voluminous side curl span >= 0.20 m, got ${(maxLocalX-minLocalX).toFixed(4)}`)
   assert.ok(backCount>200&&backMaxX-backMinX>0.09&&backMaxZ-backMinZ>0.025,
     `Expected full curved back hair volume (count=${backCount}, dx=${(backMaxX-backMinX).toFixed(3)}, dz=${(backMaxZ-backMinZ).toFixed(3)})`)
 
@@ -152,15 +157,16 @@ test('Child facial expression relaxes at rest (closed jaw) and laughs on glances
   assert.ok(laugh.smile>0.8&&laugh.jaw>2.0,`Expected occasional glance laugh, got smile=${laugh.smile}, jaw=${laugh.jaw}`)
 })
 
-test('Driver short hair cards build smooth continuous-alpha scalp geometry clearing bare nape skin',()=>{
+test('Driver short hair cards build smooth mipmapped continuous-alpha scalp geometry clearing bare nape skin',()=>{
   const head=new Group()
   const dh=driverHair(head,mockLight)
-  assert.ok(dh.count>=260,`Expected >= 260 fine short hair cards, got ${dh.count}`)
+  assert.ok(dh.count>=150&&dh.count<=220,`Expected lean 150..220 tapered short hair locks, got ${dh.count}`)
   assert.ok(dh.mesh.material instanceof MeshBasicNodeMaterial)
   assert.equal(dh.mesh.material.side,DoubleSide)
   assert.equal(dh.mesh.material.transparent,true,'Driver hair should use continuous anti-aliased alpha (zero stipple dither)')
   assert.equal(dh.mesh.castShadow,true,'Driver short hair cards should cast shadows')
   assert.ok(dh.mesh.material.map instanceof DataTexture)
+  assert.equal(dh.mesh.material.map.generateMipmaps,true,'Driver hair atlas must enable mipmaps to prevent distance stipple aliasing')
   const pos=dh.geometry.getAttribute('position')
   let minY=Infinity
   for(let i=0;i<pos.count;i++){
@@ -329,7 +335,7 @@ test('Targa Merino sheepskin wraps bolsters with plush sculpted cushion + soft t
     const basePos=m.children[0].geometry.getAttribute('position')
     assert.ok(pos.count>4000,'Desktop High sheepskin should have dense multi-shell geometry')
     const p=new Vector3()
-    let maxDx=0,maxSquabY=-Infinity,baseMaxSquabY=-Infinity
+    let maxDx=0,maxSquabY=-Infinity,baseMaxSquabY=-Infinity,maxBackY=-Infinity
     for(let i=0;i<basePos.count;i++){
       const by=basePos.getY(i),bz=basePos.getZ(i)
       if(bz<0.10&&by>baseMaxSquabY)baseMaxSquabY=by
@@ -341,11 +347,13 @@ test('Targa Merino sheepskin wraps bolsters with plush sculpted cushion + soft t
       if(dx>maxDx)maxDx=dx
       if(p.z<0.10&&p.y>maxSquabY)maxSquabY=p.y
       if(p.y>0.56){
+        if(p.y>maxBackY)maxBackY=p.y
         const maxZ=0.2796+(p.y-0.75)*0.2415+0.006
         assert.ok(p.z<=maxZ,`Backrest sheepskin vertex clips behind leather at y=${p.y.toFixed(3)}: z=${p.z.toFixed(4)} > ${maxZ.toFixed(4)}`)
       }
     }
     assert.ok(maxDx>=0.22,`Expected sheepskin to wrap bucket bolsters (|dx|>=0.22 m), got ${maxDx.toFixed(3)} m`)
+    assert.ok(maxBackY>=0.995,`Expected sheepskin backrest to wrap top shoulder (>=0.995 m), got ${maxBackY.toFixed(3)} m`)
     assert.ok(maxSquabY-baseMaxSquabY>=0.014,`Expected plush wool fuzz loft >= 14 mm above cushion base, got ${((maxSquabY-baseMaxSquabY)*1000).toFixed(1)} mm`)
   }
   fleece.update({wishes:true,cockpit:false})

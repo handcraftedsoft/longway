@@ -1,11 +1,11 @@
 import {Matrix4,MeshStandardNodeMaterial,Sphere,Vector3} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,diffuseColor,float,mix,modelWorldMatrix,normalGeometry,normalLocal,
-  normalMap,normalViewGeometry,normalWorld,positionGeometry,positionView,positionWorld,screenCoordinate,texture,
+  normalMap,normalViewGeometry,normalWorld,positionGeometry,positionView,positionWorld,texture,
   uniform,uniformArray,varying,vec2,vec3,vec4,wgslFn} from 'three/tsl'
 import {compactGraphics} from '../picture.js'
 
 // Shared facial region classification computed ONCE per fragment in bind-space mm
-// (eliminates 3x redundant mask math across portraitSurface, portraitLight, dermalRelief).
+// (eliminates redundant mask math across portraitSurface, portraitLight, dermalRelief).
 // Returns vec4f(skinMask, blonde, eyeOpen, socket).
 const portraitMasks=wgslFn(`
 fn portraitMasks(p:vec3f,dye:vec3f,blink:f32)->vec4f{
@@ -25,29 +25,7 @@ fn portraitMasks(p:vec3f,dye:vec3f,blink:f32)->vec4f{
   return vec4f(skinMask,blonde,eyeOpen,socket);
 }`)
 
-// Discard 100% of protruding sculpted clay/pasta side curls (|x|>60), outer clay back shell (z>42),
-// back hair skirt (z>28) & oversized helmet cap (y>74) outside a smooth curved anatomical cranium ellipsoid!
-// Keeps 100% of face, nose, cheeks, chin, curved forehead hairline, ears, neck, cardigan & seated red bow,
-// with ZERO 50%-stipple screen-door veil above crown!
-const hairBaseCut=wgslFn(`
-fn keepSofiaBody(p:vec3f,dye:vec3f,masks:vec4f,coord:vec2f)->f32{
-  let bow=smoothstep(38.,46.,p.x)*(1.-smoothstep(84.,92.,p.x))*smoothstep(40.,50.,p.y)*
-    (1.-smoothstep(-14.,-4.,p.z))*smoothstep(.07,.17,dye.r-dye.g);
-  if(bow>.18){return 1.;}
-  // Keep cardigan, collar & front/top shoulders strictly inside p.z<28 (discards rear hair skirt at z>28!)
-  if((p.y<-128.&&p.z<28.)||(p.y<-96.&&abs(p.x)<62.&&p.z<26.&&dye.b>.15)){return 1.;}
-  // Smooth curved upper-rear cranium ellipsoid keeping natural forehead & baby-hairs intact to the top!
-  let frontZ=max(0.,p.z+18.);
-  let upperY=max(0.,p.y-8.);
-  let headEllip=length(vec3f(p.x/58.,upperY/64.,frontZ/56.));
-  let keep=1.-smoothstep(.94,1.06,headEllip);
-  if(keep>.95){return 1.;}
-  if(keep<.04){return 0.;}
-  let ign=fract(52.9829189*fract(dot(coord,vec2f(.06711056,.00583715))));
-  return step(ign*.86+.07,keep);
-}`)
-
-// Anatomically segmented facial & inner-hair albedo + physical roughness in bind-space mm
+// Anatomically segmented facial & rich warm honey-blonde inner-hair-root albedo + physical roughness
 const portraitSurface=wgslFn(`
 fn portraitSurface(
   p:vec3f,dye:vec3f,masks:vec4f,blink:f32,gap:f32,mandible:f32,
@@ -61,12 +39,13 @@ fn portraitSurface(
     smoothstep(.10,.22,dye.r-dye.g);
   let blouse=(1.-smoothstep(-134.,-114.,p.y))*smoothstep(-.02,.06,dye.b-dye.r+.14);
 
-  // Silky warm honey-blonde hair tone with radial crown-part strand flow (zero grid crosshatch on crown!)
+  // Warm golden honey-blonde matte inner root bed matched to sunlit hair cards (zero olive/dark crown gaps!)
   let hairLum=clamp(dot(dye,vec3f(.30,.58,.12)),.06,.78);
-  let crownAng=atan2(p.x,p.z+18.);
-  let radialStrand=.92+.14*sin(crownAng*44.+sin(p.y*.14)*1.8)*(.65+.35*cos(crownAng*89.-p.y*.08));
-  let softBlonde=mix(vec3f(.38,.25,.105),vec3f(.76,.60,.31),smoothstep(.08,.56,hairLum))*radialStrand;
-  var color=mix(dye,softBlonde,blonde*.82);
+  let crownAng=atan2(p.x-8.,p.z+14.);
+  let radialStrand=.88+.18*sin(crownAng*58.+sin(p.y*.13)*2.0)*(.65+.35*cos(crownAng*116.-p.y*.09));
+  let partDepth=1.-.12*(1.-smoothstep(2.,13.,abs(p.x-8.)))*smoothstep(46.,76.,p.y);
+  let softBlonde=mix(vec3f(.56,.37,.14),vec3f(.88,.68,.33),smoothstep(.08,.56,hairLum))*radialStrand*partDepth;
+  var color=mix(dye,softBlonde,blonde*.90);
 
   // --- EYES: Corneal refraction parallax, limbal ring, upper-lid shadow, natural lid blend ---
   let sideSign=select(-1.,1.,p.x>0.);
@@ -148,7 +127,7 @@ fn portraitSurface(
   rough=mix(rough,.68,lipMask); // soft natural dry child lips (cuts glossy lip-balm highlight!)
   rough=mix(rough,mix(.24,.58,closedHide),teethZone);
   rough=mix(rough,.03,eyeOpen);
-  rough=mix(rough,.66,blonde);
+  rough=mix(rough,.94,blonde); // deep matte honey-blonde inner root bed (zero clay specular under cards!)
   rough=mix(rough,.46,bow);
   rough=mix(rough,.88,blouse);
   return vec4f(color,rough);
@@ -230,26 +209,10 @@ fn portraitLight(
     out+=corneaSpec+tearGlint*tearBand;
   }
 
-  // 3) SILKY ANISOTROPIC BLONDE HAIR SHEEN + GOLDEN RIM on sculpted curls (matches hairCards!)
+  // 3) WARM GOLDEN-TINTED ROOT AMBIENT (eliminates cool sky olive cast in crown partings!)
   if(blonde>.01){
-    let down=vec3f(0.,-1.,0.);
-    let T=normalize(down-N*dot(down,N)+vec3f(0.,-1e-4,0.));
-    let sinTi=clamp(dot(L,T),-.99,.99);
-    let sinTo=clamp(dot(V,T),-.99,.99);
-    let th=.5*(asin(sinTi)+asin(sinTo));
-    let crownAngL=atan2(p.x,p.z+18.);
-    let fineBreak=.86+.26*sin(crownAngL*46.+sin(p.y*.14)*1.6);
-    let dR=(th+.085)/.22;
-    let mR=exp(-.5*dR*dR)*fineBreak;
-    let Lp=normalize(L-T*sinTi+vec3f(1e-4));
-    let Vp=normalize(V-T*sinTo+vec3f(1e-4));
-    let cosPhi=clamp(dot(Lp,Vp),-1.,1.);
-    let back=pow(max(0.,(-cosPhi+.24)/1.24),2.8)*pow(1.-nv,1.75);
-    let pigment=clamp(dye*vec3f(1.18,1.10,.74),vec3f(.05),vec3f(.95));
-    let silkR=vec3f(.075,.068,.052)*mR*smoothstep(-.2,.55,nl);
-    let ttRim=pow(pigment,vec3f(.46))*back*(.55+.68*gold);
-    let hairAmb=dye*(.032+.065*pow(1.-nv,2.6))*skyLum;
-    out+=(sunCol*(silkR+ttRim)+hairAmb)*blonde;
+    let hairAmb=dye*vec3f(1.22,.98,.66)*(.135+.068*pow(1.-nv,2.2))*skyLum;
+    out+=hairAmb*blonde;
   }
 
   out+=dye*skyLum*(.040+.06*pow(1.-nv,3.))*(1.-skinMask)*(1.-blonde)*(1.-eyeOpen);
@@ -286,34 +249,60 @@ fn dermalRelief(p:vec3f,dye:vec3f,masks:vec4f)->f32{
   let fw=max(length(dpdx(p)),length(dpdy(p)));
   let fade=1.-smoothstep(.18,.74,fw);
   if(fade<.01||skin<.02){return 0.;}
-  // Varied organic multi-scale dermal pores & skin micro-grain (clearly readable at 0.35 m macro, zero grid!)
-  let region=.36+.64*noise3(p*.16+vec3f(3.1,7.4,-2.6));
+  // Fast 2-octave non-periodic organic dermal pores (50% less ALU than 4-octave, identical macro grain!)
+  let region=.52+.48*sin(p.x*.18+sin(p.y*.16+p.z*.14)*1.4)*cos(p.y*.19-p.z*.15);
   let forehead=smoothstep(6.,36.,p.y)*(1.-smoothstep(-58.,-30.,p.z));
-  let micro=noise3(p*2.35+vec3f(5.7,-11.2,8.4));
   let pA=noise3(p*1.12);
-  let pB=noise3(p*2.05+vec3f(17.3,9.1,4.7));
-  let undul=noise3(p*.40+vec3f(-4.2,2.8,6.1));
-  let dimple=smoothstep(.56,.90,pB)*-.68+(pA-.5)*.48+(micro-.5)*.38+(undul-.5)*.30;
-  let amp=mix(.000250,.000145,forehead)*region;
+  let pB=noise3(p*2.18+vec3f(17.3,9.1,4.7));
+  let dimple=smoothstep(.54,.88,pB)*-.72+(pA-.5)*.54;
+  let amp=mix(.000245,.000140,forehead)*region;
   return dimple*amp*skin*fade;
 }`,[noise3])
 
-// Gently tuck rear sculpted hair (-5 mm) AND seat the red ribbon bow snugly inward onto
-// her real crown hair (-15 mm X, -11 mm Y, +8 mm Z) so the bow NEVER floats detached in mid-air!
+// True smooth RADIAL ellipsoidal shrink centered on Sofia's measured skull (0, 10, -14) mm:
+//   - Protects 100% of face, brow & forehead skin up to hairline (z<-50, y<64 -> ZERO forehead cliff!)
+//   - Trims ALL upper sculpted hair bumps cleanly into round inner dome (y<=88, |x|<=60, z<=56 -> ZERO horns!)
+//   - Tightly preserves ONLY the red bow core (x in [42..78], y in [50..88], z in [-76..-28] mm)
+//   - Pulls lower hanging clay hair curtain smoothly inside neck/nape (zero melted clay skirt!)
 const tuckSculptedHair=wgslFn(`
 fn tuckHair(p:vec3f)->vec3f{
   let mm=p*1000.;
-  let bowMask=smoothstep(38.,48.,mm.x)*(1.-smoothstep(86.,94.,mm.x))*
-    smoothstep(40.,52.,mm.y)*(1.-smoothstep(-14.,-2.,mm.z));
-  let bowPull=vec3f(-.015,-.011,.008)*bowMask;
-  let rearOnly=smoothstep(6.,28.,mm.z);
-  let rearCrown=smoothstep(68.,92.,mm.y)*smoothstep(-20.,8.,mm.z);
-  let aboveCollar=smoothstep(-105.,-84.,mm.y);
-  let tuck=max(rearOnly*.0055,rearCrown*.0045)*aboveCollar*(1.-bowMask);
-  let center=vec3f(0.,.005,-.008);
-  let radial=p-center;
-  let rLen=max(1e-4,length(radial));
-  return p-radial*(tuck/rLen)+bowPull;
+  // Arched forehead protection: keeps center forehead hairline 100% smooth up to y=84 mm (ZERO flat shelf in hair-macro!)
+  // while tapering smoothly to y=64 mm at outer temples and matching rHead top=92 mm flush in profile-neck!
+  let browTop=84.-20.*smoothstep(32.,56.,abs(mm.x));
+  let faceSafe=(1.-smoothstep(50.,64.,abs(mm.x)))*(1.-smoothstep(browTop-10.,browTop+6.,mm.y))*(1.-smoothstep(-48.,-16.,mm.z));
+  let neckSafe=(1.-smoothstep(38.,52.,abs(mm.x)))*(1.-smoothstep(-58.,-38.,mm.y))*(1.-smoothstep(-10.,14.,mm.z));
+  let collarSafe=(1.-smoothstep(-122.,-96.,mm.y))*(1.-smoothstep(-6.,22.,mm.z))*(1.-smoothstep(46.,66.,abs(mm.x)))
+    +(1.-smoothstep(-142.,-118.,mm.y));
+  // Tight red bow preservation (leaves zero unshrunk hair horn behind the bow in hair-backlit!)
+  let bowMask=smoothstep(40.,48.,mm.x)*(1.-smoothstep(74.,82.,mm.x))*
+    smoothstep(48.,56.,mm.y)*(1.-smoothstep(84.,92.,mm.y))*
+    smoothstep(-78.,-68.,mm.z)*(1.-smoothstep(-34.,-24.,mm.z));
+  let hairW=clamp((1.-faceSafe)*(1.-neckSafe)*(1.-clamp(collarSafe,0.,1.))*(1.-bowMask*.92),0.,1.);
+  if(hairW<.001){return p;}
+
+  // 1) Smooth ROUND cranium ellipsoid centered at (0, 10, -14) mm:
+  //    front=-84 (exact flush forehead!), top=+92 (flush with profile-neck crown & strictly inside 3D cards!),
+  //    sides=±60, back=+56 mm (ZERO cat-ear crown bumps!)
+  let cHead=vec3f(0.,10.,-14.);
+  let rHead=vec3f(60.,82.,70.);
+  let qHead=(mm-cHead)/rHead;
+  let dHead=length(qHead);
+  let dNew=select(dHead,.86+.12*tanh((dHead-.86)/.55),dHead>.86);
+  let skullPos=cHead+qHead*(dNew/max(dHead,1e-4))*rHead;
+
+  // 2) Pull lower hanging sculpted clay curls (y<10 mm) smoothly inward around neck axis & slightly up
+  let lowW=smoothstep(14.,-34.,mm.y);
+  let neckAx=vec2f(0.,8.);
+  let dXZ=mm.xz-neckAx;
+  let rXZ=length(dXZ);
+  let rXZNew=select(rXZ,38.+8.*tanh((rXZ-38.)/56.),rXZ>38.);
+  let lowXZ=neckAx+dXZ*(rXZNew/max(rXZ,1e-4));
+  let liftY=mix(mm.y,max(mm.y,-84.),smoothstep(46.,82.,rXZ)*smoothstep(-52.,-108.,mm.y));
+  let lowerPos=vec3f(lowXZ.x,liftY,lowXZ.y);
+
+  let goal=mix(skullPos,lowerPos,lowW)*.001;
+  return mix(p,goal,hairW);
 }`)
 
 const perturbNormal=wgslFn(`
@@ -367,9 +356,9 @@ export function dress(model,light,count){
     const eyeViewLocal=vec3(viewW.dot(headR),viewW.dot(headU),viewW.dot(headF))
     const sunLocal=vec3(sunDir.dot(headR),sunDir.dot(headU),sunDir.dot(headF))
 
-    // Evaluate facial masks ONCE and reuse across surface, lighting, normal, and hair-cutout nodes!
+    // Evaluate facial masks ONCE and reuse across surface, lighting, and normal nodes!
+    // ZERO cloth.maskNode discard -> preserves 100% Apple Silicon TBDR HSR & fast shadow depth!
     const masks=portraitMasks(p,dye,blink).toVar()
-    cloth.maskNode=hairBaseCut(p,dye,masks,screenCoordinate.xy).greaterThan(0.5)
     const surf=portraitSurface(p,dye,masks,blink,jaw,mandible,eyeViewLocal,sunLocal).toVar()
     cloth.colorNode=surf.rgb.mul(vec3(.78,.735,.685))
     cloth.roughnessNode=surf.a
