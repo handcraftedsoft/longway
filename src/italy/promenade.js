@@ -35,7 +35,7 @@ function waterside(m,line){
       const far=side>0?quayWidth(u+step):-6.21-4.9*band(380,412,739,771,u+step)
       ribbon(edge,-.451,edge,top,stone,P.wall,2.417,-.451,edge,after,edge,.59)
       ribbon(edge,top,cap,top,marble,P.plaster,1.68,after,edge,after,cap)
-      const rock=side>0?0xdfd4c2:0xebddd2
+      const rock=side>0?0xc9beb0:0xd8cbbd
       if(m.compact){
         ribbon(cap,top,verge,top-.025,rock,side>0?P.paving:P.setts,pitch,after,cap,after-.025,far)
       }else{
@@ -70,10 +70,10 @@ function waterside(m,line){
         after+.009,far+.041,after-.176,far+.041,.91)
       ribbon(verge+.041,top-.176,verge-.044,top-.201,0x504739,P.wall,1.5,
         after-.176,far+.041,after-.201,far-.044)
-      ribbon(verge-.044,top-.201,verge+.038,-1.69,0xc5baa8,P.wall,2.005,
-        after-.201,far-.044,-1.69,far+.038,.887)
-      ribbon(verge+.038,-1.69,verge+.18,-3.428,0x9b9477,P.tidal,2.005,
-        -1.69,far+.038,-3.428,far+.18,.836)
+      ribbon(verge-.044,top-.201,verge+.038,-1.69,0xb3a896,P.wall,2.005,
+        after-.201,far-.044,-1.69,far+.038,.84)
+      ribbon(verge+.038,-1.69,verge+.18,-3.428,0x61604a,P.tidal,2.005,
+        -1.69,far+.038,-3.428,far+.18,.72)
       ribbon(verge-.436,top+.011,verge+.041,top+.011,marble,P.plaster,2.381,after+.011,far-.436,after+.011,far+.041)
       if(u<380||u>=767||u>=500&&u<520||u>=569&&u<583||u>=658&&u<674)continue
       if(!m.compact&&(supported(u)||[433,552,643,732].some(j=>u>=j-3&&u<j+3)))continue

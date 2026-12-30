@@ -105,10 +105,13 @@ export function district(maps,l,cube){
       material.aoNode=walk.select(ambient,1)
       // The sheltered joints darken first as water collects at the
       // base of a wall. Keep the top of a polished sett brighter.
-      const stain=ambient.oneMinus().mul(bump.b.mul(.48).add(.26))
-      const flagstone=positionWorld.x.mul(.37).sin().mul(positionWorld.z.mul(.31).cos()).mul(.055).add(.965)
-      const patina=vec3(1).sub(stain.mul(vec3(1,.965,.895))).mul(flagstone)
+      const stain=ambient.oneMinus().mul(bump.b.mul(.54).add(.31))
+      const flagstone=positionWorld.x.mul(.37).sin().mul(positionWorld.z.mul(.31).cos()).mul(.075).add(.955)
+      const patina=vec3(1).sub(stain.mul(vec3(1,.955,.88))).mul(flagstone)
       material.colorNode=walk.select(material.colorNode.mul(patina),material.colorNode)
+      // Wet glossy stone along the tidal quay wall near water level (y < 4.7 m).
+      const wetEdge=positionWorld.y.smoothstep(4.85,4.15)
+      material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),material.roughnessNode)
     }
   }
   if(maps.botteghe){

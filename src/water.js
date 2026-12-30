@@ -299,15 +299,15 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   // A blue-green return from below carries broken, oblique reflections
   // of the boats, red roofs and the hill behind the village.
   let scatterFront=station+139.*(noise.x-.5)+87.*(noise.b-.5)+69.*(raft.r-.5);
-  let cove=glacier*smoothstep(4950.,5670.,scatterFront)*
-    (1.-smoothstep(6230.,6960.,scatterFront))*
-    (1.-smoothstep(442.,1295.,site.x+152.*(noise.g-.5)+71.*(raft.b-.5)));
+  let cove=glacier*smoothstep(4850.,5550.,scatterFront)*
+    (1.-smoothstep(6350.,7150.,scatterFront))*
+    (1.-smoothstep(950.,2250.,site.x+152.*(noise.g-.5)+71.*(raft.b-.5)));
   if(cove>.001){
     let lightDepth=max(.79,z)*mix(1.36,1.04,viewing);
-    let columnT=exp(-lightDepth*vec3f(.58,.26,.21));
-    let basin=mix(vec3f(.0055,.0185,.028),vec3f(.036,.066,.062),columnT);
+    let columnT=exp(-lightDepth*vec3f(.62,.28,.23));
+    let basin=mix(vec3f(.0038,.0155,.0215),vec3f(.025,.051,.046),columnT);
     let fineWave=dot(wind.xy,vec2f(.556,.83));
-    let backscatter=basin*(.31+.69*visible)*(.78+.34*gust+.28*detail.g+.48*fineWave);
+    let backscatter=basin*(.29+.71*visible)*(.76+.36*gust+.28*detail.g+.48*fineWave);
     let skyLight=pow(max(0.,n.y),56.);
     // Correct for masking between facets when the camera looks along
     // the lake. Between long crests, short waves return more of the
@@ -315,13 +315,13 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let slope=abs(dot(wind.xy,v.xz));
     let nearHorizon=1.-smoothstep(.028,.363,viewing);
     let masking=mix(1.,clamp(.64+.18*streak-.68*slope+.46*fineWave,.18,.92),nearHorizon);
-    let glancing=clamp(.042+.948*pow(1.-viewing,4.2)+.04*skyLight,.032,.97)*masking;
+    let glancing=clamp(.038+.945*pow(1.-viewing,4.2)+.036*skyLight,.028,.96)*masking;
     let slip=1.-smoothstep(.039,.302,travel);
-    let sheltered=mix(glancing,.05+.86*pow(1.-viewing,3.85),.883*slip);
-    // Preserve deeper mountain & sky color in the Como cove reflection.
+    let sheltered=mix(glancing,.046+.85*pow(1.-viewing,3.85),.883*slip);
+    // Preserve deeper mountain & dark-olive lake reflection in Como cove.
     let viewUp=smoothstep(.263,.593,viewing);
-    let skyReturn=mix(sheen,dot(sheen,vec3f(.226,.684,.09))*vec3f(.86,.92,.96),.18*viewUp);
-    let glass=mix(backscatter,skyReturn*vec3f(.66,.82,.92),sheltered);
+    let skyReturn=mix(sheen,dot(sheen,vec3f(.226,.684,.09))*vec3f(.82,.88,.91),.22*viewUp);
+    let glass=mix(backscatter,skyReturn*vec3f(.54,.72,.80),sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
     let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);

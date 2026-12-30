@@ -239,18 +239,18 @@ function hangingGardens(m,line,ground){
   // density follows moist ground. Keep the old highway and the roofs
   // clear even as the two roads bend toward one another on a later lap.
   const forest=rng(247136)
-  const trees=m.compact?741:1151
+  const trees=m.compact?741:1120
   for(let i=0;i<trees;i++){
-    const u=343+forest()*457,d=-61.6-forest()**1.52*43.6
+    const u=343+forest()*457,d=m.compact?-61.6-forest()**1.52*43.6:-45.5-forest()**1.36*65.
     const a=root(u,d)
     if(!a||route(a.s).x+14.4>a.x)continue
     const k=noise(.034*u,.052*d)
     if(k<.154&&i%3)continue
     const s=rng(1547+9247*i)
     const pick=s(),id=pick<.29?0:pick<.73?1:pick<.876?2:3
-    const h=(9.181+11.47*s())*(.913+k*.379)*(id===3?.869:1)
-    const w=h*(.854+s()*.633)*(id===2?.811:1.)
-    const tint=[0x77967c,0x7d9981,0x93aa87,0x74989d,0x657e6e,0xbcc697]
+    const h=(10.6+13.6*s())*(.913+k*.379)*(id===3?.869:1)
+    const w=h*(.98+s()*.68)*(id===2?.811:1.)
+    const tint=[0x58745b,0x617a62,0x728966,0x557474,0x496150,0x8c976b]
     const yaw=s()*6.28,color=tint[s()*6|0]
     if(!m.compact)groveTree(m,a,id,h,w,yaw,color)
     else{
@@ -265,6 +265,18 @@ function hangingGardens(m,line,ground){
     }
   }
   if(m.compact)return
+  // Tall dark Italian cypress spires punctuating the villa terraces and
+  // wooded slope behind Varenna/Porto Lario (lightweight spires within budget).
+  const spireRng=rng(88317)
+  for(let i=0;i<24;i++){
+    const u=362+spireRng()*428,d=-26-spireRng()**1.15*54
+    if(u>552&&u<582&&d>-34)continue
+    const a=root(u,d)
+    if(!a||route(a.s).x+14.4>a.x)continue
+    const h=12.0+spireRng()*7.5,w=h*(.095+.04*spireRng())
+    m.origin(a)
+    foliage(m,spireRng,0x2c3c2f,0,h*.08,0,h*.92,w*.88,true,true)
+  }
   // The retaining walls are partly covered by old gardens. Keep
   // growth mostly at the foot, leaving the upper windows clear.
   for(let i=0;i<183;i++){
