@@ -191,7 +191,11 @@ function createView(world,width,height){
     // of the solar disc so the new weather field, probe and mirrors
     // agree, then keep that field fixed across the remaining samples.
     const jitter=still&&sunSample(still.index-1)
-    world.update(v,v.time,jitter,preflight?'preflight':refresh?'start':null)
+    const reuse=!still&&meter.view.reuse(frame,plan.full||cut,v.speed,dt)
+    // Stagger mid/far sun cascades away from frames that refresh the 1120x630
+    // planar water reflection so neither stacks into a GPU p95 spike.
+    const deferCascades=!still&&!plan.full&&!cut&&!preflight&&plan.water&&!reuse&&meter.view.area>0
+    world.update(v,v.time,jitter,preflight?'preflight':refresh?'start':null,deferCascades)
     // A short exposure catches the passing driver's hand or the
     // orange lining of the first upstroke. Ease back to the 180°
     // shutter as the lens returns to the road.
@@ -205,6 +209,13 @@ function createView(world,width,height){
     // would skip cube faces must populate it before painting the dash.
     const staging=compactGraphics&&(preflight||refresh)
     if(staging)await drainView(renderer)
+    const waterDue=!(still&&!refresh)&&world.reflection.willDraw(camera,!plan.water||reuse)
+    if(waterDue&&!plan.full&&!world.needsProbe&&!preflight&&plan.face!==null){
+      // Defer this single cube-probe face by one exposure so the 512px cube
+      // probe and 1120x630 planar water reflection never stack on one frame.
+      budget.face=(budget.face+5)%6
+      plan.face=null
+    }
     if(plan.full||world.needsProbe){
       world.reflect()
       if(staging)await drainView(renderer)
@@ -220,14 +231,13 @@ function createView(world,width,height){
       world.auto.dash.reflect(renderer,scene,true,false)
       if(staging)await drainView(renderer)
     }else if(plan.mirror||plan.wing)world.auto.dash.reflect(renderer,scene,plan.wing,plan.mirror)
-    const reuse=!still&&meter.view.reuse(frame,plan.full||cut,v.speed,dt)
     // Only terrain and sky are reflected at eye level on the road.
     // Avoid compiling the whole cockpit for the distant water plane.
     const car=world.auto.car,visible=car.visible
     let water
     try{
       if(compactGraphics)car.visible=false
-      water=still&&!refresh?undefined:world.reflection.draw(camera,!plan.water||reuse)
+      water=still&&!refresh?undefined:world.reflection.draw(camera,!plan.water||reuse,world.mirroring)
     }finally{car.visible=visible}
     if(water&&staging)await drainView(renderer)
     if(water&&!still)meter.view.drawn=frame

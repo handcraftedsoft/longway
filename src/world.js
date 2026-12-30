@@ -488,7 +488,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       scene.add(fx.group)
     })
   }
-  function update(state,time,jitter,arrival){
+  function update(state,time,jitter,arrival,deferCascades=false){
     const preflight=arrival==='preflight'
     const s=state.s,r=roadFrame(state),origin=originAt(s)
     if(coach){state.chassis=coach.spec;state.open=true}
@@ -541,7 +541,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       const future=corridor.get(centre+11)
       stage(future?.group.visible?null:future,complete)
     }
-    sun.stats=sun.render(scene,auto,!!jitter,props,meadow,peaks)
+    sun.stats=sun.render(scene,auto,!!jitter,props,meadow,peaks,deferCascades)
     volume.update(s,corridor,!!jitter)
     return r
   }
@@ -592,9 +592,27 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       for(const o of district){
         const k=o.userData.layer
         if(k==='glazing')o.visible=!active
-        else if(k==='detail'||k==='trim'||((k==='canopy'||k==='shrubs'||k==='watercraft')&&tileDist>210)){
+        else if(k==='detail'||k==='trim'||k==='shrubs'||((k==='canopy'||k==='watercraft')&&tileDist>210)){
           if(active){o.userData._vis=o.visible;o.visible=false}
           else if(o.userData._vis!==undefined)o.visible=o.userData._vis
+        }
+      }
+    }
+  }
+  // Rippled planar water reflections sample blurred mips (mip 1..4). Skip
+  // sub-pixel trim, detail, glazing, shrubs, and distant 3D canopy (> 190 m)
+  // while retaining all building structures, headlands, boats, near canopy,
+  // terrain, mountains, and 2048px TreeGen impostors.
+  function mirroring(active){
+    if(torri)torri.visible=active?torriNear:torriVisible
+    const carZ=auto.car.position.z
+    for(const {group,district} of corridor.values()){
+      const tileDist=Math.abs(group.position.z-TILE*.5-carZ)
+      for(const o of district){
+        const k=o.userData.layer
+        if(k==='detail'||k==='trim'||k==='shrubs'||k==='glazing'||(k==='canopy'&&tileDist>190)){
+          if(active){o.userData._mvis=o.visible;o.visible=false}
+          else if(o.userData._mvis!==undefined)o.visible=o.userData._mvis
         }
       }
     }
@@ -615,6 +633,6 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
     bounce.project(face<0)
   }
-  return {preset,scene,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,
+  return {preset,scene,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
 }

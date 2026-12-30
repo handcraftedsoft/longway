@@ -80,18 +80,24 @@ export function district(maps,l,cube){
       const tilePatch=positionWorld.x.mul(.24).sin().mul(positionWorld.z.mul(.21).cos()).mul(.14)
         .add(positionWorld.x.mul(.71).cos().mul(positionWorld.z.mul(.63).sin()).mul(.08)).add(.93)
       const plasterWall=slot.equal(P.plaster)
-      const stuccoBroad=positionWorld.x.mul(.17).sin().mul(positionWorld.y.mul(.23).cos()).add(positionWorld.z.mul(.19).sin().mul(.5)).mul(.085)
-      const stuccoFine=positionWorld.x.mul(.63).cos().mul(positionWorld.y.mul(.79).sin()).mul(.055)
-      const sideWear=stuccoBroad.add(stuccoFine).add(.965).clamp(.78,1.10)
-      const dampWave=positionWorld.x.mul(.85).sin().mul(.34).add(positionWorld.z.mul(.73).cos().mul(.28))
-      const sidePlinth=positionWorld.y.sub(6.2).add(dampWave).smoothstep(2.4,0.).mul(.26)
-      const agedWall=rgb.mul(tint).mul(sideWear).mul(vec3(1).sub(sidePlinth.mul(vec3(.58,.64,.70))))
+      const stuccoBroad=positionWorld.x.mul(.17).sin().mul(positionWorld.y.mul(.23).cos()).add(positionWorld.z.mul(.19).sin().mul(.5)).mul(.11)
+      const stuccoFine=positionWorld.x.mul(.63).cos().mul(positionWorld.y.mul(.79).sin()).mul(.075)
+      const sideWear=stuccoBroad.add(stuccoFine).add(.955).clamp(.72,1.12)
+      const dampWave=positionWorld.x.mul(.85).sin().mul(.42).add(positionWorld.z.mul(.73).cos().mul(.34))
+      const sidePlinth=positionWorld.y.sub(6.2).add(dampWave).smoothstep(2.9,0.).mul(.38)
+      // Scattered peeling-plaster patches near street/water plinths exposing raw weathered stone
+      const peelNoise=positionWorld.x.mul(.92).sin().mul(positionWorld.y.mul(1.18).cos())
+        .add(positionWorld.z.mul(1.07).cos().mul(.65))
+      const sidePeel=peelNoise.smoothstep(.82,1.28).mul(positionWorld.y.sub(6.0).smoothstep(3.8,.2)).mul(.55)
+      const rawStone=vec3(.19,.18,.165).mul(rgb.r.mul(.6).add(.65))
+      const agedBase=mix(rgb.mul(tint).mul(sideWear),rawStone,sidePeel)
+      const agedWall=agedBase.mul(vec3(1).sub(sidePlinth.mul(vec3(.60,.64,.72))))
       const roofTone=coppi.select(rgb.mul(tint).mul(tilePatch),plasterWall.select(agedWall,rgb.mul(tint)))
       material.colorNode=built.select(roofTone.mul(wet.mul(-.522).add(1)),material.colorNode)
       const n=built.select(bump.rg,vec2(.5))
       const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
       material.normalNode=normalMap(vec3(n,z),vec2(1.08))
-      material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).add(plasterWall.select(sidePlinth.mul(.25),0)).clamp(.22,.965),.768)
+      material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).add(plasterWall.select(sidePlinth.mul(.25).add(sidePeel.mul(.18)),0)).clamp(.22,.965),.768)
       if(maps.ormeggi){
         const {from,to,pitch,columns,pad,inshore,outshore,across}=pavement
         const width=berths.w*4,height=berths.h*4
@@ -108,12 +114,18 @@ export function district(maps,l,cube){
         const sky=texture(maps.ormeggi,at).grad(dFdx(uvGrad),dFdy(uvGrad)).a
         const ambient=sky.mul(sky).clamp(.12,1)
         material.aoNode=walk.select(ambient,1)
-        const stain=ambient.oneMinus().mul(bump.b.mul(.54).add(.31))
-        const flagstone=positionWorld.x.mul(.37).sin().mul(positionWorld.z.mul(.31).cos()).mul(.075).add(.955)
-        const patina=vec3(1).sub(stain.mul(vec3(1,.955,.88))).mul(flagstone)
+        // Weathered Lombardy granite flagstones: deeper kerb/wall grime, uneven
+        // slab value variation, worn darker pedestrian wear path, and scattered stains.
+        const stain=ambient.oneMinus().mul(bump.b.mul(.68).add(.38))
+        const flagBroad=positionWorld.x.mul(.37).sin().mul(positionWorld.z.mul(.31).cos()).mul(.11)
+        const flagTile=positionWorld.x.mul(1.85).sin().mul(positionWorld.z.mul(1.62).cos()).mul(.065)
+        const grimeSpot=positionWorld.x.mul(.91).cos().mul(positionWorld.z.mul(.83).sin()).smoothstep(.45,.92).mul(.18)
+        const footWear=distance.y.sub(1.9).abs().smoothstep(1.8,.25).mul(.10)
+        const flagstone=flagBroad.add(flagTile).add(.945).sub(grimeSpot).sub(footWear).clamp(.68,1.08)
+        const patina=vec3(1).sub(stain.mul(vec3(1.06,1.01,.92))).mul(flagstone)
         material.colorNode=walk.select(material.colorNode.mul(patina),material.colorNode)
         const wetEdge=positionWorld.y.smoothstep(4.85,4.15)
-        material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),material.roughnessNode)
+        material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.4)).add(grimeSpot.mul(.35)).clamp(.36,.95),material.roughnessNode))
       }
     }
     if(maps.botteghe){
@@ -146,18 +158,23 @@ export function district(maps,l,cube){
       if(maps.ormeggi){
         const light=transfer.a
         const runoff=light.oneMinus()
-        // Uneven capillary damp rising-moisture plinth + multi-scale faded stucco
-        // patches + dark rain-streak runoff under eaves, cornices, and sills.
-        const dampWave=positionWorld.x.mul(.83).sin().mul(.36).add(positionWorld.z.mul(.71).cos().mul(.30))
-        const plinth=positionWorld.y.sub(6.2).add(dampWave).smoothstep(2.5,0.).mul(.32)
+        // Uneven capillary damp rising-moisture plinth + peeling plaster patches
+        // near ground level + multi-scale faded stucco + dark rain-streak runoff
+        // under eaves, cornices, balconies, and sills.
+        const dampWave=positionWorld.x.mul(.83).sin().mul(.42).add(positionWorld.z.mul(.71).cos().mul(.36))
+        const plinth=positionWorld.y.sub(6.2).add(dampWave).smoothstep(2.9,0.).mul(.44)
         const broadPatch=positionWorld.x.mul(.16).sin().mul(positionWorld.y.mul(.21).cos())
-          .add(positionWorld.z.mul(.18).cos().mul(.55)).mul(.105)
-        const finePatch=positionWorld.x.mul(.57).sin().mul(positionWorld.y.mul(.73).cos()).mul(.065)
-        const blotch=broadPatch.add(finePatch).add(.97).clamp(.76,1.12)
-        const rainStreak=runoff.mul(positionWorld.x.mul(1.7).sin().mul(.18).add(.94))
-        const dirt=vec3(1).sub(rainStreak.mul(vec3(.56,.62,.68)).add(plinth.mul(vec3(.68,.72,.78)))).mul(blotch)
-        material.aoNode=lime.select(light.pow(1.56),material.aoNode)
-        material.colorNode=lime.select(material.colorNode.mul(dirt),material.colorNode)
+          .add(positionWorld.z.mul(.18).cos().mul(.55)).mul(.13)
+        const finePatch=positionWorld.x.mul(.57).sin().mul(positionWorld.y.mul(.73).cos()).mul(.085)
+        const blotch=broadPatch.add(finePatch).add(.955).clamp(.70,1.14)
+        const rainStreak=runoff.mul(positionWorld.x.mul(1.7).sin().mul(.22).add(.98))
+        const dirt=vec3(1).sub(rainStreak.mul(vec3(.68,.72,.78)).add(plinth.mul(vec3(.74,.76,.84)))).mul(blotch)
+        const limePeel=positionWorld.x.mul(.89).sin().mul(positionWorld.y.mul(1.14).cos())
+          .add(positionWorld.z.mul(1.03).cos().mul(.65)).smoothstep(.84,1.30)
+          .mul(positionWorld.y.sub(6.0).smoothstep(3.4,.15)).mul(.52)
+        const agedLime=mix(material.colorNode.mul(dirt),vec3(.175,.168,.155),limePeel)
+        material.aoNode=lime.select(light.pow(1.62),material.aoNode)
+        material.colorNode=lime.select(agedLime,material.colorNode)
       }
       material.roughnessNode=painted.select(.323,material.roughnessNode)
       material.emissiveNode=slot.equal(P.linen).select(transfer.rgb.mul(tint).mul(.136),vec3(0))

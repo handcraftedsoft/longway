@@ -135,23 +135,32 @@ fn impostorShade(
   let nl=max(0.,dot(n,sunDir));
   let back=pow(max(dot(sunDir,-toEye),0.),4.);
   let heightAO=.52+.48*smoothstep(.04,.86,cardUV.y);
-  // Soften shadow-cascade cliff at 325 m so the near village brow and the
-  // continuous upper Monte di Vezio forest share one seamless natural value ramp.
-  let sunLit=mix(.44,1.,lit);
+  // Eliminate the 325 m shadow-cascade step on Monte di Vezio: fade cast
+  // cascade darkening smoothly into natural slope-normal shading before the
+  // cascade cutoff so the brow behind the roofs and the upper dome read as
+  // ONE continuous wooded mountain with zero horizontal tone step.
+  let shadowFade=smoothstep(170.,305.,dist);
+  let larioLit=mix(mix(.68,1.,lit),1.,shadowFade);
+  let sunLit=select(mix(.44,1.,lit),larioLit,larioMode>.5);
   let direct=sunColor*sunLit*(.16+.76*nl+.12*back*(1.-nl));
   let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.026,.038,.048),larioMode);
   let amb=(sky*.64+shadowBounce*(.42+.58*n.y))*heightAO;
   var shaded=base*(direct+amb);
-  // Layered Lake Como aerial haze thickening progressively up the Monte di Vezio
-  // dome and intensifying gently across the valley gap onto the outer ridge
-  // (calibrated in linear radiance so ridges keep crisp olive/blue-slate texture).
+  // Smooth Lake Como aerial haze starting ~415 m back so the brow behind the
+  // roofs and lower Monte di Vezio stay crisp, rich olive-slate while haze
+  // builds gently up the mountain and a luminous mist ribbon drifts across
+  // the mid-valley gap in front of the outer pre-Alpine shoulders.
   if(larioMode>.5){
-    let distHaze=smoothstep(320.,1480.,dist);
-    let elevHaze=smoothstep(75.,390.,p.y);
-    let ridgeGap=smoothstep(680.,1140.,dist)*smoothstep(135.,295.,p.y);
-    let mistAmt=saturate(.06*elevHaze+.19*distHaze+.22*ridgeGap);
-    let lakeMist=mix(vec3f(.115,.165,.245),sky*.62+vec3f(.05,.08,.13),.38);
+    let distHaze=smoothstep(415.,1860.,dist);
+    let elevHaze=smoothstep(155.,460.,p.y);
+    let ridgeGap=smoothstep(790.,1340.,dist)*smoothstep(130.,320.,p.y);
+    let mistBandY=smoothstep(145.,240.,p.y)*(1.-smoothstep(275.,420.,p.y));
+    let mistWave=.68+.32*sin(p.z*.0016+p.x*.0011);
+    let valleyRibbon=smoothstep(760.,1240.,dist)*mistBandY*mistWave*.46;
+    let mistAmt=saturate(.04*elevHaze+.20*distHaze+.22*ridgeGap);
+    let lakeMist=mix(vec3f(.125,.175,.255),sky*.62+vec3f(.05,.08,.13),.38);
     shaded=mix(shaded,lakeMist,mistAmt);
+    shaded=mix(shaded,vec3f(.305,.375,.470),valleyRibbon);
   }
   return vec4f(aerial(shaded,p,eye,sunDir,gold),alpha);
 }`,[air,octBasis,octUnfold,octRotateY,octCoord])

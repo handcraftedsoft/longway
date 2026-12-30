@@ -371,7 +371,7 @@ export function sunMaps(renderer,light,quality='film'){
   const inverse=new T.Matrix4(),bounds=new T.Box3(),tile=new T.Box3()
   const unit=new T.Box3(new T.Vector3(-1,-1,0),new T.Vector3(1,1,1))
   let visitorShadow=false
-  function render(scene,vehicle,force=false,populations,meadow,peaks){
+  function render(scene,vehicle,force=false,populations,meadow,peaks,deferCascades=false){
     if(quality!=='film')passengers=vehicle.coachwork
     const enc=device.createCommandEncoder({label:'Sun / scene'})
     const {stream,data,bind,transforms,leaves,opaque}=ctx
@@ -385,6 +385,7 @@ export function sunMaps(renderer,light,quality='film'){
       // and once more after it leaves. Never bake a visitor into a
       // distant map which can remain stationary for seconds.
       const moving=i===1&&(visitorShadow||vehicle.visitors?.shadow)
+      if(i>0&&!force&&!moving&&deferCascades)continue
       if(i>0&&!force&&!moving&&l.pos.distanceTo(origin)<l.anchor*hold&&
         l.axis.dot(light.dir.value)>1-.000002*hold*hold)continue
       const proj=l.set(origin,light.dir.value)

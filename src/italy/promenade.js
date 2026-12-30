@@ -76,6 +76,7 @@ function waterside(m,line){
         -1.69,far+.038,-3.428,far+.18,.72)
       ribbon(verge-.436,top+.011,verge+.041,top+.011,marble,P.plaster,2.381,after+.011,far-.436,after+.011,far+.041)
       if(u<380||u>=767||u>=500&&u<520||u>=569&&u<583||u>=658&&u<674)continue
+      if(!m.compact&&(u>=490&&u<502||u>=519&&u<535||u>=586&&u<606||u>=677&&u<693))continue
       if(!m.compact&&(supported(u)||[433,552,643,732].some(j=>u>=j-3&&u<j+3)))continue
       // Oxide-red balustrade modelled after a lakeside passerella.
       m.layer='trim'
@@ -126,12 +127,12 @@ function waterfrontMasonry(m,line){
   const half=Math.PI*.5
   const darkVault=0x161411,ashlar=0x9c9282,tidalStone=0x5e5d4a,coping=0xd6cab6
   // 1. Stone boat-arches (voltoni) recessed along the seawall face at waterline,
-  //    spaced strictly between the 3 piers (509, 576, 666) and 4 landings (433, 552, 643, 732).
+  //    spaced strictly between the piers, landings, and waterside boathouse clusters.
   const archStations=[
-    448,456,464,472,480,488,
-    524,532,540,
-    594,602,610,618,626,
-    684,692,700,708,716
+    448,456,464,472,480,
+    540,
+    610,618,626,
+    700,708,716
   ]
   for(const u of archStations){
     const p=line.at(u)
@@ -167,7 +168,6 @@ function waterfrontMasonry(m,line){
   //    jutting irregularly out into the lake to break the flat shoreline shelf.
   for(const [u,len,reach,drop] of [
     [398,11.5,3.2,-.52],
-    [496,9.5,2.8,-.68],
     [560,10.5,3.4,-.48],
     [650,11.0,3.1,-.62],
     [742,10.8,3.6,-.55]
@@ -189,33 +189,39 @@ function waterfrontMasonry(m,line){
       m.box(sx,drop+.32,reach-.24,.38,.58,.38,0x706a5f,P.wall,1.2,.78,'u')
     }
   }
-  // 3. Wooded northern lakeside villa headland (u=758..808) — Villa Cipressi /
-  //    Villa Monastero style stepped stone promontory jutting 16 m into Lake Como.
+  // 3. Tall wooded northern lakeside villa headland (u=754..814) — Villa Cipressi /
+  //    Villa Monastero style tiered stone promontory rising +3.2 m above quay level
+  //    and jutting 18 m into Lake Como beneath a dense crown of cypresses & holm oaks.
   const north=line.at(778)
   if(m.owns(north.s)){
-    m.origin(besideLane(north,14.2,0,half-.12))
-    // Massive battered stone retaining bastion + tidal cliff base
-    m.box(0,-1.05,0,38.0,3.6,15.4,0x8c8273,P.wall,2.6,.76,'u')
-    m.box(0,-2.65,.2,38.8,1.85,16.2,tidalStone,P.tidal,2.6,.66,'u')
-    // Stepped upper villa garden terrace & warm ochre parapet walls
-    m.box(0,.78,-.8,34.0,.28,13.0,stone,P.paving,3.0,.82,'u')
-    m.box(0,1.28,5.65,34.2,.82,.48,0xcbb797,P.plaster,2.4,.84,'u')
-    m.box(0,1.74,5.65,34.6,.12,.58,coping,P.plaster,2.4,.90,'u')
-    // Stone garden pilasters along the lakefront balustrade
+    m.origin(besideLane(north,14.8,0,half-.12))
+    // Lower massive battered stone retaining cliff + dark tidal waterline footing
+    m.box(0,-1.05,.6,42.0,3.6,16.8,0x82786a,P.wall,2.6,.74,'u')
+    m.box(0,-2.65,.8,42.8,1.90,17.6,tidalStone,P.tidal,2.6,.64,'u')
+    // Raised upper villa garden bastion (+3.15 m above quay) + tiered retaining wall
+    m.box(0,1.65,-.6,35.6,3.1,13.6,0x918574,P.wall,2.5,.78,'u')
+    m.box(0,3.22,-.6,36.0,.26,13.8,stone,P.paving,3.0,.82,'u')
+    m.box(0,3.72,6.05,36.2,.84,.48,0xcbb797,P.plaster,2.4,.84,'u')
+    m.box(0,4.18,6.05,36.6,.12,.58,coping,P.plaster,2.4,.90,'u')
+    // Stone garden pilasters along the raised lakefront balustrade
     for(let sx=-16;sx<=16;sx+=4){
-      m.box(sx,1.38,5.65,.54,1.12,.62,coping,P.plaster,1.5,.88,'u')
+      m.box(sx,3.82,6.05,.54,1.14,.62,coping,P.plaster,1.5,.88,'u')
     }
-    // Lower stepped stone water terrace + 3 vaulted lakeside boathouse arches
-    m.box(0,-1.55,8.4,24.0,2.7,3.4,ashlar,P.wall,2.2,.76,'u')
-    m.box(0,-.16,8.4,24.4,.14,3.6,coping,P.paving,2.4,.86,'u')
-    for(const sx of [-7.2,0,7.2]){
-      m.front(sx,-1.72,10.14,3.2,2.4,darkVault,0,1,1,.30)
-      m.box(sx,-.32,10.02,3.7,.42,.62,ashlar,P.wall,1.6,.80,'u')
-      for(const s of [-1,1])m.box(sx+s*1.85,-1.58,10.05,.62,2.7,.68,tidalStone,P.tidal,1.6,.72,'u')
+    // Mid-level hanging garden terrace shelf & stone parapet stepping down to the lake
+    m.box(0,.82,7.6,32.0,.26,3.2,stone,P.paving,2.6,.82,'u')
+    m.box(0,1.26,9.02,32.2,.74,.42,0xbca98e,P.plaster,2.2,.82,'u')
+    m.box(0,1.68,9.02,32.6,.11,.50,coping,P.plaster,2.2,.88,'u')
+    // Lower stepped stone water terrace + 3 deep vaulted lakeside boathouse arches
+    m.box(0,-1.55,9.6,25.0,2.7,3.4,ashlar,P.wall,2.2,.76,'u')
+    m.box(0,-.16,9.6,25.4,.14,3.6,coping,P.paving,2.4,.86,'u')
+    for(const sx of [-7.5,0,7.5]){
+      m.front(sx,-1.72,11.34,3.3,2.45,darkVault,0,1,1,.30)
+      m.box(sx,-.30,11.22,3.8,.44,.64,ashlar,P.wall,1.6,.80,'u')
+      for(const s of [-1,1])m.box(sx+s*1.90,-1.58,11.25,.64,2.75,.70,tidalStone,P.tidal,1.6,.72,'u')
     }
-    // Curved terraced garden steps descending from the villa terrace to the landing
-    for(let i=0;i<7;i++){
-      m.box(-12.8+i*.42,.62-i*.18,6.7+i*.22,1.6,.22,.44,coping,P.paving,1.5,.85,'u')
+    // Sweeping stone garden stair flights descending the cliff face to the water
+    for(let i=0;i<11;i++){
+      m.box(-14.2+i*.40,3.02-i*.28,6.6+i*.26,1.65,.28,.48,coping,P.paving,1.5,.85,'u')
     }
   }
   // 4. Southern cypress rocky headland terrace (u=342..374) framing the bay entry.
@@ -231,6 +237,154 @@ function waterfrontMasonry(m,line){
     m.front(0,-1.72,5.36,3.1,2.3,darkVault,0,1,1,.30)
     for(const s of [-1,1])m.box(s*1.82,-1.55,5.32,.64,2.6,.72,tidalStone,P.tidal,1.6,.72,'u')
   }
+  // 5. Clusters of narrow Varenna stucco fishermen's houses & vaulted boathouses
+  //    rising straight out of Lake Como beside the pier bays (completely clear of
+  //    piers 509/576/666, landings 433/552/643/732, quay trees, and moored boats).
+  //    Uses P.plaster/P.wall/P.tidal/P.coppi/P.louvre (preserving P.lime plate count).
+  const boathouses=[
+    // Cluster 1A: south of Pier 1 bay (u=491..501) — lower 2-storey south house
+    // frames the approaching quay street & sailboats instead of blocking horizon
+    [493.5,4.4,5.4,2,0xddb254,0x86644f,0x41594a, .25, .03],
+    [498.1,4.6,5.2,3,0xcf9b81,0x6e594d,0x455b66, .85,-.04],
+    // Cluster 1B: north of Pier 1 bay (u=520..534)
+    [522.2,4.6,5.8,3,0xc97b52,0x91664a,0x304438, .55, .04],
+    [526.9,4.3,5.2,2,0xe2d0b4,0x74685c,0x5b4234,1.25,-.03],
+    [531.5,4.5,5.5,3,0xd6a54a,0x5f4f45,0x733b30, .40, .02],
+    // Cluster 2: HERO pier bay north of Pier 2 (u=587..605)
+    [588.6,4.6,5.8,3,0xd5ac68,0x825942,0x41594a, .65, .03],
+    [593.2,4.4,6.2,4,0xc9886b,0x665649,0x455b66,1.35,-.04],
+    [597.8,4.6,5.3,2,0xe6d09e,0x9b6f51,0x556a6c, .35, .05],
+    [602.5,4.5,5.7,3,0xbf783f,0x574b42,0x304438,1.05,-.02],
+    // Cluster 3: north of Pier 3 bay (u=678..692)
+    [679.6,4.6,5.6,3,0xd09a4a,0x86644f,0x5b4234, .50, .03],
+    [684.4,4.5,5.2,2,0xb85e47,0x6e594d,0x41594a,1.15,-.04],
+    [689.1,4.3,5.5,3,0xd9c29e,0x74685c,0x455b66, .30, .02]
+  ]
+  for(let idx=0;idx<boathouses.length;idx++){
+    const [u,w,d,levels,wallCol,roofCol,shutCol,jut,yawOff]=boathouses[idx]
+    const p=line.at(u)
+    if(!m.owns(p.s))continue
+    // Back face anchors cleanly into the quay wall; front rises straight from Lake Como.
+    const centerD=quayWidth(u)+d*.5-.65+jut
+    const H=levels*2.92+.45
+    const origin=besideLane(p,centerD,0,half+yawOff)
+    m.origin(origin)
+    // Dark wet tidal stone foundation plunging into Lake Como + battered masonry slip base
+    m.box(0,-2.48,0,w+.28,2.15,d+.28,tidalStone,P.tidal,2.1,.66,'ut')
+    m.box(0,-.76,0,w+.16,1.52,d+.16,ashlar,P.wall,2.1,.78,'ut')
+    // Vaulted dark water-level boat arch opening directly onto Lake Como (+Z face)
+    const archW=Math.min(w-1.4,2.85)
+    m.front(0,-1.68,d*.5+.10,archW,2.35,darkVault,0,1,1,.30)
+    const rIn=archW*.44,rOut=rIn+.34,cy=-1.38
+    for(let j=0;j<8;j++){
+      const a=Math.PI*j/8,b=Math.PI*(j+1)/8
+      const vt=dim(ashlar,.84+.10*(j%3))
+      const q0=[Math.cos(a)*rIn,cy+Math.sin(a)*rIn,d*.5+.14]
+      const q1=[Math.cos(a)*rOut,cy+Math.sin(a)*rOut,d*.5+.14]
+      const q2=[Math.cos(b)*rOut,cy+Math.sin(b)*rOut,d*.5+.14]
+      const q3=[Math.cos(b)*rIn,cy+Math.sin(b)*rIn,d*.5+.14]
+      m.face(q0,q1,q2,q3,vt,P.wall,.4,.4,.82)
+    }
+    // Timber boat-landing sill & mooring pile right in front of the water arch
+    m.box(0,-1.96,d*.5+.52,w*.78,.14,.84,0x6e553e,P.timber,1.4,.74,'u')
+    m.box(-w*.36,-1.62,d*.5+.84,.18,1.55,.18,0x5a4633,P.timber,1.2,.72,'u')
+    // Narrow weathered stucco upper storeys rising directly above the stone boat base
+    m.box(0,H*.5,0,w,H,d,wallCol,P.plaster,2.9,.80,'ut')
+    m.box(0,H-.14,0,w+.24,.18,d+.24,coping,P.plaster,3.2,.86,'u')
+    // Warm timber eaves & pitched terracotta coppi roof (alternating ridge/hip profiles)
+    const a=w*.5+.42,b=d*.5+.42,rise=1.35+(idx%3)*.32,hip=idx%3===0?.55:0
+    const ridge=Math.max(.22,a-hip*b),top=H+rise
+    for(const s of [-1,1]){
+      m.face([-a,H,s*b],[a,H,s*b],[ridge,top,0],[-ridge,top,0],roofCol,P.coppi,2*a/2.4,Math.hypot(b,rise)/2.4)
+      if(hip>0)m.face([a*s,H,b],[a*s,H,-b],[ridge*s,top,0],null,roofCol,P.coppi,2*b/2.4,Math.hypot(a-ridge,rise)/2.4)
+      else m.face([(w*.5)*s,H,d*.5],[(w*.5)*s,H,-d*.5],[(w*.5)*s,top,0],null,wallCol,P.plaster,2,1)
+    }
+    m.box(0,H-.06,0,a*2,.13,b*2,0x624631,P.timber,2,1,'t')
+    m.box(0,top,0,2*ridge,.09,.17,0x9b5a3d,0,0,.8,'u')
+    // Brick chimney stack breaking the roofline
+    m.box((idx%2?1:-1)*w*.24,H+rise*.72,(idx%3-1)*d*.18,.48,1.55,.46,dim(wallCol,.86),P.plaster,1.6,.82,'u')
+    m.box((idx%2?1:-1)*w*.24,H+rise*.72+.82,(idx%3-1)*d*.18,.62,.14,.58,0x8f4e37,P.coppi,1.2,.76,'u')
+    // Shuttered upper windows & small iron Juliet balconies on lake (+Z), street (-Z),
+    // AND both end gable walls (+X / -X) so approaching quay-street views see crisp
+    // Varenna joinery, shutters, and stone quoins instead of blank stucco sides!
+    for(const dir of [0,Math.PI,-half,half]){
+      m.origin({...origin,yaw:origin.yaw+dir})
+      const sideFace=Math.abs(dir)===half
+      const faceW=sideFace?d:w
+      const fz=(sideFace?w:d)*.5
+      const bays=2
+      // Stone corner quoins & horizontal string course on side/front elevations
+      for(const qSign of [-1,1])m.front(qSign*(faceW*.5-.14),H*.5,fz+.016,.24,H,dim(coping,.88),P.wall,.3,3)
+      for(let lv=0;lv<levels;lv++){
+        const wy=1.42+lv*2.92,wh=lv===1&&dir===0?1.88:1.42,ww=.92
+        // Street side ground level gets a timber doorway instead of windows
+        if(dir===Math.PI&&lv===0){
+          m.front(0,1.22,fz+.03,1.32,2.38,0x523927,P.door)
+          m.box(0,2.45,fz+.08,1.54,.16,.18,coping,P.plaster,1.2,.84,'b')
+          continue
+        }
+        // Skip interior party-wall windows between touching neighbour boathouses
+        const count=sideFace?1:bays
+        for(let c=0;c<count;c++){
+          const wx=count===1?0:(c-.5*(count-1))*(faceW*.46)
+          m.front(wx,wy,fz+.022,ww+.14,wh+.14,dim(coping,.90))
+          m.front(wx,wy,fz+.028,ww,wh,0xcfc5b4,P.hotel)
+          m.box(wx,wy-wh*.5-.045,fz+.10,ww+.22,.09,.24,stone,0,0,.78,'b')
+          // Varied open / half-ajar / closed Lombardy shutters
+          for(const side of [-1,1]){
+            const st=(idx*7+lv*3+c*5+(side>0?2:0)+(sideFace?1:0))%5
+            const ang=st===0?2.94:st===1?1.15:st===2?.52:.20
+            const edge=wx+ww*.5*side,sw=ww*.48
+            const tip=edge+side*sw*Math.cos(ang),out=fz+.052+sw*Math.sin(ang)
+            m.face([edge,wy-wh*.5,fz+.048],[tip,wy-wh*.5,out],[tip,wy+wh*.5,out],[edge,wy+wh*.5,fz+.048],shutCol,P.louvre)
+          }
+          // Iron balcony + terracotta flower box on selected lake-facing & end-gable windows
+          if((dir===0&&lv===1&&c===idx%2)||(sideFace&&lv===1&&idx===0)){
+            m.layer='trim'
+            m.box(wx,wy-wh*.5-.06,fz+.38,ww+.52,.13,.76,stone,P.paving,1.8,.74,'b')
+            m.box(wx,wy-wh*.5+.84,fz+.72,ww+.52,.055,.055,iron)
+            for(let bI=0;bI<=5;bI++){
+              const bx=wx+(ww+.48)*(bI/5-.5)
+              m.front(bx,wy-wh*.5+.42,fz+.72,.034,.82,iron)
+            }
+            m.box(wx,wy-wh*.5+.74,fz+.82,ww*.76,.22,.22,0xae5c3f)
+            m.box(wx,wy-wh*.5+.90,fz+.82,ww*.80,.18,.28,0x4c6835,P.leaves,.7,.6)
+            m.layer='structure'
+          }
+        }
+      }
+    }
+  }
+  // 6. Working lakeside clutter along quay bastions & pier aprons:
+  //    weathered wooden fish crates, coiled mooring ropes, terracotta amphorae,
+  //    and an upturned wooden skiff resting on chocks near the boathouses.
+  m.layer='detail'
+  for(const [u,off,kind] of [
+    [400,2.1,'skiff'],[504,1.2,'crates'],[559,2.2,'crates'],[582,1.1,'amphora'],
+    [651,2.0,'skiff'],[672,1.1,'crates'],[740,2.3,'amphora']
+  ]){
+    const p=line.at(u)
+    if(!m.owns(p.s))continue
+    m.origin(besideLane(p,quayWidth(u)+off,-.42,half+(u%5-.5)*.22))
+    if(kind==='skiff'){
+      // Upturned weathered timber rowing boat resting on chocks beside the water
+      m.box(0,.22,0,3.45,.38,1.18,0x745840,P.timber,1.8,.76,'u')
+      m.box(0,.44,0,3.10,.16,.92,0x5e4734,P.timber,1.6,.72,'u')
+      for(const sx of [-.95,.95])m.box(sx,.04,0,.22,.14,1.28,0x493b2d,P.timber,1.2,.70,'u')
+    }else if(kind==='crates'){
+      // Stacked wooden dockside crates & coiled hemp mooring line
+      m.box(-.45,.26,0,.76,.52,.54,0x8b6a49,P.timber,1.4,.78,'u')
+      m.box(.26,.22,.12,.64,.44,.48,0x795b3d,P.timber,1.4,.76,'u')
+      m.box(-.36,.68,-.04,.58,.36,.44,0x947350,P.timber,1.4,.80,'u')
+      m.frustum(.72,.02,-.24,.32,.32,.18,.92,0xa69478,P.plaster,8)
+    }else{
+      // Pair of weathered terracotta planters & coiled dock line
+      m.frustum(-.38,.02,0,.28,.28,.64,1.22,0xa8593c,P.plaster,7)
+      m.frustum(.32,.02,.18,.22,.22,.48,1.18,0x984f36,P.plaster,7)
+      m.frustum(.86,.02,-.18,.30,.30,.15,.90,0xa39278,P.plaster,8)
+    }
+  }
+  m.layer='structure'
 }
 function piazza(m,line){
   const p=line.at(565)

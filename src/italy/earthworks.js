@@ -108,47 +108,51 @@ function shore(main,off,bank,q){
   const terrace=5.94+6.2*smooth(11,17,-side)+7.4*smooth(21,28,-side)+
     8.6*smooth(32,39,-side)+9.8*smooth(44,52,-side)+10.6*smooth(56,65,-side)+
     11.5*smooth(68,81,-side)+rock*.32
-  // Immediate steep wooded crest rising high behind the stacked 3-6 storey roofs
-  // while tapering cleanly back to highway level before off = 10 m.
-  const grove=(21.5+11.2*noise(main.s*.029,off*.026)+5.2*Math.sin(main.s*.071))*
-    band(24,64,92,130,-side)*band(220,340,780,900,bank.u)*smooth(9,28,off)
-  const comb=34.5+8.4*Math.sin(bank.u*.038+1.42)+14.6*noise(main.s*.015,off*.034)
-  const spur=comb*band(50,86,106,142,-side)*band(240,365,765,885,bank.u)*smooth(14,44,off)
-  q.grove=band(18,38,132,172,-side)*band(180,305,800,925,bank.u)*smooth(8,22,off)
+  // Gentle wooded crest behind the stacked 3-6 storey roofs, kept low enough
+  // that Monte di Vezio sweeps up continuously behind it with no dark trench step.
+  const grove=(11.5+7.2*noise(main.s*.029,off*.026)+3.4*Math.sin(main.s*.071))*
+    band(26,64,92,130,-side)*band(220,340,780,900,bank.u)*smooth(9,28,off)
+  const comb=14.5+5.0*Math.sin(bank.u*.038+1.42)+8.2*noise(main.s*.015,off*.034)
+  const spur=comb*band(52,88,108,142,-side)*band(240,365,765,885,bank.u)*smooth(14,44,off)
+  // Projecting wooded rocky headlands: tall Villa Cipressi promontory at the
+  // northern point (u=742..828) + cypress bluff at the southern point (u=320..386),
+  // kept snug beneath their tree crowns so no bare pale rock nose sticks out.
+  const northPoint=band(742,764,804,828,bank.u)*smooth(5.8,11.5,side)*smooth(26,17,side)
+  const southPoint=band(320,342,368,386,bank.u)*smooth(5.5,10.5,side)*smooth(19,13,side)
+  const headlandCover=max(northPoint,southPoint)
+  q.grove=max(band(18,38,132,172,-side)*band(180,305,800,925,bank.u)*smooth(8,22,off),headlandCover*.90)
   const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-88,-64,side))+grove+spur
-  // Projecting wooded rocky headlands at the northern villa point (u=754..816)
-  // and southern cypress bluff (u=328..378), extending out over the water without
-  // touching the road at side=0.
-  const northPoint=band(746,766,798,822,bank.u)*smooth(5.5,11.5,side)*smooth(29,21,side)
-  const southPoint=band(320,342,368,386,bank.u)*smooth(5.5,11.,side)*smooth(22,15,side)
-  const outer=5+waterfront*3.15+northPoint*16.5+southPoint*9.5
+  const outer=5+waterfront*3.15+northPoint*16.0+southPoint*8.5
   const bed=mix(bank.h-.37,-5,smooth(outer,outer+max(8,(bank.h-4.1)*1.68),side))
-  const headlandH=bank.h+.95+northPoint*(1.9+1.3*noise(main.s*.06,off*.06))+southPoint*(1.4+1.1*noise(main.s*.08,off*.08))
-  const h=max(mix(fill,bed,smooth(-5,4,side)),mix(-5,headlandH,max(northPoint,southPoint)))
+  const headlandH=bank.h+1.15+northPoint*(4.8+1.8*noise(main.s*.055,off*.055))+southPoint*(1.6+1.0*noise(main.s*.08,off*.08))
+  const h=max(mix(fill,bed,smooth(-5,4,side)),mix(-5,headlandH,headlandCover))
   const wet=smooth(5.47,2.5,h)
   q.wet=mix(q.wet,wet,approach)
+  q.rock=mix(q.rock,.18,headlandCover*.85)
   return mix(q.y,h,approach*smooth(66,24,side))
 }
 
-// Deterministic fractured pale limestone cliff scars breaking through the steep
-// Monte di Vezio wooded wall: narrow jagged diagonal bedding ledges (not oval blobs),
-// shared by earthworks terrain rock mask & gardens impostor clearing.
+// Deterministic fractured pale limestone cliff ribs breaking through the steep
+// Monte di Vezio wooded wall: 5 crisp narrow diagonal bedding ledges (2 lower
+// ribs + 3 mid/upper cliff scars) leaving >90% continuous unbroken dark forest.
 const vezioScars=[
-  [5750,-130,44,18,.34],
-  [5925,-168,54,20,-.24],
-  [6095,-144,46,19,.30],
-  [5840,-245,58,18,-.20],
-  [6040,-232,52,17,.25]
+  // Lower-slope limestone rock ribs peeking through the dense lower canopy
+  [5740,-82,28,8,.24],
+  [6025,-88,30,8,-.20],
+  // Mid & upper Monte di Vezio limestone cliff ledges
+  [5795,-152,36,11,.30],
+  [5965,-184,42,12,-.24],
+  [6115,-162,34,11,.28]
 ]
 export function vezioCrag(s,off){
-  if(off>-48||off<-360||s<5580||s>6280)return 0
+  if(off>-52||off<-340||s<5600||s>6260)return 0
   let peak=0
   for(const [cs,co,rs,ro,tilt] of vezioScars){
     const ds=(s-cs)/rs,doff=(off-co+(s-cs)*tilt)/ro
     const d2=ds*ds+doff*doff
-    if(d2>=2.6)continue
-    const jag=(noise(s*.048,off*.055)-.5)*.78+(noise(s*.13,off*.14)-.5)*.46
-    const v=smooth(1.12,.18,Math.sqrt(d2)+jag)
+    if(d2>=2.4)continue
+    const jag=(noise(s*.052,off*.062)-.5)*.72+(noise(s*.14,off*.15)-.5)*.44
+    const v=smooth(1.06,.22,Math.sqrt(d2)+jag)
     if(v>peak)peak=v
   }
   return peak
@@ -189,26 +193,31 @@ export function earthworks(id,compact=false){
   let last,bank,profile
   function grade(r,off,q,dx){
     if(!pass&&off<-14){
-      // Two-ridge Varenna / Monte di Vezio forested mountain wall rising west of
-      // the highway: steep foreground wooded dome (~245 m) + higher distant green
-      // ridgeline (~355 m) leaving clean alpine sky above the crest from the lake.
-      const baySpan=band(line.from-84,line.from+95,line.to-95,line.to+84,r.s)
+      // Continuous Monte di Vezio forested cone (~285 m) sweeping smoothly up
+      // directly behind the roofs, backed by broad rounded pre-Alpine wooded
+      // shoulders (~385-455 m) flanking a softer mid-valley saddle.
+      const baySpan=band(line.from-96,line.from+90,line.to-90,line.to+96,r.s)
       if(baySpan>0){
-        const westSlope=smooth(-14,-56,off)
-        const hillNoise=noise(r.s*.0065,off*.0072)*44+noise(r.s*.018,off*.019)*18+
-          Math.sin(r.s*.0076+1.15)*26
-        const primaryRidge=(128+hillNoise)*smooth(-18,-235,off)*smooth(-510,-300,off)
-        const northShoulder=smooth(5880,6280,r.s)*78
-        const southShoulder=smooth(5760,5440,r.s)*54
-        const outerRidge=(216+northShoulder+southShoulder+hillNoise*1.15)*smooth(-240,-560,off)*smooth(-1360,-790,off)
+        const westSlope=smooth(-14,-44,off)
+        const hillNoise=noise(r.s*.0065,off*.0072)*42+noise(r.s*.018,off*.019)*16+
+          Math.sin(r.s*.0074+1.18)*24
+        // Broad rounded central Vezio dome peaking cleanly above the village
+        const dome=band(5480,5760,6020,6320,r.s)*44
+        const primaryRidge=(154+dome+hillNoise)*smooth(-14,-175,off)*smooth(-540,-285,off)
+        // Soft rounded wooded pre-Alpine shoulders framing the valley on both sides
+        const northShoulder=smooth(5910,6360,r.s)*128
+        const southShoulder=smooth(5760,5360,r.s)*104
+        const softWave=28*Math.sin(r.s*.0042+.65)+18*noise(r.s*.004,off*.005)
+        const outerRidge=(248+northShoulder+southShoulder+softWave+hillNoise*.92)*
+          smooth(-245,-620,off)*smooth(-1560,-920,off)
         const scar=vezioCrag(r.s,off)
-        q.y+=baySpan*westSlope*(primaryRidge+outerRidge)+baySpan*scar*5.2
-        const cover=baySpan*smooth(-14,-44,off)*smooth(-1200,-720,off)
-        q.grove=max(q.grove||0,cover*(1-smooth(.30,.62,scar)))
-        // Keep the forested mountain floor dark mossy woodland humus, while
-        // crisp pale-gray Lombardy limestone cliff scars break through the canopy.
-        const crag=max(smooth(.60,.78,noise(r.s*.024,off*.029))*.7,smooth(.24,.58,scar))
-        q.rock=mix(q.rock,max(min(q.rock,.16+.52*crag),smooth(.26,.56,scar)*.96),cover)
+        q.y+=baySpan*westSlope*(primaryRidge+outerRidge)+baySpan*scar*5.0
+        const cover=baySpan*smooth(-14,-42,off)*smooth(-1440,-840,off)
+        // Keep the forested mountain floor dark mossy woodland humus (low rock),
+        // reserving high rock strictly for the narrow fractured limestone cliff ribs.
+        const scarMask=smooth(.34,.68,scar)
+        q.grove=max(q.grove||0,cover*(1-scarMask))
+        q.rock=mix(q.rock,mix(.08,.96,scarMask),cover)
       }
       return dx
     }

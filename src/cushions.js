@@ -210,7 +210,8 @@ function thicket(scene,a,l,field,center,label){
   const weight=distance.smoothstep(1770,reach).oneMinus()
   return {mesh,weight,field,prepare(s,queue){
     if(Math.abs(s-center)<reach+510)queue(mesh,center-reach-s)
-  },cull(station,frustum){
+  },cull(station,frustum,helper=false){
+    if(helper){mesh.visible=false;return}
     box.copy(surveyBox).translate(point.set(0,0,l.chart.value))
     mesh.visible=Math.abs(station-center)<reach&&frustum.intersectsBox(box)
   }}
@@ -223,8 +224,8 @@ export function moraineShrubs(scene,a,l){
   return {shade,field:[lake.field,river.field],prepare(s,enqueue){
     river.prepare(s,enqueue)
     lake.prepare(s,enqueue)
-  },cull(station,frustum){
-    lake.cull(station,frustum)
-    river.cull(station,frustum)
+  },cull(station,frustum,helper=false){
+    lake.cull(station,frustum,helper)
+    river.cull(station,frustum,helper)
   }}
 }

@@ -328,8 +328,8 @@ function campanile(m,p){
   }
   for(let i=0;i<4;i++){
     m.origin({...p,yaw:p.yaw+half*i})
-    // Clock dial set into dark weathered stonework at y = 30.2 m
-    m.front(0,30.2,3.30,3.42,3.42,white,P.clock)
+    // Clock dial set into dark weathered stonework at y = 30.2 m (aged warm stone tint)
+    m.front(0,30.2,3.30,3.42,3.42,0xbcb098,P.clock)
     if(!m.compact){
       const hoop=Array.from({length:33},(_,j)=>[1.74*Math.cos(j*Math.PI/16),30.2+1.74*Math.sin(j*Math.PI/16),3.33])
       m.pipe(hoop,.095,trim,5)
@@ -514,13 +514,13 @@ export function palazzi(m,line,ground){
       }
     }
     // Wooded lakeside headland villas (Villa Cipressi / Monastero style):
-    // 1) Grand cream-ochre 3-storey villa perched on the northern cypress promontory (u=778),
+    // 1) Grand cream-ochre 3-storey villa perched high (+3.3 m) on the raised northern cypress promontory (u=778),
     // 2) Warm terracotta 2-storey boathouse pavilion on the southern cypress spur (u=356).
     const northPt=line.at(778)
     const northLot=uphill++
     if(m.owns(northPt.s)){
-      const nx=besideLane(northPt,13.6,.92,half-.12)
-      villa(m,nx,{lot:northLot,levels:3,w:15.4,d:8.6,color:0xe2c898,tint:0x865740,cell:P.olive,bays:5,cellar:5.2,seed:77801,near:false,cafe:false,form:'turret',row:0})
+      const nx=besideLane(northPt,14.2,3.32,half-.12)
+      villa(m,nx,{lot:northLot,levels:3,w:15.4,d:8.6,color:0xdec494,tint:0x865740,cell:P.olive,bays:5,cellar:8.4,seed:77801,near:false,cafe:false,form:'turret',row:0})
     }
     const southPt=line.at(356)
     const southLot=uphill++

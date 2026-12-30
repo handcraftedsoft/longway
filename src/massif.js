@@ -479,28 +479,33 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
   // The shallow wash and damp littoral continue under the survey.
   // Above the first bench its actual scree and scrub take precedence.
   let shore=mix(delta,developed,moraine*smoothstep(4.32,19.,p.y));
-  // When viewing from Porto Lario bay (eyeStation 5460..6440), swap the harsh
-  // snow-capped Southern Alps peaks in the background for misty, layered Lake
-  // Como pre-Alpine ridges (leaving Tasman Valley & Lake Pukaki 100% untouched).
+  // When viewing from Porto Lario bay (eyeStation 5480..6560), swap the harsh
+  // snow-capped Southern Alps peaks in the background for soft wooded Lake Como
+  // pre-Alpine shoulders with a luminous ribbon of mid-valley mist (leaving
+  // targa-cabin at s=5400 and Tasman Valley / Lake Pukaki 100% untouched).
   let eyeStation=32400.*fract((chart-eye.z)/32400.);
-  let larioView=smoothstep(5300.,5540.,eyeStation)*(1.-smoothstep(6390.,6640.,eyeStation));
+  let larioView=smoothstep(5480.,5620.,eyeStation)*(1.-smoothstep(6390.,6560.,eyeStation));
   var finalShore=shore;
   if(larioView>.001){
     let eyeDist=length(eye-p);
-    let backMask=larioView*smoothstep(680.,1380.,eyeDist);
-    // Muted blue-slate wooded pre-Alpine flank with subtle pale limestone ledges
-    let ridgeRock=smoothstep(.46,.82,1.-base.y+.24*(breakup.g-.45));
-    let preForest=mix(vec3f(.026,.042,.045),vec3f(.052,.068,.062),smoothstep(.25,.78,weather.g+.3*fissure));
-    let preLime=mix(vec3f(.085,.092,.095),vec3f(.145,.150,.150),smoothstep(.3,.8,sediment+.2*breakup.r));
-    let preAlbedo=mix(preForest,preLime,ridgeRock*.44);
-    let preLight=(sky*.92+vec3f(.035,.046,.060))*(.48+.52*ao)+radiance*shadow*max(0.,dot(faceNormal,sun))*.78;
+    let backMask=larioView*smoothstep(680.,1320.,eyeDist);
+    // Soft wooded pre-Alpine olive/blue-slate slopes (minimal harsh alpine rock)
+    let ridgeRock=smoothstep(.64,.90,1.-base.y+.18*(breakup.g-.45));
+    let preForest=mix(vec3f(.020,.036,.038),vec3f(.044,.062,.054),smoothstep(.22,.78,weather.g+.3*fissure));
+    let preLime=mix(vec3f(.078,.086,.090),vec3f(.130,.138,.140),smoothstep(.3,.8,sediment+.2*breakup.r));
+    let preAlbedo=mix(preForest,preLime,ridgeRock*.26);
+    let preLight=(sky*.94+vec3f(.035,.048,.064))*(.52+.48*ao)+radiance*shadow*max(0.,dot(faceNormal,sun))*.72;
     let preShaded=preAlbedo*preLight;
-    // Distinct layered atmospheric haze separating near, mid, and far pre-Alpine ridges
+    // Distinct layered atmospheric haze separating near, mid, and far pre-Alpine
+    // shoulders, plus a drifting horizontal ribbon of luminous mid-valley mist.
     let layer1=smoothstep(1050.,3000.,eyeDist);
-    let layer2=smoothstep(2600.,6400.,eyeDist);
-    let valleyFog=(1.-smoothstep(220.,1100.,p.y))*.14;
-    let mistTone=mix(vec3f(.125,.180,.265),vec3f(.215,.285,.395),layer2);
-    let preRidge=mix(preShaded,mistTone,saturate(.24+.28*layer1+.22*layer2+valleyFog));
+    let layer2=smoothstep(2600.,6200.,eyeDist);
+    let mistBandY=smoothstep(155.,285.,p.y)*(1.-smoothstep(325.,540.,p.y));
+    let mistWave=.68+.32*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
+    let mistRibbon=mistBandY*smoothstep(900.,2300.,eyeDist)*mistWave*.58;
+    let mistTone=mix(vec3f(.145,.200,.285),vec3f(.245,.315,.420),layer2);
+    let ribbonTone=vec3f(.325,.395,.485);
+    let preRidge=mix(mix(preShaded,mistTone,saturate(.28+.26*layer1+.22*layer2)),ribbonTone,mistRibbon);
     finalShore=mix(shore,preRidge,backMask);
   }
   return mix(finalShore,aerial(finalShore,p,eye,sun,gold),atmosphere);
@@ -583,7 +588,8 @@ export function massif(scene,assets,l,renderer,small=false){
   main.cull=(camera,target,encoder)=>{
     clip(camera,target,encoder)
     const station=l.chart.value-l.axle.value.z
-    scrub.cull(station,main.frustum)
+    const helper=!!(target?.isCubeRenderTarget||target?.isPlanar)
+    scrub.cull(station,main.frustum,helper)
     if(!peaks)return
     peaks.mesh.visible=cirqueVisible(station)
     if(peaks.mesh.visible)peaks.cull(camera,target,encoder)
@@ -743,7 +749,23 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
   // Change the copy of an entire patch at once, beyond full extinction.
   const centre=attribute('sector','float')
   const z=positionLocal.z.add(l.chart).sub(centre.add(l.chart).sub(l.axle.z).div(LENGTH).add(.5).floor().mul(LENGTH))
-  mat.positionNode=vec3(positionLocal.x,positionLocal.y,z)
+  let yNode=positionLocal.y
+  if(!detail){
+    // Strictly inside Porto Lario bay (eyeStation 5480..6560), smoothly lower and
+    // round only the high jagged NZ alpine peaks (y > 420 m) into soft rolling
+    // pre-Alpine Lombard shoulders (~820-980 m). Never lift any vertex below 380 m!
+    const eyeS=l.chart.sub(l.axle.z).div(LENGTH).fract().mul(LENGTH)
+    const larioMix=eyeS.smoothstep(5480,5620).mul(eyeS.smoothstep(6390,6560).oneMinus())
+    const dx=positionLocal.x.sub(l.axle.x),dz=z.sub(l.axle.z)
+    const high=positionLocal.y.smoothstep(380,540)
+    const back=dx.mul(dx).add(dz.mul(dz)).sqrt().smoothstep(900,1800).mul(larioMix).mul(high)
+    const above=positionLocal.y.sub(420).max(0)
+    const roll=positionLocal.x.mul(.00062).add(positionLocal.z.mul(.00048)).sin().mul(52)
+      .add(positionLocal.x.mul(.00118).sub(positionLocal.z.mul(.00084)).cos().mul(28))
+    const softY=positionLocal.y.min(420).add(above.div(above.add(580)).mul(620)).add(roll.mul(high))
+    yNode=positionLocal.y.mix(softY,back)
+  }
+  mat.positionNode=vec3(positionLocal.x,yNode,z)
   // Resolve the nearest overlapping patch before blending in the dome.
   // Keep the same coverage in the colour and motion targets.
   const density=veil(positionWorld,l.axle,l.chart)

@@ -597,14 +597,22 @@ export function water(scene,a,l,cube,renderer,rich,views){
       if(exposed&&dist<closest&&(id<2||dist<112)){closest=dist;level=h}
     }
     if(level!==undefined)swell.update(l.t.value)
-  },draw(camera,reuse=false){
+  },willDraw(camera,reuse=false){
+    if(level===undefined||level>camera.position.y)return false
+    return !(reuse&&!refresh&&elevation.value===level)
+  },draw(camera,reuse=false,onMirror){
     if(level===undefined||level>camera.position.y){elevation.value=-500;return}
     // Reproject the previous frame through its own mirrored lens. Alternate
     // the two smaller, travelling secondary views only in the cockpit.
     if(reuse&&!refresh&&elevation.value===level)return false
     group.visible=false
-    mirror.draw(scene,camera,level)
-    group.visible=true
+    onMirror?.(true)
+    try{
+      mirror.draw(scene,camera,level)
+    }finally{
+      onMirror?.(false)
+      group.visible=true
+    }
     elevation.value=level
     return true
   }}
