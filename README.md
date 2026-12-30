@@ -1,14 +1,27 @@
 # Endless Road
 
-A quiet drive from a glacial valley to the ocean in a late-sixties 912-style Targa. Two suitcases ride on the roof. Open the Targa and a cream case travels on a chrome rack above the rear grille. There's no timer or destination.
+Drive from a glacial valley to the ocean in a late-sixties 912-style Targa or the open Valdora Spyder. Stay on the main road or follow the signs to a lakeside village and a snowy mountain pass. Take as long as you like.
 
 [![Endless Road in Tasman Valley](film/opening.jpg)](https://endlessroad-alps.vercel.app/)
 
-[Play Endless Road](https://endlessroad-alps.vercel.app/) · [Browse the gallery](REVIEW.md) · [Credits](public/CREDITS.txt)
+[Play the production release](https://endlessroad-alps.vercel.app/) · [Browse the gallery](REVIEW.md) · [Credits](public/CREDITS.txt)
 
 [v2 picture sequence](film/evolution.jpg) · [Inside the Targa](film/reveal.jpg) · [Body study](film/studio.jpg)
 
 Endless Road is a fan-made, non-commercial tribute to nature and classic cars. This independent project has no affiliation, sponsorship, or business relationship with any vehicle manufacturer. You can also read this notice under **Settings → About Endless Road**.
+
+## On the v3 branch
+
+Choose a car under **Settings → Garage**. The Targa carries two cases on the roof. Open it and a cream case rides on a chrome rack above the rear grille. The Spyder has a 4.7-litre V8, a walnut wheel, a saddle leather cockpit and a five-speed manual. Changing cars reloads the drive at your location and keeps your camera, picture quality and pause state. Only the selected car loads.
+
+Two optional roads leave and rejoin the main route. Tap a sign, signal right or press **T** as you approach the junction. Choose again to cancel before the split. Scenic Cruise handles the turn and adjusts its speed for each bend. You can also drive and shift yourself.
+
+* **Porto Lario** follows the lakeside cafés and stone quays below a hillside village. With the radio on, *Caffè sul lago* fades in as you arrive.
+* **Passo delle Torri** climbs four hairpins to the refuge. Look for the turnout on the right at the top. The arrangement of *Le Torri* grows fuller with elevation.
+
+Tap the anchor or summit flag on the route ribbon to preview a side road. The ribbon traces your elevation while you follow it. Tune the radio to keep your own selection through a detour. Otherwise, the original song resumes as you rejoin the main road.
+
+The turn signals work from the dashboard, keyboard or touch arrows. Watch for droplets near the falls and wet snow on the pass. The wipers sweep automatically. Hard braking can leave a trail on the road, and a tyre on the gravel shoulder throws up dust.
 
 ## Take the wheel
 
@@ -32,7 +45,7 @@ The same switch unlocks **Rubystone Red (Ruby Star) 82N** and **Ultraviolet M4A*
 
 The passenger models download only when the switch is on. On return visits, they load after the opening film or Skip, so you can drive while they arrive. The bark recording waits until the passengers are aboard and the Road mix is audible.
 
-At the start of the road the flat-four cranks, catches and settles before the driver selects first. Pause the radio with **J** to hear the engine on its own.
+At the start of the road the engine cranks, catches and settles before the driver selects first. Pause the radio with **J** to hear the engine on its own.
 
 On a touchscreen, **drag in the upper half to look around**. In the lower half, drag left or right to steer, up to accelerate and down to brake. You can steer with one finger while looking with another. Lift your finger to let Scenic Cruise take over, or tap the steering wheel for sustained manual control. The guide fades away as you drive. Tap the road to reveal the controls and tap **?** for the guide. The camera changes your view, the speaker toggles sound, and the waves pause the radio. Tap a dot or drag along the route to change location.
 
@@ -60,6 +73,11 @@ Scenic Cruise starts in the right lane. The full intro leaves you in Driver view
 | Mouse drag | Orbit the car or turn your head. Release to centre the view |
 | Shift + drag | Steer sideways, accelerate up, brake down |
 | G | Open or close the Targa roof |
+| T | Take the signed side road or cancel before the fork |
+| Comma / Period | Signal left or right. Press again to cancel |
+| U | Sweep the windscreen |
+| Y | Wave |
+| K / Shift + K | Point to the right or left |
 | I | Replay the opening film |
 | Space or P | Pause and resume |
 | [ and ] | Go to the previous or next chapter |
@@ -90,6 +108,8 @@ At cruise speed the first 32.4 km take about half an hour. The road continues at
 | 20–30 min | [West Coast](https://endlessroad-alps.vercel.app/?s=21600) | [Estuary and evening light](https://endlessroad-alps.vercel.app/?s=25208) |
 
 The URL accepts `s` in metres, `view` from 0 to 6 in camera order, and `quality=high`, `medium` or `low`. Add `paused`, `clean` or `debug` for a paused start, a hidden HUD or performance readouts. Add `rolling` to skip ignition at station zero. Later stations and chapter jumps always start with the engine running.
+
+For a local tour, try [the Spyder on the quay](http://localhost:4180/?car=spyder&branch=harbour&u=454&view=1&intro=0), [the cafés from the driver’s seat](http://localhost:4180/?car=spyder&branch=harbour&u=525&view=2&intro=0) and [the summit from above](http://localhost:4180/?car=targa&branch=pass&u=1302&view=6&intro=0). The branch distance `u` follows the bends in metres. A highway station alone can correspond to multiple places on a hairpin.
 
 ## Startup and repeat visits
 
