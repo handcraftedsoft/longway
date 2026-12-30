@@ -5,7 +5,7 @@ import {fissures,stratumSamples,rockFace} from './fissures.js'
 import {blockStone} from './scarp.js'
 import {greywacke,shard} from './greywacke.js'
 import {spur} from './spur.js'
-import {uniform,uv,normalWorld,positionWorld,positionLocal,cameraPosition,texture,positionGeometry,varying,vec3,vec4,wgslFn,materialColor,instanceColor} from 'three/tsl'
+import {uniform,uv,normalWorld,positionWorld,positionLocal,cameraPosition,texture,positionGeometry,varying,vec3,vec4,mix,output,wgslFn,materialColor,instanceColor} from 'three/tsl'
 import {planes} from './materials.js'
 import {air} from './light.js'
 
@@ -75,6 +75,10 @@ fn stratum(p:vec3f,n:vec3f,eye:vec3f,sun:vec3f,light:vec3f,gold:f32,visible:f32,
     // that mineral stain from the deposited layer alone.
     surface=mix(surface,crystals/max(tint,vec3f(.042)),mantle);
   }
+  // Mute distant road-shoulder boulders from high-aerial hillside vantages (eye.y > 160 m)
+  // so bare grey stones do not read as white dot-confetti through the forest gap.
+  let aerialBoulder=smoothstep(160.,260.,eye.y)*smoothstep(240.,400.,length(eye-p));
+  surface=mix(surface,vec3f(.012,.020,.013),aerialBoulder*.88);
   return aerial(surface,p,eye,sun,gold);
 }`,[air,fissures,rockFace])
 // Evaluate wetting and snow at the rock, even when looking back at the
@@ -167,6 +171,8 @@ export function outcrops(assets,light,compact=false){
   surfaces[1].material=new T.MeshStandardNodeMaterial({
     colorNode:materialColor,color,side,map,normalMap,normalScale,roughness,roughnessMap,aoMap,aoMapIntensity
   })
+  const basaltMute=cameraPosition.y.smoothstep(160,260).mul(positionWorld.distance(cameraPosition).smoothstep(240,400))
+  surfaces[1].material.outputNode=vec4(mix(output.rgb,vec3(.012,.020,.013),basaltMute.mul(.88)),output.a)
   // A few centimetres to 60 cm. Rounded water-polished stones are much
   // cheaper than the large, fractured hillside scans in the same view.
   const shoal=new T.IcosahedronGeometry(.5,1),surface=shoal.attributes.position
@@ -183,7 +189,9 @@ export function outcrops(assets,light,compact=false){
   const mineral=vec3(.282,.304,.337).mul(grain.add(.28))
   const dry=p.y.sub(climate(light).z).smoothstep(-.036,.566)
   const bounce=light.local(n).mul(.242)
-  silt.colorNode=air(sun.add(bounce).mul(mineral).mul(dry.mul(.629).add(.371)),p,cameraPosition,light.dir,light.gold)
+  const aerialSilt=cameraPosition.y.smoothstep(160,260).mul(p.distance(cameraPosition).smoothstep(240,400))
+  const siltRgb=mix(sun.add(bounce).mul(mineral).mul(dry.mul(.629).add(.371)),vec3(.012,.020,.013),aerialSilt.mul(.88))
+  silt.colorNode=air(siltRgb,p,cameraPosition,light.dir,light.gold)
   surfaces.push({geometry:shoal,material:silt})
   const blocks=crag(assets,light,null,false,compact)
   // Closed, outward-facing blocks, including their simplified meshes.

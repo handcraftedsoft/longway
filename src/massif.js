@@ -534,33 +534,35 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
     // pale-grey NZ alpine rock through the saddle behind Castello di Vezio.
     let backMask=larioView*smoothstep(380.,820.,eyeDist);
     // Soft, atmospheric cool blue-slate Lombard pre-Alpine backdrop (zero extra
-    // samplers!): gentle low-contrast ravine modulation & cool woodland foliage
-    // receding into luminous Lake Como haze (keeping high-aerial hillside crisp).
-    let gully=saturate(ravine*1.05+(1.-nrm.b)*.65);
-    let spurNorm=normalize(mix(base,n,.32));
+    // samplers!): restore crisp directional spur/ravine relief across the far
+    // range while pushing near-distance mist start past 1750 m so the close
+    // eastern moraine headland (~1670 m in quay-street) stays dark forested olive.
+    let gully=saturate(ravine*1.08+(1.-nrm.b)*.68);
+    let spurNorm=normalize(mix(base,n,.54));
     let spurSun=shadow*max(0.,dot(spurNorm,sun));
-    let ravineAO=pow(max(.22,nrm.b),.85)*(1.-.22*gully);
-    let microCanopy=clamp(.66+.72*(leaves.r-.44)+.55*(scrub.g-.44)+.52*(bank.g-.49)+.40*(shoal.g-.48),.48,1.18);
+    let ravineAO=pow(max(.14,nrm.b),1.28)*(1.-.38*gully);
+    let microCanopy=clamp(.56+.92*(leaves.r-.44)+.74*(scrub.g-.44)+.68*(bank.g-.49)+.54*(shoal.g-.48),.32,1.38);
     let woodHue=smoothstep(.18,.84,weather.g*.48+breakup.r*.36+gully*.22);
-    let preForest=mix(vec3f(.016,.028,.030),vec3f(.036,.054,.044),woodHue)*microCanopy;
+    let preForest=mix(vec3f(.013,.023,.027),vec3f(.028,.042,.039),woodHue)*microCanopy;
     let cliffBand=smoothstep(.56,.88,1.-base.y+.22*(fissure-.08));
-    let preLime=mix(vec3f(.058,.066,.074),vec3f(.124,.134,.144),smoothstep(.25,.82,sediment+.25*breakup.r))*(.72+.45*fissure);
+    let preLime=mix(vec3f(.054,.062,.070),vec3f(.116,.126,.136),smoothstep(.25,.82,sediment+.25*breakup.r))*(.72+.45*fissure);
     let preAlbedo=mix(preForest,preLime,cliffBand*.26);
-    let preLight=(sky*1.05+vec3f(.036,.052,.072))*(.48+.52*ravineAO)+radiance*spurSun*(.68-.14*gully);
+    let preLight=(sky*.96+vec3f(.028,.044,.064))*(.34+.66*ravineAO)+radiance*spurSun*(.98-.28*gully);
     let preShaded=preAlbedo*preLight;
-    // Layered cool blue-slate Lake Como aerial perspective on low lake views;
-    // tightened on high-aerial hillside views so near slopes match Tiles 29-30.
+    // Layered cool blue-slate Lake Como aerial perspective: starts past 1750 m
+    // so near headlands (~1670 m in quay-street) remain rich dark olive forest
+    // while 2.4-6 km pre-Alpine ranges carry crisp spur relief under cool slate haze.
     let hiAir=smoothstep(140.,280.,eye.y);
-    let layer1=smoothstep(mix(950.,1850.,hiAir),mix(2750.,4400.,hiAir),eyeDist);
-    let layer2=smoothstep(2400.,5800.,eyeDist);
-    let valleyMist=smoothstep(150.,320.,p.y)*(1.-smoothstep(400.,920.,p.y))*smoothstep(1050.,2500.,eyeDist)*(1.-.78*hiAir);
+    let layer1=smoothstep(mix(1750.,2100.,hiAir),mix(3400.,4600.,hiAir),eyeDist);
+    let layer2=smoothstep(2500.,5600.,eyeDist);
+    let valleyMist=smoothstep(165.,340.,p.y)*(1.-smoothstep(420.,900.,p.y))*smoothstep(1850.,3400.,eyeDist)*(1.-.78*hiAir);
     let mistWave=.72+.28*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
-    let mistTone=mix(vec3f(.128,.198,.295),vec3f(.165,.242,.352),layer2);
-    let ribbonTone=vec3f(.215,.278,.365);
-    let mistAmt=saturate(mix(.26,.03,hiAir)+mix(.28,.12,hiAir)*layer1+mix(.18,.10,hiAir)*layer2);
-    let preRidge=mix(mix(preShaded,mistTone,mistAmt),ribbonTone,valleyMist*mistWave*.22);
+    let mistTone=mix(vec3f(.096,.152,.228),vec3f(.132,.196,.282),layer2);
+    let ribbonTone=vec3f(.165,.224,.306);
+    let mistAmt=saturate(mix(.04,.02,hiAir)+mix(.44,.14,hiAir)*layer1+mix(.28,.12,hiAir)*layer2);
+    let preRidge=mix(mix(preShaded,mistTone,mistAmt),ribbonTone,valleyMist*mistWave*.20);
     finalShore=mix(shore,preRidge,backMask);
-    airWeight=atmosphere*(1.-mix(.18,.68,hiAir)*backMask);
+    airWeight=atmosphere*(1.-mix(.30,.68,hiAir)*backMask);
   }
   return mix(finalShore,aerial(finalShore,p,eye,sun,gold),airWeight);
 }`,[air,alluvium])

@@ -163,13 +163,14 @@ fn impostorShade(
   let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.020,.032,.042),larioMode);
   let amb=(sky*mix(.64,.54,larioMode)+shadowBounce*(.42+.58*n.y))*heightAO;
   var shaded=base*(direct+amb);
-  // Cool blue-grey Lake Como distance haze on the mid-valley foothill ridge
-  // (>700 m) for low lake-level views; gated off for high aerial hillside views.
+  // Subtle cool forest-slate haze on the mid-valley foothill ridge (>820 m) for
+  // low lake-level views — strictly less hazy than massif.js's 2.4-6 km backdrop
+  // so aerial perspective stays monotonic with zero bright ghosts in the saddle.
   if(larioMode>.5){
     let lowView=1.-smoothstep(120.,240.,eye.y);
-    let farRidge=smoothstep(700.,1250.,dist)*lowView;
-    let mistAmt=.22*farRidge;
-    let lakeMist=vec3f(.062,.098,.138);
+    let farRidge=smoothstep(820.,1450.,dist)*lowView;
+    let mistAmt=.14*farRidge;
+    let lakeMist=vec3f(.042,.068,.098);
     shaded=mix(shaded,lakeMist,mistAmt);
   }
   return vec4f(aerial(shaded,p,eye,sunDir,gold),alpha);

@@ -96,7 +96,9 @@ export function district(maps,l,cube){
       const quayPlinth=wY.sub(6.2).add(dampWave).smoothstep(1.35,0.).mul(.22)
       const hillPlinth=uv().y.abs().add(dampWave.mul(.18)).smoothstep(.62,0.).mul(.28)
       const sidePlinth=quayPlinth.max(hillPlinth)
-      const agedWall=rgb.mul(tint).mul(sideWear).mul(vec3(1).sub(sidePlinth.mul(vec3(.50,.54,.60))))
+      const rainStreak=wX.mul(1.85).add(wZ.mul(1.42)).sin().mul(.5).add(.5)
+        .mul(wY.mul(.42).add(wX.mul(.23)).cos().mul(.5).add(.5)).mul(.075)
+      const agedWall=rgb.mul(tint).mul(sideWear).mul(vec3(1).sub(sidePlinth.mul(vec3(.50,.54,.60))).sub(rainStreak))
       const coppiBase=rgb.mul(tint).mul(roofHue).mul(tilePatch)
       const roofTone=coppi.select(mix(coppiBase,coppiBase.mul(vec3(.48,.52,.42)),mossMask.mul(.68)),plasterWall.select(agedWall,rgb.mul(tint)))
       material.colorNode=built.select(roofTone.mul(wet.mul(-.522).add(1)),material.colorNode)
@@ -209,7 +211,9 @@ export function district(maps,l,cube){
         const dampWave=wX.mul(.83).add(wZ.mul(.41)).sin().mul(.14).add(wZ.mul(.71).sub(wX.mul(.29)).cos().mul(.12))
         const plinth=wY.sub(6.2).add(dampWave).smoothstep(1.15,0.).mul(.18)
         const broadPatch=wX.mul(.16).add(wY.mul(.19)).add(wZ.mul(.11)).sin().mul(.028)
-        const blotch=broadPatch.add(.99).clamp(.93,1.05)
+        const rainStreak=wX.mul(1.75).add(wZ.mul(1.38)).sin().mul(.5).add(.5)
+          .mul(wY.mul(.44).add(wZ.mul(.27)).cos().mul(.5).add(.5)).mul(.065)
+        const blotch=broadPatch.add(.99).clamp(.93,1.05).sub(rainStreak)
         const dirt=vec3(1).sub(runoff.mul(vec3(.10,.10,.11)).add(plinth.mul(vec3(.36,.38,.42)))).mul(blotch)
         const agedLime=material.colorNode.mul(dirt)
         material.aoNode=lime.select(light.pow(1.12),material.aoNode)
@@ -221,27 +225,27 @@ export function district(maps,l,cube){
     if(maps.powder){
       const snow=slot.equal(P.firn),zinc=slot.equal(P.zinc),slate=slot.equal(P.schist),painted=slot.equal(P.hull)
       const crust=texture(maps.powder,uv()).rgb
-      const fineSnow=texture(maps.powder,uv().mul(2.65)).rgb
+      const fineSnow=texture(maps.powder,uv().mul(3.40)).rgb
       const bank=texture(maps.drift,uv().mul(1.35)).rg
+      const fineBank=texture(maps.drift,uv().mul(3.65)).rg
       const shelf=cutStone(maps,l,slot,tint)
-      // Clean isotropic matte wind-packed snow (zero stretched shale rock or
-      // fibrous fur striping), with cool-grey road-salt grit confined strictly
-      // to the lowest asphalt-contact toe (tint.r < 0.46).
+      // Crisp wind-packed & rotary-ploughed crusty snow grain (zero extra
+      // samplers!) with cool-grey road-salt grit confined to lowest asphalt toe.
       const gritToe=tint.r.smoothstep(.46,.16)
-      const gritGrain=fineSnow.r.sub(.5).mul(.24).add(crust.r.sub(.5).mul(.16))
-      const rawSnow=crust.g.mul(.24).add(fineSnow.g.mul(.14)).add(.80).clamp(.68,1.12).mul(vec3(1.00,1.005,1.015))
-      const colour=mix(rawSnow,rawSnow.mul(vec3(.72,.73,.76)).add(gritGrain),gritToe.mul(.62))
+      const gritGrain=fineSnow.r.sub(.5).mul(.28).add(crust.r.sub(.5).mul(.18))
+      const rawSnow=crust.g.mul(.30).add(fineSnow.g.mul(.22)).add(.74).clamp(.60,1.16).mul(vec3(1.00,1.005,1.015))
+      const colour=mix(rawSnow,rawSnow.mul(vec3(.70,.71,.74)).add(gritGrain),gritToe.mul(.68))
       // Render P.hull bodywork cleanly in true vertex-tinted glossy alpine car paint
       // (without maps.botteghe on Pass, P.hull previously fell through to borghi's
       // blue motorway sign cell!).
       material.colorNode=painted.select(tint,snow.select(tint.mul(colour),slate.select(shelf.colour,
         zinc.select(tint.mul(crust.r.add(.273)),material.colorNode))))
-      const n=bank.clamp(0,1)
+      const n=bank.mul(.62).add(fineBank.mul(.38)).clamp(0,1)
       const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-      const snowN=normalMap(vec3(n,z),vec2(.95))
+      const snowN=normalMap(vec3(n,z),vec2(1.42))
       material.normalNode=slate.select(shelf.normal,snow.select(snowN,material.normalNode))
       material.roughnessNode=painted.select(.28,zinc.select(crust.r.mul(.205).add(.214),
-        snow.select(crust.g.mul(.22).add(.72),material.roughnessNode)))
+        snow.select(mix(.78,.54,fineSnow.b.smoothstep(.64,.92)).add(crust.g.mul(.12)),material.roughnessNode)))
       material.metalnessNode=painted.select(.16,zinc.select(.552,0))
       const sky=normalWorldGeometry.y.abs().smoothstep(.48,.927).mul(tint.r.smoothstep(.391,.784))
       material.aoNode=snow.select(mix(.72,.48,sky),material.aoNode??1)

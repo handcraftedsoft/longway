@@ -22,14 +22,15 @@ const sections=[
 // powder is thrown in pulses, then slumps in the thaw. Seed everything
 // by distance, including the two end sections of each streamed strip.
 function berm(u,inner,side,line){
-  const cut=band(54,109,line.length-93,line.length-51,u)*(1.-band(1302,1330,1398,1422,u))
+  const cut=band(54,109,line.length-93,line.length-51,u)*(1.-band(1312,1332,1398,1422,u))
   const run=noise(.0187*u,inner)
   const lobe=noise(.235*u,inner*.795)
   const scrape=noise(.837*u,1.2*inner)
   const drift=noise(.059*u,inner+9.12)
   const cutback=smooth(.59,.271,drift+.17*(lobe-.45))
-  const volume=.068+.452*run**2.1+.229*lobe+.221*(scrape-.45)+.147*drift
-  const h=cut*Math.max(0,volume*(1.-.947*cutback)+.128*smooth(.59,.831,run))
+  const summitLift=.32*band(1265,1295,1318,1336,u)+.22*(side<0?band(1275,1300,1370,1410,u):0)
+  const volume=.085+summitLift+.462*run**2.1+.255*lobe+.255*(scrape-.45)+.155*drift
+  const h=cut*Math.max(0,volume*(1.-.88*cutback)+.145*smooth(.56,.82,run))
   const pad=side<0?0:layby(u)
   const spread=.381+.478*h+.389*run+.414*noise(.3*u,inner+.164)
   const x=3.773+.264*(scrape-.53)+.164*lobe+.391*cutback+pad

@@ -353,26 +353,32 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let crest=smoothstep(.219,.911,.847*raft.r+.561*detail.g+fineWave*.926-.321);
     let splash=vec3f(.107,.118,.112)*rim*crest*crest*crest*(.45+.55*visible);
     // Footprint-filtered high-angle backlit wind-streaked silver sheen & bay-wide
-    // capillary diamond sparkle (zero extra fetches, factored powers save ALU):
-    // spreads sunlit shimmer across >60% of quay-drone's bay while staying calm
-    // on high-aerial hillside and low-angle lake-vista views.
+    // crisp 1-2 px capillary pinpoint sparkle (zero extra fetches!): gate ALL
+    // sunlit specular strictly onto sunward wave slopes (facetUp) and shoulder
+    // peak highlights so dark Como navy troughs remain visible through the glare
+    // zone instead of clipping to solid white or coarse 6-15 px soap-suds blotches.
     let droneView=viewUp*(1.-highAerial);
-    let aaGlint=1.-smoothstep(.55,6.4,area);
+    let aaGlint=1.-smoothstep(.45,5.2,area);
     let hDir=normalize(light.xz+v.xz+vec2f(.0001,0.));
     let waveTilt=dot(n.xz,hDir);
-    let glintNl=saturate(nl+max(0.,waveTilt)*1.45*droneView);
-    let windBand=smoothstep(.24,.78,gust*.65+detail.g*.45+streak*.35);
-    let g2=glintNl*glintNl;let g4=g2*g2;let g8=g4*g4;let g10=g8*g2;let g32=g8*g8*g8*g8;
-    let broadSheen=visible*droneView*aaGlint*(g10*.22*windBand+g32*.34*(.45+.55*windBand));
-    let diamond=pow(smoothstep(.54,.82,detail.g*.42+raft.r*.38+saturate(waveTilt*3.8+.25)*.36),2.4);
-    let fineRip=pow(smoothstep(.58,.85,detail.b*.48+raft.g*.42+abs(fineWave)*1.2),2.8);
-    let capGlint=visible*droneView*aaGlint*(smoothstep(.60,.94,glintNl)*diamond*(1.05+2.1*g8)+smoothstep(.52,.88,glintNl)*fineRip*.58);
-    let glintMask=smoothstep(.36,.86,detail.g*.52+raft.r*.34+fineWave*.24);
+    let facetUp=smoothstep(.018,.15,waveTilt);
+    let glintNl=saturate(nl+max(0.,waveTilt)*1.10*droneView);
+    let windBand=smoothstep(.26,.80,gust*.58+detail.g*.42+streak*.30);
+    let g2=glintNl*glintNl;let g4=g2*g2;let g8=g4*g4;let g16=g8*g8;let g32=g16*g16;
+    let crossTilt=abs(dot(n.xz,vec2f(-hDir.y,hDir.x)));
+    let ridgeAlign=saturate(waveTilt*7.5-crossTilt*2.6);
+    let pinCrest=pow(smoothstep(.60,.96,ridgeAlign),3.8);
+    let microSpark=pow(smoothstep(.66,.96,abs(fineWave)*1.55+max(0.,waveTilt)*4.8-crossTilt*1.8),4.2);
+    let broadSheen=visible*droneView*aaGlint*facetUp*(g8*.11*windBand+g32*.16*(.40+.60*windBand));
+    let capGlint=visible*droneView*aaGlint*facetUp*(smoothstep(.54,.92,glintNl)*pinCrest*(1.35+1.85*g16)+smoothstep(.44,.86,glintNl)*microSpark*.88);
+    let glintMask=smoothstep(.38,.86,detail.g*.48+raft.r*.32+fineWave*.28);
     let p140=pow(nl,140.);
     let p560=p140*p140*p140*p140;
     let p2800=p560*p560*p560*p560*p560;
-    let sunGlint=visible*sky*glintMask*(p140*.30*droneView+p560*(.48+1.15*droneView)+p2800*(4.2+5.2*droneView));
-    let moorings=glass*(1.-.883*cavity)+splash+broadSheen*vec3f(.96,.98,1.02)+(sunGlint+capGlint)*vec3f(1.,.98,.93);
+    let sunGlint=visible*sky*glintMask*(p140*.18*droneView*facetUp+p560*(.42+.68*droneView*facetUp)+p2800*(3.8+3.2*droneView));
+    let rawSpec=broadSheen*vec3f(.92,.95,1.00)+(sunGlint+capGlint)*vec3f(1.,.98,.94);
+    let specOut=mix(rawSpec,rawSpec/(vec3f(1.)+.48*rawSpec),droneView);
+    let moorings=glass*(1.-.883*cavity)+splash+specOut;
     colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);
   }

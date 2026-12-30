@@ -430,7 +430,8 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let vezioZone=max(max(vezio,southSpit),max(aerialVerge,villageBank));
   if(vezioZone>.001){
     let lowView=1.-smoothstep(120.,240.,eye.y);
-    let scarMask=vezio*smoothstep(.34,.68,biome.r)*(1.-smoothstep(.20,.56,-biome.g));
+    let cragZone=smoothstep(5520.,5600.,station)*(1.-smoothstep(6300.,6380.,station))*smoothstep(-34.,-52.,v.x);
+    let scarMask=vezio*cragZone*smoothstep(.34,.68,biome.r)*(1.-smoothstep(.20,.56,-biome.g));
     let farRidge=smoothstep(740.,1320.,d)*vezio*lowView;
     // Smooth interpolated micro-relief normal (ZERO flat cross(dpdx,dpdy) facet!)
     let vezioN=normalize(n+detail*.52+(face*.68+ridge*.52+crag*.74)*.36);
@@ -459,7 +460,7 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
       let scarLit=limeAlbedo*(incoming*.22+vec3f(.028,.038,.046)*side+light*max(0.,dot(vezioN,sun))*visibility*(.68+.24*cavity));
       hill=mix(hill,scarLit,scarMask*.94);
     }
-    hill=mix(hill,vec3f(.062,.098,.138),.22*farRidge);
+    hill=mix(hill,vec3f(.042,.068,.098),.14*farRidge);
   }
   let delta=outwashPlain(hill,station,p.x,p.y,n,light*visibility,sun,fine,fan,noise0,braid);
   return aerial(delta,p,eye,sun,gold);

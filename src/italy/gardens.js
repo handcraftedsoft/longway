@@ -64,7 +64,7 @@ function shrub(m,site,seed,height){
   const r=rng(seed),tint=laurel[Math.floor(r()*laurel.length)]
   m.origin(site)
   const width=height*(.496+.44*r())
-  foliage(m,r,tint,0,-height*.345,0,height*1.127,width*.681,false,height<2.7)
+  foliage(m,r,tint,0,-height*.345,0,m.compact?height*1.127:height*.78,m.compact?width*.681:width*.42,false,height<2.7)
   if(!m.compact){
     puff(m,r,seed%3?2:3,0,-height*.093,0,width,height,0xd8e2c7,15)
     return
@@ -407,6 +407,49 @@ export function gardens(m,line,seat,tile){
       const w=h*(.92+beltRng()*.20)
       groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,groveTints[i%4])
     }
+    // Vegetate the Y-fork gore island (s=5510..5665, between bypass & harbour
+    // slip ramp), uphill cut shoulder (s=5475..5665, off=-14.5..-32), and low
+    // lakeside bank below the slip ramp (s=5465..5655) with colour-matched 3D
+    // groveTrees on T30/T31 (+0 draw batches, 100% clear of targa-cabin s=5400).
+    const goreRng=rng(719341)
+    for(let i=0;i<96;i++){
+      const s=5510+goreRng()*155
+      if(!m.owns(s))continue
+      const uApprox=Math.max(40,Math.min(350,(s-5460)*1.08))
+      const hp=line.at(uApprox)
+      const hOff=hp.x-route(hp.s).x
+      if(hOff<15.5)continue
+      const off=8.8+goreRng()*(hOff-15.2)
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<5.5)continue
+      const maxH=Math.min(15.5,5.2+(s-5505)*.082)
+      const h=maxH*(.76+goreRng()*.24)
+      const w=h*(.96+goreRng()*.20)
+      groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
+    }
+    for(let i=0;i<84;i++){
+      const s=5475+goreRng()*190
+      if(!m.owns(s))continue
+      const off=-14.5-goreRng()*17.5
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<6.0)continue
+      const h=9.5+goreRng()*5.2
+      const w=h*(.94+goreRng()*.18)
+      groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
+    }
+    for(let i=0;i<44;i++){
+      const s=5465+goreRng()*190
+      if(!m.owns(s))continue
+      const uApprox=Math.max(10,Math.min(350,(s-5460)*1.08))
+      const hp=line.at(uApprox)
+      const hOff=hp.x-route(hp.s).x
+      const off=hOff+8.5+goreRng()*14.0
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<4.5||root.y>hp.h-2.5)continue
+      const h=Math.min(11.5,Math.max(5.5,(hp.h+2.0)-root.y))*(.78+goreRng()*.22)
+      const w=h*(.96+goreRng()*.20)
+      groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
+    }
     // Crisp 3D southern headland grove (u=245..375, s>=5655 — well clear of targa-cabin s=5400)
     for(let i=0;i<52;i++){
       const u=245+headGroveRng()*130,d=8.5+headGroveRng()*22.5
@@ -548,15 +591,16 @@ function hillsideImpostors(m,line,seat,tile){
   }
   // 1. Dense continuous mountainside brow directly behind the 3-6 storey
   //    stacked village (u=330..850, d=-50..-128), skipping the entire
-  //    quay-drone foreground lip (u=495..615, d>-76) where crisp 3D backlit
-  //    broadleaf crowns sit instead of magnified impostor billboards.
+  //    quay-drone foreground lip (u=495..615, d>-76) and capping near-brow
+  //    impostor scale (d>-96) so harbour-water skyline crowns stay crisp <=0.9 px/texel.
   for(let i=0;i<5000;i++){
     const u=330+r()*520
     const d=-50-r()**1.05*78
     if(u>495&&u<615&&d>-76)continue
     const k=noise(u*.028,d*.032)
     const sp=pickSpecies(r,true)
-    const h=speciesHeight(sp,r)*(.94+k*.34)
+    const capH=d>-76?14.5:d>-96?19.5:30.0
+    const h=Math.min(capH,speciesHeight(sp,r)*(.92+k*.30))
     addTree(u,d,sp,h,r(),.34+r()*.66)
   }
   // 2a. Dense forested Monte di Vezio foreground cone & right shoulder
@@ -614,14 +658,19 @@ function hillsideImpostors(m,line,seat,tile){
     addAt(cs,coff,43,ch,r(),.22+r()*.32)
   }
   // 2b. Mid-valley wooded foothill & near-far ridge impostor coverage (4,000 trees)
+  // Smoothly taper heights across the high mid-valley crest (off<-520) so NO
+  // oversized dark outlier crowns poke above the saddle while keeping zero bald holes.
   for(let i=0;i<4000;i++){
     const s=5465+r()*960
     const off=-445-r()**1.04*435
     const k=noise(s*.016,off*.018)
     const sp=pickSpecies(r,true)
     const baseH=sp===43?13.5+r()*6.5:sp===42?10.0+r()*5.0:14.0+r()*8.5
-    const h=Math.min(21.5,baseH*(.88+k*.24))
-    addAt(s,off,sp,h,r(),.26+r()*.70)
+    const seed=r(),tone=.26+r()*.70
+    const crestTaper=off<-520?Math.max(.42,1-(-off-520)/420):1
+    const capH=off<-640?12.2:18.5
+    const h=Math.min(capH,baseH*(.88+k*.24)*crestTaper)
+    addAt(s,off,sp,h,seed,tone)
   }
   // 3. Left approach hillside & rocky shore headland (u=155..405) — keeps a clean
   //    corridor over the flanking houses while clothing the southern headland.
@@ -708,10 +757,10 @@ function bank(m,line,seat,tile,leaf,clumps){
     const slope=1-Math.min(1,Math.max(0,root.y-4.26)*1.633)
     const z=base-s
     if(moss<.21+.27*r()||slope>.65){
-      if(j%9||Math.abs(x-p.x)<6.46)continue
+      if(j%9||Math.abs(x-p.x)<6.46||(p.u<175&&off<42))continue
       const h=.2+1.5*r()**2+.72*slope
       tile.blocks.push(4+Math.floor(4*r()),root.x,root.y-.342*h,z,
-        h*(.96+r()),h,h*1.225,r()*6.28,.25*r(),.451+r()*.373)
+        h*(.96+r()),h,h*1.225,r()*6.28,.25*r(),.26+r()*.22)
       continue
     }
     const spread=Math.min(1,.47*(Math.abs(p.x-x)-4.06))
@@ -795,7 +844,7 @@ function hangingGardens(m,line,ground){
     const s=rng(i*11463)
     const w=.82+1.436*s(),h=w*(1.092+s()*.853)
     m.origin(a)
-    foliage(m,s,laurel[i%8],0,-h*.51,0,h*1.236,w*.767,false,true)
+    foliage(m,s,laurel[i%8],0,-h*.51,0,h*.78,w*.46,false,true)
     puff(m,s,i%2?2:0,0,0,0,w,h,0xa9bc97,11)
   }
   // Umbrella pines and tall cedars behind the yellow houses.
@@ -811,8 +860,8 @@ function hangingGardens(m,line,ground){
       const w=2.276+s()*1.754
       const x=span*cos(yaw),z=span*sin(yaw),y=h*(1.012+s()*.1)-span*.467
       limb(m,[-.229,h*(.534+j*.021),.315],[x,y,z],.112,.036,timber,5)
-      foliage(m,s,dim(0x526146,.881+s()*.292),x,y-w*.428,z,w*.838,w,false,true)
-      puff(m,s,4,x,y-w*.214,z,w*1.271,w*.841,0x9ca789,13)
+      foliage(m,s,dim(0x3a4838,.86+s()*.24),x,y-w*.428,z,w*.42,w*.48,false,true)
+      puff(m,s,4,x,y-w*.214,z,w*1.271,w*.841,0x73846a,13)
     }
   }
   for(let i=0;i<151;i++){
@@ -823,7 +872,7 @@ function hangingGardens(m,line,ground){
     if(v<.414)continue
     const s=rng(i*782419),w=(1.24+v*2.19)*(i%2?1:1.46)
     m.origin(a)
-    foliage(m,s,0x4b6533,0,-w*.673,0,w*1.787,w,false,true)
+    foliage(m,s,0x4b6533,0,-w*.673,0,w*1.16,w*.62,false,true)
     puff(m,s,i%7===1?3:2,0,-.232,0,w*1.177,w*1.37,0xafc2ac,13)
   }
   // Low clumps wrap the sides of the church court and the exposed
@@ -836,7 +885,7 @@ function hangingGardens(m,line,ground){
       const s=rng(u0+14571*i)
       const size=(1.16+2.73*s())*(d<-18?1.47:1)
       m.origin(a)
-      foliage(m,s,dim(laurel[2+(s()*6|0)],.892),0,-size*.49,0,size*1.876,size,false,true)
+      foliage(m,s,dim(laurel[2+(s()*6|0)],.892),0,-size*.49,0,size*1.24,size*.64,false,true)
       puff(m,s,i%2?2:0,0,0,0,size*1.197,size*1.491,0xb2c8b6,19)
     }
   }

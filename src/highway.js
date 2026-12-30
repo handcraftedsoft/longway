@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,positionWorld,output,texture,mix,vec2,vec4,uniform,materialColor} from 'three/tsl'
+import {cameraPosition,positionWorld,output,texture,mix,vec2,vec3,vec4,uniform,materialColor} from 'three/tsl'
 import {air} from './light.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -58,7 +58,9 @@ export function roadside(a,l){
   const registry={}
   const materials={post,red,black,wood,zinc,rock,wire,fastener}
   const shapes={box,round,steel,stud}
-  const veil=vec4(air(output.rgb,positionWorld,cameraPosition,l.dir,l.gold),output.a)
+  const aerialMute=cameraPosition.y.smoothstep(160,260).mul(positionWorld.distance(cameraPosition).smoothstep(220,380))
+  const mutedRgb=mix(output.rgb,vec3(.012,.020,.014),aerialMute.mul(.88))
+  const veil=vec4(air(mutedRgb,positionWorld,cameraPosition,l.dir,l.gold),output.a)
   for(const [name,material] of Object.entries(materials)){
     material.outputNode=veil
     for(const [type,geometry] of Object.entries(shapes)){

@@ -8,11 +8,11 @@ import {besideLane,dim} from './kit.js'
 import {rng,route} from '../route.js'
 
 
-// Weathered Varenna ochres, aged mustard gold, warm limewash cream, dusty rose,
-// Venetian madder and muted Lombardy stone tones (sRGB tints over scanned plaster).
-const borgo=[0xc69f4b,0xbf9342,0xcfb98d,0xb46d48,0xc3a56d,0xb88972,
-  0xc9b99e,0xaa6a38,0xc7a96f,0xa4543f,0xbe9a5c,0xb38366,
-  0x8a4230,0xc2ac8c,0x899280,0xba8942,0xaf785b,0xbda580]
+// Muted, weathered Lombardy ochres, chalky mineral limewash, dusty rose,
+// faded Venetian terracotta and stone tones (avoiding high-chroma yellow/salmon).
+const borgo=[0xb39458,0xab894f,0xbfb092,0xa56d53,0xb49c72,0xac8775,
+  0xbdb09a,0x9d6944,0xb59e73,0x985748,0xb09362,0xa8826b,
+  0x85493a,0xb6a48a,0x858d7e,0xa8824c,0xa2755e,0xb29e80]
 const roofs=[0x86644f,0x6e594d,0x9b6f51,0x5f4f45,0xa87b5a,0x574b42,
   0x825942,0x74685c,0x91664a,0x665649,0x9d7457,0x53473e]
 const shutters=[P.olive,P.olive,P.ocean,P.oxblood,P.olive,P.hotel]
@@ -103,13 +103,14 @@ function upperWindow(m,x,y,z,w,h,cell,light,r,toneSeed=0){
     (cell===P.olive?0x42584d:cell===P.ocean?0x4b6870:0x884f42)
   const shade=dim(baseShade,.80+.32*r())
   const surround=dim(ivory,.74+.16*r())
-  m.front(x,y,z+.021,w*.572,h+.148,surround)
-  m.front(x,y,z+.026,w*.507,h,dim(white,light*(.52+.34*r())),P.hotel)
+  const wScale=toneSeed%3===0?.45:toneSeed%3===1?.51:.54
+  m.front(x,y,z+.021,w*(wScale+.065),h+.148,surround)
+  m.front(x,y,z+.026,w*wScale,h,dim(white,light*(.38+.54*r())),P.hotel)
   m.box(x,y-h*.5-.045,z+.123,w*.65,.095,.29,pietra,0,0,.769,'b')
   // Mix wide-open, half-ajar, and tightly closed shutters against the sun.
   if(cell!==P.hotel)for(const side of [-1,1]){
     const state=r()
-    const angle=state<.24?2.88+r()*.22:state<.52?.85+r()*1.15:.15+r()*.42
+    const angle=state<.38?2.94+r()*.16:state<.64?.82+r()*1.15:.14+r()*.40
     const edge=x+a*side
     const tip=edge+side*a*Math.cos(angle)
     const out=z+.062+a*Math.sin(angle)

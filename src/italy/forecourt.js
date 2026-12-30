@@ -165,31 +165,34 @@ export function forecourt(m,tile,rnd,line){
     placeAt(u,off,yawOff)
     snowBank(len,w,h,seed)
   }
-  // Low, choppy sunlit right-foreground snowbank pushed cleanly outward past
-  // off=10..24 (u=1306..1325) so it frames the lower-right foreground WITHOUT
-  // obstructing ANY of the 7 parked winter cars in front of Rifugio le Torri!
+  // Irregular rotary-ploughed foreground snow berm framing the right approach
+  // and tucking in front of the parked cars' lower tyres & bumpers (u=1314..1333.5,
+  // 0.45-0.60 m on the inner car-park lip rising to 1.05-1.45 m on the right edge)
+  // while keeping all 7 car hulls & roofs cleanly visible (exact 18x10 grid = 0 B!).
   if(!m.compact){
     const bankRows=18,bankCols=10
-    m.origin(line.at(1316))
+    m.origin(line.at(1324))
     m.grid(bankRows,bankCols,P.firn,(i,j)=>{
-      const t=i/bankRows // 0 at u=1306 -> 1 at u=1325
+      const t=i/bankRows // 0 at u=1314 -> 1 at u=1333.5
       const sOff=j/bankCols // 0 at road-side toe -> 1 at outer slope
-      const u=mix(1306.0,1325.0,t)
-      const toeOff=mix(9.8,13.6,t)+.40*sin(t*PI*2.5)
-      const width=mix(11.0,9.5,t)
+      const u=mix(1314.0,1333.5,t)
+      const toeOff=mix(8.8,10.8,t)+.35*sin(t*PI*2.5)
+      const width=mix(10.8,9.2,t)
       const off=toeOff+sOff*width
       const p=besideLane(line.at(u),off)
       const gY=contact(p.s,p.x-route(p.s).x).y
-      const endFade=band(0,.16,.80,1,t)
-      // Gentle natural right-rising slope (low near road, rising smoothly to 1.25 m
-      // toward the far-right frame edge; rough wind-carved sastrugi breakup, zero cubes!)
-      const slopeRise=smooth(0,.65,sOff)*smooth(1,.58,sOff)
-      const crestH=mix(.85,1.28,sin(t*PI)**.85)
-      const n1=noise(u*.55,off*.48),n2=noise(u*1.95,off*1.75),n3=noise(u*4.2,off*3.8)
-      const y=gY+crestH*endFade*slopeRise*(.62+.46*n1+.24*n2+.12*(n3-.5))-.16*(1-endFade*Math.min(1,slopeRise*3.5))
+      const endFade=band(0,.14,.84,1,t)
+      // Inner car-tucking berm (0.48-0.60 m at sOff=0.14..0.44) rising to a
+      // craggy 1.05-1.45 m rotary-ploughed ridge along the outer right flank.
+      const innerLip=smooth(0,.16,sOff)*smooth(1,.82,sOff)
+      const outerRise=smooth(.36,.78,sOff)*smooth(1,.84,sOff)
+      const crestH=mix(.54,.62,sin(t*PI)**.7)*innerLip+mix(.45,.86,sin(t*PI)**.85)*outerRise
+      const n1=noise(u*.62,off*.52),n2=noise(u*2.15,off*1.90),n3=noise(u*4.6,off*4.1)
+      const shelf=.12*sin(u*1.15+n1*3.4)
+      const y=gY+crestH*endFade*(.66+.42*n1+.24*n2+.14*(n3-.5)+shelf)-.16*(1-endFade*Math.min(1,innerLip*3.5))
       const gritty=sOff<.10
-      const col=dim(gritty?0xc2bfb8:0xf5f7fa,.82+.18*slopeRise+.10*(n2-.5))
-      return [[p.x,y,start-p.s],t*16.5,sOff*8.8,col]
+      const col=dim(gritty?0xbcbbb4:0xf5f7fa,.80+.18*innerLip+.12*(n2-.5))
+      return [[p.x,y,start-p.s],t*18.5,sOff*9.6,col]
     })
   }
   // Smooth-shaded vintage European winter cars (curved m.grid body & arched
@@ -199,7 +202,7 @@ export function forecourt(m,tile,rnd,line){
   function parkedCar(bodyCol,style,hasSkis){
     const L=style===1?4.30:style===2?3.86:4.02
     const W=style===2?1.64:1.58,hw=W*.5,hl=L*.5
-    const dark=0x1c2024,glass=0x485b6e,chrome=0xc8cac4,snowCap=0xedf1f4
+    const dark=0x1c2024,glass=0x1b242c,chrome=0xc8cac4,snowCap=0xedf1f4
     const belt=style===2?.90:.80,roofH=style===2?1.52:1.30
     // Grounded underbody shadow + 4 cylindrical 8-sided winter tyres w/ steel hubcaps
     m.box(0,.17,0,W-.20,.10,L-.42,0x16181a,0,0,.5,'t')
@@ -266,31 +269,32 @@ export function forecourt(m,tile,rnd,line){
     const zR=style===0?hl*.66:hl*.86
     const rF=zF+(style===2?.24:.44),rR=zR-(style===0?.40:.16)
     const bw=hw*.87,tw=hw*(style===2?.76:.68)
-    m.grid(4,4,0,(i,j)=>{
+    m.grid(4,4,P.hull,(i,j)=>{
       const t=i/4,s=j/4*2-1
       const y=mix(belt-.02,roofH,t)
       const w=mix(bw,tw,t**.85)
       const z=mix(zF,rF,t)+.03*(1-s*s)
       return [m.coords(s*w,y,z),s,t,glass]
     })
-    m.grid(4,4,0,(i,j)=>{
+    m.grid(4,4,P.hull,(i,j)=>{
       const t=i/4,s=j/4*2-1
       const y=mix(belt-.02,roofH,t)
       const w=mix(bw,tw,t**.85)
       const z=mix(zR,rR,t)-.03*(1-s*s)
       return [m.coords(-s*w,y,z),s,t,glass]
     })
+    const pillarCol=dim(bodyCol,.68)
     for(const sx of [-1,1]){
-      m.grid(4,2,0,(i,j)=>{
+      m.grid(4,2,P.hull,(i,j)=>{
         const v=i/4,t=j/2
         const z=mix(mix(zF,rF,t),mix(zR,rR,t),v)
         const y=mix(belt-.02,roofH,t)
         const x=sx*mix(bw,tw,t**.85)
         return [m.coords(x,y,z),v,t,glass]
       })
-      m.pipe([[sx*bw,belt-.02,zF],[sx*tw,roofH,rF]],.036,bodyCol,4)
-      m.pipe([[sx*bw,belt-.02,zR],[sx*tw,roofH,rR]],.048,bodyCol,4)
-      m.pipe([[sx*bw,belt-.02,(zF+zR)*.48],[sx*tw,roofH,(rF+rR)*.48]],.034,bodyCol,4)
+      m.pipe([[sx*bw,belt-.02,zF],[sx*tw,roofH,rF]],.022,pillarCol,4,P.hull)
+      m.pipe([[sx*bw,belt-.02,zR],[sx*tw,roofH,rR]],.032,pillarCol,4,P.hull)
+      m.pipe([[sx*bw,belt-.02,(zF+zR)*.48],[sx*tw,roofH,(rF+rR)*.48]],.020,pillarCol,4,P.hull)
     }
     // Smoothly crowned painted roof + contoured drifted snow caps on roof & bonnet
     m.grid(4,4,P.hull,(i,j)=>{

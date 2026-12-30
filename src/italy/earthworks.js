@@ -97,7 +97,7 @@ function shore(main,off,bank,q){
   const side=(off-width)*bank.nx
   const approach=band(0,77,902,980,main.d-5460)
   const waterfront=band(318,394,715,792,bank.u)
-  const grade=smooth(width-32,6,off)
+  const grade=smooth(max(8,width-Math.min(32,(width-6)*.45)),6,off)
   const regular=mix(bank.h-.31,main.h-.29,grade)
   const rock=(noise(main.s*.041,off*.053)-.56)*5.3+(noise(main.s*.217,off*.13)-.49)*1.69
   const raw=regular+rock*band(4,34,width-21,width+4,off)
@@ -226,7 +226,7 @@ export function earthworks(id,compact=false){
         // 1. Continuous organic foreground Monte di Vezio wooded ridge peaking
         //    gently at the Castello di Vezio knoll (~200 m / 14.5° at s=5845,-215)
         //    and flowing seamlessly into the right wooded shoulder (no notch!).
-        const dome=band(5580,5775,5915,6150,r.s)*38
+        const dome=band(5580,5775,5975,6180,r.s)*38
         const rightShoulder=band(5980,6180,6400,6520,r.s)*36
         const primaryRidge=(84+Math.max(dome,rightShoulder)+hillNoise*.72)*smooth(-14,-155,off)*smooth(-335,-230,off)
         const knoll=band(5790,5835,5865,5915,r.s)*band(-255,-225,-195,-165,off)*32
