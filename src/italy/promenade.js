@@ -454,7 +454,7 @@ function waterfrontMasonry(m,line){
   }
   for(const [u,off,kind] of [
     [447.0,8.8,'bistro-mini'],[458.5,9.5,'crates-oars'],[462.5,9.6,'urns-rope'],
-    [470.5,9.8,'crates-oars'],[483.0,9.2,'urns-rope'],
+    [466.5,9.8,'crates-oars'],[483.0,9.2,'urns-rope'],
     [585.5,9.4,'urns-rope'],[595.0,9.8,'crates-oars'],[601.5,9.4,'urns-rope'],
     [609.5,9.2,'crates-oars']
   ]){

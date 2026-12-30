@@ -313,7 +313,7 @@ export function flotilla(m,line){
   // u=476 stone water-landing steps and red passerella railing so boats sit
   // clearly in view over the quay edge along the waterfront street.
   for(const [u,extra,isLucia,yawOff,tarpIdx] of [
-    [480.5,10.2,true,.32,0],[487.5,12.4,false,-.46,3],[494.5,11.6,true,.22,1]
+    [478.5,5.4,true,.24,0],[483.5,8.6,false,-.40,3],[490.5,9.8,true,.22,1]
   ]){
     const p=line.at(u)
     if(!m.owns(p.s))continue

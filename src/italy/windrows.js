@@ -9,13 +9,13 @@ import {dim} from './kit.js'
 import {pattern as P,pocket} from './patterns.js'
 
 // Distance from the cut, fraction of peak thickness, response to salt/grit.
-// Steeper plough-cut kerb face (k=1..5) with dirty brown-grey salt-slush seam
-// right along the asphalt edge and crisp neutral white-grey thrown ridge above.
+// Narrow cool-grey road-salt slush toe right at the asphalt contact (k=0..1)
+// transitioning rapidly into crisp, clean neutral white-grey ploughed snow (k=2..10).
 const sections=[
-  [-.32,-.142,0x3c342d],[-.17,.058,0x585047],[-.062,.195,0x857c70],
-  [.002,.465,0xa39b91],[.054,.825,0xd6d7d8],[.158,.985,0xe5e6e8],
-  [.385,1.,0xf0f1f2],[.72,.735,0xeceded],[1.16,.415,0xebecee],
-  [1.72,.145,0xf3f3f3],[2.47,-.235,0xf6f6f5]
+  [-.32,-.142,0x7c7975],[-.17,.058,0xa8a7a5],[-.062,.195,0xd4d6da],
+  [.002,.465,0xe4e6e8],[.054,.825,0xededef],[.158,.985,0xf2f3f4],
+  [.385,1.,0xf5f6f7],[.72,.735,0xf4f5f6],[1.16,.415,0xf5f6f7],
+  [1.72,.145,0xf6f7f7],[2.47,-.235,0xf7f8f8]
 ]
 
 // The blade leaves a fairly regular kerb on the lane side. Behind it
@@ -91,16 +91,14 @@ export function windrows(m,line,tile){
       const taper=level-.043+.079*(chunk-.5)+.081*(dirty-.48)-.28*(1-cut)
       const skirt=mix(y,taper,merge)
       const lip=k===0?level-.104:k===sections.length-1?level-.047:Math.min(skirt,1.137)
-      const earth=.28+.38*dirty+.40*churn
-      const cutFace=mix(earth,.875+.156*chunk+.184*(churn-.5),smooth(.14,.74,v+(.56-dirty)*.34+.12*drift))
-      const tint=mix(cutFace,.971+.123*(dirty-.52),smooth(.46,1.43,off))
-      // Anchor the grains to actual horizontal run and vertical height.
-      // A little cross-slope skew prevents the back of a drift stretching
-      // into lines parallel to the road when the pile grows or slumps.
+      const earth=.68+.18*dirty+.14*churn
+      const cutFace=mix(earth,.92+.08*chunk+.06*(churn-.5),smooth(.04,.28,v+(.52-dirty)*.14+.06*drift))
+      const tint=mix(cutFace,.98+.04*(dirty-.52),smooth(.36,1.15,off))
+      // Isotropic snow UVs (no diagonal shearing that reads as fibrous fur).
       const cross=lateral+(k<=6?lip:2*h-lip)*.653+.031*dirty
       const a=u+.068*seam
-      return [m.coords(side*lateral,lip,.084*seam),a*.864-.314*cross,
-        cross*.848+.276*a+.112*churn,dim(dye,tint)]
+      return [m.coords(side*lateral,lip,.084*seam),a*.58,
+        cross*.58+.06*churn,dim(dye,tint)]
     })
     if(m.compact)return
     for(let i=start;i<end;i++){

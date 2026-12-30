@@ -426,18 +426,20 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
     let forestFloor=mossTone*(incoming*.21+vec3f(.024,.036,.038)*side+light*max(0.,dot(dn,sun))*visibility*.42);
     hill=mix(hill,forestFloor,vezio*(1.-scarMask)*.95);
     if(scarMask>.001){
-      // High-contrast craggy Como limestone faces: deep charcoal karst crevices,
-      // horizontal bedding cracks, weathered mid-grey dolomite risers, and mossy shelves.
-      let strataBand=.5+.5*sin(p.y*.72+p.z*.06+noise0.r*4.2+scale.r*2.8);
-      let vertCrack=smoothstep(.54,.86,sin(p.z*.42+p.y*.12+noise0.g*6.2)*.5+.5);
-      let fissureDark=max(smoothstep(.52,.86,strataBand)*smoothstep(.22,.64,scale.r),vertCrack*.72);
-      let shelfMoss=smoothstep(.46,.74,n.y+.24*(noise0.g-.45));
-      let limeRock=mix(vec3f(.024,.027,.029),vec3f(.074,.076,.075),clamp(.32+.52*fissure+.32*(marble.r-.45),0.,1.))*(1.-.66*fissureDark);
-      let limeAlbedo=mix(limeRock,vec3f(.016,.028,.018),shelfMoss*.72);
+      // Fractured, steeply bedded Como dolomite outcrops interwoven with dark
+      // horizontal karst joints, vertical fissure ribs, and mossy scrub ledges
+      // (eliminating smooth pale concrete-oval patches on hillside & lake-vista).
+      let strataBand=.5+.5*sin(p.y*.95+p.z*.08+noise0.r*5.4+scale.r*3.6);
+      let vertCrack=smoothstep(.44,.82,sin(p.z*.55+p.y*.16+noise0.g*7.4+thicket.r*2.4)*.5+.5);
+      let microFract=smoothstep(.42,.80,sin(p.z*1.35-p.y*.65+marble.r*5.0)*.5+.5);
+      let fissureDark=max(smoothstep(.46,.84,strataBand)*smoothstep(.16,.58,scale.r),max(vertCrack*.78,microFract*.52));
+      let shelfMoss=smoothstep(.34,.66,n.y+.30*(noise0.g-.40)+.24*(thicket.r-.44));
+      let limeRock=mix(vec3f(.024,.026,.028),vec3f(.088,.090,.086),clamp(.28+.54*fissure+.34*(marble.r-.45),0.,1.))*(1.-.68*fissureDark);
+      let limeAlbedo=mix(limeRock,vec3f(.013,.025,.015),shelfMoss*.78);
       let scarLit=limeAlbedo*(incoming*.24+vec3f(.038,.050,.062)*side+light*max(0.,dot(dn,sun))*visibility*(.72+.28*cavity));
-      hill=mix(hill,scarLit,scarMask*.90);
+      hill=mix(hill,scarLit,scarMask*.92);
     }
-    hill=mix(hill,vec3f(.042,.068,.098),.15*farRidge);
+    hill=mix(hill,vec3f(.155,.215,.305),.30*farRidge);
   }
   let delta=outwashPlain(hill,station,p.x,p.y,n,light*visibility,sun,fine,fan,noise0,braid);
   return aerial(delta,p,eye,sun,gold);

@@ -76,6 +76,7 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   let delta=distance(view.eye.xyz,seed.site.xyz);
   let limit=${lario?'2350.':'829.'};
   if(delta>limit){return;}
+  ${lario?'if(view.range.z>0.&&delta>420.&&(idx&1u)!=0u){return;}':''}
   let span=max(seed.site.w,seed.extra.x);
   if(delta*view.range.z>span){return;}
   let radius=(seed.site.w+seed.extra.x)*.62+.12;

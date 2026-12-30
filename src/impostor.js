@@ -75,14 +75,15 @@ fn impostorShade(
   var normSum=vec3f(0.);
   var cov=0.;
   let isHelper=helper>.5;
-  // Keep main-view 2048px crowns razor-crisp (large Monte di Vezio trees span
-  // 50-120 px even at 500-800 m); only apply gentle anti-shimmer mip beyond ~625 m.
-  let mip=select(clamp(log2(max(1.,dist*.0016)),0.,.75),1.,isHelper);
+  // Keep near/mid 2048px crowns razor-crisp (mip 0 below 550 m), gently step
+  // mip up beyond 750 m to save L1/L2 atlas bandwidth, and tighten 3->2->1 view
+  // blend radii (170 m / 285 m) where 8x8 cells are < 1 px apart angularly.
+  let mip=select(clamp(log2(max(1.,dist*.00145)),0.,1.35),1.5,isHelper);
   let pad=.5*exp2(mip)/128.;
-  let nearSteps=select(select(select(0,1,dist<220.),2,dist<95.),0,isHelper);
+  let nearSteps=select(select(select(0,1,dist<170.),2,dist<85.),0,isHelper);
   var ids=array<vec2f,3>(id0,id1,id2);
   var ws=array<f32,3>(w0,w1,w2);
-  let taps=select(select(select(1,2,dist<360.),3,dist<220.),1,isHelper);
+  let taps=select(select(select(1,2,dist<285.),3,dist<170.),1,isHelper);
   if(taps==1){
     if(w1>=w0&&w1>=w2){ids[0]=id1;}
     else if(w2>=w0&&w2>=w1){ids[0]=id2;}
@@ -158,13 +159,12 @@ fn impostorShade(
   let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.026,.038,.048),larioMode);
   let amb=(sky*.64+shadowBounce*(.42+.58*n.y))*heightAO;
   var shaded=base*(direct+amb);
-  // Gentle Lake Como atmospheric cool-shift on the far pre-Alpine ridge (>720 m):
-  // keep mistAmt low (<=0.18) with dark cool slate-blue-green so aerial() provides
-  // true distance haze WITHOUT flattening sunlit/shaded ridge relief into flat grey!
+  // Cool blue-grey Lake Como distance haze on the mid-valley foothill ridge
+  // (>700 m) matching massif.js's hazy pre-Alpine mountains behind it.
   if(larioMode>.5){
-    let farRidge=smoothstep(740.,1320.,dist);
-    let mistAmt=.15*farRidge;
-    let lakeMist=vec3f(.042,.068,.098);
+    let farRidge=smoothstep(700.,1250.,dist);
+    let mistAmt=.30*farRidge;
+    let lakeMist=vec3f(.155,.215,.305);
     shaded=mix(shaded,lakeMist,mistAmt);
   }
   return vec4f(aerial(shaded,p,eye,sunDir,gold),alpha);

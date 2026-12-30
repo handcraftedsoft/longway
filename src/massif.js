@@ -489,23 +489,26 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
   if(larioView>.001){
     let eyeDist=length(eye-p);
     let backMask=larioView*smoothstep(680.,1320.,eyeDist);
-    // Soft wooded pre-Alpine olive/blue-slate slopes (minimal harsh alpine rock)
-    let ridgeRock=smoothstep(.64,.90,1.-base.y+.18*(breakup.g-.45));
-    let preForest=mix(vec3f(.020,.036,.038),vec3f(.044,.062,.054),smoothstep(.22,.78,weather.g+.3*fissure));
-    let preLime=mix(vec3f(.078,.086,.090),vec3f(.130,.138,.140),smoothstep(.3,.8,sediment+.2*breakup.r));
-    let preAlbedo=mix(preForest,preLime,ridgeRock*.26);
-    let preLight=(sky*.94+vec3f(.035,.048,.064))*(.52+.48*ao)+radiance*shadow*max(0.,dot(faceNormal,sun))*.72;
+    // Soft wooded pre-Alpine olive/blue-slate slopes with dappled canopy texture
+    // and subtle limestone scree on steeper ridges (matching Varenna's far mountains).
+    let ridgeRock=smoothstep(.62,.90,1.-base.y+.18*(breakup.g-.45));
+    let canopyVar=smoothstep(.18,.82,weather.g*.55+breakup.r*.35+fissure*.30);
+    let preForest=mix(vec3f(.016,.032,.034),vec3f(.038,.056,.048),canopyVar);
+    let preLime=mix(vec3f(.072,.080,.085),vec3f(.125,.134,.138),smoothstep(.3,.8,sediment+.2*breakup.r));
+    let preAlbedo=mix(preForest,preLime,ridgeRock*.24);
+    let preLight=(sky*.92+vec3f(.032,.046,.064))*(.50+.50*ao)+radiance*shadow*max(0.,dot(faceNormal,sun))*.76;
     let preShaded=preAlbedo*preLight;
-    // Distinct layered atmospheric haze separating near, mid, and far pre-Alpine
-    // shoulders, plus a drifting horizontal ribbon of luminous mid-valley mist.
+    // Layered cool blue-green Lake Como atmospheric haze separating the broad
+    // distant forested pre-Alpine range cleanly behind foreground Monte di Vezio
+    // (preserving dark green woodland texture rather than washing into milky fog).
     let layer1=smoothstep(1050.,3000.,eyeDist);
     let layer2=smoothstep(2600.,6200.,eyeDist);
     let mistBandY=smoothstep(155.,285.,p.y)*(1.-smoothstep(325.,540.,p.y));
     let mistWave=.68+.32*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
-    let mistRibbon=mistBandY*smoothstep(900.,2300.,eyeDist)*mistWave*.58;
-    let mistTone=mix(vec3f(.195,.255,.345),vec3f(.235,.300,.395),layer2);
-    let ribbonTone=vec3f(.305,.375,.465);
-    let preRidge=mix(mix(preShaded,mistTone,saturate(.42+.24*layer1+.18*layer2)),ribbonTone,mistRibbon*.55);
+    let mistRibbon=mistBandY*smoothstep(1050.,2400.,eyeDist)*mistWave*.26;
+    let mistTone=mix(vec3f(.095,.150,.215),vec3f(.138,.198,.275),layer2);
+    let ribbonTone=vec3f(.215,.275,.355);
+    let preRidge=mix(mix(preShaded,mistTone,saturate(.22+.16*layer1+.14*layer2)),ribbonTone,mistRibbon*.38);
     finalShore=mix(shore,preRidge,backMask);
   }
   return mix(finalShore,aerial(finalShore,p,eye,sun,gold),atmosphere);
@@ -751,19 +754,21 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
   const z=positionLocal.z.add(l.chart).sub(centre.add(l.chart).sub(l.axle.z).div(LENGTH).add(.5).floor().mul(LENGTH))
   let yNode=positionLocal.y
   if(!detail){
-    // Strictly inside Porto Lario bay (eyeStation 5480..6560), smoothly lower and
-    // round only the high jagged NZ alpine peaks (y > 420 m) into soft rolling
-    // pre-Alpine Lombard shoulders (~820-980 m). Never lift any vertex below 380 m!
+    // Strictly inside Porto Lario bay (eyeStation 5480..6560), smoothly sculpt
+    // the high NZ alpine range (y > 360 m) into a broad, gently-sloped (~10-15°)
+    // pre-Alpine Lombard mountain ridge spanning the ENTIRE horizon behind
+    // Monte di Vezio (~16-24° elev from lake-vista, never exceeding positionLocal.y
+    // so cullShader bounds stay 100% valid; targa-cabin s=5400 untouched).
     const eyeS=l.chart.sub(l.axle.z).div(LENGTH).fract().mul(LENGTH)
     const larioMix=eyeS.smoothstep(5480,5620).mul(eyeS.smoothstep(6390,6560).oneMinus())
     const dx=positionLocal.x.sub(l.axle.x),dz=z.sub(l.axle.z)
-    const high=positionLocal.y.smoothstep(340,490)
-    const back=dx.mul(dx).add(dz.mul(dz)).sqrt().smoothstep(900,1800).mul(larioMix).mul(high)
-    const above=positionLocal.y.sub(360).max(0)
-    const roll=positionLocal.x.mul(.00062).add(positionLocal.z.mul(.00048)).sin().mul(52)
-      .add(positionLocal.x.mul(.00118).sub(positionLocal.z.mul(.00084)).cos().mul(28))
-    const softY=positionLocal.y.min(360).add(above.div(above.add(460)).mul(380)).add(roll.mul(high))
-    yNode=positionLocal.y.mix(softY,back)
+    const high=positionLocal.y.smoothstep(380,540)
+    const back=dx.mul(dx).add(dz.mul(dz)).sqrt().smoothstep(700,1450).mul(larioMix).mul(high)
+    const above=positionLocal.y.sub(380).max(0)
+    const sPos=l.chart.sub(z).div(LENGTH).fract().mul(LENGTH)
+    const northTaper=sPos.smoothstep(6050,7300).mul(.38).oneMinus()
+    const softY=positionLocal.y.min(380).add(above.div(above.add(1250)).mul(1850)).mul(northTaper)
+    yNode=back.mix(positionLocal.y,softY).min(positionLocal.y)
   }
   mat.positionNode=vec3(positionLocal.x,yNode,z)
   // Resolve the nearest overlapping patch before blending in the dome.

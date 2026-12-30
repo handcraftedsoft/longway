@@ -149,7 +149,7 @@ function holmOak(m,site,seed,h){
 }
 
 // Weathered medieval grey-stone watchtower & low curtain wall (Castello di Vezio
-// silhouette) crowning the asymmetric foreground Monte di Vezio knoll.
+// silhouette) crowning the open Monte di Vezio limestone knoll.
 // Strictly uses P.wall/P.plaster (never P.lime) so indirect-light plate count stays 313.
 function castello(m,seat){
   const s=5845,off=-215
@@ -159,20 +159,24 @@ function castello(m,seat){
   const prevLayer=m.layer
   m.layer='structure'
   m.origin({x:root.x,s,h:root.y,yaw:.22})
-  const stone=0x7c766c,trim=0x9a9386
-  // Battered stone keep base & square tower shaft
-  m.box(0,5.2,0,6.0,15.5,6.0,stone,P.wall,3.2,.78,'u')
-  m.box(0,13.1,0,6.5,.65,6.5,trim,P.wall,2.6,.84,'u')
+  const stone=0xa69d8f,trim=0xbcb4a5,shadow=0x787166
+  // Battered stone keep base & prominent square watchtower shaft visible from
+  // both Lake Como ferry vista and elevated hillside approach
+  m.box(0,8.2,0,7.8,21.0,7.8,stone,P.wall,3.2,.82,'u')
+  m.box(0,18.9,0,8.4,.75,8.4,trim,P.wall,2.6,.88,'u')
   // Crenelated stone merlons around the summit parapet
   for(const side of [-1,1]){
-    for(const k of [-2.2,0,2.2]){
-      m.box(k,14.1,side*2.95,1.15,1.35,.55,stone,P.wall,1.4,.80,'u')
-      m.box(side*2.95,14.1,k,.55,1.35,1.15,stone,P.wall,1.4,.80,'u')
+    for(const k of [-2.8,0,2.8]){
+      m.box(k,20.1,side*3.8,1.45,1.65,.68,stone,P.wall,1.4,.84,'u')
+      m.box(side*3.8,20.1,k,.68,1.65,1.45,stone,P.wall,1.4,.84,'u')
     }
+    // Narrow slit window openings on tower faces
+    m.front(0,13.5,side*3.94,.75,1.85,0x272522)
   }
-  // Low flanking ruined curtain wall & buttress shoulder
-  m.box(-7.8,1.2,1.6,10.2,6.8,2.2,dim(stone,.92),P.wall,3.0,.74,'u')
-  m.box(6.4,.6,-1.2,7.2,5.6,2.0,dim(stone,.88),P.wall,3.0,.72,'u')
+  // Flanking ruined stone curtain wall & lower bastion terrace
+  m.box(-10.2,2.4,1.8,13.8,8.6,2.8,dim(stone,.92),P.wall,3.0,.76,'u')
+  m.box(8.8,1.6,-1.4,11.0,7.4,2.6,dim(stone,.88),P.wall,3.0,.74,'u')
+  m.box(-1.5,-1.2,5.6,18.0,5.2,4.4,shadow,P.wall,3.2,.72,'u')
   m.layer=prevLayer
 }
 
@@ -303,8 +307,9 @@ export function gardens(m,line,seat,tile){
       const site=besideLane(p,d,.55)
       cypress(m,site,u*107+Math.round(d*10),h)
     }
-    // Real 3D branched holm oaks on the southern headland directly beneath the
-    // hillside drone camera (replacing flat groveTree cross-cards).
+    // Real 3D branched holm oaks on the southern headland & along the upper
+    // quay-drone brow lip (u=532..598, d=-49..-58) so elevated camera corners
+    // frame crisp backlit 3D broadleaf twigs rather than magnified impostor blobs.
     for(const [u,d,h] of [
       [338,10.8,11.5],[341,15.6,12.8],[347,10.5,10.6],[363,10.2,12.0],
       [367,16.4,11.8],[373,13.2,11.2],[378,10.0,10.8],[383,12.4,9.8]
@@ -313,6 +318,25 @@ export function gardens(m,line,seat,tile){
       if(!m.owns(p.s))continue
       const site=besideLane(p,d,.45)
       holmOak(m,site,u*137+Math.round(d*10),h)
+    }
+    // Lightweight 3D backlit broadleaf framing crowns along the quay-drone brow
+    // (staying well inside Tile 33's 4,195v canopy headroom: ~160v/tree x 6/tile)
+    for(const [u,d,h] of [
+      [534,-50,11.0],[544,-52,12.2],[553,-51,11.4],[561,-53,12.0],
+      [571,-51,11.2],[581,-52,11.8],[590,-50,11.4],[598,-52,10.8]
+    ]){
+      const p=line.at(u)
+      if(!m.owns(p.s))continue
+      const site=ground(p,d)
+      const rB=rng(u*311)
+      m.origin(site)
+      limb(m,[0,-1.0,0],[.1,h*.36,0],h*.038,h*.022,0x5e4d3a,4)
+      for(let bi=0;bi<4;bi++){
+        const ba=bi*1.57+rB()*.6,br=h*(.28+.12*rB()),by=h*(.54+.22*rB())
+        limb(m,[0,h*.34,0],[cos(ba)*br,by,sin(ba)*br],h*.02,h*.008,0x5e4d3a,4)
+        puff(m,rB,bi%3,cos(ba)*br,by-.4,sin(ba)*br,2.3,2.0,[0x7e946c,0x8ea278,0x6e8460,0x95a880][bi],6)
+      }
+      puff(m,rB,0,0,h*.72,0,2.5,2.1,0x94a87e,6)
     }
     castello(m,seat)
   }
@@ -381,58 +405,65 @@ function hillsideImpostors(m,line,seat,tile){
     return 27.0+r()*8.0
   }
   // 1. Dense continuous mountainside brow directly behind the 3-6 storey
-  //    stacked village (u=330..850, d=-50..-128) — unified 2048px TreeGen
-  //    impostors blending seamlessly into the continuous Monte di Vezio dome.
-  for(let i=0;i<5600;i++){
+  //    stacked village (u=330..850, d=-50..-128), skipping the immediate
+  //    quay-drone foreground lip (u=528..602, d>-62) where crisp 3D backlit
+  //    broadleaf crowns sit instead of magnified impostor billboards.
+  for(let i=0;i<5000;i++){
     const u=330+r()*520
     const d=-50-r()**1.05*78
+    if(u>528&&u<602&&d>-64)continue
     const k=noise(u*.028,d*.032)
     const sp=pickSpecies(r,true)
     const h=speciesHeight(sp,r)*(.94+k*.34)
     addTree(u,d,sp,h,r(),.34+r()*.66)
   }
-  // 2a. Dense forested Monte di Vezio foreground cone & right flank (off=-16..-445,
-  //     strictly inside resident Tiles 30..35, s=5420..6450) with exposed jagged
-  //     limestone cliffs (scar>.41 cleared) and shrubs perched on shelves.
-  for(let i=0;i<15800;i++){
+  // 2a. Dense forested Monte di Vezio foreground cone & right shoulder
+  //     (off=-16..-445, resident Tiles 30..35) with an open cleared rocky knoll
+  //     around Castello di Vezio (5845,-215) so the stone watchtower stands out
+  //     clearly, and exposed broad bedded limestone cliff faces (scar>.28 cleared).
+  for(let i=0;i<13800;i++){
     const s=5420+r()*1030
     const off=-16-r()**1.02*430
     const k=noise(s*.018,off*.020)
+    // Keep Castello di Vezio keep & rocky summit knoll unobstructed!
+    const castDist=Math.hypot(s-5845,off+215)
+    if(castDist<36)continue
+    const frontCastello=s>5795&&s<5895&&off>-215&&off<-148
     const scar=vezioCrag(s,off)
     if(scar>.41)continue
-    if(scar>.22&&i%3!==0)continue
+    if(scar>.22&&i%2!==0)continue
     const clearing=off<-55&&off>-210&&noise(s*.022,off*.025)<.14
     if(clearing&&i%10>=3)continue
-    const sp=clearing?42:pickSpecies(r,true)
-    const lift=1.08+Math.min(.22,-off/430*.22)
-    const scarScale=scar>.22?.58:1
-    const h=Math.max(4.4,Math.min(34,speciesHeight(sp,r)*lift*(.86+k*.34)*scarScale))
+    const sp=frontCastello||clearing||scar>.22?42:pickSpecies(r,true)
+    const lift=1.06+Math.min(.20,-off/430*.20)
+    const scarScale=scar>.22?.44:1
+    const rawH=frontCastello?4.5+r()*3.0:speciesHeight(sp,r)*lift*(.86+k*.32)*scarScale
+    const h=Math.max(4.4,Math.min(32,rawH))
     addAt(s,off,sp,h,r(),.28+r()*.72)
   }
-  // Extra dense evergreen blanket on the steep right flank (s=6100..6460) so
-  // zero bare terrain patches show on the right shoulder of lake-vista.
-  for(let i=0;i<2200;i++){
+  // Focused right-shoulder fill keeping the right wooded flank unbroken (s=6100..6460)
+  for(let i=0;i<1000;i++){
     const s=6100+r()*360
-    const off=-110-r()*350
+    const off=-110-r()*340
     if(vezioCrag(s,off)>.41)continue
     const sp=pickSpecies(r,true)
-    const h=Math.max(10.0,Math.min(30,speciesHeight(sp,r)*1.12))
+    const h=Math.max(10.0,Math.min(28,speciesHeight(sp,r)*1.08))
     addAt(s,off,sp,h,r(),.26+r()*.68)
   }
-  // 6 dark Italian cypresses crowning the Castello di Vezio watchtower knoll.
-  for(const [ds,doff,ch] of [[-9,-4,18.5],[10,-6,21.0],[-14,7,17.0],[13,5,19.5],[-3,11,16.5],[6,-12,20.0]]){
-    addAt(5845+ds,-215+doff,43,ch,r(),.22+r()*.30)
+  // 8 slender dark Italian cypresses framing the Castello di Vezio keep on its knoll
+  for(const [ds,doff,ch] of [[-12,-4,19.0],[13,-6,21.5],[-18,6,17.5],[16,5,19.5],[-16,-14,18.0],[11,-15,20.0],[-22,-2,16.5],[22,2,18.5]]){
+    addAt(5845+ds,-215+doff,43,ch,r(),.22+r()*.28)
   }
-  // 2b. Dense wooded outer pre-Alpine mountain range strictly inside resident
-  //     Tiles 30..35 (s=5465..6425, off=-445..-990) so ZERO trees float beyond
-  //     rearReach and the far ridge reads as one continuous forested mantle.
-  for(let i=0;i<9000;i++){
+  // 2b. Mid-valley wooded foothill ridge (off=-445..-880, trimmed from 9,000 -> 3,400
+  //     to reclaim ~5,600 impostor quads & GPU p95 headroom while massif.bin carries
+  //     the broad horizon-wide hazy pre-Alpine mountain range behind it).
+  for(let i=0;i<3400;i++){
     const s=5465+r()*960
-    const off=-445-r()**1.02*545
+    const off=-445-r()**1.04*435
     const k=noise(s*.016,off*.018)
     const sp=pickSpecies(r,true)
-    const baseH=sp===43?15.0+r()*8.0:sp===42?10.0+r()*5.5:15.5+r()*10.5
-    const h=Math.min(26.5,baseH*(.88+k*.28))
+    const baseH=sp===43?17.0+r()*8.0:sp===42?12.0+r()*6.0:18.0+r()*11.0
+    const h=Math.min(29.0,baseH*(.88+k*.26))
     addAt(s,off,sp,h,r(),.26+r()*.70)
   }
   // 3. Left approach hillside & rocky shore headland (u=155..405) — keeps a clean

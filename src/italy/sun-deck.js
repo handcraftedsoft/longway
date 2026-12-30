@@ -152,21 +152,31 @@ export function sunDeck(m,rnd){
   rack(m,-4.898,-.019,17.634,rnd)
   rack(m,4.95,-.019,17.55,rnd)
   // Seated & standing alpine hikers/skiers enjoying the sunlit wooden terrace
-  // (desktop-only sunDeck, placed on detail layer to skip shadow/probe passes).
+  // plus a rustic wooden corner lantern post (matching Rifugio Fedare terrace).
   m.layer='detail'
+  // Rustic timber corner lantern post at the outer left corner of the sun deck
+  m.box(-8.55,y+1.65,16.45,.14,3.3,.14,oak,P.timber,1.4,.75,'u')
+  m.box(-8.55,y+3.35,16.45,.52,.58,.52,0xe8d9b8,0,0,.92,'u')
+  m.frustum(-8.55,y+3.65,16.45,.46,.46,.42,0,oak,P.timber,4,PI*.25)
   for(const [fx,fy,fz,jacket,hat] of [
-    [-4.6,y,13.6,0xb63a28,0x263240],
-    [-6.1,y,15.3,0x2e4c66,0xc9932c],
-    [4.4,y,13.5,0xc7922e,0x2e4c3a],
-    [6.1,y,15.4,0x335842,0xb63a28]
+    [-7.3,y,15.7,0x2c6492,0xd8a02a],
+    [-6.1,y,15.6,0xc83a28,0x263240],
+    [-4.8,y,15.7,0xd8a02a,0x2e4c3a],
+    [-3.4,y,15.8,0x2f6b4a,0xc83a28],
+    [-4.6,y,13.6,0xc43927,0x263240],
+    [0.9,y,15.2,0x2d587a,0xc83a28],
+    [3.2,y,15.7,0x2f6b4a,0xd8a02a],
+    [4.6,y,15.7,0xc83a28,0xebe5d8],
+    [4.6,y,13.5,0xc7922e,0x2e4c3a],
+    [6.1,y,15.6,0x2b6290,0xc83a28]
   ]){
-    for(const sx of [-.10,.10]){
-      m.box(fx+sx,fy+.13,fz,.11,.26,.18,0x262220,0,0,.78,'u')
-      m.box(fx+sx,fy+.54,fz,.13,.60,.15,0x262a31,0,0,.82,'u')
+    for(const sx of [-.11,.11]){
+      m.box(fx+sx,fy+.14,fz,.13,.28,.20,0x262220,0,0,.78,'u')
+      m.box(fx+sx,fy+.56,fz,.15,.62,.17,0x262a31,0,0,.82,'u')
     }
-    m.box(fx,fy+1.10,fz,.38,.56,.22,jacket,0,0,.86,'u')
-    m.box(fx,fy+1.50,fz,.17,.20,.18,0xd4a482,0,0,.90,'u')
-    m.box(fx,fy+1.61,fz,.19,.11,.20,hat,0,0,.88,'u')
+    m.box(fx,fy+1.14,fz,.46,.60,.26,jacket,0,0,.88,'u')
+    m.box(fx,fy+1.56,fz,.19,.22,.20,0xd4a482,0,0,.90,'u')
+    m.box(fx,fy+1.68,fz,.22,.12,.22,hat,0,0,.88,'u')
   }
   m.layer='trim'
   woodpile(m,rnd)

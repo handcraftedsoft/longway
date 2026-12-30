@@ -81,7 +81,7 @@ export function forecourt(m,tile,rnd,line){
   // Coordinates here start at the centre of the lay-by, facing uphill.
   m.origin(line.at(1348))
   const loop=t=>[7.98+7.52*sin(PI*t)+1.316*sin(PI*2*t),17.17-23.39*t]
-  const n=164,profile=[-.264,-.187,-.108,-.075,.075,.121,.202,.293]
+  const n=82,profile=[-.264,-.187,-.108,-.075,.075,.121,.202,.293]
   for(const side of [-1,1]){
     m.grid(n,7,P.firn,(i,j)=>{
       const t=i/n,[x,z]=loop(t)
@@ -139,7 +139,7 @@ export function forecourt(m,tile,rnd,line){
     m.origin(at)
   }
   function parkedCar(bodyCol,wagon,hasSkis){
-    const L=wagon?4.25:3.88,W=1.56,dark=0x1e2226,glass=0x232d36,chrome=0xc7c6be,snowCap=0xe9ecef
+    const L=wagon?4.25:3.88,W=1.56,dark=0x1e2226,glass=0x587189,chrome=0xd4d4cc,snowCap=0xf0f2f4
     const hw=W*.5,hl=L*.5
     // Dark shadow skirt + 4 grounded winter tyres tucked cleanly under wheel arches
     m.box(0,.16,0,W-.14,.10,L-.32,0x1a1c1e,0,0,.6,'t')
@@ -186,18 +186,18 @@ export function forecourt(m,tile,rnd,line){
   }
   function alpineFigure(jacketCol,hatCol,withSkis){
     const boot=0x262220,trouser=0x262a31,skin=0xd4a482
-    for(const sx of [-.10,.10]){
-      m.box(sx,.13,0,.11,.26,.18,boot,0,0,.78,'u')
-      m.box(sx,.54,0,.13,.60,.15,trouser,0,0,.82,'u')
+    for(const sx of [-.11,.11]){
+      m.box(sx,.14,0,.13,.28,.20,boot,0,0,.78,'u')
+      m.box(sx,.56,0,.15,.62,.17,trouser,0,0,.82,'u')
     }
-    m.box(0,1.10,0,.38,.56,.22,jacketCol,0,0,.86,'u')
-    for(const sx of [-.24,.24])m.box(sx,1.06,.02,.10,.46,.12,dim(jacketCol,.92),0,0,.82,'u')
-    m.box(0,1.50,0,.17,.20,.18,skin,0,0,.90,'u')
-    m.box(0,1.61,0,.19,.11,.20,hatCol,0,0,.88,'u')
-    m.box(0,1.14,-.15,.26,.36,.12,0x493b2d,0,0,.78,'u')
+    m.box(0,1.14,0,.46,.60,.26,jacketCol,0,0,.88,'u')
+    for(const sx of [-.29,.29])m.box(sx,1.10,.02,.12,.48,.14,dim(jacketCol,.92),0,0,.84,'u')
+    m.box(0,1.56,0,.19,.22,.20,skin,0,0,.90,'u')
+    m.box(0,1.68,0,.22,.12,.22,hatCol,0,0,.88,'u')
+    m.box(0,1.18,-.17,.29,.38,.13,0x493b2d,0,0,.78,'u')
     if(withSkis){
-      m.beam([.32,0,.06],[.26,1.76,-.06],.07,0xc43b24,0,.025)
-      m.beam([.38,0,.08],[.34,1.22,-.04],.014,0x8d8e8c)
+      m.beam([.36,0,.06],[.30,1.82,-.06],.075,0xc43b24,0,.025)
+      m.beam([.43,0,.08],[.39,1.26,-.04],.016,0x8d8e8c)
     }
   }
   function forecourtRack(rx,rz){
@@ -212,44 +212,50 @@ export function forecourt(m,tile,rnd,line){
       m.beam([ax+.12,0,rz+.24],[ax-.06,1.22,rz-.02],.012,0x9fa2a0)
     }
   }
-  // 3 staggered period winter vehicles parked across the visible open chalet
-  // forecourt (all offset >= 11.4 m, well clear of the [-3.5, +6.8] lay-by lane)
+  // 6 angled period winter vehicles in realistic sunlit silver/ivory/alpine-red/slate
+  // finishes arranged in two open forecourt parking rows clearly visible from
+  // summit-refuge (all offset >= 10.2 m, clear of [-3.5, +6.8] lay-by lane & u=1353 sunDeck).
   for(const [u,off,yawOff,col,wagon,skis] of [
-    [1346,11.6,.58,0x822f28,true,true],
-    [1351,14.8,.52,0xd8d1c2,false,true],
-    [1356,18.2,.46,0x3c5468,true,false]
+    [1331,10.2,.52,0xd2d7dc,false,true],
+    [1336,10.8,.55,0xebe7dd,true,true],
+    [1341,11.3,.48,0xa43429,false,true],
+    [1346,11.8,.52,0x5a768e,true,false],
+    [1339,16.8,.46,0xc9a556,false,true],
+    [1346,17.6,.50,0x5f7165,true,true]
   ]){
     placeAt(u,off,yawOff)
     parkedCar(col,wagon,skis)
   }
-  // Grounded skiers & alpine hikers along the forecourt, chalet apron & left overlook
+  // Grounded skiers & alpine hikers grouped naturally around the cars, chalet walk & overlook
+  // (placed clear of the PASSO DELLE TORRI roadside sign at u=1326..1330).
   for(const [u,off,yawOff,jacket,hat,skis] of [
-    [1345,9.3,.8,0xb33827,0x25303d,true],
-    [1347,9.7,-2.2,0x2a455e,0xd49c2b,false],
-    [1354,10.4,.4,0xc8932d,0x2f4b3c,true],
-    [1359,11.1,-1.8,0x335842,0xb33827,false],
-    [1367,11.6,.2,0x8f2d2c,0xd8d0c0,true],
-    [1369,13.8,-.5,0x2d4862,0x7a3426,false],
-    [1358,-8.3,-1.4,0xb83c2a,0x25313e,false],
-    [1364,-8.6,-1.1,0x315241,0xc9942f,false]
+    [1333,13.6,.7,0xc83a28,0x25303d,true],
+    [1335,14.2,-2.1,0x2b6290,0xd8a02a,false],
+    [1338,14.0,.5,0xd8a02a,0x2f4b3c,true],
+    [1343,14.4,-1.8,0x2f6b4a,0xb83827,false],
+    [1348,14.6,.3,0xc2352a,0xebe5d8,true],
+    [1350,15.2,-.6,0x2e587a,0xd8a02a,false],
+    [1352,16.0,.2,0xc83a28,0x25303d,true],
+    [1335,-7.6,-1.3,0xc43c2a,0x25313e,false],
+    [1341,-8.1,-1.1,0x2f5a44,0xd49b28,true]
   ]){
     placeAt(u,off,yawOff)
     alpineFigure(jacket,hat,skis)
   }
-  // Prominent roadside alpine ski rack right in front of the chalet apron
-  placeAt(1353,15.6,-.18)
+  // Prominent roadside alpine ski rack right at the chalet forecourt walkway
+  placeAt(1351,13.4,-.15)
   forecourtRack(0,0)
-  // Weathered wooden snow-fence + orange-tipped bamboo piste poles along the outer snowbank
+  // Weathered wooden snow-fence along the outer snowbank behind the car park
   for(let i=0;i<6;i++){
-    const u=1332+i*5.4,off=15.8+i*.42
+    const u=1322+i*5.2,off=21.8+i*.42
     placeAt(u,off,0)
     m.box(0,.58,0,.09,1.25,.09,0x6e452b,P.timber,1.2,.76,'u')
     if(i<5){
-      m.box(.16,.88,-2.7,.05,.09,5.4,0x8f5f3c,P.timber,2,.78,'u')
-      m.box(.16,.44,-2.7,.05,.09,5.4,0x8f5f3c,P.timber,2,.76,'u')
+      m.box(.16,.88,-2.6,.05,.09,5.2,0x8f5f3c,P.timber,2,.78,'u')
+      m.box(.16,.44,-2.6,.05,.09,5.2,0x8f5f3c,P.timber,2,.76,'u')
     }
   }
-  for(const [u,off] of [[1326,8.2],[1334,11.4],[1341,14.8],[1374,14.8],[1338,-7.2],[1348,-8.4]]){
+  for(const [u,off] of [[1324,8.2],[1332,14.2],[1341,19.8],[1374,14.8],[1331,-7.0],[1345,-8.4]]){
     placeAt(u,off,0)
     m.box(0,1.05,0,.045,2.2,.045,0xd88e2c)
     m.box(0,1.98,0,.052,.36,.052,0xc42d22)

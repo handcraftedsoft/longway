@@ -338,60 +338,60 @@ function villa(m,origin,opts){
   }
 }
 
-// Tall dark weathered Lombardy ashlar-stone campanile (modeled after Varenna's
-// San Giorgio) rising well above the clustered hillside roofs so its tower and
-// weathered terracotta spire anchor the skyline from across Lake Como.
+// Slender weathered Lombardy grey-stone campanile (modeled after Varenna's
+// San Giorgio): tall narrow ashlar shaft with twin belfry arches and a modest
+// muted pyramid cap rather than an oversized red cone.
 function campanile(m,p){
-  const darkStone=0x665f55,midStone=0x787064,quoin=0x4c463e,trim=0xc9bda9,belfryStone=0x9d8f7b
+  const darkStone=0x76736c,midStone=0x88847c,quoin=0x5b5851,trim=0xc0bab0,belfryStone=0x969188
   m.origin(p)
-  // Deep grounded weathered fieldstone shaft rising to y = 38.9 m
-  m.box(0,16.35,0,6.42,44.7,6.42,darkStone,P.wall,3.8,.74,'ut')
-  // Clock storey in slightly lighter dressed ashlar + upper belfry in weathered sandstone
-  m.box(0,35.7,0,6.54,4.8,6.54,midStone,P.wall,3.6,.76)
-  m.box(0,41.3,0,6.12,6.4,6.12,belfryStone,P.wall,3.2,.80)
-  for(const y of [12.4,20.0,28.0,38.1,44.5]){
-    m.box(0,y,0,6.92,.46,6.92,trim,P.wall,3.2,.82)
-    m.box(0,y-.29,0,6.58,.14,6.58,quoin)
+  // Slender weathered grey fieldstone shaft rising to y = 37.5 m
+  m.box(0,15.65,0,5.05,43.3,5.05,darkStone,P.wall,3.6,.78,'ut')
+  // Clock storey in lighter dressed limestone + upper belfry
+  m.box(0,34.8,0,5.14,4.4,5.14,midStone,P.wall,3.4,.80)
+  m.box(0,40.0,0,4.85,6.0,4.85,belfryStone,P.wall,3.0,.82)
+  for(const y of [12.0,19.6,27.4,37.0,43.0]){
+    m.box(0,y,0,5.42,.40,5.42,trim,P.wall,3.0,.84)
+    m.box(0,y-.25,0,5.16,.13,5.16,quoin)
   }
   for(let i=0;i<4;i++){
     m.origin({...p,yaw:p.yaw+half*i})
-    // Clock dial set into dark weathered stonework at y = 35.7 m (aged warm stone tint)
-    m.front(0,35.7,3.30,3.42,3.42,0xbcb098,P.clock)
+    // Restrained clock dial recessed on the upper stone shaft
+    m.front(0,34.8,2.60,2.65,2.65,0xc4bcac,P.clock)
     if(!m.compact){
-      const hoop=Array.from({length:33},(_,j)=>[1.74*Math.cos(j*Math.PI/16),35.7+1.74*Math.sin(j*Math.PI/16),3.33])
-      m.pipe(hoop,.095,trim,5)
+      const hoop=Array.from({length:29},(_,j)=>[1.35*Math.cos(j*Math.PI/14),34.8+1.35*Math.sin(j*Math.PI/14),2.63])
+      m.pipe(hoop,.075,trim,5)
       for(const k of [-1,1]){
-        m.box(2.36*k,34.4,3.48,.10,2.35,.13,0x3d362f)
-        m.box(2.36*k,33.2,3.58,.44,.22,.36,trim)
+        m.box(1.88*k,33.7,2.72,.08,2.0,.11,0x3d3a35)
+        m.box(1.88*k,32.7,2.80,.34,.18,.28,trim)
       }
-      // Stone belfry piers & capitals framing tall twin bell arches
-      for(const X of [-2.26,0,2.26]){
-        m.box(X,41.1,3.16,.34,5.2,.36,trim,P.wall,1.6,.80,'b')
-        m.box(X,43.6,3.18,.48,.22,.46,trim)
-        m.box(X,38.6,3.18,.52,.26,.48,trim)
+      // Slender stone belfry piers framing twin bell arches
+      for(const X of [-1.82,0,1.82]){
+        m.box(X,39.9,2.50,.28,4.9,.30,trim,P.wall,1.6,.82,'b')
+        m.box(X,42.3,2.52,.38,.18,.36,trim)
+        m.box(X,37.5,2.52,.42,.22,.38,trim)
       }
     }
-    // Dark ashlar corner quoins running the full stone shaft height
+    // Weathered stone corner quoins running up the shaft
     for(const side of [-1,1]){
-      m.box(side*3.04,18.95,3.24,.44,37.9,.16,quoin,P.wall,3.2,.78,'b')
+      m.box(side*2.39,18.4,2.55,.36,36.8,.14,quoin,P.wall,3.0,.80,'b')
       m.layer='trim'
-      m.front(side*1.12,41.2,3.08,2.04,4.85,white,P.arch)
+      m.front(side*.90,39.9,2.44,1.62,4.55,white,P.arch)
       m.layer='structure'
     }
     // Tall narrow arched slit openings along the weathered stone shaft
     m.layer='trim'
-    m.front(0,26.8,3.23,.92,2.65,white,P.arch)
-    m.front(0,18.2,3.23,.82,2.25,white,P.arch)
+    m.front(0,26.2,2.54,.72,2.35,white,P.arch)
+    m.front(0,17.8,2.54,.66,2.05,white,P.arch)
     m.layer='structure'
   }
   m.origin(p)
-  // Steep weathered terracotta-brown Lombard conical spire & iron cross (~61.5 m total)
-  m.frustum(0,44.7,0,5.08,5.08,2.45,.62,0x8a4b35,P.coppi,4,Math.PI*.25)
-  m.frustum(0,47.15,0,2.52,2.52,2.05,.92,trim,P.wall,8)
-  m.frustum(0,49.2,0,2.78,2.78,10.2,0,0x7e4632,P.coppi,8)
-  m.box(0,60.0,0,.15,2.95,.15,iron)
-  m.box(0,60.65,0,1.58,.11,.13,iron)
-  m.frustum(0,59.35,0,.38,.38,.68,.26,0xb38f48)
+  // Modest grey-stone attic parapet + restrained low-pitched muted clay/slate
+  // pyramid cap (matching San Giorgio's slender silhouette from castle & lake)
+  m.box(0,43.45,0,5.20,.58,5.20,trim,P.wall,2.6,.84,'u')
+  m.frustum(0,43.75,0,2.72,2.72,5.35,0,0x7c5e4b,P.coppi,4,Math.PI*.25)
+  m.frustum(0,49.05,0,.28,.28,.54,.18,0xa88a4c)
+  m.box(0,50.35,0,.11,2.25,.11,iron)
+  m.box(0,50.88,0,1.22,.09,.10,iron)
 }
 // Both side doors have their own entrance. Carry the weight of each
 // arched opening on a continuous lintel with a pair of cut-stone jambs.

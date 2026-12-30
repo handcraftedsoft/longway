@@ -338,9 +338,9 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let rim=max(0.,max(contact.g,contact.b)-1.04*contact.r);
     let crest=smoothstep(.219,.911,.847*raft.r+.561*detail.g+fineWave*.926-.321);
     let splash=vec3f(.107,.118,.112)*rim*crest*crest*crest*(.45+.55*visible);
-    let glintMask=smoothstep(.26,.82,detail.g*.62+raft.r*.38);
-    let glint=visible*sky*glintMask*(pow(nl,560.)*.55+pow(nl,3400.)*6.5);
-    let moorings=glass*(1.-.883*cavity)+splash+glint*vec3f(1.,.92,.78);
+    let glintMask=smoothstep(.28,.84,detail.g*.56+raft.r*.36+fineWave*.22);
+    let glint=visible*sky*glintMask*(pow(nl,160.)*.28*viewUp+pow(nl,540.)*(.55+1.45*viewUp)+pow(nl,3000.)*(6.5+13.5*viewUp));
+    let moorings=glass*(1.-.883*cavity)+splash+glint*vec3f(1.,.95,.84);
     colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);
   }

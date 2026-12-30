@@ -75,13 +75,17 @@ export function district(maps,l,cube){
       const sample=map=>texture(map,at).grad(dFdx(scale),dFdy(scale)).rgb
       const rgb=sample(base),bump=sample(relief)
       const wet=slot.equal(P.tidal).select(positionWorld.y.add(rgb.r.mul(.32)).smoothstep(4.33,4.735).oneMinus(),0)
-      // Multi-scale non-separable mottled moss, lichen & weathered patina on terracotta roofs,
-      // plus subtle patchy stucco wear and damp plinths on plastered side walls.
+      // Per-building & per-course weathered Lombardy coppi terracotta variation
+      // (sun-bleached straw-clay, aged umber, charcoal-olive lichen & moss) plus
+      // subtle intonaco stucco tone variation and tight ground-contact plinths.
       const coppi=slot.equal(P.coppi)
+      const parcelCell=wX.div(9.2).floor().mul(12.9898).add(wZ.div(9.2).floor().mul(78.233)).sin().mul(43758.5453).fract()
       const roofMacro=wX.mul(.23).add(wZ.mul(.19)).sin().add(wX.mul(.11).sub(wZ.mul(.29)).cos().mul(.78))
       const roofMicro=wX.mul(.67).sub(wZ.mul(.51)).cos().add(wX.mul(.93).add(wZ.mul(.41)).sin().mul(.6))
-      const mossMask=roofMacro.mul(.28).add(roofMicro.mul(.18)).add(rgb.r.sub(.5).mul(.45)).smoothstep(.12,.68)
-      const tilePatch=roofMacro.mul(.075).add(roofMicro.mul(.045)).add(.94).clamp(.78,1.08)
+      const courseTile=wX.mul(1.85).add(wZ.mul(1.42)).sin().mul(.09).add(rgb.r.sub(.5).mul(.24))
+      const mossMask=roofMacro.mul(.30).add(roofMicro.mul(.22)).add(parcelCell.sub(.45).mul(.38)).add(rgb.r.sub(.5).mul(.42)).smoothstep(.04,.58)
+      const roofHue=mix(vec3(.74,.65,.57),vec3(1.10,1.02,.88),parcelCell.mul(.68).add(roofMacro.mul(.16).add(.16)).clamp(0,1))
+      const tilePatch=roofMacro.mul(.11).add(roofMicro.mul(.07)).add(courseTile).add(.92).clamp(.68,1.14)
       const plasterWall=slot.equal(P.plaster)
       // Crisp intonaco-driven subtle plaster tone variation and tight ground-contact
       // capillary plinth (no blurry low-frequency sine-wave smudges on sunlit walls).
@@ -91,13 +95,13 @@ export function district(maps,l,cube){
       const dampWave=wX.mul(.85).add(wZ.mul(.47)).sin().mul(.14).add(wZ.mul(.73).sub(wX.mul(.31)).cos().mul(.11))
       const sidePlinth=wY.sub(6.2).add(dampWave).smoothstep(1.35,0.).mul(.22)
       const agedWall=rgb.mul(tint).mul(sideWear).mul(vec3(1).sub(sidePlinth.mul(vec3(.50,.54,.60))))
-      const coppiBase=rgb.mul(tint).mul(tilePatch)
-      const roofTone=coppi.select(mix(coppiBase,coppiBase.mul(vec3(.78,.82,.68)),mossMask.mul(.48)),plasterWall.select(agedWall,rgb.mul(tint)))
+      const coppiBase=rgb.mul(tint).mul(roofHue).mul(tilePatch)
+      const roofTone=coppi.select(mix(coppiBase,coppiBase.mul(vec3(.54,.58,.46)),mossMask.mul(.64)),plasterWall.select(agedWall,rgb.mul(tint)))
       material.colorNode=built.select(roofTone.mul(wet.mul(-.522).add(1)),material.colorNode)
       const n=built.select(bump.rg,vec2(.5))
       const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
       material.normalNode=normalMap(vec3(n,z),vec2(1.08))
-      material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).add(plasterWall.select(sidePlinth.mul(.20),0)).clamp(.22,.965),.768)
+      material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).add(plasterWall.select(sidePlinth.mul(.20),0)).add(coppi.select(mossMask.mul(.10),0)).clamp(.22,.965),.768)
       if(maps.ormeggi){
         const {from,to,pitch,columns,pad,inshore,outshore,across}=pavement
         const width=berths.w*4,height=berths.h*4
@@ -114,25 +118,34 @@ export function district(maps,l,cube){
         const sky=texture(maps.ormeggi,at).grad(dFdx(uvGrad),dFdy(uvGrad)).a
         const ambient=sky.mul(sky).clamp(.12,1)
         material.aoNode=walk.select(ambient,1)
-        // Weathered Lombardy porphyry fan-cobbles (P.lido) & granite slabs (P.corte):
-        // multi-scale organic mineral variation, damp kerb/railing grime, and
-        // central pedestrian wear path (no square grid fighting the curved fan cobbles!).
-        const stain=ambient.oneMinus().mul(bump.b.mul(.78).add(.48))
-        const flagWarp=bump.r.sub(.5).mul(2.4).add(bump.b.sub(.5).mul(1.5))
+        // Weathered Lombardy waterfront paving (P.lido porphyry cobbles & granite
+        // runner slabs, P.corte stone slabs): recessed transverse slab joints,
+        // distinct kerb/gutter & balustrade-base grime bands, patchy damp stains,
+        // and multi-tonal warm-buff vs cool-slate mineral shifts.
+        const stain=ambient.oneMinus().mul(bump.b.mul(.85).add(.55))
+        const slabIdx=distance.x.div(3.4).floor()
+        const slabRand=slabIdx.mul(17.31).sin().mul(43758.5453).fract()
+        const jointX=distance.x.div(3.4).fract().sub(.5).abs().smoothstep(.468,.496)
+        const kerbRunner=distance.y.sub(.52).abs().smoothstep(.06,.012)
+        const copingRunner=distance.y.sub(6.2).abs().smoothstep(.07,.015)
+        const joints=jointX.max(kerbRunner).max(copingRunner).mul(.36)
+        const flagWarp=bump.r.sub(.5).mul(2.6).add(bump.b.sub(.5).mul(1.6))
         const flagBroad=wX.mul(.29).add(wZ.mul(.17)).add(flagWarp).sin()
-          .add(wX.mul(.13).sub(wZ.mul(.37)).add(flagWarp.mul(.6)).cos().mul(.72)).mul(.085)
+          .add(wX.mul(.13).sub(wZ.mul(.37)).add(flagWarp.mul(.6)).cos().mul(.76)).mul(.13)
         const flagMid=wX.mul(.92).sub(wZ.mul(.63)).add(bump.g.mul(2.8)).sin()
-          .add(wX.mul(.47).add(wZ.mul(1.13)).cos().mul(.62)).mul(.065)
-        const grimeSpot=wX.mul(.61).add(wZ.mul(.83)).add(bump.b.mul(3.1)).sin()
-          .add(wX.mul(1.17).sub(wZ.mul(.47)).cos().mul(.82)).smoothstep(.76,1.46).mul(.20)
-        const kerbGrime=distance.y.smoothstep(.95,0.).mul(.20).add(distance.y.smoothstep(7.2,9.2).mul(.16))
-        const footWear=distance.y.sub(2.4).abs().smoothstep(2.1,.25).mul(.14)
-        const flagstone=flagBroad.add(flagMid).add(.64).sub(grimeSpot).sub(footWear).sub(kerbGrime).clamp(.38,.90)
-        const mineralTint=mix(vec3(.96,.92,.87),vec3(.86,.88,.91),flagBroad.mul(3.5).add(.5).clamp(0,1))
-        const patina=mineralTint.sub(stain.mul(vec3(1.32,1.24,1.14))).mul(flagstone)
+          .add(wX.mul(.47).add(wZ.mul(1.13)).cos().mul(.64)).mul(.085)
+        const grimeSpot=wX.mul(.54).add(wZ.mul(.78)).add(bump.b.mul(3.0)).sin()
+          .add(wX.mul(1.12).sub(wZ.mul(.43)).cos().mul(.85)).smoothstep(.48,1.32).mul(.34)
+        const kerbGrime=distance.y.smoothstep(1.25,0.).mul(.34).add(distance.y.smoothstep(5.4,7.6).mul(.30))
+        const footWear=distance.y.sub(2.6).abs().smoothstep(2.0,.25).mul(.13)
+        const flagstone=flagBroad.add(flagMid).add(slabRand.sub(.5).mul(.16)).add(.70)
+          .sub(grimeSpot).sub(footWear).sub(kerbGrime).sub(joints).clamp(.28,.96)
+        const mineralTint=mix(vec3(.99,.92,.83),vec3(.68,.73,.79),
+          flagBroad.mul(3.2).add(slabRand.mul(.45)).add(.30).clamp(0,1))
+        const patina=mineralTint.sub(stain.mul(vec3(1.38,1.30,1.20))).mul(flagstone)
         material.colorNode=walk.select(material.colorNode.mul(patina),material.colorNode)
         const wetEdge=positionWorld.y.smoothstep(4.85,4.15)
-        material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.4)).add(grimeSpot.mul(.35)).clamp(.36,.95),material.roughnessNode))
+        material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.5)).sub(grimeSpot.mul(.38)).add(joints.mul(.35)).clamp(.28,.95),material.roughnessNode))
       }
     }
     if(maps.botteghe){
@@ -182,27 +195,27 @@ export function district(maps,l,cube){
     if(maps.powder){
       const snow=slot.equal(P.firn),zinc=slot.equal(P.zinc),slate=slot.equal(P.schist)
       const crust=texture(maps.powder,uv()).rgb
-      const bank=texture(maps.drift,uv().mul(1.91)).rg
-      const rock=texture(maps.shale,uv()).rgb
+      const fineSnow=texture(maps.powder,uv().mul(2.65)).rgb
+      const bank=texture(maps.drift,uv().mul(1.35)).rg
       const shelf=cutStone(maps,l,slot,tint)
-      const cut=texture(maps.shale,uv().mul(vec2(1.85,3.15)).add(bank.mul(.18))).rgb
-      const blade=positionWorld.y.mul(3.1).add(bank.x.mul(2.4)).sin().mul(.5).add(.5)
-      const verticalCut=normalWorldGeometry.y.abs().smoothstep(.88,.20)
-      const roadSpray=tint.r.smoothstep(.84,.36).mul(verticalCut.mul(.75).add(.25))
-      const veins=cut.r.sub(.46).mul(.46).add(rock.r.sub(.5).mul(.30)).add(blade.sub(.5).mul(.06).mul(verticalCut))
-      const rawSnow=crust.g.mul(.56).add(.62).add(veins.mul(.46)).clamp(.32,1.16).mul(vec3(1.00,1.005,1.015))
-      const colour=mix(rawSnow,rawSnow.mul(vec3(.50,.47,.43)),roadSpray.mul(.86))
+      // Clean isotropic matte wind-packed snow (zero stretched shale rock or
+      // fibrous fur striping), with cool-grey road-salt grit confined strictly
+      // to the lowest asphalt-contact toe (tint.r < 0.46).
+      const gritToe=tint.r.smoothstep(.46,.16)
+      const gritGrain=fineSnow.r.sub(.5).mul(.24).add(crust.r.sub(.5).mul(.16))
+      const rawSnow=crust.g.mul(.24).add(fineSnow.g.mul(.14)).add(.80).clamp(.68,1.12).mul(vec3(1.00,1.005,1.015))
+      const colour=mix(rawSnow,rawSnow.mul(vec3(.72,.73,.76)).add(gritGrain),gritToe.mul(.62))
       material.colorNode=snow.select(tint.mul(colour),slate.select(shelf.colour,
         zinc.select(tint.mul(crust.r.add(.273)),material.colorNode)))
-      const n=bank.add(vec2(cut.r.sub(.5).mul(.10),blade.sub(.5).mul(.055).mul(verticalCut))).clamp(0,1)
+      const n=bank.clamp(0,1)
       const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-      const snowN=normalMap(vec3(n,z),vec2(1.90))
+      const snowN=normalMap(vec3(n,z),vec2(.95))
       material.normalNode=slate.select(shelf.normal,snow.select(snowN,material.normalNode))
       material.roughnessNode=zinc.select(crust.r.mul(.205).add(.214),
-        snow.select(crust.g.mul(.36).add(.56),material.roughnessNode))
+        snow.select(crust.g.mul(.22).add(.72),material.roughnessNode))
       material.metalnessNode=zinc.select(.552,0)
       const sky=normalWorldGeometry.y.abs().smoothstep(.48,.927).mul(tint.r.smoothstep(.391,.784))
-      material.aoNode=snow.select(mix(.62,.38,sky),material.aoNode??1)
+      material.aoNode=snow.select(mix(.72,.48,sky),material.aoNode??1)
       const bounce=tint.mul(colour).mul(mix(vec3(.062,.068,.084),vec3(.076,.090,.114),sky))
       material.emissiveNode=zinc.select(tint.mul(vec3(.074,.099,.133)).mul(crust.r.add(.27)),
         snow.select(bounce,slate.select(shelf.colour.mul(vec3(.052,.107,.184)),vec3(0))))
