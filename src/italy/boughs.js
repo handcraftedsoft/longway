@@ -141,8 +141,8 @@ export function groveTree(m,root,id,h,w,theta,colour){
   const flare=w*.07,dFlare=d*.07
   for(let i=0;i<3;i++){
     const z=(i-1)*d/3,x=(i-1)*w/3
-    panel(i,[-w/2,low,z],[w/2,low,z],[w/2+flare,top,z],[-w/2-flare,top,z],.50)
-    panel(i+3,[x,low,-d/2],[x,low,d/2],[x,top,d/2+dFlare],[x,top,-d/2-dFlare],.50)
+    panel(i,[-w/2,low,z],[w/2,low,z],[w/2+flare,top,z],[-w/2-flare,top,z],.72)
+    panel(i+3,[x,low,-d/2],[x,low,d/2],[x,top,d/2+dFlare],[x,top,-d/2-dFlare],.72)
   }
   for(let i=0;i<2;i++){
     const y=low+h*(i?.796:.51)

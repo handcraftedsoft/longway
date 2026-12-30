@@ -353,31 +353,36 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let crest=smoothstep(.219,.911,.847*raft.r+.561*detail.g+fineWave*.926-.321);
     let splash=vec3f(.107,.118,.112)*rim*crest*crest*crest*(.45+.55*visible);
     // Footprint-filtered high-angle backlit wind-streaked silver sheen & bay-wide
-    // crisp 1-2 px capillary pinpoint sparkle (zero extra fetches!): gate ALL
-    // sunlit specular strictly onto sunward wave slopes (facetUp) and shoulder
-    // peak highlights so dark Como navy troughs remain visible through the glare
-    // zone instead of clipping to solid white or coarse 6-15 px soap-suds blotches.
+    // crisp 1-2 px capillary pinpoint sparkle (0 extra fetches; gated on droneView
+    // to save GPU ALU on low-angle driving frames!): calibrated to real 120-180 m
+    // ripple slopes (0.03-0.09) with broad g4 shoulder + 0.68 Reinhard compression
+    // so shimmer spans >50% of quay-drone's bay while troughs stay deep Como navy.
     let droneView=viewUp*(1.-highAerial);
-    let aaGlint=1.-smoothstep(.45,5.2,area);
-    let hDir=normalize(light.xz+v.xz+vec2f(.0001,0.));
-    let waveTilt=dot(n.xz,hDir);
-    let facetUp=smoothstep(.018,.15,waveTilt);
-    let glintNl=saturate(nl+max(0.,waveTilt)*1.10*droneView);
-    let windBand=smoothstep(.26,.80,gust*.58+detail.g*.42+streak*.30);
-    let g2=glintNl*glintNl;let g4=g2*g2;let g8=g4*g4;let g16=g8*g8;let g32=g16*g16;
-    let crossTilt=abs(dot(n.xz,vec2f(-hDir.y,hDir.x)));
-    let ridgeAlign=saturate(waveTilt*7.5-crossTilt*2.6);
-    let pinCrest=pow(smoothstep(.60,.96,ridgeAlign),3.8);
-    let microSpark=pow(smoothstep(.66,.96,abs(fineWave)*1.55+max(0.,waveTilt)*4.8-crossTilt*1.8),4.2);
-    let broadSheen=visible*droneView*aaGlint*facetUp*(g8*.11*windBand+g32*.16*(.40+.60*windBand));
-    let capGlint=visible*droneView*aaGlint*facetUp*(smoothstep(.54,.92,glintNl)*pinCrest*(1.35+1.85*g16)+smoothstep(.44,.86,glintNl)*microSpark*.88);
     let glintMask=smoothstep(.38,.86,detail.g*.48+raft.r*.32+fineWave*.28);
     let p140=pow(nl,140.);
     let p560=p140*p140*p140*p140;
     let p2800=p560*p560*p560*p560*p560;
-    let sunGlint=visible*sky*glintMask*(p140*.18*droneView*facetUp+p560*(.42+.68*droneView*facetUp)+p2800*(3.8+3.2*droneView));
-    let rawSpec=broadSheen*vec3f(.92,.95,1.00)+(sunGlint+capGlint)*vec3f(1.,.98,.94);
-    let specOut=mix(rawSpec,rawSpec/(vec3f(1.)+.48*rawSpec),droneView);
+    var specOut=visible*sky*glintMask*(p560*.36+p2800*2.6)*vec3f(1.,.98,.94);
+    if(droneView>.001){
+      let hDir=normalize(light.xz+v.xz+vec2f(.0001,0.));
+      let waveTilt=dot(n.xz,hDir);
+      let facetUp=smoothstep(.012,.085,waveTilt);
+      if(facetUp>.001){
+        let aaGlint=1.-smoothstep(.45,5.2,area);
+        let glintNl=saturate(nl+max(0.,waveTilt)*1.35*droneView);
+        let windBand=smoothstep(.24,.80,gust*.58+detail.g*.42+streak*.30);
+        let g2=glintNl*glintNl;let g4=g2*g2;let g8=g4*g4;let g16=g8*g8;
+        let crossTilt=abs(dot(n.xz,vec2f(-hDir.y,hDir.x)));
+        let ridgeAlign=saturate(waveTilt*11.5-crossTilt*2.2);
+        let pc=smoothstep(.48,.92,ridgeAlign);let pinCrest=pc*pc*pc;
+        let ms=smoothstep(.54,.92,abs(fineWave)*1.85+max(0.,waveTilt)*7.2-crossTilt*1.6);let ms2=ms*ms;let microSpark=ms2*ms*ms;
+        let broadSheen=visible*droneView*aaGlint*facetUp*(g4*.14*windBand+g8*.16*(.45+.55*windBand)+g16*.14);
+        let capGlint=visible*droneView*aaGlint*facetUp*(smoothstep(.45,.85,glintNl)*pinCrest*(.95+1.45*g8)+smoothstep(.38,.80,glintNl)*microSpark*.72);
+        let droneSun=visible*sky*glintMask*(p140*.16*droneView*facetUp+p560*.52*droneView*facetUp+p2800*2.2*droneView);
+        let rawSpec=specOut+broadSheen*vec3f(.92,.95,1.00)+(droneSun+capGlint)*vec3f(1.,.98,.94);
+        specOut=mix(rawSpec,rawSpec/(vec3f(1.)+.68*rawSpec),droneView);
+      }
+    }
     let moorings=glass*(1.-.883*cavity)+splash+specOut;
     colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);

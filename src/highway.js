@@ -59,7 +59,7 @@ export function roadside(a,l){
   const materials={post,red,black,wood,zinc,rock,wire,fastener}
   const shapes={box,round,steel,stud}
   const aerialMute=cameraPosition.y.smoothstep(160,260).mul(positionWorld.distance(cameraPosition).smoothstep(220,380))
-  const mutedRgb=mix(output.rgb,vec3(.012,.020,.014),aerialMute.mul(.88))
+  const mutedRgb=mix(output.rgb,vec3(.012,.020,.014),aerialMute.mul(.985))
   const veil=vec4(air(mutedRgb,positionWorld,cameraPosition,l.dir,l.gold),output.a)
   for(const [name,material] of Object.entries(materials)){
     material.outputNode=veil

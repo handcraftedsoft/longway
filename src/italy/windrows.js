@@ -25,15 +25,15 @@ function berm(u,inner,side,line){
   const cut=band(54,109,line.length-93,line.length-51,u)*(1.-band(1312,1332,1398,1422,u))
   const run=noise(.0187*u,inner)
   const lobe=noise(.235*u,inner*.795)
-  const scrape=noise(.837*u,1.2*inner)
+  const scrape=noise(.38*u,1.2*inner)
   const drift=noise(.059*u,inner+9.12)
   const cutback=smooth(.59,.271,drift+.17*(lobe-.45))
   const summitLift=.32*band(1265,1295,1318,1336,u)+.22*(side<0?band(1275,1300,1370,1410,u):0)
-  const volume=.085+summitLift+.462*run**2.1+.255*lobe+.255*(scrape-.45)+.155*drift
+  const volume=.085+summitLift+.462*run**2.1+.255*lobe+.20*(scrape-.45)+.155*drift
   const h=cut*Math.max(0,volume*(1.-.88*cutback)+.145*smooth(.56,.82,run))
   const pad=side<0?0:layby(u)
   const spread=.381+.478*h+.389*run+.414*noise(.3*u,inner+.164)
-  const x=3.773+.264*(scrape-.53)+.164*lobe+.391*cutback+pad
+  const x=3.773+.14*(scrape-.53)+.15*lobe+.391*cutback+pad
   return {u,h,x,spread,cut,cutback,drift}
 }
 
@@ -72,34 +72,34 @@ export function windrows(m,line,tile){
       const k=ribs[side===1?j:ribs.length-1-j]
       const [off,v,dye]=sections[k]
       const {u,h,x,spread,cut,cutback,drift}=row
-      const chunk=noise(1.176*u+7*inner,k*.453)
-      const dirty=noise(.622*u,k*1.14+inner)
-      const seam=noise(4.87*u,inner*.081+k)*2-1
-      const flake=noise(2.63*u+inner*1.3,k*1.71)-.5
-      // Crisp plough-sheared inner blade face (k=2..4) with subtle horizontal
-      // scrape ribs & irregular chunky crest bites along the top cornice (k=5..6).
-      const shearBite=k>=2&&k<=4?.055*flake+.04*(chunk-.5):k>=5&&k<=6?.14*flake+.10*(chunk-.5):0
-      const chaos=(k<=4?.12:.34)*(chunk-.46)+.038*seam+shearBite
+      // Sub-Nyquist wavelengths (>=2.5 m on step=0.495 m) prevent vertical
+      // accordion/barcode pleats on the ~82 deg plough-cut wall (k=1..4).
+      const chunk=noise(.36*u+7*inner,k*.453)
+      const dirty=noise(.32*u,k*1.14+inner)
+      const seam=noise(.56*u,inner*.081+k)*2-1
+      const flake=noise(.44*u+inner*1.3,k*1.71)-.5
+      const shearBite=k>=2&&k<=4?.018*flake+.016*(chunk-.5):k>=5&&k<=6?.065*flake+.045*(chunk-.5):0
+      const chaos=(k<=4?.045:.18)*(chunk-.46)+.012*seam+shearBite
       const lateral=x+off*spread+chaos*smooth(-.02,.92,off)
-      const churn=noise(3.27*u+inner,k*.74)
-      const ledge=k>=5?.215*(dirty-.44)+.095*flake:k>=2?.045*(dirty-.50):.085*(dirty-.54)
-      const dome=v+.42*(chunk-.5)+.31*(dirty-.5)+.13*seam+.12*flake
-      const face=mix(v+.048*seam,dome,smooth(.02,.52,off))
+      const churn=noise(.60*u+inner,k*.74)
+      const ledge=k>=5?.16*(dirty-.44)+.055*flake:k>=2?.025*(dirty-.50):.065*(dirty-.54)
+      const dome=v+.32*(chunk-.5)+.26*(dirty-.5)+.06*seam+.06*flake
+      const face=mix(v+.018*seam,dome,smooth(.02,.52,off))
       const salt=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
-      const y=h*face+salt+.095*(churn-.5)+ledge
+      const y=h*face+salt+.032*(churn-.5)+ledge
       const merge=smooth(.541,1.712,off+.184*(chunk-.39)+.172*(dirty-.5))
-      const level=merge||!k?base(row,side*lateral,.084*seam):0
+      const level=merge||!k?base(row,side*lateral,.016*seam):0
       const taper=level-.043+.079*(chunk-.5)+.081*(dirty-.48)-.28*(1-cut)
       const skirt=mix(y,taper,merge)
       const lip=k===0?level-.104:k===sections.length-1?level-.047:Math.min(skirt,1.137)
       const earth=.68+.18*dirty+.14*churn
       const cutFace=mix(earth,.92+.08*chunk+.06*(churn-.5),smooth(.04,.28,v+(.52-dirty)*.14+.06*drift))
       const tint=mix(cutFace,.98+.04*(dirty-.52),smooth(.36,1.15,off))
-      // Isotropic snow UVs (no diagonal shearing that reads as fibrous fur).
-      const cross=lateral+(k<=6?lip:2*h-lip)*.653+.031*dirty
-      const a=u+.068*seam
-      return [m.coords(side*lateral,lip,.084*seam),a*.58,
-        cross*.58+.06*churn,dim(dye,tint)]
+      // Isotropic arc-length UVs along both road & steep wall height (no vertical shear).
+      const cross=lateral+(k<=6?lip:2*h-lip)*1.04+.031*dirty
+      const a=u+.02*seam
+      return [m.coords(side*lateral,lip,.016*seam),a*.58,
+        cross*.58,dim(dye,tint)]
     })
     if(m.compact)return
     for(let i=start;i<end;i++){

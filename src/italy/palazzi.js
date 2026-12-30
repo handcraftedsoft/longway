@@ -102,11 +102,11 @@ function upperWindow(m,x,y,z,w,h,cell,light,r,toneSeed=0){
   const baseShade=toneSeed?shutterTones[toneSeed%shutterTones.length]:
     (cell===P.olive?0x42584d:cell===P.ocean?0x4b6870:0x884f42)
   const shade=dim(baseShade,.80+.32*r())
-  const surround=dim(ivory,.74+.16*r())
+  const surround=dim(pietra,.64+.14*r())
   const wScale=toneSeed%3===0?.45:toneSeed%3===1?.51:.54
   m.front(x,y,z+.021,w*(wScale+.065),h+.148,surround)
-  m.front(x,y,z+.026,w*wScale,h,dim(white,light*(.38+.54*r())),P.hotel)
-  m.box(x,y-h*.5-.045,z+.123,w*.65,.095,.29,pietra,0,0,.769,'b')
+  m.front(x,y,z+.026,w*wScale,h,dim(white,light*(.24+.28*r())),P.hotel)
+  m.box(x,y-h*.5-.045,z+.123,w*.65,.095,.29,pietra,0,0,.55,'b')
   // Mix wide-open, half-ajar, and tightly closed shutters against the sun.
   if(cell!==P.hotel)for(const side of [-1,1]){
     const state=r()
@@ -192,9 +192,9 @@ function villa(m,origin,opts){
   m.box(0,(socleLift-cellar)*.5,0,w+.16,cellar+socleLift+.425,d+.18,cellarCol,P.wall,2.68,!near?.58:.67,'ut')
   if(m.compact)m.box(0,H*.5,0,w,H,d,color,P.plaster,3.149,.781,'ut')
   else plastered(m,opts,H)
-  // Projecting dark eaves-soffit shadow fascia under hillside cornices
-  const cornice=!near&&!m.compact?0x413226:seed%3===0?pietra:dim(trim,.80+(seed%7)*.03)
-  m.box(0,H-.249,0,w+(!near&&!m.compact?.44:.263),.21,d+(!near&&!m.compact?.44:.245),cornice,P.plaster,4,!near&&!m.compact?.62:1)
+  // Projecting dark timber eaves-soffit shadow fascia under hillside cornices
+  const cornice=!near&&!m.compact?0x3b2c20:seed%3===0?pietra:dim(trim,.80+(seed%7)*.03)
+  m.box(0,!near&&!m.compact?H-.16:H-.249,0,w+(!near&&!m.compact?.68:.263),!near&&!m.compact?.18:.21,d+(!near&&!m.compact?.68:.245),cornice,P.plaster,4,!near&&!m.compact?.55:1)
   const hip=r()>.269?.692:0
   if(m.compact)roof(m,w,d,H,rise,tint,hip)
   else tetto(m,opts,H,trim,seed)
@@ -448,7 +448,7 @@ function portal(m,x){
 
 function chiesa(m,p){
   m.origin(p)
-  const whitewash=0xf7e2bd,rose=0xd5a078
+  const whitewash=0xd6c7ae,rose=0xb38768
   m.box(0,3.5,0,15.45,14.64,19.27,whitewash,P.plaster,4,.71,'ut')
   // Weathered Lombardy grey-slate church nave roof with bold stone ridge spine
   // & raking gable verge coping (matching San Giorgio in Varenna_elevated_from_Vezio.jpg).

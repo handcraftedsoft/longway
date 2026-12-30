@@ -332,9 +332,11 @@ export function gardens(m,line,seat,tile){
         const uApprox=Math.max(180,Math.min(920,(s-5460)*1.08))
         const hp=line.at(uApprox)
         const hOff=hp.x-route(hp.s).x
-        // Clear both the village rooftops AND the harbour slip lane (|x - hp.x| >= 9.2 m)
+        // Clear both the village rooftops AND the harbour slip lane (|x - hp.x| >= 9.2 m),
+        // keeping giant planar beltRng groveTrees off the village-facing brow (dFromHarbour>-72)
+        // so capped 2048px hillsideImpostors own the crisp harbour-water skyline.
         const dFromHarbour=(route(s).x+off)-hp.x
-        if(uApprox>=340&&dFromHarbour>-48)continue
+        if(uApprox>=340&&dFromHarbour>-72)continue
         if(uApprox<340&&Math.abs(off-hOff)<9.2)continue
         if(uApprox>492&&uApprox<622&&dFromHarbour>-74)continue
       }else if(vezioCrag(s,off)>.30){
@@ -407,48 +409,76 @@ export function gardens(m,line,seat,tile){
       const w=h*(.92+beltRng()*.20)
       groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,groveTints[i%4])
     }
-    // Vegetate the Y-fork gore island (s=5510..5665, between bypass & harbour
-    // slip ramp), uphill cut shoulder (s=5475..5665, off=-14.5..-32), and low
-    // lakeside bank below the slip ramp (s=5465..5655) with colour-matched 3D
-    // groveTrees on T30/T31 (+0 draw batches, 100% clear of targa-cabin s=5400).
+    // Vegetate the Y-fork gore island (s=5510..5665), uphill cut shoulder
+    // (s=5490..5665), lakeside slip bank (s=5465..5655), and s=5225..5485
+    // approach cutbank/shore skirt with colour-matched 3D groveTrees on T29..T31
+    // (+0 draw batches, raytrace-verified 100% clear of targa-cabin s=5400!).
     const goreRng=rng(719341)
-    for(let i=0;i<96;i++){
+    for(let i=0;i<135;i++){
       const s=5510+goreRng()*155
       if(!m.owns(s))continue
       const uApprox=Math.max(40,Math.min(350,(s-5460)*1.08))
       const hp=line.at(uApprox)
       const hOff=hp.x-route(hp.s).x
       if(hOff<15.5)continue
-      const off=8.8+goreRng()*(hOff-15.2)
+      const off=9.0+goreRng()*(hOff-15.2)
       const root=seat(s,off)
       if(!Number.isFinite(root.y)||root.y<5.5)continue
-      const maxH=Math.min(15.5,5.2+(s-5505)*.082)
+      const maxH=Math.min(17.5,7.0+(s-5505)*.095)
       const h=maxH*(.76+goreRng()*.24)
       const w=h*(.96+goreRng()*.20)
       groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
     }
-    for(let i=0;i<84;i++){
-      const s=5475+goreRng()*190
+    for(let i=0;i<120;i++){
+      const s=5490+goreRng()*175
       if(!m.owns(s))continue
-      const off=-14.5-goreRng()*17.5
+      const minOff=s<5580?13.5:11.5
+      const off=-minOff-goreRng()*(31.5-minOff)
       const root=seat(s,off)
       if(!Number.isFinite(root.y)||root.y<6.0)continue
-      const h=9.5+goreRng()*5.2
-      const w=h*(.94+goreRng()*.18)
+      const h=10.5+goreRng()*6.2
+      const w=Math.min(h*(.96+goreRng()*.18),Math.max(6.5,2*(Math.abs(off)-6.8)))
       groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
     }
-    for(let i=0;i<44;i++){
+    for(let i=0;i<56;i++){
       const s=5465+goreRng()*190
       if(!m.owns(s))continue
       const uApprox=Math.max(10,Math.min(350,(s-5460)*1.08))
       const hp=line.at(uApprox)
       const hOff=hp.x-route(hp.s).x
-      const off=hOff+8.5+goreRng()*14.0
+      const off=hOff+8.5+goreRng()*15.0
       const root=seat(s,off)
       if(!Number.isFinite(root.y)||root.y<4.5||root.y>hp.h-2.5)continue
-      const h=Math.min(11.5,Math.max(5.5,(hp.h+2.0)-root.y))*(.78+goreRng()*.22)
+      const h=Math.min(12.0,Math.max(5.5,(hp.h+2.0)-root.y))*(.78+goreRng()*.22)
       const w=h*(.96+goreRng()*.20)
       groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
+    }
+    // Approach dark maquis scrub along s=5225..5485 shore skirt & uphill cutbank:
+    // lakeside strictly clamped below road guardrail (root.y + h <= rRoad.h - 1.8)
+    // and uphill kept low (1.3-3.1 m on off=-23..-10.8) so targa-cabin stays clean.
+    const maqRng=rng(831927)
+    for(let i=0;i<140;i++){
+      const s=5225+maqRng()*260
+      if(!m.owns(s))continue
+      const off=12.0+maqRng()*22.0
+      const rRoad=route(s)
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<4.4||root.y>rRoad.h-3.2)continue
+      const h=Math.min(8.5,Math.max(2.2,(rRoad.h-1.8)-root.y))*(.78+maqRng()*.22)
+      const w=h*(1.12+maqRng()*.28)
+      groveTree(m,{x:root.x,s,h:root.y,yaw:maqRng()*6.28},i%3,h,w,maqRng()*6.28,groveTints[i%4])
+    }
+    for(let i=0;i<150;i++){
+      const s=5225+maqRng()*260
+      if(!m.owns(s))continue
+      const off=-10.8-maqRng()*19.2
+      const root=seat(s,off)
+      if(!Number.isFinite(root.y)||root.y<6.0)continue
+      const nearEdge=off>-23.0
+      const edgeTaper=nearEdge?Math.min(1,(-off-10.2)/5.5):1
+      const h=nearEdge?(1.2+maqRng()*1.9)*edgeTaper:(3.4+maqRng()*3.2)
+      const w=Math.min(h*(1.18+maqRng()*.30),Math.max(2.0,2*(-off-8.2)))
+      groveTree(m,{x:root.x,s,h:root.y,yaw:maqRng()*6.28},i%3,h,w,maqRng()*6.28,groveTints[i%4])
     }
     // Crisp 3D southern headland grove (u=245..375, s>=5655 — well clear of targa-cabin s=5400)
     for(let i=0;i<52;i++){

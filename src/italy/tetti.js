@@ -6,7 +6,7 @@ import {pattern as P} from './patterns.js'
 import {rng} from '../route.js'
 
 const {min,max,abs,hypot}=Math
-const eaves=0x523928,lead=0x574c41,cotto=0xcb7d54
+const eaves=0x3a291d,lead=0x574c41,cotto=0xcb7d54
 function gutter(m,a,b){
   m.beam(a,b,.116,lead,0,.121)
 }
@@ -101,7 +101,7 @@ function altana(m,w,d,H,tint,seed){
 // A gable toward the water, sometimes set on a longer one-way pitch.
 // Return the roof height where the chimney comes through the tiles.
 function gable(m,w,d,H,rise,tint,trim,paint,lean){
-  const a=w/2+.263,b=d/2+.384
+  const a=w/2+.38,b=d/2+.49
   const ridge=lean?a:0,top=H+rise
   const y=x=>top-rise*abs(x-ridge)/(a+ridge)
   const high=y(ridge)
@@ -139,7 +139,7 @@ function gable(m,w,d,H,rise,tint,trim,paint,lean){
 }
 
 function padiglione(m,w,d,H,rise,tint,hip,paint,side){
-  const a=w/2+.388,b=d/2+.475
+  const a=w/2+.50,b=d/2+.58
   const ridge=max(.217,a-hip*b),top=H+rise
   for(const s of [-1,1]){
     m.face([-a,H,s*b],[a,H,s*b],[ridge,top,0],[-ridge,top,0],tint,P.coppi,2*a/2.5,hypot(b,rise)/2.5)
@@ -200,8 +200,8 @@ export function tetto(m,opts,H,trim,seed){
     // Higher wing masonry riser + independent eaves/roof
     const xHi=hi?xA:xB,wHi=hi?wA:wB,xLo=hi?xB:xA,wLo=hi?wB:wA
     m.box(xHi,H+lift*.5,0,wHi+.08,lift+.2,d+.04,dim(color,.97),P.plaster,3.1,.78,'u')
-    m.box(xHi,H+lift-.07,0,wHi+.66,.14,d+.84,eaves,P.timber,2,1,'t')
-    const aH=wHi*.5+.36,bH=d*.5+.44,topH=H+lift+riseA,ridgeH=max(.2,aH-.55*bH)
+    m.box(xHi,H+lift-.07,0,wHi+.88,.14,d+1.06,eaves,P.timber,2,1,'t')
+    const aH=wHi*.5+.46,bH=d*.5+.54,topH=H+lift+riseA,ridgeH=max(.2,aH-.55*bH)
     for(const s of [-1,1]){
       m.face([xHi-aH,H+lift,s*bH],[xHi+aH,H+lift,s*bH],[xHi+ridgeH,topH,0],[xHi-ridgeH,topH,0],tint,P.coppi,2*aH/2.5,hypot(bH,riseA)/2.5)
       m.face([xHi+aH*s,H+lift,bH],[xHi+aH*s,H+lift,-bH],[xHi+ridgeH*s,topH,0],null,dim(tint,.93),P.coppi,2*bH/2.5,hypot(aH-ridgeH,riseA)/2.5)
@@ -210,8 +210,8 @@ export function tetto(m,opts,H,trim,seed){
     m.box(xHi,topH+.05,0,2*ridgeH+.18,.16,.24,dim(0xc89a78,.92),P.coppi,1,.82,'u')
     // Lower wing contrasting hip/shed roof
     const tintLo=dim(tint,.88+r()*.22)
-    m.box(xLo,H-.07,0,wLo+.62,.14,d+.84,eaves,P.timber,2,1,'t')
-    const aL=wLo*.5+.34,bL=d*.5+.44,topL=H+riseB,ridgeL=max(.2,aL-.45*bL)
+    m.box(xLo,H-.07,0,wLo+.84,.14,d+1.06,eaves,P.timber,2,1,'t')
+    const aL=wLo*.5+.44,bL=d*.5+.54,topL=H+riseB,ridgeL=max(.2,aL-.45*bL)
     for(const s of [-1,1]){
       m.face([xLo-aL,H,s*bL],[xLo+aL,H,s*bL],[xLo+ridgeL,topL,0],[xLo-ridgeL,topL,0],tintLo,P.coppi,2*aL/2.5,hypot(bL,riseB)/2.5)
       m.face([xLo+aL*s,H,bL],[xLo+aL*s,H,-bL],[xLo+ridgeL*s,topL,0],null,dim(tintLo,.94),P.coppi,2*bL/2.5,hypot(aL-ridgeL,riseB)/2.5)
@@ -226,7 +226,7 @@ export function tetto(m,opts,H,trim,seed){
   const half=cross?w*.5:d*.5
   const rise=min(2.85,max(1.08,half*(.25+r()*.31)))*(lean?1.153:1)+(near?(seed%5-2)*.14:0)
   const hip=opts.form==='ridge'||opts.form==='dormer'?0:.52+r()*.44
-  m.box(0,H-.074,0,w+(cross?.524:.771),.143,d+(cross?.764:.942),eaves,P.timber,2,1,'t')
+  m.box(0,H-.074,0,w+(cross?.76:1.00),.143,d+(cross?.98:1.18),eaves,P.timber,2,1,'t')
   const top=cross?gable(m,w,d,H,rise,tint,trim,color,lean):
     padiglione(m,w,d,H,rise,tint,hip,color,near)
   if(!near&&opts.form==='turret'&&w>4.6)torretta(m,w,d,H+rise*.22,dim(tint,.92),color,trim,r)

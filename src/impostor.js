@@ -158,10 +158,10 @@ fn impostorShade(
   // ONE continuous wooded mountain with zero horizontal tone step.
   let shadowFade=smoothstep(170.,305.,dist);
   let larioLit=mix(mix(.68,1.,lit),1.,shadowFade);
-  let sunLit=select(mix(.44,1.,lit),larioLit,larioMode>.5);
-  let direct=sunColor*sunLit*(.06+mix(.88,1.18,larioMode)*nl+.16*back*(1.-nl));
-  let shadowBounce=mix(vec3f(.038,.058,.044),vec3f(.020,.032,.042),larioMode);
-  let amb=(sky*mix(.64,.54,larioMode)+shadowBounce*(.42+.58*n.y))*heightAO;
+  let sunLit=select(mix(.16,1.,lit),larioLit,larioMode>.5);
+  let direct=sunColor*sunLit*(mix(.05,.06,larioMode)+mix(.58,1.18,larioMode)*nl+.14*back*(1.-nl));
+  let shadowBounce=mix(vec3f(.022,.028,.032),vec3f(.020,.032,.042),larioMode);
+  let amb=(sky*mix(.32,.54,larioMode)+shadowBounce*(.42+.58*n.y))*heightAO;
   var shaded=base*(direct+amb);
   // Subtle cool forest-slate haze on the mid-valley foothill ridge (>820 m) for
   // low lake-level views — strictly less hazy than massif.js's 2.4-6 km backdrop

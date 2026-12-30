@@ -46,7 +46,16 @@ export function district(maps,l,cube){
     }
     const tint=ink.rgb.pow(2.2)
     const wX=positionWorld.x,wY=positionWorld.y,wZ=positionWorld.z
-    material.colorNode=grain.rgb.mul(tint)
+    const hotelPane=slot.equal(P.hotel)
+    const hotelRecess=uv().y.smoothstep(.58,.98).mul(.52)
+      .max(uv().x.sub(.5).abs().smoothstep(.34,.49).mul(.36)).oneMinus()
+    material.colorNode=hotelPane.select(grain.rgb.mul(tint).mul(hotelRecess),grain.rgb.mul(tint))
+    // Shared subtle facade weathering waves (computed once for both P.plaster & P.lime,
+    // saving 8 trig ops per Harbour fragment).
+    const dampWave=wX.mul(.85).add(wZ.mul(.47)).sin().mul(.14).add(wZ.mul(.73).sub(wX.mul(.31)).cos().mul(.11))
+    const broadWave=wX.mul(.17).add(wY.mul(.19)).add(wZ.mul(.13)).sin()
+    const rainWave=wX.mul(1.85).add(wZ.mul(1.42)).sin().mul(.5).add(.5)
+      .mul(wY.mul(.42).add(wX.mul(.23)).cos().mul(.5).add(.5))
     if(maps.compact){
       const snow=slot.equal(Q.firn)
       const sky=normalWorldGeometry.y.abs().smoothstep(.31,.924)
@@ -87,17 +96,15 @@ export function district(maps,l,cube){
       const roofHue=mix(vec3(.70,.60,.52),vec3(1.04,.94,.82),roofMacro.mul(.22).add(roofMid.mul(.16)).add(.50).clamp(0,1))
       const tilePatch=roofMacro.mul(.10).add(roofMid.mul(.08)).add(roofMicro.mul(.06)).add(courseTile).add(.90).clamp(.62,1.12)
       const plasterWall=slot.equal(P.plaster)
-      // Crisp intonaco-driven subtle plaster tone variation and capillary ground-contact
-      // plinth on BOTH waterfront (wY~6.2) AND upper-slope hillside houses (uv().y~0).
-      const stuccoBroad=wX.mul(.17).add(wY.mul(.19)).add(wZ.mul(.13)).sin().mul(.032)
-      const stuccoGrain=rgb.r.sub(.5).mul(.12).add(bump.r.sub(.5).mul(.08))
-      const sideWear=stuccoBroad.add(stuccoGrain).add(.985).clamp(.88,1.08)
-      const dampWave=wX.mul(.85).add(wZ.mul(.47)).sin().mul(.14).add(wZ.mul(.73).sub(wX.mul(.31)).cos().mul(.11))
+      // Weathered Lombardy intonaco variation, subtle lime-mortar courses, rain-drip
+      // patina, and capillary ground-contact plinth on BOTH waterfront & hillside walls.
+      const stuccoBroad=broadWave.mul(.065).add(wY.mul(3.2).sin().mul(.028))
+      const stuccoGrain=rgb.r.sub(.5).mul(.22).add(bump.r.sub(.5).mul(.12))
+      const sideWear=stuccoBroad.add(stuccoGrain).add(.98).clamp(.80,1.10)
       const quayPlinth=wY.sub(6.2).add(dampWave).smoothstep(1.35,0.).mul(.22)
       const hillPlinth=uv().y.abs().add(dampWave.mul(.18)).smoothstep(.62,0.).mul(.28)
       const sidePlinth=quayPlinth.max(hillPlinth)
-      const rainStreak=wX.mul(1.85).add(wZ.mul(1.42)).sin().mul(.5).add(.5)
-        .mul(wY.mul(.42).add(wX.mul(.23)).cos().mul(.5).add(.5)).mul(.075)
+      const rainStreak=rainWave.mul(.140)
       const agedWall=rgb.mul(tint).mul(sideWear).mul(vec3(1).sub(sidePlinth.mul(vec3(.50,.54,.60))).sub(rainStreak))
       const coppiBase=rgb.mul(tint).mul(roofHue).mul(tilePatch)
       const roofTone=coppi.select(mix(coppiBase,coppiBase.mul(vec3(.48,.52,.42)),mossMask.mul(.68)),plasterWall.select(agedWall,rgb.mul(tint)))
@@ -206,15 +213,17 @@ export function district(maps,l,cube){
       if(maps.ormeggi){
         const light=transfer.a
         const runoff=light.oneMinus()
-        // Clean raytraced indirect-light AO (botteghe.webp alpha) + tight street-level
-        // capillary plinth without muddying shutter/tree shadows into brown smudges.
-        const dampWave=wX.mul(.83).add(wZ.mul(.41)).sin().mul(.14).add(wZ.mul(.71).sub(wX.mul(.29)).cos().mul(.12))
+        // Clean raytraced indirect-light AO (botteghe.webp alpha), street-level
+        // capillary plinth, subtle rain streaks, and decoded P.lime under-eaves
+        // shadow band across all 313 facades (0 extra geometry vertices!).
         const plinth=wY.sub(6.2).add(dampWave).smoothstep(1.15,0.).mul(.18)
-        const broadPatch=wX.mul(.16).add(wY.mul(.19)).add(wZ.mul(.11)).sin().mul(.028)
-        const rainStreak=wX.mul(1.75).add(wZ.mul(1.38)).sin().mul(.5).add(.5)
-          .mul(wY.mul(.44).add(wZ.mul(.27)).cos().mul(.5).add(.5)).mul(.065)
-        const blotch=broadPatch.add(.99).clamp(.93,1.05).sub(rainStreak)
-        const dirt=vec3(1).sub(runoff.mul(vec3(.10,.10,.11)).add(plinth.mul(vec3(.36,.38,.42)))).mul(blotch)
+        const vY=uv().y
+        const wallH=vY.greaterThanEqual(.75).select(vY.mul(32).fract().sub(3/64).div(58/64),
+          vY.greaterThanEqual(.5).select(vY.mul(16).fract().sub(3/128).div(122/128),
+            vY.mul(8).fract().sub(6/256).div(244/256))).clamp(0,1)
+        const eavesAO=wallH.smoothstep(.82,.995).mul(.36)
+        const blotch=broadWave.mul(.032).add(.99).clamp(.92,1.06).sub(rainWave.mul(.075))
+        const dirt=vec3(1).sub(runoff.mul(vec3(.10,.10,.11)).add(plinth.mul(vec3(.36,.38,.42))).add(eavesAO)).mul(blotch)
         const agedLime=material.colorNode.mul(dirt)
         material.aoNode=lime.select(light.pow(1.12),material.aoNode)
         material.colorNode=lime.select(agedLime,material.colorNode)
@@ -225,24 +234,27 @@ export function district(maps,l,cube){
     if(maps.powder){
       const snow=slot.equal(P.firn),zinc=slot.equal(P.zinc),slate=slot.equal(P.schist),painted=slot.equal(P.hull)
       const crust=texture(maps.powder,uv()).rgb
-      const fineSnow=texture(maps.powder,uv().mul(3.40)).rgb
-      const bank=texture(maps.drift,uv().mul(1.35)).rg
-      const fineBank=texture(maps.drift,uv().mul(3.65)).rg
+      // Rotate second snow & normal octave ~63 deg so powder-n's vertical scrape
+      // ridges cancel into isotropic wind-packed alpine snow crust (0 barcode stripes!).
+      const uvR=vec2(uv().x.mul(.45).sub(uv().y.mul(.89)),uv().x.mul(.89).add(uv().y.mul(.45)))
+      const fineSnow=texture(maps.powder,uvR.mul(2.15)).rgb
+      const bank=texture(maps.drift,uv().mul(.95)).rg
+      const fineBank=texture(maps.drift,uvR.mul(2.35)).rg
       const shelf=cutStone(maps,l,slot,tint)
       // Crisp wind-packed & rotary-ploughed crusty snow grain (zero extra
       // samplers!) with cool-grey road-salt grit confined to lowest asphalt toe.
       const gritToe=tint.r.smoothstep(.46,.16)
       const gritGrain=fineSnow.r.sub(.5).mul(.28).add(crust.r.sub(.5).mul(.18))
-      const rawSnow=crust.g.mul(.30).add(fineSnow.g.mul(.22)).add(.74).clamp(.60,1.16).mul(vec3(1.00,1.005,1.015))
+      const rawSnow=crust.g.mul(.26).add(fineSnow.g.mul(.20)).add(.77).clamp(.66,1.14).mul(vec3(1.00,1.005,1.015))
       const colour=mix(rawSnow,rawSnow.mul(vec3(.70,.71,.74)).add(gritGrain),gritToe.mul(.68))
       // Render P.hull bodywork cleanly in true vertex-tinted glossy alpine car paint
       // (without maps.botteghe on Pass, P.hull previously fell through to borghi's
       // blue motorway sign cell!).
       material.colorNode=painted.select(tint,snow.select(tint.mul(colour),slate.select(shelf.colour,
         zinc.select(tint.mul(crust.r.add(.273)),material.colorNode))))
-      const n=bank.mul(.62).add(fineBank.mul(.38)).clamp(0,1)
+      const n=bank.mul(.55).add(fineBank.mul(.45)).clamp(0,1)
       const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-      const snowN=normalMap(vec3(n,z),vec2(1.42))
+      const snowN=normalMap(vec3(n,z),vec2(.72))
       material.normalNode=slate.select(shelf.normal,snow.select(snowN,material.normalNode))
       material.roughnessNode=painted.select(.28,zinc.select(crust.r.mul(.205).add(.214),
         snow.select(mix(.78,.54,fineSnow.b.smoothstep(.64,.92)).add(crust.g.mul(.12)),material.roughnessNode)))
@@ -266,7 +278,13 @@ export function district(maps,l,cube){
       material.colorNode=slot.greaterThanEqual(P.title).and(slot.lessThanEqual(P.spruce)).select(letters.select(tint,print.rgb.mul(tint)),material.colorNode)
     }
     const scatter=material.colorNode.mul(vec3(.206,.237,.186))
-    const surface=cutout?mix(output.rgb,output.rgb.min(material.colorNode.mul(2.45)).add(scatter),leaf.select(1,0)):output.rgb
+    const rawSurf=cutout?mix(output.rgb,output.rgb.min(material.colorNode.mul(2.45)).add(scatter),leaf.select(1,0)):output.rgb
+    // Mute distant highway wayfinding signboards & slip-ramp bollards/rail strictly
+    // from high-aerial hillside views (eye.y > 180 m, d > 520 m) — zero effect on
+    // driving, quay-street, or quay-drone views.
+    const aerialSign=cameraPosition.y.smoothstep(180,280).mul(positionWorld.distance(cameraPosition).smoothstep(520,760))
+      .mul(slot.equal(0).or(slot.equal(P.porto)).or(slot.equal(P.portExit)).or(slot.equal(P.pole)))
+    const surface=mix(rawSurf,vec3(.012,.020,.014),aerialSign.mul(.96))
     material.outputNode=vec4(air(surface,positionWorld,cameraPosition,l.dir,l.gold),output.a)
     return material
   }
@@ -300,19 +318,20 @@ export function district(maps,l,cube){
       .add(positionWorld.z.mul(.11).sub(positionWorld.x.mul(.07)).cos().mul(.6)).mul(.28).add(.5).clamp(0,1)
     const pigLum=pigment.r.mul(.2126).add(pigment.g.mul(.7152)).add(pigment.b.mul(.0722))
     const cleanPig=volume.select(mix(pigment.rgb,vec3(pigLum),.36),pigment.rgb)
-    const volTint=tint.mul(mix(vec3(.49,.58,.47),vec3(.61,.68,.52),crownVar))
+    const volTint=tint.max(vec3(.020,.028,.022)).mul(mix(vec3(.66,.76,.64),vec3(.80,.88,.70),crownVar))
     const leafTint=volume.select(volTint,tint.mul(mix(vec3(.82,.90,.84),vec3(.98,.99,.86),crownVar)))
     canopy.colorNode=vec4(cleanPig.mul(leafTint),pigment.a.mul(volume.or(narrow).select(alpha,1)))
     // Two-sided leaf translucency + hemisphere sky-dome fill keep shaded holm-oak,
-    // plane-tree, and cypress twig cards lush & dimensional instead of pitch-black.
+    // plane-tree, cypress, and groveTree shadow pockets lush instead of pitch-black.
     const sunBoth=normalWorld.dot(l.dir).abs()
     const wrapSun=normalWorld.dot(l.dir).mul(.5).add(.5)
     const skyFill=cleanPig.mul(leafTint).mul(l.local(vec3(0,1,0)).mul(.28).add(vec3(.048,.064,.040)))
+    const groveSky=cleanPig.mul(leafTint).mul(l.local(vec3(0,1,0)).mul(.36).add(vec3(.052,.072,.056)))
     const backlight=cleanPig.mul(leafTint).mul(vec3(.22,.28,.14)).mul(sunBoth.mul(.65).add(.35))
-    const canopyBounce=cleanPig.mul(leafTint).mul(vec3(.08,.11,.095)).mul(wrapSun.mul(.65).add(.35))
+    const canopyBounce=cleanPig.mul(leafTint).mul(vec3(.14,.19,.15)).mul(wrapSun.mul(.65).add(.35))
     const twig=output.rgb.min(cleanPig.mul(leafTint).mul(2.15)).add(skyFill).add(backlight)
     const grove=output.rgb.min(cleanPig.mul(leafTint).mul(1.85))
-      .mul(vec3(.78,.84,.80)).add(canopyBounce)
+      .mul(vec3(.84,.90,.86)).add(groveSky).add(canopyBounce)
     const bounced=volume.select(grove,twig)
     canopy.outputNode=vec4(air(bounced,positionWorld,cameraPosition,l.dir,l.gold),1)
   }

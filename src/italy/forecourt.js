@@ -199,53 +199,56 @@ export function forecourt(m,tile,rnd,line){
   // greenhouse with averaged vertex normals, cylindrical 8-sided tyres, chrome
   // pipe bumpers, recessed grille/lamps, draped contoured snow caps; style:
   // 0=rounded coupe/sedan, 1=alpine estate wagon, 2=upright vintage 4x4).
+  function mixHex(a,b,t){
+    const r=Math.round(((a>>16)&255)*(1-t)+((b>>16)&255)*t)
+    const g=Math.round(((a>>8)&255)*(1-t)+((b>>8)&255)*t)
+    const bl=Math.round((a&255)*(1-t)+(b&255)*t)
+    return (r<<16)|(g<<8)|bl
+  }
   function parkedCar(bodyCol,style,hasSkis){
     const L=style===1?4.30:style===2?3.86:4.02
     const W=style===2?1.64:1.58,hw=W*.5,hl=L*.5
-    const dark=0x1c2024,glass=0x1b242c,chrome=0xc8cac4,snowCap=0xedf1f4
+    const dark=0x1c2024,glassBot=0x36495c,glassTop=0x6b8296,chrome=0xc8cac4,snowCap=0xedf1f4
     const belt=style===2?.90:.80,roofH=style===2?1.52:1.30
-    // Grounded underbody shadow + 4 cylindrical 8-sided winter tyres w/ steel hubcaps
+    // Grounded underbody shadow + 4 tucked cylindrical 8-sided winter tyres (clear of fender skin)
     m.box(0,.17,0,W-.20,.10,L-.42,0x16181a,0,0,.5,'t')
     const wheelR=style===2?.34:.30,wheelZ=L*.315
     for(const sx of [-1,1])for(const sz of [-1,1]){
-      const wx=sx*(hw-.12),wz=sz*wheelZ
+      const wx=sx*(hw-.16),wz=sz*wheelZ
       m.rings(2,8,0,1,(t,a)=>{
-        const x=wx+sx*(t-.5)*.22
+        const x=wx+sx*(t-.5)*.19
         const r=t===0||t===1?wheelR*.78:wheelR
         return [x,wheelR+Math.sin(a)*r,wz+Math.cos(a)*r,dark]
       })
       m.rings(1,8,P.zinc,1,(t,a)=>{
         const r=t?wheelR*.48:.01
-        return [wx+sx*.115,wheelR+Math.sin(a)*r,wz+Math.cos(a)*r,0x9ea2a4]
+        return [wx+sx*.098,wheelR+Math.sin(a)*r,wz+Math.cos(a)*r,0x9ea2a4]
       })
     }
-    // Smooth sculpted lower body hull (10 lengthwise x 8 cross-section averaged normals)
-    const lowerShade=dim(bodyCol,.78),hiShade=dim(bodyCol,1.06)
-    m.grid(10,8,P.hull,(i,j)=>{
-      const v=i/10,z=(v-.5)*L // -hl (front) to +hl (rear)
-      const u=j/8*2-1 // -1 (left sill) to +1 (right sill)
+    // Smooth sculpted lower body hull (12x14 Desktop / 10x8 Compact, continuous cosine
+    // tumblehome & vertical shading — zero door facet creases or tyre bleed-through).
+    const lowerShade=dim(bodyCol,.80),hiShade=dim(bodyCol,1.04)
+    const segL=m.compact?10:12,segC=m.compact?8:14
+    m.grid(segL,segC,P.hull,(i,j)=>{
+      const v=i/segL,z=(v-.5)*L // -hl (front) to +hl (rear)
+      const u=j/segC*2-1 // -1 (left sill) to +1 (right sill)
       const endTaper=1-.13*(2*v-1)**4
       const noseDrop=v<.22?(1-v/.22)**1.6*.15:0
       const tailDrop=style===0&&v>.82?((v-.82)/.18)**1.5*.09:0
       const au=abs(u)
-      // Cross-section profile: tucked lower sill -> rounded fender -> crowned bonnet/belt
-      let x,y,c
-      if(au>.72){
-        const k=(1-au)/.28 // 0 at sill, 1 at fender swell
-        x=Math.sign(u)*hw*endTaper*(.88+.12*Math.sin(k*PI*.5))
-        y=.25+k*(belt*.56-.25)
-        c=lowerShade
-      }else if(au>.36){
-        const k=(.72-au)/.36 // 0 at fender swell, 1 at shoulder
-        x=Math.sign(u)*hw*endTaper*(1-.09*k*k)
-        y=belt*.56+k*(belt-.04-belt*.56)
-        c=bodyCol
+      let x,y
+      if(au>.36){
+        const k=(1-au)/.64 // 0 at lower sill -> 1 at belt shoulder
+        const bulge=Math.sin(Math.min(1,k*1.35)*PI*.5)
+        const tumble=.085*smooth(.42,1,k)
+        x=Math.sign(u)*hw*endTaper*(.90+.10*bulge-tumble)
+        y=.24+k*(belt-.03-.24)+.03*Math.sin(k*PI)
       }else{
-        const k=1-au/.36 // 0 at shoulder, 1 at centreline crown
-        x=u/0.36*hw*endTaper*.91
-        y=belt-.04+.045*Math.sin(k*PI*.5)
-        c=hiShade
+        const k=1-au/.36 // 0 at belt shoulder -> 1 at centreline crown
+        x=u/.36*hw*endTaper*.915
+        y=belt-.03+.042*Math.sin(k*PI*.5)
       }
+      const c=dim(bodyCol,mix(.82,1.04,smooth(.24,belt,y)))
       return [m.coords(x,y-noseDrop-tailDrop,z),v*2.2,u*.9,c]
     })
     // Front nose & rear valence close-out + recessed dark radiator grille & round lamps
@@ -264,7 +267,7 @@ export function forecourt(m,tile,rnd,line){
       const bz=sz*(hl+.045)
       m.pipe([[-hw*.88,.34,bz-sz*.14],[-hw*.82,.34,bz],[0,.34,bz+sz*.04],[hw*.82,.34,bz],[hw*.88,.34,bz-sz*.14]],.042,chrome,5,P.zinc)
     }
-    // Smooth arched greenhouse cabin (tapered tumblehome glass + smoothly crowned roof)
+    // Smooth arched greenhouse cabin (recessed sky-tinted reflective glass + slender pillars)
     const zF=style===2?-hl*.26:-hl*.20
     const zR=style===0?hl*.66:hl*.86
     const rF=zF+(style===2?.24:.44),rR=zR-(style===0?.40:.16)
@@ -272,29 +275,29 @@ export function forecourt(m,tile,rnd,line){
     m.grid(4,4,P.hull,(i,j)=>{
       const t=i/4,s=j/4*2-1
       const y=mix(belt-.02,roofH,t)
-      const w=mix(bw,tw,t**.85)
-      const z=mix(zF,rF,t)+.03*(1-s*s)
-      return [m.coords(s*w,y,z),s,t,glass]
+      const w=mix(bw,tw,t**.85)-.015
+      const z=mix(zF,rF,t)+.03*(1-s*s)+.012
+      return [m.coords(s*w,y,z),s,t,mixHex(glassBot,glassTop,t)]
     })
     m.grid(4,4,P.hull,(i,j)=>{
       const t=i/4,s=j/4*2-1
       const y=mix(belt-.02,roofH,t)
-      const w=mix(bw,tw,t**.85)
-      const z=mix(zR,rR,t)-.03*(1-s*s)
-      return [m.coords(-s*w,y,z),s,t,glass]
+      const w=mix(bw,tw,t**.85)-.015
+      const z=mix(zR,rR,t)-.03*(1-s*s)-.012
+      return [m.coords(-s*w,y,z),s,t,mixHex(glassBot,glassTop,t)]
     })
-    const pillarCol=dim(bodyCol,.68)
+    const pillarCol=dim(bodyCol,.86)
     for(const sx of [-1,1]){
       m.grid(4,2,P.hull,(i,j)=>{
         const v=i/4,t=j/2
         const z=mix(mix(zF,rF,t),mix(zR,rR,t),v)
         const y=mix(belt-.02,roofH,t)
-        const x=sx*mix(bw,tw,t**.85)
-        return [m.coords(x,y,z),v,t,glass]
+        const x=sx*(mix(bw,tw,t**.85)-.015)
+        return [m.coords(x,y,z),v,t,mixHex(glassBot,glassTop,t)]
       })
-      m.pipe([[sx*bw,belt-.02,zF],[sx*tw,roofH,rF]],.022,pillarCol,4,P.hull)
-      m.pipe([[sx*bw,belt-.02,zR],[sx*tw,roofH,rR]],.032,pillarCol,4,P.hull)
-      m.pipe([[sx*bw,belt-.02,(zF+zR)*.48],[sx*tw,roofH,(rF+rR)*.48]],.020,pillarCol,4,P.hull)
+      m.pipe([[sx*bw,belt-.02,zF],[sx*tw,roofH,rF]],.016,pillarCol,4,P.hull)
+      m.pipe([[sx*bw,belt-.02,zR],[sx*tw,roofH,rR]],.022,pillarCol,4,P.hull)
+      m.pipe([[sx*bw,belt-.02,(zF+zR)*.48],[sx*tw,roofH,(rF+rR)*.48]],.015,pillarCol,4,P.hull)
     }
     // Smoothly crowned painted roof + contoured drifted snow caps on roof & bonnet
     m.grid(4,4,P.hull,(i,j)=>{

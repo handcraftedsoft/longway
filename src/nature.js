@@ -125,7 +125,7 @@ fn impostorGeom(b:vec4f,site:vec4f,winter:f32)->vec4f{
     quad=vec2f(f32(k&1u),f32((k>>1u)&1u));
   }else{
     let snowy=winter*smoothstep(98.,145.,site.y);
-    let larch=step(b.y,4.5)*step(.35,fract(seed*13.7));
+    let larch=step(b.y,4.5)*step(.35,fract(seed*13.7))*smoothstep(180.,260.,site.y);
     let mossy=smoothstep(.62,.85,b.w)*step(.45,fract(seed*5.9));
     if(snowy>.38){quad=vec2f(0.,1.);}
     else if(larch>.5){quad=vec2f(1.,0.);}
@@ -145,8 +145,10 @@ fn impostorTone(b:vec4f,site:vec4f,eye:vec3f,quad:vec2f)->vec4f{
   let farF=mix(751.+78.*spread,2050.+250.*spread,lario);
   let fade=smoothstep(nearF,farF,d);
   let isLarch=(1.-lario)*step(.5,quad.x)*(1.-step(.5,quad.y));
-  let spruceTint=mix(vec3f(.78,.88,.82),vec3f(.96,.98,.86),fract(seed*7.13));
-  let alpineTint=mix(spruceTint,vec3f(.48,.68,.46),isLarch)*(.74+.42*b.w);
+  let isMoss=(1.-lario)*step(.5,quad.x)*step(.5,quad.y);
+  let spruceTint=mix(vec3f(.52,.47,.66),vec3f(.64,.57,.72),fract(seed*7.13));
+  let pineTint=mix(spruceTint,spruceTint*vec3f(.78,.70,.86),isMoss);
+  let alpineTint=mix(pineTint,vec3f(.28,.34,.36),isLarch)*(.68+.30*b.w);
   let cypress=step(42.5,b.y);
   // Altitude-stratified Lake Como canopy: dark emerald-cypress low brow,
   // richer cool slate-emerald foreground Monte di Vezio with strong grove

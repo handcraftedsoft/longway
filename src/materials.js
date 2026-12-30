@@ -105,7 +105,7 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let tar=local.g*mix(.193+.431*fresh,1.,wet);
   let polish=max(max(max(wet,max(dampRut*.85,meltSeam*.92)),tar),max(dusted,.78*max(edge,line)));
   let roadCol=mix(road*(1.-weather.z*.19)*(1.-stripes*max(0.,weather.w)*.5),vec3f(.192,.203,.225),h);
-  let finalRoad=mix(roadCol,vec3f(.010,.017,.012),aerialRoad*.95);
+  let finalRoad=mix(roadCol,vec3f(.010,.017,.012),aerialRoad*.99);
   return vec4f(finalRoad,saturate(polish*(1.-aerialRoad)));
 }`,[marking])
 const landscape=wgslFn(`
@@ -554,7 +554,8 @@ export function surfaceMaterials(a,l,cube,limited=false) {
   const mist=value=>air(vec3(value),positionWorld,cameraPosition,l.dir,l.gold)
   const scatterIn=mist(0)
   const through=varying(mist(1).x.sub(scatterIn.x))
-  road.outputNode=vec4(output.rgb.mul(through).add(varying(scatterIn)),output.a)
+  const aerialRoadOut=cameraPosition.y.smoothstep(160,280).mul(positionWorld.distance(cameraPosition).smoothstep(220,440)).mul(piazza.oneMinus())
+  road.outputNode=vec4(output.rgb.mul(mix(1,.28,aerialRoadOut)).mul(through).add(varying(scatterIn)),output.a)
   const sheen=weather.x.mul(macro.g.smoothstep(.38,.72))
   const close=positionWorld.sub(cameraPosition).length().smoothstep(32,55).oneMinus()
   const rough=!limited&&a.roughness?texture(a.roughness,pageUV).r:float(.824).sub(wear.g.mul(.251)).sub(wear.b.mul(.078)).add(wear.a.sub(.5).mul(.19))

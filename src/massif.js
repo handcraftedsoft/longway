@@ -14,22 +14,23 @@ import {mountainGrid,U,V,sightlines,ridgeLines,deltaRanges} from './mountain-gri
 // Shared parameters sculpting the far massif.bin skyline strictly when viewed
 // from Porto Lario bay (eyeStation 5480..6560) into a broad, long, gently
 // sloped (~10-15°) forested pre-Alpine Lombard ridge matching Varenna's backdrop.
-const PRE_ALPINE={xRef:654,sRef:5885,floorY:340,baseTan:.252,peakTan:.198,azPeak:.48,azWidth:.58,smoothK:170,excess:.015}
+const PRE_ALPINE={xRef:654,sRef:5885,floorY:340,baseTan:.258,peakTan:.145,azPeak:.48,azWidth:.58,smoothK:170,excess:.18}
 export function preAlpineHeight(x,y,s){
   if(y<=PRE_ALPINE.floorY)return y
   const dx=Math.max(550,PRE_ALPINE.xRef-x),ds=s-PRE_ALPINE.sRef
   const dist=Math.hypot(dx,ds),az=ds/dx
   const p=(az-PRE_ALPINE.azPeak)/PRE_ALPINE.azWidth
-  const tanAng=PRE_ALPINE.baseTan+PRE_ALPINE.peakTan*Math.exp(-p*p)+
-    .007*Math.sin(az*5.0+.5)+.004*Math.cos(az*11.0-.6)
-  // Keep western lake-vista skyline (x<=-700, s<=7800) exact while sculpting
-  // northern & eastern peaks (quay-street distant crest) into organic sloping
-  // alpine ridges rather than a flat dx=550 tabletop cut.
   const westW=smooth(-100,-700,x)*smooth(9200,7800,s)
+  // Terrain-locked 2D ridge modulation + higher excess (0.18) preserve organic
+  // massif.bin peak/saddle silhouettes instead of shaving far peaks into a smooth arc.
+  const ridge2D=westW*.015*(.50*Math.sin(x*.0043+s*.0031)+.32*Math.cos(x*.0091-s*.0063)+.18*Math.sin(x*.0173+s*.0127))
+  const tanAng=PRE_ALPINE.baseTan+PRE_ALPINE.peakTan*Math.exp(-p*p)+
+    .007*Math.sin(az*5.0+.5)+.004*Math.cos(az*11.0-.6)+ridge2D
+  const farDrop=westW*smooth(.02,.28,az)*Math.max(0,dist-2650)*.028
   const eastDrop=(1-westW)*Math.max(0,(x+250)*.28)
   const northWave=(1-westW)*(58*Math.sin(x*.0024+s*.0009)+32*Math.cos(x*.0051-s*.0016))
-  const exc=PRE_ALPINE.excess+(1-westW)*.14
-  const ceilY=22+dist*tanAng-eastDrop+northWave
+  const exc=PRE_ALPINE.excess*(westW+(1-westW)*.86)
+  const ceilY=22+dist*tanAng-farDrop-eastDrop+northWave
   const h=Math.max(PRE_ALPINE.smoothK-Math.abs(y-ceilY),0)/PRE_ALPINE.smoothK
   const capped=Math.min(y,ceilY)-h*h*PRE_ALPINE.smoothK*.25+Math.max(0,y-ceilY)*exc
   return Math.min(y,Math.max(PRE_ALPINE.floorY,capped))
@@ -42,12 +43,14 @@ fn preAlpineY(x:f32,y:f32,s:f32)->f32{
   let dist=sqrt(dx*dx+ds*ds);
   let az=ds/dx;
   let p=(az-${PRE_ALPINE.azPeak})/${PRE_ALPINE.azWidth};
-  let tanAng=${PRE_ALPINE.baseTan}+${PRE_ALPINE.peakTan}*exp(-p*p)+.007*sin(az*5.+.5)+.004*cos(az*11.-.6);
   let westW=smoothstep(-100.,-700.,x)*smoothstep(9200.,7800.,s);
+  let ridge2D=westW*.015*(.50*sin(x*.0043+s*.0031)+.32*cos(x*.0091-s*.0063)+.18*sin(x*.0173+s*.0127));
+  let tanAng=${PRE_ALPINE.baseTan}+${PRE_ALPINE.peakTan}*exp(-p*p)+.007*sin(az*5.+.5)+.004*cos(az*11.-.6)+ridge2D;
+  let farDrop=westW*smoothstep(.02,.28,az)*max(0.,dist-2650.)*.028;
   let eastDrop=(1.-westW)*max(0.,(x+250.)*.28);
   let northWave=(1.-westW)*(58.*sin(x*.0024+s*.0009)+32.*cos(x*.0051-s*.0016));
-  let exc=${PRE_ALPINE.excess}+(1.-westW)*.14;
-  let ceilY=22.+dist*tanAng-eastDrop+northWave;
+  let exc=${PRE_ALPINE.excess}*(westW+(1.-westW)*.86);
+  let ceilY=22.+dist*tanAng-farDrop-eastDrop+northWave;
   let h=max(${PRE_ALPINE.smoothK}.-abs(y-ceilY),0.)/${PRE_ALPINE.smoothK}.;
   let capped=min(y,ceilY)-h*h*${PRE_ALPINE.smoothK}.*.25+max(0.,y-ceilY)*exc;
   return min(y,max(${PRE_ALPINE.floorY}.,capped));
@@ -533,36 +536,38 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
     // Tighten near ramp (380..820 m) so elevated hillside views never leak bare
     // pale-grey NZ alpine rock through the saddle behind Castello di Vezio.
     let backMask=larioView*smoothstep(380.,820.,eyeDist);
-    // Soft, atmospheric cool blue-slate Lombard pre-Alpine backdrop (zero extra
-    // samplers!): restore crisp directional spur/ravine relief across the far
-    // range while pushing near-distance mist start past 1750 m so the close
-    // eastern moraine headland (~1670 m in quay-street) stays dark forested olive.
+    // Isolate western Vezio massif (p.x <= -320, lake-vista 1.1-4.8 km) from
+    // eastern quay-street shoreline headland (p.x = +1167..+1550, ~1670 m) so
+    // western Lake Como ravines carry soft misty blue-slate haze while the close
+    // eastern headland stays rich dark forested olive (zero extra samplers).
+    let westMassif=smoothstep(100.,-320.,p.x);
     let gully=saturate(ravine*1.08+(1.-nrm.b)*.68);
-    let spurNorm=normalize(mix(base,n,.54));
+    let spurNorm=normalize(mix(base,n,.48));
     let spurSun=shadow*max(0.,dot(spurNorm,sun));
-    let ravineAO=pow(max(.14,nrm.b),1.28)*(1.-.38*gully);
+    let ravineAO=pow(max(.14,nrm.b),mix(1.28,1.02,westMassif))*(1.-mix(.38,.18,westMassif)*gully);
     let microCanopy=clamp(.56+.92*(leaves.r-.44)+.74*(scrub.g-.44)+.68*(bank.g-.49)+.54*(shoal.g-.48),.32,1.38);
     let woodHue=smoothstep(.18,.84,weather.g*.48+breakup.r*.36+gully*.22);
-    let preForest=mix(vec3f(.013,.023,.027),vec3f(.028,.042,.039),woodHue)*microCanopy;
+    let forestDark=mix(vec3f(.013,.023,.027),vec3f(.024,.037,.039),westMassif);
+    let forestMid=mix(vec3f(.028,.042,.039),vec3f(.042,.056,.052),westMassif);
+    let preForest=mix(forestDark,forestMid,woodHue)*microCanopy;
     let cliffBand=smoothstep(.56,.88,1.-base.y+.22*(fissure-.08));
     let preLime=mix(vec3f(.054,.062,.070),vec3f(.116,.126,.136),smoothstep(.25,.82,sediment+.25*breakup.r))*(.72+.45*fissure);
     let preAlbedo=mix(preForest,preLime,cliffBand*.26);
-    let preLight=(sky*.96+vec3f(.028,.044,.064))*(.34+.66*ravineAO)+radiance*spurSun*(.98-.28*gully);
+    let preLight=(sky*.96+vec3f(.028,.044,.064))*(mix(.34,.52,westMassif)+mix(.66,.48,westMassif)*ravineAO)+radiance*spurSun*(mix(.98,.84,westMassif)-.22*gully);
     let preShaded=preAlbedo*preLight;
-    // Layered cool blue-slate Lake Como aerial perspective: starts past 1750 m
-    // so near headlands (~1670 m in quay-street) remain rich dark olive forest
-    // while 2.4-6 km pre-Alpine ranges carry crisp spur relief under cool slate haze.
     let hiAir=smoothstep(140.,280.,eye.y);
-    let layer1=smoothstep(mix(1750.,2100.,hiAir),mix(3400.,4600.,hiAir),eyeDist);
-    let layer2=smoothstep(2500.,5600.,eyeDist);
-    let valleyMist=smoothstep(165.,340.,p.y)*(1.-smoothstep(420.,900.,p.y))*smoothstep(1850.,3400.,eyeDist)*(1.-.78*hiAir);
+    let nearStart=mix(1750.,1020.,westMassif);
+    let nearEnd=mix(3400.,2750.,westMassif);
+    let layer1=smoothstep(mix(nearStart,2100.,hiAir),mix(nearEnd,4600.,hiAir),eyeDist);
+    let layer2=smoothstep(2400.,5400.,eyeDist);
+    let valleyMist=smoothstep(165.,340.,p.y)*(1.-smoothstep(420.,900.,p.y))*smoothstep(mix(1850.,1250.,westMassif),3200.,eyeDist)*(1.-.78*hiAir);
     let mistWave=.72+.28*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
-    let mistTone=mix(vec3f(.096,.152,.228),vec3f(.132,.196,.282),layer2);
-    let ribbonTone=vec3f(.165,.224,.306);
-    let mistAmt=saturate(mix(.04,.02,hiAir)+mix(.44,.14,hiAir)*layer1+mix(.28,.12,hiAir)*layer2);
+    let mistTone=mix(vec3f(.106,.162,.234),vec3f(.142,.206,.288),layer2);
+    let ribbonTone=vec3f(.172,.230,.310);
+    let mistAmt=saturate(mix(mix(.04,.10,westMassif),.02,hiAir)+mix(.46,.14,hiAir)*layer1+mix(.26,.12,hiAir)*layer2);
     let preRidge=mix(mix(preShaded,mistTone,mistAmt),ribbonTone,valleyMist*mistWave*.20);
     finalShore=mix(shore,preRidge,backMask);
-    airWeight=atmosphere*(1.-mix(.30,.68,hiAir)*backMask);
+    airWeight=atmosphere*(1.-mix(.28,.68,hiAir)*backMask);
   }
   return mix(finalShore,aerial(finalShore,p,eye,sun,gold),airWeight);
 }`,[air,alluvium])
