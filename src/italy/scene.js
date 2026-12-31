@@ -40,7 +40,7 @@ function wayfinding(m,{line,pass},ground){
     panel(m,line.at(817),-5.3,1.45,2.8,.72,P.arrival,Math.PI+.18)
     return
   }
-  panel(m,line.at(1343),10.36,1.27,2.69,1.83,P.summit,-.21)
+  panel(m,line.at(1341),10.36,1.27,2.69,1.83,P.summit,-.21)
   panel(m,line.at(1398),-6.43,1.37,2.69,1.83,P.summit,Math.PI+.23)
   for(const [u,sign] of [[475,-1],[878,1],[1859,1],[2262,-1]]){
     panel(m,line.at(u-106),4.86,1.38,1.12,1.12,P.hairpin,-.29,1)
@@ -66,9 +66,8 @@ function guard(m,line,pass){
     m.box(x,-.192,0,.111,1.916,.09,0x837d70,0,0,.65,'u')
     m.box(x,.695,.07,.069,.125,.027,sign>0?0xcc3515:0xf5f2e7)
   }
-  function rail(a,b,sign,i,n){
+  function rail(a,b,sign,i){
     if(!m.owns((a.s+b.s)/2))return
-    if(m.winter)return guardrail(m,a,b,sign,i,n)
     const d=4.18*sign
     if(m.compact){
       // A rolled steel barrier seen almost edge-on. Preserve the
@@ -95,10 +94,14 @@ function guard(m,line,pass){
     [[98,224,1],[910,line.length-97,1]]
   for(const [start,stop,sign] of segments){
     const n=Math.ceil((stop-start)/(m.winter?2.77:4.86))
+    if(m.winter){
+      guardrail(m,line,sign,start,stop,n)
+      continue
+    }
     let a=line.at(start)
     for(let i=0;i<n;i++){
       const b=line.at(start+(i+1)*(stop-start)/n)
-      rail(a,b,sign,i,n)
+      rail(a,b,sign,i)
       a=b
     }
   }

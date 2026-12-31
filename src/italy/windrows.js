@@ -9,12 +9,12 @@ import {dim} from './kit.js'
 import {pattern as P,pocket} from './patterns.js'
 
 // Distance from the cut, fraction of peak thickness, response to salt/grit.
-// Exactly 11 sections (0 extra bytes on Pass!) packing k=1..4 into a sharp ~82°
-// snowplough-sheared vertical wall rising straight above a dark gritty slush toe.
+// The wheel-side edge is cut steeply, then crumbles in two steps
+// before rolling over into the old snow. Keep the toes buried.
 const sections=[
-  [-.22,-.142,0x5c5a57],[-.052,.025,0x8e8d8a],[-.018,.365,0xd4d6da],
-  [.006,.785,0xe6e8ea],[.034,.985,0xf1f2f4],[.135,1.,0xf4f5f6],
-  [.38,.915,0xf5f6f7],[.74,.685,0xf5f6f7],[1.18,.385,0xf6f7f7],
+  [-.22,-.142,0x5c5a57],[-.093,.046,0x777471],[-.032,.346,0xb5bcc2],
+  [.013,.689,0xd8dfe6],[.081,.894,0xe9ebed],[.193,1.,0xf0f2f5],
+  [.414,.924,0xf3f5f7],[.74,.685,0xf5f6f7],[1.18,.385,0xf6f7f7],
   [1.76,.125,0xf6f7f7],[2.48,-.235,0xf7f8f8]
 ]
 
@@ -72,9 +72,8 @@ export function windrows(m,line,tile){
       const k=ribs[side===1?j:ribs.length-1-j]
       const [off,v,dye]=sections[k]
       const {u,h,x,spread,cut,cutback,drift}=row
-      // Strictly Nyquist-safe sculpted rotary-plough wall & crest (all freqs
-      // <= 0.39*u -> wavelengths >= 2.56 m on step=0.495 m -> ZERO barcode pleats!)
-      // with full sculpted lateral scoops & uneven 2.5-6 m crest bites across k=3..7.
+      // Meltwater cuts into the crest in short runs. Hold the base in
+      // place and vary the exposed ridge across successive plough cuts.
       const macro=noise(.16*u+3.1*inner,k*.28)
       const chunk=noise(.28*u+7*inner,k*.41)
       const dirty=noise(.34*u,k*.88+inner)
@@ -83,7 +82,9 @@ export function windrows(m,line,tile){
       const bite=k>=3&&k<=5?(.11*(chunk-.48)+.065*flake+.055*seam):
         k>=6&&k<=7?(.16*(chunk-.46)+.085*flake+.07*seam):
         k===2?(.038*(chunk-.48)+.022*flake):0
-      const rawLat=x+off*spread+bite*smooth(-.08,.06,off)
+      const broken=smooth(.24,.83,noise(u*.724,inner*.27+k*.55))
+      const thaw=smooth(.07,.44,h)*smooth(.61,.36,off)*smooth(-.09,.014,off)
+      const rawLat=x+off*spread+bite*smooth(-.08,.093,off)+.069*thaw*(broken-.45)
       const lateral=k>=1&&k<=5?Math.max(3.55,rawLat):rawLat
       const churn=noise(.32*u+inner,k*.64)
       const ledge=k>=4&&k<=6?(.24*(macro-.46)+.16*(chunk-.48)+.12*(dirty-.48)+.07*flake):
@@ -93,7 +94,7 @@ export function windrows(m,line,tile){
       const dome=v+.34*(chunk-.5)+.28*(dirty-.5)+.08*seam+.08*flake
       const face=mix(v+.03*seam,dome,smooth(.02,.52,off))
       const salt=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
-      const y=h*face+salt+.055*(churn-.5)+ledge
+      const y=h*face+salt+.055*(churn-.5)+ledge+(.26+.131*h)*thaw*(broken-.61)
       const merge=smooth(.541,1.712,off+.184*(chunk-.39)+.172*(dirty-.5))
       const level=merge||!k?base(row,side*lateral,.016*seam):0
       const taper=level-.043+.079*(chunk-.5)+.081*(dirty-.48)-.28*(1-cut)
@@ -101,7 +102,7 @@ export function windrows(m,line,tile){
       const lip=k===0?level-.104:k===sections.length-1?level-.047:Math.min(skirt,1.22)
       const earth=.68+.18*dirty+.14*churn
       const cutFace=mix(earth,.92+.08*chunk+.06*(churn-.5),smooth(.04,.28,v+(.52-dirty)*.14+.06*drift))
-      const tint=mix(cutFace,.98+.04*(dirty-.52),smooth(.36,1.15,off))
+      const tint=mix(cutFace,.98+.04*(dirty-.52),smooth(.36,1.15,off))*(1.-.142*thaw*(1.-broken))
       // Isotropic arc-length UVs along both road & steep wall height (no vertical shear).
       const cross=lateral+(k<=6?lip:2*h-lip)*1.04+.031*dirty
       const a=u+.02*seam

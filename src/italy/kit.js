@@ -33,9 +33,16 @@ export function masonry(works,compact=false){
   const {start}=works,results=[],batches={}
   const packPanels=!compact&&works.line?.turn?.id==='harbour'
   let baseX=0,baseY=0,baseZ=start,c=1,s=0,layer='structure'
-  function origin(r){
+  // Optional tangent plane at the contact patch. Keep the basis
+  // orthonormal so even a canted prop retains its round cross sections.
+  let slope
+  function origin(r,roll=0,pitch=0){
     baseX=r.x;baseY=r.h;baseZ=start-r.s
     c=cos(r.yaw);s=sin(r.yaw)
+    if(roll||pitch){
+      const l=1/hypot(1,roll),n=1/hypot(1,roll,pitch)
+      slope={l,n,roll,pitch}
+    }else slope=null
   }
   function save(name){
     const b=batches[name]
@@ -56,14 +63,23 @@ export function masonry(works,compact=false){
     results.push({layer:unit?name.slice(5):name,data})
     batches[name]=batch()
   }
-  function coords(x,y,z){return [baseX+c*x+s*z,baseY+y,baseZ-s*x+c*z]}
+  function coords(x,y,z){
+    if(slope){
+      const {l,n,roll,pitch}=slope
+      const a=x*l,b=y*n,d=z*l*n*pitch
+      x=a-roll*(b+d)
+      y=a*roll+b+d
+      z=z*n/l-b*pitch
+    }
+    return [baseX+c*x+s*z,baseY+y,baseZ-s*x+c*z]
+  }
   function vertex(buf,M,u,v,col,i){
     buf.p.push(M[0],M[1],M[2])
     buf.uv.push(u,v)
     buf.ink.push(col>>16&255,col>>8&255,col&255,i)
   }
   function poly(a,b,f,g,col=white,i=0,u=1,v=1,shade=1,t=0,phase=0){
-    const panel=layer==='structure'||layer==='detail'||layer==='watercraft'||layer==='trim'
+    const panel=layer==='structure'||layer==='detail'||layer==='watercraft'||layer==='trim'||layer==='glazing'
     const key=packPanels&&panel&&g&&u===1&&v===1&&t===0&&phase===0?'unit/'+layer:layer
     let buf=batches[key]??=batch()
     if(buf.p.length/3>65530){save(key);buf=batches[key]}
@@ -125,9 +141,15 @@ export function masonry(works,compact=false){
   // Share neighbouring normals around a crown. Keeping one vertex per
   // post also makes the hillside plantings markedly cheaper on phones.
   function rings(rows,cols,cell,tiles,sample){
-    let buf=batches[layer]??=batch()
-    const stride=cols+1
-    if(buf.p.length/3+(rows+1)*stride>65535){save(layer);buf=batches[layer]}
+    // Slot zero is the plain white patch. On an untextured turning
+    // wrap the last face back to the first post so the lighting normal
+    // has no seam. Patterned work still needs the repeated UV end post.
+    const closed=packPanels&&cell===0&&cols>=3&&(layer==='structure'||
+      layer==='trim'||layer==='detail'||layer==='watercraft')
+    const key=closed?'unit/'+layer:layer
+    let buf=batches[key]??=batch()
+    const stride=closed?cols:cols+1
+    if(buf.p.length/3+(rows+1)*stride>65535){save(key);buf=batches[key]}
     let prev=-1,cap=false
     for(let j=0;j<=rows;j++){
       // A duplicate boundary post avoids either a pinched UV seam or
@@ -135,23 +157,23 @@ export function masonry(works,compact=false){
       const first=sample(j/rows,0)
       const offset=buf.p.length/3
       let point=true
-      for(let i=0;i<=cols;i++){
+      for(let i=0;i<stride;i++){
         const [x,y,z,color]=i===0||i===cols?first:sample(j/rows,2*PI*i/cols)
         if(x!==first[0]||y!==first[1]||z!==first[2])point=false
-        vertex(buf,coords(x,y,z),tiles*i/cols,y*.79,color,cell)
+        vertex(buf,coords(x,y,z),closed?.25+.5*i/cols:tiles*i/cols,closed?.25+.5*j/rows:y*.79,color,cell)
       }
       // A turned cap or a clod of snow ends at one pole. Share it
       // across a triangle fan and never send empty faces to WebGPU.
       if(point){
         buf.p.length=3*(offset+1)
         buf.uv.length=2*(offset+1)
-        buf.uv[2*offset]=tiles*.5
+        buf.uv[2*offset]=closed?.5:tiles*.5
         buf.ink.length=4*(offset+1)
       }
       if(j)for(let i=0;i<cols;i++){
-        const a=prev+i,b=offset+i
-        if(!cap)buf.idx.push(a,point?offset:b,a+1)
-        if(!point)buf.idx.push(cap?prev:a+1,b,b+1)
+        const a=prev+i,b=offset+i,next=closed&&i+1===cols?0:i+1
+        if(!cap)buf.idx.push(a,point?offset:b,prev+next)
+        if(!point)buf.idx.push(cap?prev:prev+next,b,offset+next)
       }
       cap=point
       prev=offset

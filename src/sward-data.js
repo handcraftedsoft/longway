@@ -1,6 +1,6 @@
 // Surface samples in the first strip of pasture. Each carries a tangent
 // plane, stem height, water availability and rotation in one packed word.
-import {apronWidth} from './italy/turnoff.js'
+import {apronWidth,grassStature} from './italy/turnoff.js'
 import {footing} from './footing.js'
 import {TILE,LENGTH,rng,noise,smooth,mod,clamp,route} from './route.js'
 
@@ -102,7 +102,7 @@ export function swardData(id,ground,line){
         const slope=(seat(s-.08,x-route(s-.08).x).y-y)/.08
         if(Math.abs(grade)>.72||Math.abs(slope)>.72)continue
         const cover=noise(.72*x,(s-line.from)*.43)
-        const height=clamp((.139+.51*cover+.41*growth)*(.72+.41*smooth(0,1,k)))
+        const height=clamp((.139+.51*cover+.41*growth)*(.72+.41*smooth(0,1,k)))*grassStature(point.u,radius,cover)
         const tint=clamp(.46+.39*cover+.29*moisture)
         const i=4*count++
         values[i]=x

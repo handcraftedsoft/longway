@@ -1,4 +1,5 @@
 import {cloudProfile} from './clouds.js'
+import {overlapShader} from './shadow-overlap.js'
 import * as T from 'three/webgpu'
 import {texture,sampler,wgslFn,positionWorld} from 'three/tsl'
 import {COLS,ROWS,PITCH,SLOTS} from './light-grid.js'
@@ -58,6 +59,7 @@ fn clearance(p:vec3f)->vec2f{
   let b=at((row+1u)%height,p.x);
   return vec2f(select(a.y,b.y,fract(v)>.5),mix(a.x,b.x,fract(v))-p.y);
 }
+${overlapShader}
 fn check(depth:texture_depth_2d,mx:mat4x4f,p:vec3f,bias:f32)->f32{
   let q=(mx*vec4f(p,1.)).xyz;
   if(max(abs(q.x),abs(q.y))>.997 || q.z<0. || q.z>1.){return 1.;}
@@ -136,7 +138,7 @@ const relight=`
   let n=normalize(cross(across,along));
   let p=vec3f(cell.x,cell.y,-station(i))+n*.21;
   let weather=shadowInAir(p,field.sun.xyz,vec2f(field.car.w,field.strength.w),field.car.y,deck,repeatDeck);
-  let lit=weather*max(0.,dot(n,field.sun.xyz))*check(mid,field.near,p,.00026)*check(far,field.far,p,.000372);
+  let lit=weather*max(0.,dot(n,field.sun.xyz))*check(mid,field.near,p,.00026)*check(far,field.far,p,.000372+wideBias(p,field.near));
   let albedo=unpack4x8unorm(cell.surface);
   let indirect=sky[115].rgb*(.48+.36*n.y);
   bounce[i]=vec4f((field.strength.rgb*lit+indirect)*albedo.rgb*(1.-1.78*albedo.a),0.);

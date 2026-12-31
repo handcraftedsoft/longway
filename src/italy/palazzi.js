@@ -120,6 +120,36 @@ function upperWindow(m,x,y,z,w,h,cell,light,r,toneSeed=0){
     m.face([edge,b,z+.059],[tip,b,out],[tip,u,out],[edge,u,z+.059],shade,P.louvre)
   }
 }
+// Stems of ivy run from the soil up the inside of the wall, then
+// through the rails and over the outer lip. Each hanging shoot starts
+// on its runner. Let small sprays turn to either side of the stone.
+function ivy(m,rand,x,y,z){
+  const count=2+Math.floor(rand()*3)
+  const span=.315+.727*rand()
+  const drop=.215+.418*rand()
+  for(let i=0;i<count;i++){
+    const t=(i+.32+.3*rand())/count-.5
+    const a=x+span*t
+    const drift=.259*(rand()-.5)
+    const end=y-Math.min(.554,drop*(.52+.62*rand()))
+    const crest=[a,y+.14+rand()*.083,z+.019,.012]
+    const lip=[a+drift,y+.069,z+.144,.011]
+    const tip=[a+drift*3,end,z+.125,.005]
+    m.pipe([[x,.05,z-.49,.019],[a,y+.209,z-.26,.014],crest,lip,tip],.012,0x645838,3,P.bark)
+    for(let j=0;j<8;j++){
+      const w=.167+.104*rand(),rise=.21+.138*rand()
+      const p=j<2?crest:lip,q=j<2?lip:tip
+      const f=j<2?.16+j*.59:((j-2)+.75*rand())/6
+      const joint=k=>p[k]+(q[k]-p[k])*f
+      const yaw=(j%2?1:-1)*(1.516+.124*rand())
+      const angle=j<2?-.61-.23*rand():-.952-.48*rand()
+      const tone=dim(j%4?0x839155:0x94a96d,.81+.36*rand())
+      spray(m,j%3?3:2,joint(0),joint(1),joint(2),w,rise,yaw,angle,
+        .334*(rand()-.5),tone,.76,.031*(rand()-.5))
+    }
+  }
+}
+
 // Build a small garden on the lip of each bench. The return walls are
 // deep enough for the courses to meet the ground below a corner lot.
 function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
@@ -137,9 +167,9 @@ function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
     const width=span/count
     for(let j=0;j<count;j++){
       const x=width*(j+.5)-.5*span
-      const wall=dim(tibur,.714+.175*joints())
+      const wall=dim(tibur,.635+.194*joints())
       m.box(x,.5*top,front-.136,width,top,.317+.038*joints(),wall,P.wall,1.41,.62,'bu')
-      const stone=dim(tibur,.76+.23*joints()),z=front-.105+.019*joints()
+      const stone=dim(tibur,.687+.219*joints()),z=front-.105+.019*joints()
       m.box(x,top,z,width-.006,.101,.426,stone,P.wall,1.56,.82,'bu')
       m.box(x,top+.055,z,width-.01,.042,.398,dim(stone,1.11),P.paving,1.72,.80,'bu')
     }
@@ -211,15 +241,7 @@ function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
       const trail=rng(seed*17+i*74)
       const reach=1.32+1.36*trail()
       puff(m,trail,i%3?3:2,x,top-.19,front-1.43,1.23+trail()*.52,reach,0x718a53,13,false,1,hedge)
-      if(trail()<.61){
-        const X=x+.35*trail()-.21
-        for(let j=0;j<11;j++){
-          const phase=2*trail()-1
-          spray(m,j%3?3:2,X+.265*phase,top+.152+.16*trail(),front-.032,
-            .219+.23*trail(),.357+.51*trail(),phase*.73,-.903-.52*trail(),trail()-.5,
-            dim(0x84985a,.74+trail()*.37),.86,.076*(trail()-.5),hedge)
-        }
-      }
+      if(trail()<.725)ivy(m,trail,x+.771*trail()-.386,top,front)
     }
     if(r()<.46){
       // Trail over the lip of the stone without reaching the driving lane.
@@ -372,7 +394,8 @@ function villa(m,origin,opts){
           upperWindow(m,x,cy,z,w0,paneH,cell,light,details,seed+y*3+col)
           if((y===1||y===3)&&col===style%3&&details()<.372){
             m.layer='trim'
-            balcony(m,x,cy-paneH/2,z+.026,w0+.036,false,(opts.row||0)>=2)
+            const flowers=opts.row===1&&(seed+y+col)%3!==2
+            balcony(m,x,cy-paneH/2,z+.026,w0+.036,flowers,(opts.row||0)>=2)
             m.layer='structure'
           }
           continue

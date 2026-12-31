@@ -11,22 +11,43 @@ const steel=[
 ]
 const silver=0xb7bfc3
 
-export function guardrail(m,a,b,side,i,n){
-  const pole=i>0&&i%2===0
-  // Terminals sweep away from the live lane and bury into the bank.
-  function section(p,j){
+// Draw a strip along each fold. Neighbouring spans share the end
+// section but the creases across the beam keep separate normals.
+export function guardrail(m,line,side,from,to,count){
+  let run=[]
+  function flush(){
+    if(run.length<2)return
+    for(let h=0;h<steel.length-1;h++){
+      m.grid(run.length-1,1,P.zinc,(j,edge)=>{
+        const k=1-edge,{points,patina,index}=run[j]
+        const ink=dim(patina,steel[h][2]*(k?1:.918))
+        return [points[h+k],index*.96,steel[h][1]*.7+k*.084,ink]
+      })
+    }
+    run=[]
+  }
+  function section(p,index){
     m.origin(p)
-    const tip=Math.max(0,1-Math.min(j,n-j)/2)**1.27
+    const tip=Math.max(0,1-Math.min(index,count-index)/2)**1.27
     const y=-.997*tip+.013*(noise(p.u*.12,side)-.5)
-    return steel.map(([x,h])=>m.coords(side*(4.18+x+.376*tip),y+h,0))
+    const points=steel.map(([x,h])=>m.coords(side*(4.18+x+.376*tip),y+h,0))
+    const patina=dim(silver,.85+.272*noise(p.u*.096,side))
+    run.push({points,patina,index})
   }
-  const A=section(a,i),B=section(b,i+1)
-  const patina=dim(silver,.85+.272*noise(a.u*.096,side))
-  for(let h=0;h<steel.length-1;h++){
-    const ink=dim(patina,steel[h][2])
-    m.poly(A[h],B[h],B[h+1],A[h+1],ink,P.zinc,.96,.084,.918,steel[h][1]*.7)
+  let a=line.at(from)
+  for(let i=0;i<count;i++){
+    const b=line.at(from+(i+1)*(to-from)/count)
+    if(m.owns((a.s+b.s)*.5)){
+      if(!run.length)section(a,i)
+      section(b,i+1)
+      if(i>0&&i%2===0)post(m,a,side,i,count)
+    }else flush()
+    a=b
   }
-  if(!pole)return
+  flush()
+}
+
+function post(m,a,side,i,n){
   m.origin(a)
   // A folded channel with the web and two short flanges. Only the
   // sides seen above the snow are modelled on the foot.

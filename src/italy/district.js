@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {positionLocal,normalLocal,positionWorld,cameraPosition,normalView,screenCoordinate,output,attribute,varying,texture,mix,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn} from 'three/tsl'
+import {cubeTexture,reflectVector,positionLocal,normalLocal,positionWorld,cameraPosition,normalView,screenCoordinate,output,attribute,varying,texture,mix,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn} from 'three/tsl'
 import {shoreAir} from '../light.js'
 import {lightCanopy} from './lamina.js'
 import {berths,pavement} from './berths.js'
@@ -24,7 +24,7 @@ export function district(maps,l,cube){
   // so Apple Silicon TBDR hardware Hidden Surface Removal rejects occluded walls
   // behind stacked hillside houses before fragment shading, and a cutout pass
   // strictly for trim/shrubs (leaves, vines, arches, rose window).
-  function buildMaterial(cutout){
+  function buildMaterial(cutout,metalwork=false){
     const material=new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:.84})
     material.name=cutout?'Lario / cutout trim':'Lario / painted façades'
     const ink=varying(attribute('ink','vec4'))
@@ -102,8 +102,10 @@ export function district(maps,l,cube){
       const roofMid=wX.mul(.47).sub(wZ.mul(.38)).cos().add(wX.mul(.31).add(wZ.mul(.53)).sin().mul(.68))
       const roofMicro=wX.mul(1.18).sub(wZ.mul(.92)).cos().add(wX.mul(1.62).add(wZ.mul(1.24)).sin().mul(.55))
       const courseTile=wX.mul(2.15).add(wZ.mul(1.78)).sin().mul(.095).add(rgb.r.sub(.5).mul(.36))
-      const coppiWave=wX.mul(13.5).add(wZ.mul(4.2)).sin().mul(.5).add(wZ.mul(13.5).sub(wX.mul(4.2)).sin().mul(.5))
-      const coppiRidge=coppiWave.mul(.28).add(.92)
+      // The photograph already lays the barrel courses along roof
+      // space. Emphasise the tight valleys in that filtered texture,
+      // so the grooves follow the hips and upper courses of each roof.
+      const coppiRidge=rgb.g.smoothstep(.064,.243).mul(.716).add(.472)
       const mossMask=roofMacro.mul(.28).add(roofMid.mul(.26)).add(roofMicro.mul(.20)).add(rgb.r.sub(.5).mul(.54)).smoothstep(-.02,.52)
       const roofHue=mix(vec3(.88,.54,.32),vec3(1.24,.88,.56),roofMacro.mul(.24).add(roofMid.mul(.18)).add(.50).clamp(0,1))
       const tilePatch=roofMacro.mul(.13).add(roofMid.mul(.11)).add(roofMicro.mul(.07)).add(courseTile).add(.88).clamp(.48,1.22).mul(coppiRidge)
@@ -122,7 +124,13 @@ export function district(maps,l,cube){
       const mossTone=broadWave.mul(.35).add(rainWave.mul(.45)).add(.20).clamp(0,1).mul(rgb.g.smoothstep(.20,.60))
       const agedStone=rgb.mul(tint).mul(1.52).mul(mix(vec3(1.04,.99,.91),vec3(.64,.74,.52),mossTone.mul(.48)))
       const coppiBase=rgb.mul(tint).mul(roofHue).mul(tilePatch)
-      const roofTone=coppi.select(mix(coppiBase,coppiBase.mul(vec3(.44,.48,.38)),mossMask.mul(.68)),plasterWall.select(agedWall,wallStone.select(agedStone,rgb.mul(tint))))
+      // Away from the waterline the deeply recessed joints on the
+      // retaining walls collect damp humus. Retain the exposed mineral
+      // on the upper faces and the existing wet finish on the boatslips.
+      const pores=rgb.g.smoothstep(.103,.366)
+      const tide=mix(vec3(.422,.581,.665),vec3(.928,1.04,1.10),pores)
+      const stoneTint=slot.equal(P.tidal).select(mix(tide,vec3(1),wet),vec3(1))
+      const roofTone=coppi.select(mix(coppiBase,coppiBase.mul(vec3(.44,.48,.38)),mossMask.mul(.68)),plasterWall.select(agedWall,wallStone.select(agedStone,rgb.mul(tint).mul(stoneTint))))
       material.colorNode=built.select(roofTone.mul(wet.mul(-.522).add(1)),material.colorNode)
       const n=built.select(bump.rg,vec2(.5))
       const hasOrmeggi=maps.ormeggi&&(!cutout||maps.compact||maps.powder)
@@ -189,7 +197,7 @@ export function district(maps,l,cube){
         const toneVar=graniteBand.mix(bayRand.sub(.5).mul(.24),slabRand.sub(.5).mul(.28))
         const flagstone=flagBroad.add(toneVar).add(.33)
           .sub(grimeSpot).sub(footWear).sub(kerbGrime).sub(joints).clamp(.18,.44)
-        const mineralTint=mix(vec3(.96,.87,.76),vec3(.56,.57,.60),
+        const mineralTint=mix(vec3(1.,.85,.683),vec3(.625,.564,.518),
           flagBroad.mul(2.8).add(graniteBand.mix(bayRand,slabRand).mul(.62)).add(.18).clamp(0,1))
         const patina=mineralTint.sub(stain.mul(vec3(.50,.46,.42))).max(vec3(.22)).mul(flagstone)
         // Rich dark weathered Lombardy porphyry setts & warm-grey sawn granite runners
@@ -203,7 +211,7 @@ export function district(maps,l,cube){
         const normScale=coppi.select(2.25,wallStone.select(1.60,isLido.select(mix(1.88,.85,graniteBand),1.08)))
         material.normalNode=normalMap(vec3(walkN,walkZ),vec2(normScale))
         const wetEdge=positionWorld.y.smoothstep(4.85,4.15)
-        material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.5)).sub(grimeSpot.mul(.52)).sub(graniteBand.mul(.16)).add(joints.mul(.22)).clamp(.22,.94),material.roughnessNode))
+        material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.5)).sub(grimeSpot.mul(.52)).sub(graniteBand.mul(.16)).add(joints.mul(.22)).clamp(.534,.94),material.roughnessNode))
       }
     }
     if(maps.botteghe){
@@ -264,19 +272,21 @@ export function district(maps,l,cube){
     if(maps.powder){
       const snow=slot.equal(P.firn),zinc=slot.equal(P.zinc),slate=slot.equal(P.schist),painted=slot.equal(P.hull)
       const crust=texture(maps.powder,uv()).rgb
-      // Rotate second snow & normal octave ~63 deg so powder-n's vertical scrape
-      // ridges cancel into isotropic wind-packed alpine snow crust (0 barcode stripes!).
+      // Cross the two powder samples so streaks in the first layer
+      // break up on steep cuts as well as on flat snow.
       const uvR=vec2(uv().x.mul(.45).sub(uv().y.mul(.89)),uv().x.mul(.89).add(uv().y.mul(.45)))
       const fineSnow=texture(maps.powder,uvR.mul(2.15)).rgb
       const bank=texture(maps.drift,uv().mul(.95)).rg
       const fineBank=texture(maps.drift,uvR.mul(2.35)).rg
       const shelf=cutStone(maps,l,slot,tint)
-      // Crisp isotropic wind-packed alpine snow crust (zero extra samplers!):
-      // counter-rotate second tangent normal by -63 deg so full sastrugi crust
-      // micro-relief stays sharp without 1D vertical barcode ridges.
+      // The blade exposes older ice in the bank. Tint the pits, not
+      // the whole snowfield. Retain the higher albedo of new powder.
+      const exposed=normalWorldGeometry.y.abs().smoothstep(.92,.54)
+      const pockets=crust.g.mul(.59).add(fineSnow.g.mul(.41)).smoothstep(.52,.352).mul(exposed)
       const gritToe=tint.r.smoothstep(.46,.16)
       const gritGrain=fineSnow.r.sub(.5).mul(.28).add(crust.r.sub(.5).mul(.18))
-      const rawSnow=crust.g.mul(.36).add(fineSnow.g.mul(.28)).add(.69).clamp(.58,1.16).mul(vec3(1.00,1.005,1.015))
+      const rawSnow=crust.g.mul(.51).add(fineSnow.g.mul(.38)).add(.566).clamp(.54,1.16)
+        .mul(vec3(1.00,1.005,1.015)).mul(vec3(1).sub(vec3(.312,.243,.168).mul(pockets)))
       const colour=mix(rawSnow,rawSnow.mul(vec3(.70,.71,.74)).add(gritGrain),gritToe.mul(.68))
       // Render P.hull bodywork cleanly in true vertex-tinted glossy alpine car paint
       // (without maps.botteghe on Pass, P.hull previously fell through to borghi's
@@ -287,16 +297,26 @@ export function district(maps,l,cube){
       const fRot=vec2(f0.x.mul(.45).add(f0.y.mul(.89)),f0.x.mul(-.89).add(f0.y.mul(.45)))
       const n=n0.mul(.78).add(fRot.mul(.82)).clamp(-.46,.46).add(.5)
       const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-      const snowN=normalMap(vec3(n,z),vec2(1.45))
+      const snowN=normalMap(vec3(n,z),vec2(exposed.mul(.45).add(1.49)))
       material.normalNode=slate.select(shelf.normal,snow.select(snowN,material.normalNode))
-      material.roughnessNode=painted.select(.28,zinc.select(crust.r.mul(.205).add(.214),
+      material.roughnessNode=painted.select(.227,zinc.select(crust.r.mul(.205).add(.214),
         snow.select(mix(.84,.34,fineSnow.b.smoothstep(.58,.90)).add(crust.g.mul(.10)),material.roughnessNode)))
-      material.metalnessNode=painted.select(.16,zinc.select(.552,0))
+      material.metalnessNode=painted.select(.212,zinc.select(.552,0))
       const sky=normalWorldGeometry.y.abs().smoothstep(.48,.927).mul(tint.r.smoothstep(.391,.784))
       material.aoNode=snow.select(mix(.72,.48,sky),material.aoNode??1)
-      const bounce=tint.mul(colour).mul(mix(vec3(.062,.068,.084),vec3(.076,.090,.114),sky))
+      const bounce=tint.mul(colour).mul(mix(vec3(.025,.031,.047),vec3(.076,.090,.114),sky))
       material.emissiveNode=zinc.select(tint.mul(vec3(.074,.099,.133)).mul(crust.r.add(.27)),
         snow.select(bounce,slate.select(shelf.colour.mul(vec3(.052,.107,.184)),vec3(0))))
+      if(metalwork){
+        // Only foreground detail is absent from the car probe. Houses
+        // and embankments must never sample the cube they are drawing.
+        const grazing=normalWorldGeometry.dot(positionWorld.sub(cameraPosition).normalize()).abs().oneMinus().pow(5)
+        const plated=tint.r.mul(.205).add(.016)
+        const weight=painted.select(grazing.mul(.274).add(.036),zinc.select(grazing.mul(.25).add(plated),0))
+        const image=cubeTexture(cube,reflectVector,painted.select(1.27,2.25))
+        const response=image.rgb.min(3.4).mul(weight).mul(l.specular)
+        material.emissiveNode=material.emissiveNode.add(response)
+      }
       const posters=maps.albergo
       posters.colorSpace=T.SRGBColorSpace
       posters.flipY=false
@@ -327,6 +347,7 @@ export function district(maps,l,cube){
   const splitOpaque=!maps.compact&&!maps.powder
   const cutoutMat=buildMaterial(true)
   const opaqueMat=splitOpaque?buildMaterial(false):cutoutMat
+  const detail=maps.powder&&cube&&!maps.compact?buildMaterial(true,true):opaqueMat
   let canopy
   if(maps.fronde){
     const map=maps.fronde
@@ -429,7 +450,7 @@ export function district(maps,l,cube){
     if(data.strips)geo.userData.strips=data.strips
     const glass=layer==='glazing'
     const cutout=layer==='trim'||layer==='shrubs'
-    const mat=glass?glaze:layer==='canopy'?canopy:cutout?cutoutMat:opaqueMat
+    const mat=glass?glaze:layer==='canopy'?canopy:cutout?cutoutMat:layer==='detail'?detail:opaqueMat
     const mesh=new T.Mesh(geo,mat)
     mesh.name='Hill towns / '+layer
     // Inner shrub cones are opaque support meshes: exclude from shadow map so

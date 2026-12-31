@@ -52,6 +52,7 @@ export class Drive {
     this.state.hands?.release()
     this.state.hands=new Gestures()
     this.state.screen=new Screen()
+    this.state.screen.step(this.road,0)
     this.state.visits?.reset(s)
     this.rate=0
     this.inputsHeld=false
@@ -86,6 +87,7 @@ export class Drive {
     v.u=p.u
     v.branch=id
     this.road=roadFrame(v)
+    v.screen.step(this.road,0)
     if(v.assistance){
       v.speed=p.limit
       const gear=v.speed>13?3:v.speed>7?2:1

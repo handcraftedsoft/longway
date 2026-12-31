@@ -32,8 +32,8 @@ fn canopyLight(base:vec3f,rough:f32,blade:vec3f,eye:vec3f,l:vec3f,
   // In the two chestnut/plane plates the lighter tissue transmits
   // more sun. Keep neighbouring veins and older leaves in shade.
   let tissue=tint*thin*(.197+1.079*through+back);
-  let opening=smoothstep(.245,.355,tone);
-  let gold=vec3f(1.18,.966,.34)*thin*(.197+.72*through+(.84+.43*back)*opening);
+  let opening=smoothstep(.233,.397,tone);
+  let gold=vec3f(1.22,.963,.39)*thin*(.164+.61*through+(1.538+.57*back)*opening);
   let transmission=select(tissue,gold,tone>=0.);
   // Sparse light reflected from the leaf litter and white plaster
   // reaches the downward-facing blades inside an open crown.
@@ -56,7 +56,8 @@ fn canopyLight(base:vec3f,rough:f32,blade:vec3f,eye:vec3f,l:vec3f,
   // the normal map flattens out. Avoid a fixed white clipping level.
   let peak=min(.122,.0015+.72*dot(direct,vec3f(.2126,.7152,.0722)));
   let shine=peak*wax/(peak+wax);
-  return base*fill+lit*sun*(direct+shine);
+  let veiled=select(1.,.786+.214*opening,tone>=0.);
+  return base*fill*veiled+lit*sun*(direct+shine);
 }`)
 
 export function lightCanopy(material,light,flower,sliced,hill,tone=float(-1)){

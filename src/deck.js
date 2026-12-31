@@ -1,5 +1,6 @@
 // All dimensions are in metres. Body +Z points towards the rear bumper.
 import * as T from 'three/webgpu'
+import {float,positionGeometry,uv,wgslFn} from 'three/tsl'
 import {block,consolidate,piece,sweep} from './automobile.js'
 
 // Measured on the painted shoulders to either side of the engine grille.
@@ -84,8 +85,49 @@ function protector(){
   return g
 }
 
+// Stitch pitch stays in the strip's undeformed chart as the bird tugs
+// the belt. Fade the thread by footprint before it can sparkle in Chase.
+const saddle=wgslFn(`
+fn saddle(st:vec2f)->vec4f{
+  let d=abs(st.x);
+  let footprint=max(fwidth(st),vec2f(.0001));
+  let along=st.y/.027;
+  let grain=sin(119.*st.x+4.6*sin(49.*st.y))*sin(67.*st.y+2.8*sin(83.*st.x));
+  let wear=smoothstep(.06,.092,d+.0031*grain);
+  let cover=(1.-smoothstep(.0011,.0036+footprint.x,abs(d-.074)))*
+    (1.-smoothstep(.264,.334+footprint.y/.027,abs(fract(along)-.5)));
+  let visible=1.-smoothstep(.0027,.0117,max(footprint.x,footprint.y));
+  let stitch=cover*visible*step(st.x,.098);
+  let chestnut=vec3f(.151,.035,.01)*(.84+.147*grain*visible+.18*wear);
+  let colour=mix(chestnut,vec3f(.718,.481,.252),stitch);
+  return vec4f(colour,.551-.128*wear+.067*grain*visible+.13*stitch);
+}`)
+
+// Catch grit in the rounded corners and along the two leather straps.
+// All distances refer to the case itself, including with the lid canted.
+const enamel=wgslFn(`
+fn enamel(p:vec3f)->vec4f{
+  let size=max(length(dpdx(p)),length(dpdy(p)));
+  let d=abs(p);
+  let edge=smoothstep(.324,.388,d.x)*smoothstep(.145,.192,d.z);
+  let seam=min(abs(d.x-.22),d.z);
+  let trap=1.-smoothstep(.015,.027,seam);
+  let broad=sin(dot(p,vec3f(175.,-413.,242.)))*sin(dot(p,vec3f(366.,129.,-193.)));
+  let cell=fract((floor(p*936.)+29.)*vec3f(.1031,.103,.0973));
+  let seed=cell+dot(cell,cell.zyx+31.32);
+  let spot=fract((seed.x+seed.y)*seed.z);
+  let mark=smoothstep(.987,1.,spot+.027*broad+.086*edge+.073*trap)*(1.-smoothstep(.00038,.00167,size));
+  let surface=1.-.13*edge-.29*trap-.088*smoothstep(.6,1.,broad)-.391*mark;
+  return vec4f(vec3f(.962,.808,.587)*surface,.387+.217*mark+.13*trap);
+}`)
+
 function casework(rack,brass,leather,welt){
-  const cream=material('Ivory shell',0xe4c995,.39)
+  const cream=new T.MeshStandardNodeMaterial()
+  cream.name='Ivory shell'
+  const shell=enamel(positionGeometry).toVar()
+  cream.colorNode=shell.rgb
+  cream.roughnessNode=shell.a
+  cream.aoNode=float(.487)
   const y=top-.066
   block(rack,cream,0,y,centre,.78,.132,.38,corner)
   // The brass valance runs around the parting line of the two shells.
@@ -114,6 +156,10 @@ function casework(rack,brass,leather,welt){
     const x=s*.146,z=centre+.19
     // Draw catches and their pivot, visible from the chase camera.
     block(rack,brass,x,.088,z+.004,.056,.052,.009,.004)
+    for(const side of signs){
+      const pin=piece(rack,new T.SphereGeometry(.0021,8,5),brass,x+side*.023,.073,z+.009)
+      pin.scale.z=.69
+    }
     block(rack,welt,x,.086,z+.009,.036,.029,.004,.002)
     block(rack,brass,x,.09,z+.012,.033,.03,.006,.003)
     sweep(rack,brass,[[x-.021,.103,z+.014],[x+.021,.103,z+.014]],.0035,2)
@@ -193,7 +239,7 @@ function binding(rack,leather,welt,brass,x,cross=false){
     [.022,0,.018],[.022,0,-.017],[.017,0,-.022],[-.017,0,-.022]],.0033,40,true)
   sweep(buckle,brass,[[-.021,0,.021],[.021,0,.021]],.004,2)
   sweep(buckle,brass,[[0,0,.022],[0,-.001,.003],[0,.004,-.017],[0,.003,-.025]],.002,12)
-  block(buckle,leather,0,.0004,.043,.035,.0035,.049,.0017)
+  block(buckle,welt,0,.0004,.043,.035,.0035,.049,.0017)
   block(buckle,welt,0,.002,.042,.039,.006,.011,.002)
   for(let i=0;i<4;i++){
     const hole=piece(buckle,new T.SphereGeometry(.0026,9,5),welt,0,-.0008,-.04-.019*i)
@@ -207,11 +253,17 @@ export function deckCarrier({rail,brass},hide){
   rack.position.set(0,.930,1.66)
   rack.rotation.x=.457
   const rubber=material('Pads',0x191611,.84)
-  const leather=material('Saddle leather',0xb06932,.55)
-  if(hide)leather.normalMap=hide
+  const grip=material('Rolled grip',0x824126,.43)
+  const leather=new T.MeshStandardNodeMaterial()
+  leather.name='Saddle leather'
+  const strip=saddle(uv()).toVar()
+  leather.colorNode=strip.rgb
+  leather.roughnessNode=strip.a
+  leather.aoNode=float(.37)
+  if(hide)grip.normalMap=leather.normalMap=hide
   const welt=material('Binding',0x572d17,.61)
   frame(rack,rail,rubber)
-  casework(rack,brass,leather,welt)
+  casework(rack,brass,grip,welt)
   for(const s of signs)binding(rack,leather,welt,brass,s*.22)
   binding(rack,leather,welt,brass,0,true)
   consolidate(rack)

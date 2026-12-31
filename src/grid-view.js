@@ -2,6 +2,8 @@
 // foreground and water grids are rebuilt directly into the head for
 // the current lens. The shadow pass retains its own static index copy.
 import * as T from 'three/webgpu'
+import {compactGraphics} from './picture.js'
+import {patchList} from './patch-list.js'
 import {stripRange} from './strip-range.js'
 import {countIndirect,gpuAttribute,indirect,makeBuffer} from './gpu.js'
 
@@ -54,33 +56,71 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
   }
 }`
 
+
+// One descriptor per surviving patch. Unlike atomic reservations these
+// destinations stay fixed when a draw repeats, even across the seam
+// where neighbouring triangles can share depth. Width 8 is the common
+// case and has a cheap shift. Every last sliver keeps its actual stride.
+export const emitGrid=/* wgsl */`
+@group(0) @binding(0) var<storage,read> patches:array<u32>;
+@group(0) @binding(1) var<storage,read_write> index:array<u32>;
+@compute @workgroup_size(64)
+fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
+  let slot=3u*group.x;
+  let start=patches[slot];
+  let shape=patches[slot+1u];
+  let first=patches[slot+2u];
+  let nx=1u+(shape&7u);
+  let cells=nx*(1u+((shape>>3u)&15u));
+  let stride=(shape&0x7fffffffu)>>7u;
+  for(var i=lane;i<cells;i+=64u){
+    let row=select(i/nx,i>>3u,nx==8u);
+    let a=start+i+row*(stride-nx);
+    let b=a+stride;
+    if((shape&0x80000000u)!=0u){
+      let word=3u*(first+i);
+      index[word]=a|((a+1u)<<16u);
+      index[word+1u]=b|(b<<16u);
+      index[word+2u]=(a+1u)|((b+1u)<<16u);
+    }else{
+      let dest=6u*(first+i);
+      index[dest]=a; index[dest+1u]=a+1u; index[dest+2u]=b;
+      index[dest+3u]=b; index[dest+4u]=a+1u; index[dest+5u]=b+1u;
+    }
+  }
+}`
+
 export function gridView(renderer){
+  const ordered=!compactGraphics
   const {device}=renderer.backend
   const pipeline=device.createComputePipeline({label:'Land and water / index visible cells',layout:'auto',
-    compute:{module:device.createShaderModule({code:gridShader}),entryPoint:'main'}})
+    compute:{module:device.createShaderModule({code:ordered?emitGrid:gridShader}),entryPoint:'main'}})
   const data=new Float32Array(28)
   const direct=new Uint32Array([0,1,0,0,0])
+  let records=new Uint32Array(0)
   const input=new WeakMap()
   const pending=[],cut={start:0,count:0}
   const vp=new T.Matrix4(),frustum=new T.Frustum()
   function create(mesh){
     const geo=mesh.geometry
     const bounds=geo.userData.cells
-    const view=makeBuffer(device,data.byteLength,GPUBufferUsage.UNIFORM)
-    const boxes=makeBuffer(device,bounds.byteLength)
-    device.queue.writeBuffer(boxes,0,bounds)
+    const view=ordered?null:makeBuffer(device,data.byteLength,GPUBufferUsage.UNIFORM)
+    const size=bounds.length/8*3
+    const boxes=makeBuffer(device,ordered?4*size:bounds.byteLength)
+    if(!ordered)device.queue.writeBuffer(boxes,0,bounds)
+    else if(records.length<size)records=new Uint32Array(size)
     const args=indirect(renderer,geo,0,1)
     const vertices=gpuAttribute(renderer,geo.index,'INDEX')
     const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
-      entries:[view,boxes,vertices,args].map((buffer,binding)=>({binding,resource:{buffer}}))})
+      entries:(ordered?[boxes,vertices]:[view,boxes,vertices,args]).map((buffer,binding)=>({binding,resource:{buffer}}))})
     mesh.onAfterRender=countIndirect
     geo.addEventListener('dispose',()=>{
-      view.destroy();boxes.destroy()
+      view?.destroy();boxes.destroy()
       // r188 releases ordinary attributes and the index, but does not
       // include the separate indirect command when disposing a geometry.
       renderer._attributes.delete(geo.indirect)
     })
-    const set={args,view,bind,groups:bounds.length/8,pairs:geo.index.array instanceof Uint16Array}
+    const set={args,view,bind,boxes,groups:bounds.length/8,pairs:geo.index.array instanceof Uint16Array}
     input.set(mesh,set)
     return set
   }
@@ -90,15 +130,22 @@ export function gridView(renderer){
     pending.length=0
   }
   const prepare=mesh=>input.get(mesh)||create(mesh)
-  function submit(mesh,dz,tier=0){
+  function submit(mesh,dz,tier=0,terrain){
     const set=prepare(mesh)
     const {args,view}=set
     let coarse=tier&&mesh.geometry.userData.lod[tier]
     if(coarse?.strips)coarse=stripRange(coarse.strips,frustum,0,dz,cut)
     direct[0]=coarse?coarse.count:0
     direct[2]=coarse?coarse.start:0
+    if(ordered&&!coarse){
+      set.groups=patchList(mesh.geometry.userData.cells,frustum.planes,dz,records,direct,set.pairs,terrain)
+      if(set.groups){
+        device.queue.writeBuffer(set.boxes,0,records,0,set.groups*3)
+        pending.push(set)
+      }
+    }
     device.queue.writeBuffer(args,0,direct)
-    if(coarse)return
+    if(coarse||ordered)return
     for(let i=0;i<6;i++){
       const p=frustum.planes[i]
       p.normal.toArray(data,i*4)

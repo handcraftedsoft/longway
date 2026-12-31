@@ -114,7 +114,7 @@ fn foothillVeil(p:vec3f,eye:vec3f,basin:f32)->vec3f{
   let d=distance(eye,p);
   let shoal=basin*east*smoothstep(380.,820.,d)*(1.-smoothstep(2510.,4410.,d));
   let low=shoal*(1.-smoothstep(140.,280.,eye.y));
-  return mix(vec3f(1.),vec3f(.169,.253,.328),low);
+  return mix(vec3f(1.),vec3f(.245,.308,.371),low);
 }`)
 export const shoreAir=wgslFn(`
 fn shoreAir(c:vec3f,p:vec3f,eye:vec3f,sun:vec3f,gold:f32,basin:f32)->vec3f{
@@ -204,11 +204,13 @@ fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, highland:f32, t:f32, adv
   let drift=vec3f(highDrift.x,eye.y/16000.,highDrift.y);
   let line=normalize(dir+drift*max(.1,dir.y));
   let az=atan2(line.x,-line.z)*.15915494+.167;
-  let el=clamp(asin(line.y)*.69,.01,.998);
+  // From above the treeline the eye grazes more clear sky between
+  // high ribbons. Leave the lower decks and snow-shadow pass alone.
+  let el=clamp(asin(line.y)*.69+.06*highland,.01,.998);
   let film=textureSampleLevel(high,hi,vec2f(az,el),.08);
-  let cirrus=smoothstep(.46,.92,film.r+film.b*.22-q.g*.07)*smoothstep(.02,.22,dir.y);
+  let cirrus=smoothstep(.46,.92,film.r+film.b*.22-q.g*.07-.12*highland)*smoothstep(.02,.22,dir.y);
   let value=mix(vec3f(.78,.835,.92),white,saturate(film.g+film.b*.13));
-  let cirrusWeight=mix(.22+.24*highland,.36,gold);
+  let cirrusWeight=mix(.22+.06*highland,.36,gold);
   color=mix(color,value*mix(1.,.67,gold),cirrus*cirrusWeight);
   let prev=column(dir,field,cloudSampler,atlas.x,atlas.w,shiftA,eye.y*.001);
   var next=prev;
@@ -232,6 +234,28 @@ fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, highland:f32, t:f32, adv
   let sky=mix(vec3f(.16,.19,.22),color,smoothstep(-.12,.025,dir.y));
   return seaLine(sky,dir,eye.y,ocean);
 }`,[cloudRay,clearAir,seaLine])
+// Survey station controls the solar arc. Both roads share one light at
+// the split, independent of the active camera and the turn selected.
+export function solarArc(d,jitter=[0,0]){
+  const g=smooth(15900,26900,d)*smooth(32400,28400,d)
+  // Localized warm late-afternoon Mediterranean light strictly inside Porto Lario
+  // (0 outside d in 5200..6680, leaving Passo delle Torri, Forest & coast unchanged).
+  const lario=band(5200,harbourRange.from,6380,6680,d)
+  const fork=band(-109,-35,72,198,d-harbourRange.from)
+  const larioGold=lario*.76+.15*fork
+  const warm=Math.min(1,g+larioGold*.88)
+  // Follow the shoulder of the cirque into low sunlight. Hold
+  // the direction across both switchbacks (station can run backwards).
+  const high=smooth(10200,13320,d)*smooth(17560,14505,d)
+  const late=mix(daylight.azimuth,-2.12,smooth(16400,25200,d)*smooth(32400,28600,d))
+  // Look down the harbour street obliquely. The sun passes between
+  // the boathouses and the hill instead of hiding behind the villas.
+  const angle=mix(mix(late,daylight.passAzimuth,high),-1.05+.286*fork,lario)+jitter[0]
+  const shelf=smooth(11800,13360,d)*smooth(15820,14505,d)
+  const elevation=mix(mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g),.43-.087*fork,lario)+jitter[1]
+  return {g,larioGold,warm,high,angle,elevation}
+}
+
 export function lighting(scene,a,renderer,quality){
   const sun=new T.DirectionalLight(0xffecd7,3.85)
   sun.name='LGT_Key_Afternoon'
@@ -299,26 +323,11 @@ export function lighting(scene,a,renderer,quality){
     l.reeds.value.set(phase(.71),phase(.2),phase(.24),phase(.12))
     l.wind.value.set(mod(weatherX/32.4+windX*time/32400,1),mod(weatherZ/32.4+(windZ*time-l.origin.value)/32400,1))
     l.cirrus.value.set(.326*Math.sin((station*.24+time*2.8)/9754),-.574*Math.sin((station+1.2*time)/12460))
-    const g=smooth(15900,26900,r.d)*smooth(32400,28400,r.d)
-    // Localized warm late-afternoon Mediterranean light strictly inside Porto Lario
-    // (0 outside r.d in 5200..6680, leaving Passo delle Torri, Forest & coast unchanged).
-    const lario=band(5200,5480,6380,6680,r.d)
-    const fork=band(-109,-35,72,198,r.d-harbourRange.from)
-    const larioGold=lario*.76+.15*fork
-    const warm=Math.min(1,g+larioGold*.88)
-    // Follow the shoulder of the cirque into low sunlight. Hold
-    // the direction across both switchbacks (station can run backwards).
-    const high=smooth(10200,13320,r.d)*smooth(17560,14505,r.d)
-    const late=mix(daylight.azimuth,-2.12,smooth(16400,25200,r.d)*smooth(32400,28600,r.d))
+    const {g,larioGold,warm,high,angle,elevation}=solarArc(r.d,jitter)
     l.highland.value=high
     l.lario.value=larioBasin(r.d)
-    // Look down the harbour street obliquely. The sun passes between
-    // the boathouses and the hill instead of hiding behind the villas.
-    const angle=mix(mix(late,daylight.passAzimuth,high),-1.05+.26*fork,lario)
-    const shelf=smooth(11800,13360,r.d)*smooth(15820,14505,r.d)
-    const elevation=mix(mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g),.43-.143*fork,lario)+jitter[1]
     l.snowReturn=r.snow*(1.-r.tunnel)
-    l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
+    l.dir.value.set(Math.cos(angle)*Math.cos(elevation),Math.sin(elevation),Math.sin(angle)*Math.cos(elevation)).normalize()
     if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work,high)
     l.sunColor.value.set(1.59+.26*warm,1.33-.56*g-.26*larioGold,1.1-.74*g-.48*larioGold)
     const fixture=bay(r,l.origin.value)

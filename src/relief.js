@@ -1,9 +1,11 @@
 import {stripRange} from './strip-range.js'
+import {crossingProfile,hillsideMask} from './hillside-mask.js'
 // All ground strips use one of three regular grids. Preserve exact tile
 // perimeter vertices at every resolution. On the first and final rows a
 // fan stitches the dense edge to the decimated interior.
 import * as T from 'three/webgpu'
 import {TILE} from './route.js'
+import {compactGraphics} from './picture.js'
 import {primeGeometry} from './gpu.js'
 const layouts=new Map()
 
@@ -117,6 +119,7 @@ export function terrainLayer(mesh,buf){
   layout.shadow??=index
   geo.userData.shadowIndices=layout.shadow
   geo.userData.cells=buf.cells
+  if(!compactGraphics)geo.userData.profile=crossingProfile(buf.p,layout.lod[0].perRow/6+1)
   geo.setIndex(new T.StorageBufferAttribute(index,1))
   mesh.name='Valley floor'
   geo.userData.lod=terrainBands(layout,buf.cells)
@@ -150,26 +153,17 @@ export function stageTerrain(renderer,grids){
 }
 
 export function groundView(corridor){
+  const hills=hillsideMask()
   const vp=new T.Matrix4(),frustum=new T.Frustum(),eye=new T.Vector3(),box=new T.Box3()
   return function clip(camera,target,grids,work){
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(vp,T.WebGPUCoordinateSystem,true)
     camera.getWorldPosition(eye)
     const secondary=target?.isCubeRenderTarget||target?.isPlanar
-    for(const {ground,group,district} of corridor.values()){
+    const mask=!compactGraphics&&!secondary&&camera.isPerspectiveCamera?hills:null
+    mask?.begin(eye,frustum.planes)
+    for(const {ground,group} of corridor.values()){
       if(!group.visible)continue
-      if(district)for(const mesh of district){
-        const {geometry,position}=mesh
-        const strips=geometry.userData.strips
-        if(mesh.visible&&strips){
-          const range=stripRange(strips,frustum,position.y,group.position.z,geometry.drawRange)
-          // These meshes all use the world layer. Exclude empty ranges
-          // from this lens only. The next lens recomputes the mask and
-          // the raw shadow pass still sees the original visibility.
-          if(range.count)mesh.layers.set(0)
-          else mesh.layers.disableAll()
-        }
-      }
       const geo=ground.geometry
       box.copy(geo.boundingBox).translate(group.position)
       ground.visible=frustum.intersectsBox(box)
@@ -177,7 +171,27 @@ export function groundView(corridor){
       const distance=Math.abs(group.position.z-TILE*.5-eye.z)-TILE*.5
       const tier=secondary?(distance<14?1:distance<168?2:3):(distance<530-115*work?0:distance<906-125*work?1:distance<1410-137*work?2:3)
       grids.submit(ground,group.position.z,tier)
+      const profile=geo.userData.profile
+      if(mask&&profile&&distance>0&&ground.layers.test(camera.layers)&&
+        ground.material.side===T.DoubleSide&&!ground.material.transparent&&ground.material.depthWrite&&
+        ground.material.visible)mask.add(profile,group.position.z)
     }
+    for(const {group,district} of corridor.values()){
+      if(!group.visible)continue
+      if(district)for(const mesh of district){
+        const {geometry,position}=mesh
+        const strips=geometry.userData.strips
+        if(mesh.visible&&strips){
+          const range=stripRange(strips,frustum,position.y,group.position.z,geometry.drawRange,mask)
+          // These meshes all use the world layer. Exclude empty ranges
+          // from this lens only. The next lens recomputes the mask and
+          // the raw shadow pass still sees the original visibility.
+          if(range.count)mesh.layers.set(0)
+          else mesh.layers.disableAll()
+        }
+      }
+    }
+    return mask
   }
 }
 

@@ -19,6 +19,18 @@ export const areas={
     ['Upper ridge',[860,40,72,53],[751,61,57,42]],
     ['Lakeside pavement',[1364,941,440,120],[1254,878,329,96]]
   ],
+  'dolomites-pass-target':[
+    ['Uphill wheel and arch',[1717,657,199,168],[1249,466,187,139]],
+    ['Door and quarter panel',[846,730,497,157],[634,503,414,141]],
+    ['Upper door paint',[893,758,92,15],[670,532,92,9]],
+    ['Underbody and rear pipe',[1163,940,286,70],[918,635,224,56]],
+    ['Pass shoulder',[90,951,422,117],[202,797,431,128]]
+  ],
+  'kea-rack-target':[
+    ['Eye, crown and beak',[534,120,449,307],[407,87,416,303]],
+    ['Mantle and coverts',[810,383,477,251],[631,292,407,237]],
+    ['Feet and luggage rail',[743,711,364,198],[568,631,359,201]]
+  ],
   'quay-drone-target':[
     ['Open water',[1430,926,470,145],[1187,843,400,133]]
   ]

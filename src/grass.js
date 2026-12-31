@@ -242,10 +242,10 @@ export function grass(renderer,scene,l,a){
   strands.onAfterRender=distant.onAfterRender=countIndirect
   scene.add(strands)
   const pages=plantPages(device,rootData,verge,max)
-  let size=0,meadow=0,trees=0,layers=0,spans
+  let size=0,meadow=0,shrubEnd=0,trees=0,layers=0,spans
   function roots(s,corridor,prefetch){
     const plants=pages(s,corridor,prefetch)
-    size=plants.size;meadow=plants.meadow;trees=plants.trees;layers=plants.layers;spans=plants.spans
+    size=plants.size;meadow=plants.meadow;shrubEnd=plants.shrubEnd;trees=plants.trees;layers=plants.layers;spans=plants.spans
   }
   const frame=new Float32Array(32),treeFrame=new Float32Array(32),vp=new T.Matrix4(),frustum=new T.Frustum()
   function cull(camera,target,encoder) {
@@ -286,5 +286,5 @@ export function grass(renderer,scene,l,a){
   }
   const eye=new T.Vector3()
   const cast=tuftShadow(renderer,a.flora,rootData)
-  return {roots,cull,installLario,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans)}
+  return {roots,cull,installLario,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)}
 }

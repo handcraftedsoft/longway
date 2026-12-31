@@ -58,7 +58,8 @@ export function frameCar(camera,state,shot={}){
     // fastest beside the rack. Turn the arm and extend it separately.
     const w=1-shot.rack
     arm.copy(tip(-.826,1.2284,3.0996))
-    const target=tip(.284,.9304,2.0166)
+    const settled=shot.perched??0
+    const target=tip(.284,.9304-.023*settled,2.0166)
     arm.sub(target)
     const near=arm.length(),far=camera.position.sub(focus).length()
     arm.normalize().lerp(camera.position.normalize(),w)
@@ -74,7 +75,7 @@ export function frameCar(camera,state,shot={}){
     // Leave clearance when parked right beside a cutting.
     const over=-3.89-offset-camera.position.x
     if(over>0)camera.position.x+=over*over/(over+.61)
-    const close=Math.max(19.5,Math.atan(Math.tan(10*Math.PI/180)/camera.aspect)*360/Math.PI)
+    const close=Math.max(19.5-6*settled,Math.atan(Math.tan(10*Math.PI/180)/camera.aspect)*360/Math.PI)
     camera.fov+=(close-camera.fov)*shot.rack
     shot.depth=optics({fov:camera.fov,focus:camera.position.distanceTo(focus),aperture:5.6/shot.rack},camera.aspect)
   }

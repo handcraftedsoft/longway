@@ -1,7 +1,7 @@
 // Old, unpollarded trees where the chestnut wood meets the lakeside
 // meadow. Stations are local to the two roads at the Porto Lario fork.
 import {route,rng,noise} from '../route.js'
-import {apronWidth} from './turnoff.js'
+import {apronWidth,grassStature} from './turnoff.js'
 import {meadowPerTile} from '../plant-pages.js'
 import {dim,besideLane} from './kit.js'
 import {spray} from './boughs.js'
@@ -15,22 +15,26 @@ const along=(p,q,t)=>p.slice(0,3).map((x,i)=>x+t*(q[i]-x))
 const step=(p,a,d,h,r)=>[p[0]+cos(a)*d,p[1]+h,p[2]+sin(a)*d,r]
 const wood=0x514738
 
-function lateral(m,r,arc,a,i,leaf,size,spread){
+function lateral(m,r,arc,a,i,leaf,size,spread,goal){
   const j=2+i%4,root=along(arc[j],arc[j+1],.15+r()*.73)
   const side=i%2?1:-1
   const phi=a+side*(i<4?.84:1.19)+1.251*(r()-.5)
   const reach=size*(1.12+1.36*r())
-  const tip=step(root,phi,reach,size*(i<4?.62+r()*1.45:r()*1.25-.35),.012)
-  const elbow=step(root,phi-.36*side,reach*.54,(tip[1]-root[1])*.72+.19,.039*size)
+  const rise=size*(i<4?.62+r()*1.45:r()*1.25-.35)
+  const tip=goal?[...goal,.012]:step(root,phi,reach,rise,.012)
+  const angle=goal?Math.atan2(tip[2]-root[2],tip[0]-root[0]):phi
+  const span=goal?Math.hypot(tip[2]-root[2],tip[0]-root[0]):reach
+  const elbow=step(root,angle-.36*side,span*.54,(tip[1]-root[1])*.72+.19,.039*size)
   m.pipe([[...root,.054*size],elbow,tip],.025,wood,4,P.bark)
   for(let k=0;k<8;k++){
     const u=(k+r())/8
     const petiole=u<.36?along(root,elbow,.33+u*1.83):along(elbow,tip,(u-.36)/.64)
-    const yaw=.5*PI-phi+2.4*k+.24*r()
-    const len=(.542+r()*.749)*size*.94*spread
+    const yaw=.5*PI-angle+2.4*k+.24*r()
+    const length=.542+r()*.749
+    const len=size*.94*(goal?.55+.28*(length-.542):length*spread)
     const lift=.165+u*1.17+.78*(r()-.5)-(i<4?0:.67)
     spray(m,k%2,...petiole,len*(.78+.27*r()),len,yaw,lift,1.35*(r()-.5),
-      dim(leaf,.412+.376*r()+.109*(tip[1]-6)),.49,len*(r()-.5)*.84)
+      dim(leaf,.412+.376*r()+max(-.113,.109*(tip[1]-6))),.49,len*(r()-.5)*.84)
   }
   return [root,elbow]
 }
@@ -54,6 +58,19 @@ function shoots(m,r,id,a,b,size,leaf){
   }
 }
 
+// Old limbs retained low over the wood and the water. Coordinates
+// are in each tree's own bark frame. Bends are part of the living
+// scaffolds, so every small twig and leaf socket follows the change.
+const hanging={
+  237:{arm:2,end:[-.22,3.84,-2.96],tips:[[.85,3.40,-4],[1.24,3.12,-1.54]]},
+  782:{arm:2,end:[-1,3.58,-.63],tips:[[-.42,3,.6],[-1.15,2.61,-1.31]]},
+  636:{arm:4,end:[3.26,3.45,-.70],tips:[[3.85,3.96,.42],[2.54,3.1,1.52]]}
+}
+// Terminal leaders dip at different heights over the climbing lane.
+// Their twig ends are in local metres, from the root of each tree.
+const crossing={
+  425:[4.52,4.69,-.91],676:[6.7,5.14,.71],570:[-5.16,5.2,.62]
+}
 function arch(m,site,off,size,seed,lakeside){
   m.origin(site)
   const r=rng(seed),lean=off>0?-1:1
@@ -74,25 +91,41 @@ function arch(m,site,off,size,seed,lakeside){
   // along the road or break upwards into the lighter, upper crown.
   const angle=(lean<0?PI:0)+.63*(r()-.5)
   for(let j=0;j<6;j++){
-    const base=h+(j===0?0:j*.493-.07)
+    const hanger=hanging[seed]?.arm===j?hanging[seed]:null
+    const base=hanger?Math.min(h+.11,seed===636?2.55:3.13):h+(j===0?0:j*.493-.07)
     const head=stem(base)
     // The open-grown lakeside tree branches along the road as well
     // as across it. Light through these two limbs reaches the other
     // carriageway and the outside of the turn.
-    const bank=seed===636&&(j===1||j===2)
+    const lakeOak=seed===636
+    const bank=lakeOak&&(j===1||j===2)
+    const opening=lakeOak&&j===0
+    const inner=seed===903&&(j===2||j===5)
+    const isle=seed===345&&j===2
     const offset=.53*(r()-.5)
     // The tree in the splitter forks towards both roads.
     const turn=seed===863&&j>=3?2.90:0
     const a=bank?(j===1?4.46:1.746)+offset*.52:angle+j*2.39996+offset+turn
     const span=j?2.6+r()*2.44:6.15
-    const reach=(bank?5.25:span)*size
+    const reach=(bank?5.25:opening?5.6:span)*size
     const tall=j?1.21+size*(1.49+.25*j+1.17*r()):max(2.93,6.29-h)
     const droop=j>0&&j<4&&off<0&&cos(a)<.16
     const rise=bank?6.69-base:droop?.581:tall
+    const arcEnd=step(head,a,reach,rise,0)
+    const destination=hanger?.end||(isle?[1.25,6.25,5.26]:null)
+    const bearing=hanger?Math.atan2(destination[2]-head[2],destination[0]-head[0]):a
     const arc=leaders[(seed+j)%leaders.length].map(([f,y,z,t])=>{
       const at=step(head,a,reach*f,rise*y,radius*t*(j?.52-.048*j:.577))
       at[0]-=z*reach*sin(a)
       at[2]+=z*reach*cos(a)
+      // On the little island the crown turns back above the bare
+      // verge. Its outer leader dips as the branch gains weight.
+      if(destination){
+        at[0]+=f*(destination[0]-arcEnd[0])
+        at[1]+=y*(destination[1]-arcEnd[1])
+        at[2]+=f*(destination[2]-arcEnd[2])
+        if(hanger)at[1]+=.41*sin(PI*f)
+      }
       return at
     })
     bark(m,arc,j?6:8,wood,seed+j)
@@ -100,10 +133,14 @@ function arch(m,site,off,size,seed,lakeside){
     // The two wind-exposed crowns have shorter terminal shoots.
     // Keep gaps between the pairs of twigs on the first lake oak.
     for(let i=0;i<6;i++){
-      const spread=seed===636&&j===1?(i%2?.49:.96):1
-      twigs.push(lateral(m,r,arc,a,i,leaf,size,spread))
+      const spread=opening?(i%2?.81:.66):inner?.68:bank?(j===1?(i%2?.414:.726):i<2?.65:.93):1
+      // Shorter terminal growth opens narrow sun paths. Nest the
+      // sprays on the wood even where the lateral has turned back.
+      const goal=hanger&&i>=4?hanger.tips[i-4]:bank&&j===2?(i===5?[-1.55,6.25,2.96]:i===4?[-.72,6.08,1.18]:null):
+        isle&&i===5?[.28,6.26,7.02]:j===0&&i===5?crossing[seed]:null
+      twigs.push(lateral(m,r,arc,bearing,i,leaf,hanger?.8*size:size,spread,goal))
     }
-    const tipSize=lakeside?.58*size:size
+    const tipSize=size*((opening||inner)?.423:hanger?.64:lakeside?.58:1)
     for(let i=0;i<3;i++)shoots(m,r,(i+j)%2,twigs[i],twigs[i+3],tipSize,leaf)
   }
 }
@@ -192,7 +229,9 @@ export function forkGrove(m,line,seat,tile,clumps){
     [48.2,5.28,1.07,636,true],[66.7,7.37,1.10,903,true]
   ])arch(m,ground(u,x,spur),x,k,seed,spur)
   for(const [d,x,h,seed=d*41] of [[57,-10,5.8],[43,-8,4.2],[68,6.29,3.52,2832],[77,11.7,4.2,3160],
-    [89,10,10.8,3651],[105,7.9,7.8],[111,-8,9.5]]){
+    [89,10,10.8,3651],[105,7.9,7.8],[111,-8,9.5],
+    [61,-8.3,4.8],[72,-8.8,4],[89,-9,5.45],[98,-8,5.1],[72,7.5,4.9],
+    [57,5.49,.937,3162],[64,7.81,1.66,3165]]){
     coppice(m,ground(d,x),seed,h)
   }
   // Collapse small scree around a few parent rocks rather than
@@ -203,15 +242,27 @@ export function forkGrove(m,line,seat,tile,clumps){
       const a=i*2.4+d,spread=i?extent*(.9+1.12*r()):0
       const h=high*(i===0?1:i<4?.44+.24*r():.16+.2*r())
       const root=ground(d+sin(a)*spread*1.3,Math.min(-4.47-h*.86,x+cos(a)*spread))
-      tile.blocks.push(i===0&&d===40.3?6:4+(i+Math.floor(d))%7,root.x,root.h-(i>3?.43:.3)*h,tile.base-root.s,
+      // Glacial erratics. The bedded limestone stacks belong to the sea.
+      const shape=i===0&&d===40.3?6:i===0&&d===47.8?5:4+(i+Math.floor(d))%4
+      tile.blocks.push(shape,root.x,root.h-(i>3?.43:.3)*h,tile.base-root.s,
         h*(1.23+.65*r()),h,1.42*h,r()*6.28,.22*r(),.33+.17*r())
     }
   }
   const ferns=[[34.6,-4.77,.9],[38,-4.79,.69],[43.3,-5.52,.88],[48,-5.3,.71]]
   for(const [d,x,k] of ferns)fern(m,ground(d,x),r,k)
+  const edge=rng(14531)
+  for(const [d,x,k] of [[36.92,-4.78,.54],[37.45,-5.13,.64],[44,-4.81,.63]]){
+    fern(m,ground(d,x),edge,k)
+  }
   const free=meadowPerTile*8-tile.grass.length
   // The first few metres of the island are sealed. As the roads
   // separate, short grass grows into the space behind the white vee.
+  for(let i=0;i<63&&clumps.length+8<=free;i++){
+    const d=47.66+4.76*edge(),t=(d-47.66)/4.76
+    const width=.21+.834*t,h=.044+.118*t*edge()
+    const p=ground(d,4.011+edge()*width)
+    clumps.push(p.x,p.h-.11*h,tile.base-p.s,.06+1.07*h,h,8+i%4,edge(),1.4+.68*edge())
+  }
   const island=rng(29831)
   for(let i=0;i<226&&clumps.length+8<=free;i++){
     const d=52+21*island()
@@ -240,14 +291,17 @@ export function forkGrove(m,line,seat,tile,clumps){
     const cover=noise(.59*p.x,.43*(p.s-line.from))
     if(cover<r()*.64)continue
     const height=r(),span=r()
-    const h=(.076+height*height*.136)*(.59+cover*.89)*(fringe?.76:1)
+    const cut=grassStature(u,x,cover)
+    const h=(.076+height*height*.136)*(.59+cover*.89)*(fringe?.76:cut)
     const w=Math.min(.679,.069+1.25*h+.228*span)*(.61+.61*span)
     clumps.push(p.x,p.h-.106*h,tile.base-p.s,w,h,8+i%4,r(),1.09+cover+span*.235)
     if(x>4.28&&i%13===0&&cover>.51){
       m.origin(p)
       const col=i%5?0xfff9ed:0xf4c755
-      for(let k=0;k<3;k++){
-        const a=r()*6.28,t=.112+.176*r(),span=.039+.046*r()
+      // Patches in deeper soil support several heads on staggered stems.
+      const stems=1+Math.min(4,Math.floor(3.2*(cover-.51)+3.41*r()))
+      for(let k=0;k<stems;k++){
+        const a=r()*6.28,t=(.106+.257*r()**1.47)*cut,span=(.025+.036*r()**1.75)*cut
         const core=step([0,0,0],a,t*.35,t)
         const x=step(core,a+.5*PI,.006,0)
         m.face([0,-.03,0],core,x,null,0x809441)

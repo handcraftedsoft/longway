@@ -415,7 +415,10 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let filament=smoothstep(.386,.654,detail.g*.54+raft.r*.31+fineWave*.32);
     let lobe=pow(max(0.,bisector.y),18.);
     let wing=visible*(1.-viewUp)*lobe*lobe*lobe*3.23;
-    specOut+=vec3f(1.,.772,.528)*cap*cap*wing*aaGlint*(.288+.712*filament);
+    // Once several crests fit into one footprint their average glint
+    // survives as a softer reflection, without isolated blinking dots.
+    let sunPath=mix(.089+.103*filament,cap*cap*(.288+.712*filament),aaGlint);
+    specOut+=vec3f(1.,.772,.528)*wing*sunPath;
     if(droneView>.001){
       let waveTilt=dot(n.xz,hDir);
       let facetUp=smoothstep(.012,.085,waveTilt);
@@ -430,8 +433,8 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
         let broadSheen=visible*droneView*aaGlint*facetUp*(g4*.09*windBand+g8*.13*(.45+.55*windBand)+g16*.14);
         let capGlint=visible*droneView*aaGlint*facetUp*(smoothstep(.52,.88,glintNl)*pinCrest*(1.15+1.65*g8)+smoothstep(.44,.84,glintNl)*microSpark*.88);
         let droneSun=visible*sky*glintMask*(p140*.16*droneView*facetUp+p560*.52*droneView*facetUp+p2800*2.2*droneView);
-        let rawSpec=specOut+.62*broadSheen*vec3f(.92,.95,1.00)+(droneSun+(.049+.246*filament)*capGlint)*vec3f(1.,.98,.94);
-        specOut=mix(rawSpec,rawSpec/(vec3f(1.)+.68*rawSpec),droneView);
+        let rawSpec=specOut+.245*broadSheen*vec3f(.92,.95,1.00)+(droneSun+(.035+.294*filament)*capGlint)*vec3f(1.,.98,.94);
+        specOut=mix(rawSpec,rawSpec/(vec3f(1.)+(.72-.425*filament)*rawSpec),droneView);
       }
     }
     let moorings=glass*(1.-.883*cavity)+splash+specOut;

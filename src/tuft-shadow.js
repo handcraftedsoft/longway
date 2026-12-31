@@ -19,7 +19,13 @@ struct Vertex {@builtin(position) clip:vec4f, @location(0) uv:vec2f};
   let dz=abs(root.z-sun.bounds.y);
   let pad=sun.bounds.z+max(size,item.site.w)*1.15;
   let larioFar=item.extra.y>=39.5&&sun.bounds.w>1.5&&(dx*dx+dz*dz)>295.*295.;
-  if(size<sun.axis.w||dx>pad||dz>pad||larioFar){
+  // Standalone shrubs must also cast on the fine map. Paired
+  // silhouettes have a real three-dimensional plant in that map.
+  let near=sun.bounds.w<1.5;
+  let shrub=near&&f32(i)>=sun.axis.z&&f32(i)<sun.axis.w;
+  let paired=shrub&&(item.extra.w<0.||item.extra.y!=6.);
+  let minHeight=select(1.27,.104,near&&!shrub);
+  if(paired||size<minHeight||dx>pad||dz>pad||larioFar){
     out.clip=vec4f(2.,2.,2.,1.);
     out.uv=vec2f(0.);
     return out;
@@ -74,17 +80,18 @@ export function tuftShadow(renderer,map,roots){
     layout:pipe.getBindGroupLayout(0),
     entries:[{buffer:sun},{buffer:roots},view,sampler].map((resource,binding)=>({binding,resource}))
   }))
-  return (pass,layer,cascade,meadow,trees,size,spans)=>{
+  return (pass,layer,cascade,meadow,trees,size,spans,shrubEnd=meadow)=>{
     if(!size)return 0
     layer.projected.value.toArray(data)
     const {x,z}=layer.axis,s=Math.hypot(x,z)
-    data[16]=z/s;data[17]=-x/s;data[18]=layer.pos.z
-    data[19]=cascade===1?.104:1.27
+    data[16]=z/s;data[17]=-x/s;data[18]=meadow;data[19]=shrubEnd
     data[20]=layer.pos.x;data[21]=layer.pos.z;data[22]=layer.r;data[23]=cascade
     device.queue.writeBuffer(layers[cascade-1],0,data)
     pass.setPipeline(pipe)
     pass.setBindGroup(0,groups[cascade-1])
     if(cascade===2)return emit(pass,spans,data[21],data[22],meadow,size)
-    return emit(pass,spans,data[21],data[22],0,meadow)+emit(pass,spans,data[21],data[22],trees,size)
+    return emit(pass,spans,data[21],data[22],0,meadow)+
+      (shrubEnd>meadow?emit(pass,spans,data[21],data[22],meadow,shrubEnd):0)+
+      emit(pass,spans,data[21],data[22],trees,size)
   }
 }

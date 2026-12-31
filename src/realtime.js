@@ -92,7 +92,7 @@ function createView(world,width,height,initialQuality='high'){
     // stop presentation for ~400 ms. Prime it under cover before Skip.
     // The travelling queue cannot run until resume(), so use the same
     // detached camera pass directly, with no concurrent scene draws.
-    if(profile.cold)await stageTraces(prepareVisitor)
+    if(profile.cold||v.screen?.snow)await ensureTraces()
     return count
   }
   // Compact views share the driving lens's velocity layout. Desktop
@@ -103,14 +103,19 @@ function createView(world,width,height,initialQuality='high'){
     if(mode&1)await history.targets.compile(target,()=>compileVisitor(renderer,group,scene,camera,target,history.channels))
     if(!world.views.compact&&mode&2)await compileVisitor(renderer,group,scene,mirror.view,mirror.image)
   }
-  let travelling=false,stagingTraces=false
-  async function stageTraces(compile){
-    stagingTraces=true
-    try{await world.prepareTraces(compile)}
-    catch(e){
+  const snowNeeded=Promise.withResolvers()
+  let travelling=false,stagingTraces
+  function stageTraces(compile){
+    return stagingTraces??=world.prepareTraces(compile).catch(e=>{
       world.signal.throwIfAborted()
       console.warn('Skipping optional weather',e)
-    }
+    })
+  }
+  // An import started in motion may still be waiting for travel when
+  // a new chapter or still suspends the queue. Promote only that visitor.
+  function ensureTraces(){
+    snowNeeded.resolve(true)
+    return stageTraces(prepareVisitor)
   }
   let lastExposure=0,pendingFrames=0,presented=0
   const idle=()=>performance.now()-lastExposure>145
@@ -164,7 +169,7 @@ function createView(world,width,height,initialQuality='high'){
     v.cockpit=!!shot.cockpit
     if(!stagingTraces&&!preflight&&!v.intro&&travelling&&
       (presented>=86||v.brake>.18||v.screen?.snow||v.offset>2.43)){
-      stageTraces(preparation.visitor).catch(e=>{fault=e})
+      stageTraces(group=>preparation.visitor(group,null,snowNeeded.promise)).catch(e=>{fault=e})
     }
     if(!v.intro){
       const view=vehicleView(shot)
@@ -201,7 +206,7 @@ function createView(world,width,height,initialQuality='high'){
     // Stagger mid/far sun cascades away from frames that refresh the 1120x630
     // planar water reflection so neither stacks into a GPU p95 spike.
     const deferCascades=!still&&budget.deferSun(!plan.full&&!cut&&!preflight&&plan.water&&!reuse&&meter.view.area>0)
-    world.update(v,v.time,jitter,preflight?'preflight':refresh?'start':null,deferCascades)
+    world.update(v,v.time,jitter,preflight?'preflight':refresh?'start':null,deferCascades,still?.count)
     // A short exposure catches the passing driver's hand or the
     // orange lining of the first upstroke. Ease back to the 180°
     // shutter as the lens returns to the road.
@@ -288,8 +293,13 @@ function createView(world,width,height,initialQuality='high'){
       return {frame:primary,ms,cpu,gpu}
     }finally{pendingFrames--}
   }
-  function freeze(v,shot,index,count){
-    if(index===1)scale(1)
+  async function freeze(v,shot,index,count){
+    if(index===1){
+      scale(1)
+      // A direct cut to snow can precede even the first travelling
+      // frame. All temporal samples must see the same flake field.
+      if(!v.intro&&v.screen?.snow)await ensureTraces()
+    }
     return render(v,shot,1/24,index===1,index===1,0,0,false,{index,count})
   }
   return {world,budget,stream,preflight,underCover:group=>prepareVisitor(group),prepareVisitor:preparation.visitor,preparation,waitForCamera,preset,setCameraFX,setTonemap,setPinEv,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}

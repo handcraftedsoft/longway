@@ -85,3 +85,43 @@ test('Sun draw spans contain every accepted root across prefetch, late tiles and
   assert.ok(accepted>20000)
   assert.ok(saved>.35*submitted)
 })
+
+test('Near light includes the standalone shrub band without including remote impostors',t=>{
+  if(!globalThis.GPUBufferUsage){
+    globalThis.GPUBufferUsage={COPY_DST:8,COPY_SRC:4,UNIFORM:64}
+    t.after(()=>{delete globalThis.GPUBufferUsage})
+  }
+  const settings=[]
+  const device={
+    createBuffer:b=>b,createSampler(){},createShaderModule(){},createBindGroup(){},
+    createRenderPipeline(){return {getBindGroupLayout(){}}},
+    createCommandEncoder(){return {copyBufferToBuffer(){},finish(){}}},
+    queue:{submit(){},writeBuffer(target,offset,words){
+      if(words instanceof Float32Array)settings.push(words.slice())
+    }}
+  }
+  const roots={size:65536},verge={source:{size:16384}}
+  const renderer={initTexture(){},backend:{device,get(){return {texture:{createView(){}}}}}}
+  const frame=plantPages(device,roots,verge,256),cast=tuftShadow(renderer,{},roots)
+  const shoot=(kind,opacity=1,height=3)=>[2,0,-.23,1.7,height,kind,.28,opacity]
+  for(const id of [3,5,-5]){
+    const s=id*TILE,z=originAt(s)-s
+    const corridor=new Map([[id,{grass:new Float32Array(shoot(11)),
+      shrubs:new Float32Array([...shoot(6),...shoot(6,-1.3),...shoot(6,1,.34)]),
+      conifers:new Float32Array(shoot(43)),sward:new Uint32Array(0)}],
+      [id+6,{highCrowns:new Float32Array(shoot(6))}]])
+    const {meadow,shrubEnd,trees,size,spans}=frame(s,corridor,false)
+    assert.deepEqual([meadow,shrubEnd,trees,size],[1,4,5,6])
+    for(const cascade of [1,2]){
+      const layer={axis:new Vector3(1,0,0),pos:new Vector3(0,0,z),r:cascade===1?49:325,projected:{value:new Matrix4()}}
+      const calls=[],pass={setPipeline(){},setBindGroup(){},draw(n,count,start,first){
+        assert.equal(n,4)
+        calls.push([first,first+count])
+      }}
+      const drawCount=cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)
+      assert.equal(drawCount,calls.length)
+      assert.deepEqual(calls,cascade===1?[[0,1],[1,4],[5,6]]:[[1,6]])
+      assert.deepEqual([...settings.at(-1).slice(18,20)],[1,4])
+    }
+  }
+})

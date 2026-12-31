@@ -92,7 +92,7 @@ function rosette(m,r,arc,a,size,leaf,wood,habit,summer,off,bends,open){
     // A spray's base really joins a twig, including on the underside.
     // Older leaders carry alternating vigorous and spindly growth.
     // Retain long bare twigs between clusters to admit flecks of sun.
-    const scale=open?(i%3?.39:.89):summer&&count===10?(i%3?.45:.93):1
+    const scale=open?(i%3?.38:.864):summer&&count===10?(i%3?.45:.93):1
     const n=9+(i%4)
     for(let j=0;j<n;j++){
       const theta=b+j*2.39996+r()*.263
@@ -113,7 +113,7 @@ function rosette(m,r,arc,a,size,leaf,wood,habit,summer,off,bends,open){
     // Feather the underside over the open water, well above head level.
     if(summer&&i<3&&tip[1]>3.56+1.44*clearance){
       for(let j=0;j<4;j++)spray(m,j%2,...along(bend,tip,.75+.25*(j+.5)/4),
-        .72*min(size,1.06),(.60+.37*r())*min(size,1.10),
+        (open?.663:.72)*min(size,1.06),(.60+.37*r())*min(size,1.10)*(open?.93:1),
         PI*.5-b+r()*1.45-.735,-.561-.73*r(),r()-.5,dim(leaf,.689+.296*r()),.64)
     }
   }
@@ -149,16 +149,17 @@ export function treePier(m,off,h){
 // Regrowth from the upper side of a street-facing cut. The crown
 // reaches toward the open sky above the seal. Leave holes between
 // laterals, allowing points of direct sun to reach the pavement.
-function overhang(m,cut,side,seed,tint,spread,scale){
+function overhang(m,cut,side,seed,tint,spread,scale,goal){
   const r=rng(seed),climb=.84+r()*.84
   const ax=side<0?1:-1
   const [x,y,z]=cut
   const length=(1.59+r()*1.41)*spread
-  const end=[x+ax*length,y+climb,z+(r()-.5)*1.37,.024]
-  const mid=[x+ax*length*.39,y+.27*climb,z+(r()-.5)*.44,.068]
+  const bend=(r()-.5)*1.37
+  const end=goal?[...goal,.024]:[x+ax*length,y+climb,z+bend,.024]
+  const mid=[x+(end[0]-x)*.39,y+.27*(end[1]-y),z+(end[2]-z)*.31+(r()-.5)*.44,.068]
   m.pipe([[x,y,z,.093],mid,end],.047,0x85745a,6,P.bark)
   for(let j=0;j<7;j++){
-    const origin=j<3?mid:end
+    const origin=j<3?along(cut,mid,.51+.233*j):along(mid,end,.34+(j-3)*.214)
     const a=(j%2?.94:-.94)+.49*(r()-.5)+(ax<0?PI:0)
     const dist=(.56+r()*1.09)*spread
     const tip=point(origin,a,dist,(r()-.28)*1.07,.011)
@@ -174,19 +175,22 @@ function overhang(m,cut,side,seed,tint,spread,scale){
   }
 }
 
-// Two older cuts at the end of the avenue are still growing out
-// into the opening between trees. The destinations are in metres
-// from each trunk. Graft each arm at the nearest high living fork.
+// Long branches across the gaps at the two ends of the quay. Each
+// goal is a local XYZ position reached from the nearest high fork.
 const extension=new Map([
-  [planeSeed(755,1),[-6.37,5.96,-3.56]],
-  [planeSeed(774,1),[-1.92,5.89,4.85]]
+  [planeSeed(484,1),[[-4.90,5.87,5.27],[-3.30,5.45,-2.85]]],
+  [planeSeed(492,1),[[-4.67,5.45,.89]]],
+  [planeSeed(755,1),[[-6.37,5.96,-3.56]]],
+  [planeSeed(764,1),[[-4.54,5.83,2.19]]],
+  [planeSeed(774,1),[[-3.40,5.45,4.10,.537]]]
 ])
 
 function lateral(m,bends,goal,seed,leaf){
-  const r=rng(seed+972),[x,y,z]=goal
+  const r=rng(seed+972),[x,y,z,vigour=1]=goal
   const distance=p=>hypot(x-p[0],y-p[1],z-p[2])
-  const start=bends.reduce((a,b)=>distance(a)<distance(b)?a:b)
-  if(start[1]<3.8)return
+  const high=bends.filter(p=>p[1]>=3.8)
+  if(!high.length)return
+  const start=high.reduce((a,b)=>distance(a)<distance(b)?a:b)
   const a=Math.atan2(z-start[2],x-start[0])
   const mid=point(along(start,goal,.45),a+PI*.5,.173,.184,.039)
   const end=[x,y,z,.021]
@@ -199,7 +203,8 @@ function lateral(m,bends,goal,seed,leaf){
     m.pipe([[...origin.slice(0,3),.023],tip],.019,wood,4,P.bark)
     for(let j=0;j<6;j++){
       const t=(j+.75)/6
-      const len=.53+.41*r()
+      // The last thinning cut left shorter tips on the outer side of this fork.
+      const len=(.53+.41*r())*vigour
       const yaw=.5*PI-angle+j*2.4+.25*r()
       spray(m,(i+j)%2,...along(origin,tip,t),len*(.86+.23*r()),len,
         yaw,(r()-.4)*1.48,r()-.5,dim(leaf,.513+.253*t+.164*r()),.67,len*.54*(r()-.5))
@@ -235,7 +240,7 @@ export function platanus(m,p,seed,off=7.8){
     const t=y/h
     return [lean*t+.053*sin(6*t+a),y,.183*t*t+.058*sin(t*5),r,light]
   }),15,skin,a)
-  const goal=extension.get(seed),bends=goal?[]:null
+  const goals=extension.get(seed),bends=goals?[]:null
   const arms=4+Math.floor(r()*2)
   for(let i=0;i<arms;i++){
     const b=a+tau*(i+(r()-.5)*.24)/arms
@@ -260,13 +265,17 @@ export function platanus(m,p,seed,off=7.8){
     arc.push([cut[0]+cos(b)*.045,cut[1]+.105,cut[2]+sin(b)*.045,thick*.64],
       [cut[0]+cos(b)*.058,cut[1]+.147,cut[2]+sin(b)*.058,.011])
     bark(m,arc,10,skin,b)
-    const size=k*(.864+r()*.36)*(.881+.142*summer)
+    // Two of the older pollards grow in the open gap by the café.
+    // Let them retain fuller leaders between the two stone buildings.
+    const square=seed===planeSeed(472,1)||seed===planeSeed(492,1)
+    const size=k*(.864+r()*.36)*(square?.985:.881+.142*summer)
     const inner=roadSide>.55&&Math.abs(off)<7.25&&cut[1]>3.56
     const open=inner&&seed===planeSeed(774,1)
     rosette(m,r,arc,b,size,leaf,0x766752,habit,summer,off,bends,open)
     if(inner){
       const short=seed===planeSeed(764,1)||seed===planeSeed(774,1)
-      overhang(m,cut,off,seed+597*i,leaf,short?.726:1,open?.77:1)
+      const bend=open&&cut[2]<0?[-4.40,5.45,-1.02]:null
+      overhang(m,cut,off,seed+597*i,leaf,short?.726:1,open?.77:1,bend)
     }
     // Old saw cuts leave sideways knuckles, some with fresh suckers.
     const h=arc[3+(i%3)]
@@ -283,5 +292,5 @@ export function platanus(m,p,seed,off=7.8){
       }
     }
   }
-  if(goal)lateral(m,bends,goal,seed,leaf)
+  if(goals)goals.forEach((goal,j)=>lateral(m,bends,goal,seed+2731*j,leaf))
 }

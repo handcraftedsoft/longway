@@ -293,12 +293,12 @@ export class Director {
         // Rise before the lane choice so both exit lines stay visible
         // over the roof cases. Follow the same arc on both roads.
         const fork=band(-104,-21,46,147,r.d-harbourRange.from)
-        shot.height+=1.189*fork
+        shot.height+=.983*fork
         shot.tilt+=.138*fork
-        shot.side-=.554*fork
-        shot.aim-=.323*fork
-        shot.back+=2.47*fork
-        shot.fov-=3.17*fork
+        shot.side-=.354*fork
+        shot.aim-=.371*fork
+        shot.back+=.916*fork
+        shot.fov-=.307*fork
       }
       if(forward&&v.branch==='pass'&&!shot.tracking){
         // The top of the spire reaches the high windscreen well before
@@ -311,6 +311,18 @@ export class Director {
         shot.tilt-=(.081+.071*tall)*approach+.039*cold*tall
         shot.height-=(.326+.992*tall)*approach+.374*tall*cold
         shot.back+=.42*approach
+        if(active===1&&!rack){
+          // Out of the final hairpin, let the telephoto view pick up
+          // the tower over the crest. Dolly back with the lens so the
+          // driver and the two road margins keep a steady scale.
+          const ridge=band(931,1068,1154,1244,v.u)
+          shot.fov=fovFromFocal(focalFromFov(shot.fov,aspect)*(1+.302*ridge),aspect)
+          shot.height-=.617*ridge
+          shot.tilt-=.045*ridge
+          shot.side-=.286*ridge
+          shot.aim+=.063*ridge
+          shot.back+=2.867*ridge
+        }
       }
       // At the foot of a climb the lens can dip below the rear valance.
       // Ease into a minimum height, holding the aim point on the car.
@@ -353,6 +365,10 @@ export class Director {
     if(rack){
       const bird=v.visits.kea
       shot.rack=rack
+      // Follow the landing on the wider lens. Only tighten once
+      // both feet have settled on the rail. Ease out on push-off.
+      const flight=bird.leaving==null?0:bird.age-bird.leaving
+      shot.perched=smooth(.82,1,rack)*smooth(.42,0,flight)
       if(bird.offset){
         shot.bird=bird.offset
         shot.follow=smooth(0,.27,rack)*smooth(1.1,.09,bird.age-bird.leaving)
