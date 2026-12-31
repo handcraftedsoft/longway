@@ -9,13 +9,21 @@ export function spray(m,id,x,y,z,w,h,yaw,lift,roll,col,shade=.68,twist=0){
   const layer=m.layer
   m.layer='canopy'
   const a=cos(yaw),b=sin(yaw),c=cos(lift),d=sin(lift)
-  const k=sin(roll),l=cos(roll)
+  // A plane shoot rolls around its petiole. Banking in the old X/Y
+  // plane left the whole spray edge-on when looking up the avenue.
+  const plane=id===0||id===1
+  const bank=plane?1.42*roll:roll,k=sin(bank),l=cos(bank)
   const point=(u,v)=>{
-    const side=w*u*l-h*v*k
-    const up=h*v*l+w*u*k
+    if(plane){
+      // Root of the two photographed stems in the trimmed plates.
+      u-=id===0?.029:.05
+      v-=id===0?.036:.072
+    }
+    const side=w*u*l-(plane?0:h*v*k)
+    const up=plane?h*v:h*v*l+w*u*k
     // Twist the two triangles about their diagonal. A twig seen
     // from below has depth even at the crown's horizontal fringe.
-    const bend=twist*u*v
+    const bend=twist*u*v+(plane?w*u*k:0)
     const reach=up*c+bend*d
     return [x+side*a+reach*b,y+up*d-bend*c,z-side*b+reach*a]
   }
@@ -79,11 +87,11 @@ export function hydrangea(m,r,x,y,z,width,col,n,yaw=0){
   for(let j=0;j<n;j++){
     const a=2.39996*j+r()*.42
     const t=Math.sqrt((j+.3)/n),radius=t*width*.43
-    const h=width*(.46+.17*r()-.11*t)
+    const h=width*(.40+.16*r()-.12*t)
     const lift=1.47-t*(.26+.46*r())
     const X=x+radius*Math.cos(a),Z=z+radius*Math.sin(a)*.72
     spray(m,7,X,y-.08*t+.05*r(),Z,h*(.85+r()*.33),h,
-      yaw+Math.sin(a)*1.26,lift,(r()-.5)*.68,dim(col,.80+.20*r()),.72,h*(r()-.5)*.55)
+      yaw+a,lift,(r()-.5)*.68,dim(col,.80+.20*r()),.72,h*(r()-.5)*.55)
   }
 }
 

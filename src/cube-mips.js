@@ -175,7 +175,7 @@ export function cubeMipmaps(renderer,cube){
     }
   }
 
-  function update(face=-1){
+  function update(face=-1,encoder){
     const gpuTex=renderer.backend.get(cube.texture)?.texture
     if(!gpuTex||gpuTex.mipLevelCount<=1)return
     if(gpuTex.format!=='rgba16float'){
@@ -183,7 +183,7 @@ export function cubeMipmaps(renderer,cube){
       return
     }
     if(gpuTex!==cachedTex)build(gpuTex)
-    const enc=device.createCommandEncoder({label:'Probe / mipmaps'})
+    const enc=encoder??device.createCommandEncoder({label:'Probe / mipmaps'})
     const list=face<0?[0,1,2,3,4,5]:[face]
     for(const f of list){
       const pass=enc.beginComputePass({label:'Probe / mip downsample'})
@@ -202,7 +202,7 @@ export function cubeMipmaps(renderer,cube){
         )
       }
     }
-    device.queue.submit([enc.finish()])
+    if(!encoder)device.queue.submit([enc.finish()])
   }
 
   function dispose(){

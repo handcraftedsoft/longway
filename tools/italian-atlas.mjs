@@ -105,7 +105,22 @@ function sign(pass,exit){
 }
 set(P.porto,sign(false,false))
 set(P.torri,sign(true,false))
-set(P.portExit,sign(false,true))
+// Correct for the 2.8 × 1.1 m panel aspect, including the arrow stroke.
+// Use a separate stream for the enamel chips so the old walls stay fixed.
+function portExit(){
+  const chip=rng(382679)
+  const brown='#703f2a',enamel='#f8f3e7'
+  return ground('#654632')+
+    '<g transform="scale(1 2.54545)">'+
+    rect(1,1,254,98.57,enamel,4.5)+rect(3,3,250,94.57,brown,3.2)+
+    text(99,41,'Porto Lario',26,enamel)+text(99,79,'1 km',21.5,enamel)+
+    path('M204 55L239 29 M215 29H239V49','none',enamel,5.8)+
+    '<g opacity=".47">'+repeat(159,()=>{
+      const x=4+248*chip(),y=chip()<.57?92-19*chip():6+87*chip()
+      return disc(x,y,.16+.86*chip()**4,chip()>.37?'#e6d8bd':'#281b15')
+    })+'</g></g>'
+}
+set(P.portExit,portExit())
 set(P.passExit,sign(true,true))
 set(P.arrival,ground('#172023')+rect(3,9,250,238,lime)+
   `<g transform="scale(1 2.69)">${text(128,59,'PORTO LARIO',33,iron)}</g>`)

@@ -58,7 +58,9 @@ fn seeds(st:vec2f,form:vec4f,sky:vec3f,sun:vec3f,shadow:f32,p:vec3f,dir:vec3f)->
   let normal=cross(dpdx(p),dpdy(p));
   let face=abs(dot(dir,normal))*inverseSqrt(max(1e-18,dot(normal,normal)));
   let bloom=smoothstep(.849,.984,st.x);
-  let pigment=mix(leaf,vec3f(.608,.529,.189),edge*bloom);
+  let fresh=smoothstep(.73,.97,form.w);
+  let freshLeaf=leaf*mix(vec3f(1.),vec3f(.475,.792,.727),fresh);
+  let pigment=mix(freshLeaf,vec3f(.608,.529,.189),edge*bloom*(1.-fresh*.61));
   let glint=.29*smoothstep(.756,.937,face)*edge;
   let irradiance=(.211+.819*edge)*(sky*.21+sun*shadow*(.192+1.397*face+glint));
   return pigment*irradiance;

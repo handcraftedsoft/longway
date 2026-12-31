@@ -155,3 +155,47 @@ export function borghi(m,ground,plots,roof){
   }
   m.layer=layer
 }
+
+// Bell tower and two groups of houses across the water. These footings
+// are on the mountain survey, beyond the road terrain's underwater edge.
+// Metres in world X, station, top of plinth, yaw, width and depth.
+export const eastShore=[
+  [1248,6833,9.8,-1.23,9,6],[1259,6816,11.6,-.61,11,7],
+  [1279,6826,7.9,-.07,9,6],[1291,6825,7.6,-.09,10,7],
+  [1306,6827,7.8,-.15,12,7],[1327,6823,9.2,-.3,11,7],
+  [1340,6818,8.2,-.3,10,6],[1355,6811,12.4,-.55,5,5,true],
+  [1368,6805,11,-.35,8,6],[1382,6809,6.7,-.45,8,6],
+  [1347,6833,11.9,-.63,12,8],[1362,6830,10.7,-.15,12,8],
+  [1376,6824,10.4,-.73,12,8],[1511,6835,13.2,-.61,10,6],
+  [1525,6835,14,-.32,10,6],[1538,6835,13.2,-.27,10,6]
+]
+export function oppositeBank(m,roof){
+  const lap=Math.floor(m.start/LENGTH)*LENGTH
+  if(!m.owns(eastShore[0][1]+lap))return
+  for(const [x,station,h,yaw,w,d,bell] of eastShore){
+    const site={x,s:lap+station,h,yaw}
+    m.origin(site)
+    m.box(0,-4.63,0,w+.78,9.38,d+.76,0xa89985,P.wall,2.45,.72,'u')
+    if(bell){campanile(m,site,w,roof);continue}
+    const r=rng(71*x),floors=2+Math.floor(r()*3),height=3.18*floors
+    const tint=plaster[x%plaster.length]
+    m.box(0,height*.5,0,w,height,d,tint,P.plaster,3.4,.73,'ut')
+    roof(m,w,d,height,1.73+r(),tiles[x%tiles.length],x%3?.6:0)
+    for(let i=0;i<4;i++){
+      m.origin({...site,yaw:yaw+i*half})
+      const width=i%2?d:w,z=(i%2?w:d)*.5+.037,n=Math.round(width/3.21)
+      for(let j=0;j<n;j++)for(let k=0;k<floors;k++){
+        const u=width*((j+.5)/n-.5)
+        const door=!j&&!k
+        if(!door&&r()<.124)continue
+        m.front(u,door?1.39:1.51+3.18*k,z,1.44,door?2.78:1.87,
+          door?0x614437:0x3c483d,door?P.door:r()>.54?P.hotel:P.olive)
+      }
+    }
+  }
+  for(const [x,s,h] of [[1259,6834,7.7],[1262,6829,7.2],[1283,6835,8.8],
+    [1317,6837,11.7],[1347,6810,6.7],[1357,6821,9.3],[1389,6818,6.2],
+    [1500,6835,5.6],[1548,6833,5.9]]){
+    groveTree(m,{x,s:s+lap,h},x%3,10+x%6,7.1,x*.14,0x506249)
+  }
+}

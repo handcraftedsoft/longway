@@ -260,7 +260,7 @@ export function probes(renderer,light,sun){
   const convolve=pipeline('project',[0,1,2,3,4,5,10,11])
   const cached=new Array(SLOTS)
   let phase=0,begin=0,todo=0
-  function update(s,corridor,jitter){
+  function update(s,corridor,jitter,enc){
     if(resources[6]!==sun.levels[1].view){
       resources[6]=sun.levels[1].view
       incident=incoming()
@@ -293,7 +293,7 @@ export function probes(renderer,light,sun){
     light.sunColor.value.toArray(data,40)
     slice.set([phase%4,immediate||jitter?4:1,begin,batch])
     device.queue.writeBuffer(uniform,0,data)
-    const encoder=device.createCommandEncoder({label})
+    const encoder=enc??device.createCommandEncoder({label})
     const pass=encoder.beginComputePass({label})
     if(batch){
       traceRays(pass,batch*COLS*8)
@@ -304,7 +304,7 @@ export function probes(renderer,light,sun){
     incident(pass,sites)
     convolve(pass,sites)
     pass.end()
-    device.queue.submit([encoder.finish()])
+    if(!enc)device.queue.submit([encoder.finish()])
     phase++
   }
   return {map,update}

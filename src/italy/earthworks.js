@@ -280,6 +280,10 @@ export function earthworks(id,compact=false){
       const wall=pad+clamp(y-pad,-face,face)
       y=mix(y,wall,t)
       if(!pass&&near.side>0){
+        // The turf abuts the outside of the gravel lip. Keep the
+        // existing grade under both lanes so neither seal can flicker.
+        const verge=band(1,14,77,117,near.u)*band(2.9,4.01,7.2,10,e)
+        y+=verge*(.153+.084*(noise(r.s*1.4,off*.71)-.5))
         const port=band(370,398,900,935,near.u)
         y=mix(y,min(y,near.h-.32-smooth(5.8,10.43,e)*5.31),port)
         q.wet=max(q.wet,smooth(5.53,3.7,y)*port)
@@ -381,6 +385,9 @@ function row(p,line,buffer,base){
   for(const off of lanes){
     const x=max(off,boundary),extra=off>=3.25?bay:0,at=lanePosition(p,x+extra)
     let y=p.h+(extra&&x<=3.65?sealHeight(x+extra):height(x)-min(.09,extra*.021))
+    // Blend the gravel lip into the grass outside the Porto Lario Y.
+    // Leave the running surface and its seam with the main road fixed.
+    if(!pass&&p.u<103&&x>3.65)y-=(.188+.176*noise(p.u*.92,.1))*band(0,12,75,103,p.u)*smooth(3.65,4.21,x)
     if(separation<14){
       const r=route(at.s)
       const d=at.x-r.x

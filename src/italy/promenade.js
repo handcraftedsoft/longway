@@ -4,7 +4,8 @@ import {riva,supported} from './riva.js'
 import {lampione,panchina} from './lungolago.js'
 import {gutter} from './gutter.js'
 import {mercato,sagrato} from './mercato.js'
-import {terrace} from './terrace.js'
+import {terrace,seatFrame} from './terrace.js'
+import {strollers} from './passeggiata.js'
 import {menu} from './botteghe.js'
 import {puff,spray,hydrangea} from './boughs.js'
 import {band,rng} from '../route.js'
@@ -13,6 +14,12 @@ import {besideLane,dim} from './kit.js'
 
 const stone=0xcfc5b6,marble=0xeee2ce,iron=0x28302d,oxide=0xa62f26
 export const quayWidth=u=>5.2+(6.81+1.37*Math.sin(.036*u))*band(364,409,742,785,u)
+const footway=(u,side)=>side>0?quayWidth(u):-6.21-5.1*band(380,412,739,771,u)
+// Interpolate the same 25 mm fall from the kerb as the paving mesh.
+export function pavementHeight(u,off){
+  const edge=3.772*Math.sign(off)
+  return .144-.025*(off-edge)/(footway(u,off)-edge)
+}
 const front=(m,p,off,y)=>{
   m.origin(p)
   return m.coords(off,y,0)
@@ -71,8 +78,8 @@ function waterside(m,line){
     }
     for(const side of [-1,1]){
       const edge=3.527*side,cap=edge+.245*side
-      const verge=side>0?quayWidth(u):-6.21-5.1*band(380,412,739,771,u)
-      const far=side>0?quayWidth(u+step):-6.21-5.1*band(380,412,739,771,u+step)
+      const verge=footway(u,side)
+      const far=footway(u+step,side)
       ribbon(edge,-.451,edge,top,stone,P.wall,2.417,-.451,edge,after,edge,.59)
       ribbon(edge,top,cap,top,marble,P.plaster,1.68,after,edge,after,cap)
       const rock=side>0?0xc9beb0:0xd8cbbd
@@ -519,14 +526,14 @@ function waterfrontMasonry(m,line){
   // Keep foreground quay-street sightline (u=458..489) open to moored boats
   // below the red railing (only low iron bollards + coiled rope along this stretch).
   for(const [u,off,kind] of [
-    [447.0,8.8,'bistro-mini'],
+    [448.9,9.1,'bistro-mini'],
     [585.5,9.4,'urns-rope'],[595.0,9.8,'crates-oars'],[601.5,9.4,'urns-rope'],
     [609.5,9.2,'crates-oars']
   ]){
     const p=line.at(u)
     if(!m.owns(p.s))continue
     const cr=rng(Math.round(u*17)+31)
-    m.origin(besideLane(p,off,.14,half+((u%7)-3)*.11))
+    m.origin(besideLane(p,off,pavementHeight(u,off),half+((u%7)-3)*.11))
     if(kind==='crates-oars'){
       woodenCrate(-.42,0,.04,.74,.48,.52,0x8d6c4b)
       woodenCrate(.28,0,.14,.60,.40,.46,0x76573a)
@@ -686,21 +693,28 @@ function trattoria(m,brand,canvas,code){
     }
   }
 }
-function caffe(m,line){
+export function caffe(m,line){
+  const chairs=[]
   const red=0xb6302b,green=0x21594b,canvas=0xfff0d2
   const tables=[[442,green,2],[489.5,canvas,2],[527,red,3],[553,red,2],
     [634,0xdaa044,2],[693,green,2],[715,red,2]]
-  if(!m.compact)tables.push([596,green,2])
+  if(!m.compact)tables.push([596,green,2],[499.6,canvas,1])
   for(const [u,brand,count] of tables){
     for(let i=0;i<count;i++){
-      const isHeroCafe=u===489.5
-      const spacing=m.compact?4.117:isHeroCafe?5.2:4.463+.72*Math.sin(u*.199)
+      const lakeside=u===489.5||u===499.6
+      const spacing=m.compact?4.117:lakeside?5.2:4.463+.72*Math.sin(u*.199)
       const p=line.at(u+i*spacing)
       if(!m.owns(p.s))continue
-      const depth=m.compact?7.58:isHeroCafe?(6.65+(i%2)*.75):7.074+.697*Math.sin(u*4+i*1.52)
-      m.origin(besideLane(p,depth+.21*Math.sin(u+i),.137,i*.34+Math.sin(u*.76)*.54))
+      const depth=m.compact?7.58:lakeside?(6.65+(i%2)*.75):7.074+.697*Math.sin(u*4+i*1.52)
+      const off=u===499.6?6.1:depth+.21*Math.sin(u+i)+(u===596&&i===1?.84:0)
+      const place=besideLane(p,off,pavementHeight(u+i*spacing,off),u===499.6?1.34:i*.34+Math.sin(u*.76)*.54)
+      m.origin(place)
       if(!m.compact){
-        terrace(m,brand,u+i,(u===553||u===693)&&i===0,isHeroCafe)
+        const seats=terrace(m,brand,u+i,(u===553||u===693)&&i===0,lakeside)
+        if(lakeside||i===0&&u!==553&&u!==693){
+          const first=u===499.6?4:u===489.5?2*i:Math.floor(u%6)
+          for(const [j,seat] of seats.slice(0,2).entries())chairs.push([seatFrame(place,seat),first+j])
+        }
         continue
       }
       m.layer='trim'
@@ -710,152 +724,7 @@ function caffe(m,line){
     }
   }
   m.layer='structure'
-}
-// Sculpted matte-draped summer Lake Como pedestrians & seated cafe diners
-// (12-sided contoured cloth folds using non-emissive matte P.plaster rather than
-// emissive P.linen so figures take full directional sun/shadow shading cleanly;
-// sloped shoulders, waistbelts, articulated elbows/knees; detail layer, 0 B Compact).
-function strollers(m,line){
-  if(m.compact)return
-  const prevL=m.layer
-  m.layer='detail'
-  function walker(topCol,bottomCol,hairCol,pose,scale=1,hatCol=0){
-    const s=scale,skin=0xc69474,shoe=0x382d25,belt=0x3e3228
-    const dress=pose===2
-    const stride=pose===1?0:.17*s
-    // Articulated striding legs with knee bend & matte trousers/skin shading
-    for(const [sx,dir] of [[-.085*s,1],[.085*s,-1]]){
-      const dz=dir*stride
-      m.rings(4,6,dress?0:P.plaster,1,(t,a)=>{
-        const r=(t<.10?.054:t<.48?.041+.011*t:.052+.022*(t-.48))*s
-        const knee=Math.sin(t*Math.PI)*.038*s*dir
-        const zOff=dz*(1-t*.82)+knee
-        const c=t<.10?shoe:(dress&&t<.62?dim(skin,.86+.14*t):dim(bottomCol,.78+.22*t))
-        return [sx+Math.cos(a)*r,t*.81*s,zOff+Math.sin(a)*r*(t<.10?1.52:1),c]
-      })
-    }
-    // Draped matte cloth sundress or tailored shirt with natural sloped shoulders & waist
-    if(dress){
-      m.rings(5,8,P.plaster,2,(t,a)=>{
-        const pleat=1+.09*Math.sin(a*7+t*1.9)*(1-t*.72)
-        const rx=(.24-.122*t+.042*Math.sin(t*Math.PI))*pleat*s
-        const rz=(.19-.098*t+.028*Math.sin(t*Math.PI))*pleat*s
-        const shade=.74+.24*t+.07*Math.sin(a*7+t*1.9)
-        return [Math.cos(a)*rx,(.44+t*.57)*s,Math.sin(a)*rz,dim(topCol,shade)]
-      })
-      m.rings(4,8,P.plaster,2,(t,a)=>{
-        // Natural shoulder slope tapering cleanly into neck (t>0.82)
-        const sh=t>.82?(1-(t-.82)/.18*.58):1
-        const rx=(.115+.052*Math.sin(t*Math.PI*.78))*sh*s
-        const rz=(.076+.028*Math.sin(t*Math.PI*.78))*sh*s
-        const c=t<.12?belt:dim(topCol,.82+.18*t)
-        return [Math.cos(a)*rx,(.99+t*.37)*s,Math.sin(a)*rz,c]
-      })
-    }else{
-      m.rings(5,8,P.plaster,2,(t,a)=>{
-        const fold=1+.045*Math.sin(a*5+t*3.1)
-        const sh=t>.80?(1-(t-.80)/.20*.55):1
-        const rx=(.136+.056*Math.sin(t*Math.PI*.80))*sh*fold*s
-        const rz=(.086+.030*Math.sin(t*Math.PI*.80))*sh*fold*s
-        const c=t<.10?belt:dim(topCol,.76+.24*t)
-        return [Math.cos(a)*rx,(.78+t*.59)*s,Math.sin(a)*rz,c]
-      })
-    }
-    // Neck, realistically scaled head, fuller sculpted hair / matte woven straw hat
-    m.rings(2,6,0,1,(t,a)=>{
-      const r=.041*s
-      return [Math.cos(a)*r,(1.34+t*.08)*s,Math.sin(a)*r,dim(skin,.88+.08*t)]
-    })
-    m.rings(4,8,0,1,(t,a)=>{
-      const r=.088*Math.sin((.10+.82*t)*Math.PI)*s
-      const backHair=t>.40||Math.sin(a)<-.15&&t>.18
-      return [Math.cos(a)*r,(1.40+t*.21)*s,Math.sin(a)*r,backHair?hairCol:dim(skin,.94)]
-    })
-    if(hatCol){
-      m.lathe(0,1.55*s,0,[
-        [.22*s,.004*s],[.215*s,.018*s],[.112*s,.028*s],[.100*s,.090*s,dim(hatCol,.86)],
-        [.088*s,.108*s,dim(hatCol,.92)],[0,.110*s,dim(hatCol,.92)]
-      ],dim(hatCol,.90),10,P.plaster)
-    }else if(dress){
-      m.rings(2,6,0,1,(t,a)=>{
-        const r=.048*Math.sin((.15+.75*t)*Math.PI)*s
-        return [Math.cos(a)*r,(1.43+t*.09)*s,-.082*s+Math.sin(a)*r,dim(hairCol,.90)]
-      })
-    }
-    // Articulated curved arms joined smoothly at sloped shoulders + woven beach tote
-    const sleeveC=dim(topCol,.86)
-    if(pose===1){
-      for(const sx of [-1,1]){
-        m.pipe([[sx*.155*s,1.30*s,0],[sx*.185*s,1.10*s,.11*s]],.037*s,sleeveC,5)
-        m.pipe([[sx*.185*s,1.10*s,.11*s],[sx*.140*s,1.01*s,.27*s]],.029*s,skin,5)
-      }
-    }else{
-      for(const [sx,dir] of [[-1,-1],[1,1]]){
-        const sw=dir*stride
-        const elbow=[sx*.185*s,1.07*s,sw*.75]
-        const hand=[sx*.160*s,.84*s,sw*1.25+.05*s]
-        m.pipe([[sx*.155*s,1.30*s,0],elbow],.037*s,dress?skin:sleeveC,5)
-        m.pipe([elbow,hand],.029*s,skin,5)
-      }
-      if(dress){
-        m.box(.22*s,.70*s,stride*.85,.095*s,.25*s,.23*s,0xb4925e,P.plaster,1.5,.84,'u')
-      }
-    }
-  }
-  // Seated summer cafe diners tucked naturally around open cream parasols (u=489.5..495)
-  function diner(topCol,bottomCol,hairCol,scale=1,hatCol=0){
-    const s=scale,skin=0xc69474,shoe=0x382d25
-    for(const sx of [-.085*s,.085*s]){
-      m.pipe([[sx,.46*s,.04*s],[sx,.44*s,.33*s]],.050*s,bottomCol,5)
-      m.pipe([[sx,.44*s,.33*s],[sx,.05*s,.35*s]],.040*s,bottomCol,5)
-      m.box(sx,.03*s,.40*s,.075*s,.06*s,.13*s,shoe)
-    }
-    m.rings(4,8,P.plaster,2,(t,a)=>{
-      const sh=t>.80?(1-(t-.80)/.20*.52):1
-      const rx=(.138+.046*Math.sin(t*Math.PI*.82))*sh*s,rz=(.088+.026*Math.sin(t*Math.PI*.82))*sh*s
-      return [Math.cos(a)*rx,(.47+t*.55)*s,-.02*s+Math.sin(a)*rz,dim(topCol,.80+.20*t)]
-    })
-    m.rings(3,6,0,1,(t,a)=>{
-      const r=.086*Math.sin((.12+.80*t)*Math.PI)*s
-      return [Math.cos(a)*r,(1.03+t*.20)*s,.01*s+Math.sin(a)*r,t>.44?hairCol:dim(skin,.94)]
-    })
-    if(hatCol)m.frustum(0,1.19*s,.01*s,.20*s,.20*s,.038*s,.52,dim(hatCol,.90),P.plaster,8)
-    for(const sx of [-1,1]){
-      m.pipe([[sx*.155*s,.95*s,0],[sx*.18*s,.77*s,.14*s],[sx*.12*s,.78*s,.32*s]],.030*s,skin,4)
-    }
-  }
-  // Natural sunlit/shaded Lake Como pedestrians walking along the cafe promenade
-  // & left sidewalk (mid-foreground u=489..518 + seated cafe diners u=488.5..498.5).
-  for(const [u,off,yawOff,topC,botC,hairC,pose,sc,hatC] of [
-    [490.8,5.6,.34,0xd6ccba,0xd6ccba,0x523824,2,.93,0xcfb990],
-    [491.7,6.3,.16,0xb6c4ce,0x3d4a56,0x34261e,0,1.00,0],
-    [494.5,-4.9,.24,0xd4c4ae,0x6e523e,0x442d1e,2,.94,0],
-    [502.4,-4.8,2.92,0xc4b8a4,0x3a4754,0x35281e,0,.98,0],
-    [505.5,5.9,.28,0xd2c0a4,0x384a58,0x36281e,0,1.00,0],
-    [516.5,7.0,.18,0xcabaa0,0x344658,0x3b2c22,0,1.00,0],
-    [517.8,7.9,-.22,0xd8d0c0,0xc6baa6,0x523624,2,.94,0xcfb990],
-    [529.0,8.2,1.28,0x466070,0xb4a58c,0x2d241e,1,.98,0],
-    [544.5,6.8,3.04,0x486250,0x36383c,0x442e20,0,1.01,0],
-    [546.2,6.0,3.18,0xc49852,0x3a4858,0x2a201b,2,.94,0xcab68e],
-    [562.5,7.4,.18,0xb6624a,0x35404a,0x4a3424,0,.98,0xcab68e]
-  ]){
-    const p=line.at(u)
-    if(!m.owns(p.s))continue
-    m.origin(besideLane(p,off,.156,yawOff))
-    walker(topC,botC,hairC,pose,sc,hatC)
-  }
-  for(const [u,off,yawOff,topC,botC,hairC,sc,hatC] of [
-    [489.5,6.05,1.45,0xc6bca6,0x3a4856,0x36261c,.97,0],
-    [489.5,7.35,-1.65,0xd4c2b2,0x564036,0x503624,.92,0xcfb990],
-    [494.7,6.80,1.52,0x4a6070,0x343940,0x2c221c,.99,0],
-    [494.7,8.05,-1.58,0xd2ccbe,0x70503c,0x442e20,.93,0]
-  ]){
-    const p=line.at(u)
-    if(!m.owns(p.s))continue
-    m.origin(besideLane(p,off,.156,yawOff))
-    diner(topC,botC,hairC,sc,hatC)
-  }
-  m.layer=prevL
+  return chairs
 }
 const white=0xffffff
 export function promenade(m,line){
@@ -866,11 +735,12 @@ export function promenade(m,line){
   piazza(m,line)
   alleys(m,line)
   for(let u=389;u<765;u+=23.4){
-    const p=line.at(u)
+    const byOven=!m.compact&&Math.round(u)===483
+    const p=line.at(byOven?475.55:u)
     if(m.owns(p.s)){
       m.layer='trim'
       if(m.compact)lamp(m,p,4.81)
-      else lampione(m,p,4.771,Math.round(u))
+      else lampione(m,p,byOven?4.94:4.771,Math.round(u))
       m.layer='structure'
     }
   }
@@ -883,7 +753,6 @@ export function promenade(m,line){
     }
   }
   m.layer='structure'
-  caffe(m,line)
-  strollers(m,line)
+  strollers(m,line,caffe(m,line),pavementHeight)
   if(!m.compact)mercato(m,line)
 }

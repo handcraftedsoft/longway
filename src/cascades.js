@@ -1,75 +1,20 @@
 import * as T from 'three/webgpu'
 import {texture,attribute,varying,normalWorld,cameraPosition,positionLocal,positionWorld,uv,vec2,vec3,wgslFn} from 'three/tsl'
-import {route,cataracts,LENGTH} from './route.js'
+import {cataracts,LENGTH} from './route.js'
 import {air} from './light.js'
 import {sprayPool} from './spray.js'
 import {waterfallReach} from './route-assets.js'
-import {streams,fallPoint,waterLevel,impact} from './spill.js'
+import {setBounds} from './relief.js'
 
-function strip(){
-  const p=[],uv=[],index=[],sheet=[]
-  return {
-    grid(cols,rows,sample){
-      for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-        const [a,b,c,d,e,f,g,h,k]=sample(i/cols,j/rows)
-        const n=p.length/3
-        p.push(a,b,c);uv.push(d,e);sheet.push(f,g,h,k)
-        if(i&&j)index.push(n-cols-2,n-1,n-cols-1,n-1,n,n-cols-1)
-      }
-    },
-    geometry(){
-      const g=new T.BufferGeometry()
-      g.setIndex(index)
-      g.setAttribute('position',new T.Float32BufferAttribute(p,3))
-      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-      g.setAttribute('chute',new T.Float32BufferAttribute(sheet,4))
-      g.computeVertexNormals()
-      return g
-    }
-  }
-}
-
-// Slices are equidistant in flight time, not height. Each thread has
-// its own lip, landing and speed. The material rides with the water
-// instead of scrolling at one fixed speed through the whole cascade.
-export function chute(site){
-  const g=strip()
-  for(const tier of [0,1]){
-    for(const flow of streams(site,tier)){
-      g.grid(17,94,(u,t)=>{
-        const pos=fallPoint(flow,t,u-.5)
-        const station=site.s+pos.z,r=route(station)
-        const across=(u-.5)*flow.span
-        return [r.x-pos.x,r.h+pos.y,-station,u,t,flow.mass,t*flow.duration,flow.phase+across,tier]
-      })
-    }
-  }
-  const sheet=g.geometry()
-  sheet.computeBoundingSphere()
-  // Include the side-to-side motion of the jets between the survey
-  // line and the pool in the camera and reflection frusta.
-  sheet.boundingSphere.radius+=2
-  return sheet
-}
-
-export function plunge(site){
-  const g=strip()
-  const jets=streams(site,1).map(flow=>({...impact(flow,site),mass:flow.mass,span:flow.span}))
-  g.grid(48,312,(u,v)=>{
-    const reach=4.62+u*3.94,along=(v-.5)*29.
-    const s=site.s+along,r=route(s)
-    let hit=0,core=0
-    for(const flow of jets){
-      const distance=(flow.z-along)/(.853*flow.span+.192)
-      const d=distance**2+1.749*(reach-flow.x)**2
-      hit+=Math.exp(-d)*flow.mass
-      core+=Math.exp(-d*4.96)*flow.mass
-    }
-    const rise=.074*Math.min(1.54,hit)+.174*Math.min(1,core)
-    const y=waterLevel(along,reach)+rise
-    return [r.x-reach,r.h+y,-s,along,reach,hit,core,site.bend,0]
-  })
-  return g.geometry()
+export function waterfallMesh({p,uv,sheet,idx,n,bounds}){
+  const g=new T.BufferGeometry()
+  g.setIndex(new T.BufferAttribute(idx,1))
+  g.setAttribute('position',new T.BufferAttribute(p,3))
+  g.setAttribute('uv',new T.BufferAttribute(uv,2))
+  g.setAttribute('chute',new T.BufferAttribute(sheet,4))
+  g.setAttribute('normal',new T.BufferAttribute(n,3))
+  setBounds(g,bounds)
+  return g
 }
 
 // Velocity at the notch changes with discharge. A gust at release
@@ -144,7 +89,7 @@ fn whitewater(st:vec2f,p:vec3f,eye:vec3f,geom:vec4f,a:vec3f,b:vec3f,c:vec3f,lace
   return aerial(radiance,p,eye,sun,gold);
 }`,[air])
 
-export async function waterfalls(scene,a,l,renderer,film){
+export async function waterfalls(scene,a,l,renderer,film,grids){
   const mist=await sprayPool(renderer,scene,a,l,film)
   const material=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,fog:false})
   const trajectory=attribute('chute','vec4')
@@ -172,9 +117,9 @@ export async function waterfalls(scene,a,l,renderer,film){
   pool.positionNode=positionLocal.add(vec3(0,lift,0))
   pool.colorNode=aeration(uv(),positionWorld,cameraPosition,desc,spray,swell,churn,raft,l.dir,l.gold,l.sunColor,shadow)
   mist.plume.name='Plunge / mist'
-  const sheets=cataracts.map(c=>{
-    const water=new T.Mesh(chute(c),material)
-    const bed=new T.Mesh(plunge(c),pool)
+  const sheets=grids.map(grid=>{
+    const water=new T.Mesh(waterfallMesh(grid.water),material)
+    const bed=new T.Mesh(waterfallMesh(grid.bed),pool)
     bed.name='Plunge / pool'
     water.name='Waterfall'
     water.visible=bed.visible=false

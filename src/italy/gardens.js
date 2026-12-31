@@ -1,3 +1,4 @@
+import {forkGrove} from './fork-grove.js'
 import {cipressi,orchard,terraceTop} from './cipressi.js'
 import {route,rng,noise,TILE} from '../route.js'
 import {meadowPerTile} from '../plant-pages.js'
@@ -478,7 +479,7 @@ export function gardens(m,line,seat,tile){
       const hp=line.at(u)
       if(!m.owns(hp.s))continue
       for(const side of [-1,1]){
-        if(side<0&&u<96)continue
+        if(u<96)continue
         const nearSite=ground(hp,side*(7.6+(u%3)*1.2))
         if(Number.isFinite(nearSite.h)&&nearSite.h>=4.6){
           holmOak(m,nearSite,u*173+(side>0?17:5),9.4+(u%5)*.85)
@@ -579,6 +580,7 @@ export function gardens(m,line,seat,tile){
     castello(m,seat)
   }
   m.layer='structure'
+  forkGrove(m,line,seat,tile,clumps)
   bank(m,line,seat,tile,leaf,clumps)
   const append=(arr,extra)=>{
     if(!extra.length)return arr

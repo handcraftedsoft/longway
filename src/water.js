@@ -157,7 +157,7 @@ fn projected(p:vec3f,n:vec3f,eye:vec3f,mirror:texture_2d<f32>,sm:sampler,project
 const outwash=crossings.find(c=>c.outwash)
 const glacial=wgslFn(`
 fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:vec3f,noise:vec3f,detail:vec3f,
-   depth:f32,sounding:f32,pebbles:vec3f,visible:f32,wind:vec4f,gust:f32,silt:f32,flow:vec4f,breakers:vec4f,raft:vec3f,station:f32,
+   depth:f32,sounding:f32,pebbles:vec3f,visible:f32,wind:vec4f,gust:f32,silt:f32,flow:vec4f,breakers:vec4f,raft:vec3f,station:f32,portoView:f32,
    inflow:vec2f,ocean:f32,contact:vec3f,travel:f32,lut:texture_2d<f32>,sm:sampler)->vec3f{
   let v=normalize(eye-p);
   let distance=length(eye-p);
@@ -174,7 +174,8 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   let bedrock=40.*mix(sounding*sounding,inflow.x*inflow.x,branch);
   let bottom=mix(depth,min(depth,bedrock),shoreTest);
   let z=max(.043,bottom+.36*(noise.b-.535)+.17*(detail.g-.56)+wind.z);
-  let nl=max(0.,dot(n,normalize(light+v)));
+  let bisector=normalize(light+v);
+  let nl=max(0.,dot(n,bisector));
   let sky=smoothstep(.391,1.88,dot(reflected,vec3f(.259,.596,.145)));
   let viewing=clamp(dot(v,mix(vec3f(0.,1.,0.),n,.48+.49*glacier)),0.,1.);
   let sheen=reflected*mix(vec3f(.956,.972,.991),vec3f(.943,.995,1.),sea);
@@ -183,10 +184,8 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   // Compute Porto Lario cove mask up front so Lake Como pixels (cove == 1)
   // uniformly skip ~240 lines of Lake Pukaki glacial-plume, river & sea ALU.
   let scatterFront=station+139.*(noise.x-.5)+87.*(noise.b-.5)+69.*(raft.r-.5);
-  let eyeStation=32400.*fract((station+p.z-eye.z)/32400.);
-  let portoView=smoothstep(5440.,5600.,eyeStation)*(1.-smoothstep(6420.,6680.,eyeStation));
   let highAerial=portoView*smoothstep(95.,200.,eye.y);
-  let portoCove=glacier*portoView*smoothstep(1000.,1600.,station)*(1.-smoothstep(6550.,7400.,station));
+  let portoCove=glacier*portoView*smoothstep(1000.,1600.,station)*(1.-smoothstep(8550.,9300.,station));
   let cove=max(portoCove,glacier*smoothstep(4850.,5550.,scatterFront)*
     (1.-smoothstep(6350.,7150.,scatterFront))*
     (1.-smoothstep(950.,2250.,site.x+152.*(noise.g-.5)+71.*(raft.b-.5))));
@@ -385,34 +384,39 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     // Keep warm ochre village & dark mountain reflections true at low angles while
     // muting overhead cyan sky & bright cumulus cloud patches into cool Lake Como navy.
     let sheenLuma=dot(sheen,vec3f(.2126,.7152,.0722));
-    let skyReturn=mix(sheen,sheenLuma*vec3f(.72,.81,.95),.54*max(viewUp,highAerial)+.18*(1.-nearHorizon));
+    let skyReturn=mix(sheen,sheenLuma*vec3f(.72,.81,.95),(.54-.28*slip)*max(viewUp,highAerial)+.18*(1.-nearHorizon));
     let skyMuted=mix(skyReturn,skyReturn/(1.+mix(.75,3.4,highAerial)*max(0.,sheenLuma-mix(.48,.22,highAerial))),max(viewUp,highAerial));
     let reflTint=mix(vec3f(.18,.29,.35),vec3f(.26,.35,.37),nearHorizon*(1.-highAerial));
-    let glass=mix(backscatter,skyMuted*reflTint,sheltered);
+    let windowTint=mix(vec3f(.689,.822,.778),vec3f(.48,.81,.717),nearHorizon);
+    let glass=mix(backscatter,skyMuted*(reflTint*windowTint+vec3f(.098,.049,.01)*slip),sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
     let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);
     let rim=max(0.,max(contact.g,contact.b)-1.04*contact.r);
     let crest=smoothstep(.219,.911,.847*raft.r+.561*detail.g+fineWave*.926-.321);
     let splash=vec3f(.107,.118,.112)*rim*crest*crest*crest*(.45+.55*visible);
-    // Footprint-filtered high-angle backlit wind-streaked silver sheen & bay-wide
-    // crisp 1-2 px capillary pinpoint sparkle (0 extra fetches; gated on droneView
-    // to save GPU ALU on low-angle driving frames!): calibrated to real 120-180 m
-    // ripple slopes (0.03-0.09) with broad g4 shoulder + 0.68 Reinhard compression
-    // so shimmer spans >50% of quay-drone's bay while troughs stay deep Como navy.
+    // Grazing sunlight catches facets in the short wind waves even
+    // against a dark reflection. Suppress discrete glints below a
+    // pixel and use the longer, resolved crests at steeper angles.
     let droneView=viewUp*(1.-highAerial);
     let glintMask=smoothstep(.38,.86,detail.g*.48+raft.r*.32+fineWave*.28);
     let p140=pow(nl,140.);
     let p560=p140*p140*p140*p140;
     let p2800=p560*p560*p560*p560*p560;
     var specOut=visible*sky*glintMask*(p560*.36+p2800*2.6)*vec3f(1.,.98,.94);
+    let hDir=normalize(bisector.xz+vec2f(.0001,0.));
+    let aaGlint=1.-smoothstep(.45,5.2,area);
+    // The ripple spectrum has less slope variance across the wind.
+    let along=dot(hDir,vec2f(.971,.238));
+    let rms=sqrt(.000345+.000924*along*along);
+    let cap=smoothstep(.85,2.48,(dot(wind.xy,hDir)+.2*wind.w)/rms);
+    let wing=visible*(1.-viewUp)*pow(max(0.,bisector.y),18.);
+    specOut+=vec3f(.977,.872,.673)*cap*cap*wing*aaGlint;
     if(droneView>.001){
-      let hDir=normalize(light.xz+v.xz+vec2f(.0001,0.));
       let waveTilt=dot(n.xz,hDir);
       let facetUp=smoothstep(.012,.085,waveTilt);
       if(facetUp>.001){
-        let aaGlint=1.-smoothstep(.45,5.2,area);
-        let glintNl=saturate(nl+max(0.,waveTilt)*1.35*droneView);
+        let glintNl=saturate(nl+max(0.,waveTilt)*.84*droneView);
         let windBand=smoothstep(.24,.80,gust*.58+detail.g*.42+streak*.30);
         let g2=glintNl*glintNl;let g4=g2*g2;let g8=g4*g4;let g16=g8*g8;
         let crossTilt=abs(dot(n.xz,vec2f(-hDir.y,hDir.x)));
@@ -422,7 +426,7 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
         let broadSheen=visible*droneView*aaGlint*facetUp*(g4*.09*windBand+g8*.13*(.45+.55*windBand)+g16*.14);
         let capGlint=visible*droneView*aaGlint*facetUp*(smoothstep(.52,.88,glintNl)*pinCrest*(1.15+1.65*g8)+smoothstep(.44,.84,glintNl)*microSpark*.88);
         let droneSun=visible*sky*glintMask*(p140*.16*droneView*facetUp+p560*.52*droneView*facetUp+p2800*2.2*droneView);
-        let rawSpec=specOut+broadSheen*vec3f(.92,.95,1.00)+(droneSun+capGlint)*vec3f(1.,.98,.94);
+        let rawSpec=specOut+.62*broadSheen*vec3f(.92,.95,1.00)+(droneSun+.39*capGlint)*vec3f(1.,.98,.94);
         specOut=mix(rawSpec,rawSpec/(vec3f(1.)+.68*rawSpec),droneView);
       }
     }
@@ -441,7 +445,7 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
   let offshoreLight=vec3f(.033,.084,.104)*(.722+.383*visible+.254*brokenEdge);
   let bankLight=mix(offshoreLight,sheen*vec3f(.731,.859,.917),.376+.268*gloss);
   let bankTint=bankLight*(1.-.423*pocket);
-  let shade=farSide*(.98+.018*pocket)*(1.-.496*cove)*(1.-highAerial);
+  let shade=farSide*(.98+.018*pocket)*(1.-(.86-.34*pocket)*cove)*(1.-highAerial);
   colourOut=mix(colourOut,bankTint,shade);
   reflectance=mix(reflectance,.902,shade);
   let surface=mix(aerial(colourOut,p,mix(eye,p,.94*reflectance),light,gold),colourOut,.72*highAerial*cove);
@@ -557,7 +561,7 @@ export function water(scene,a,l,cube,renderer,rich,views){
   const barUV=vec2(positionWorld.x.sub(1462.5).div(1350).add(.5/768),station.sub(9112.5).div(2025).add(.5/1536))
   const bar=texture(a.soundings,barUV.clamp(.001,.999)).bias(-.73).gb
   const airMap=texture(l.lut)
-  mat.colorNode=glacial(positionWorld,cameraPosition,st,n,l.dir,l.gold,reflected,coarse,fine,varying(elevationData),sounding,bed,l.visibility(positionWorld,n),wind,gust,silt,flow,vec4(surf,varying(shore).y),raft,station,bar,l.ocean,contact,travel,airMap,sampler(airMap))
+  mat.colorNode=glacial(positionWorld,cameraPosition,st,n,l.dir,l.gold,reflected,coarse,fine,varying(elevationData),sounding,bed,l.visibility(positionWorld,n),wind,gust,silt,flow,vec4(surf,varying(shore).y),raft,station,l.lario,bar,l.ocean,contact,travel,airMap,sampler(airMap))
   mat.colorNode=l.aerial.mix(vec3(.103,.262,.294),mat.colorNode)
   const patches=new Map()
   function discard(old){

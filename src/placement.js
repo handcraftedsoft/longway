@@ -24,7 +24,10 @@ export function placements(buf,grade){
     if(key.startsWith('stone')&&h>.06){
       if(w<=0||d<=0)return
       const station=buf.base-z,r=route(station),offset=Math.abs(x-r.x)
-      granite=r.wood
+      // The boulders under the chestnuts have the same moss and
+      // iron stains as forest granite farther up the climb.
+      const chestnuts=r.d>5486&&r.d<5530&&x<r.x-4&&offset<11
+      granite=chestnuts?.749:r.wood
       // Iron-stained dry schist takes a warmer light than the fractured
       // bedrock above the scree. Both levels keep the same mineral tint.
       if(h<5){

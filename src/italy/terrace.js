@@ -8,6 +8,8 @@ import {spray} from './boughs.js'
 const {sin,cos,PI,abs,sqrt}=Math
 const TAU=2*PI,brass=0xc5965e,pecan=0x996343,iron=0x3b403c,porcelain=0xfff5e0
 const spoke=(a,r,h)=>[sin(a)*r,h,cos(a)*r]
+const seatBase=.423,seatTop=.053
+export const seatHeight=seatBase+seatTop
 function canopy(m,brand,spin,closed,rand){
   const height=2.721+rand()*.148
   m.lathe(0,0,0,[[.312,0],[.312,.042],[.183,.058],[.077,.133],[.054,.333],[.035,.337],
@@ -60,8 +62,9 @@ function bentwood(m,angle,distance,yaw,tint,cane){
   m.pipe([at(-.195,.006,.194),...back(.194,.619,.311,.171),at(.195,.006,.194)],.019,tint,5)
   m.pipe(back(.121,.468,.34,.195),.012,tint,5)
   for(const k of [-1,1])m.pipe([at(.188*k,.006,-.181),at(.149*k,.458,-.124)],.019,tint,5)
-  m.lathe(x,.423,z,[[0,0],[.221,0],[.236,.012],[.234,.044],[.214,.053],[.202,.053,cane],[0,.053,cane]],tint,11,P.linen)
+  m.lathe(x,seatBase,z,[[0,0],[.221,0],[.236,.012],[.234,.044],[.214,seatTop],[.202,seatTop,cane],[0,seatTop,cane]],tint,11,P.linen)
   m.pipe([at(-.184,.177,.183),at(-.154,.153,-.15),at(.154,.153,-.15),at(.184,.177,.183)],.014,tint,4)
+  return {x,z,heading:a+PI}
 }
 function place(m,x,z,offset,linen,rand){
   const y=.799+offset
@@ -84,15 +87,16 @@ function table(m,linen,rand,n,forceCream=false){
     })
   }
   const wood=rand()>.43?0x874930:0x523226
-  const angle=rand()*2*PI
+  const angle=rand()*2*PI,chairs=[]
   for(let i=0;i<n;i++){
     const a=angle+i*TAU/n+rand()*.45
-    bentwood(m,a,.595+rand()*.18,(rand()-.422)*.79,wood,0xd8a86c)
+    chairs.push(bentwood(m,a,.595+rand()*.18,(rand()-.422)*.79,wood,0xd8a86c))
     if(i===0||rand()<.67)place(m,.321*sin(a),.321*cos(a),.006,porcelain,rand)
   }
   const x=-.134,z=.104
   m.lathe(x,.805,z,[[.044,0],[.065,.11],[.052,.122],[.036,.124],[0,.124,0x483022]],0x99623e,8)
   for(let j=0;j<4;j++)spray(m,j%2?2:7,x,.922,z,.137,.167,j*1.67,1.015,0,0xe1f3e7)
+  return chairs
 }
 
 export function terrace(m,brand,code,folded,forceCream=false){
@@ -100,5 +104,12 @@ export function terrace(m,brand,code,folded,forceCream=false){
   m.layer='trim'
   canopy(m,forceCream?0xfff5dc:brand,rand(),forceCream?false:folded,rand)
   m.layer='detail'
-  table(m,forceCream?0xfff5df:(rand()<.862?0xfff2d3:dim(brand,1.23)),rand,2+(rand()>.422?1:0),forceCream)
+  return table(m,forceCream?0xfff5df:(rand()<.862?0xfff2d3:dim(brand,1.23)),rand,2+(rand()>.422?1:0),forceCream)
+}
+
+// The chair frame includes its pull-out distance and a small rotation
+// relative to the table. Attach each guest to the actual seat centre.
+export function seatFrame(table,{x,z,heading}){
+  const c=cos(table.yaw),s=sin(table.yaw)
+  return {x:table.x+c*x+s*z,s:table.s+s*x-c*z,h:table.h,yaw:table.yaw+heading}
 }

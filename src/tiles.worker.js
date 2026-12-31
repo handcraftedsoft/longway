@@ -8,7 +8,7 @@ import {basinData} from './basin.js'
 import {swardData} from './sward-data.js'
 import {atDelta,deltaSurface} from './floodplain.js'
 import {boreRoof} from './bore-roof.js'
-import {tunnels,LENGTH,TILE,mod} from './route.js'
+import {cataracts,tunnels,LENGTH,TILE,mod} from './route.js'
 import {turnForTile} from './turnoffs.js'
 const waiting=[]
 let delta,compact=false
@@ -21,6 +21,14 @@ self.onmessage=({data})=>{
     return
   }
   if(data.backdrop!==undefined)return produce(data.backdrop,null,null,true)
+  if(data.cascades){
+    import('./cascade-grid.js').then(({cascadeGrid})=>{
+      const grids=cataracts.map(cascadeGrid)
+      const buffers=grids.flatMap(({water,bed})=>[...Object.values(water),...Object.values(bed)])
+      self.postMessage({key:data.key,grids},buffers.map(a=>a.buffer))
+    }).catch(error=>setTimeout(()=>{throw error}))
+    return
+  }
   if(data.torri){
     const survey=import('./italy/giau.js').then(({giau})=>giau(compact))
     survey.then(mesh=>{
@@ -45,7 +53,7 @@ self.onmessage=({data})=>{
 }
 function prepare(data){
   const id=mod(data,LENGTH/TILE)
-  if(!turnForTile(data)&&(compact||id<40||id>41))return produce(data)
+  if(!turnForTile(data)&&(compact||id!==37&&id!==40&&id!==41))return produce(data)
   import('./italy/scene.js')
     .then(m=>produce(data,m.earthworks(data,compact),m))
     .catch(error=>setTimeout(()=>{throw error}))
@@ -60,7 +68,7 @@ function produce(data,grade,italy,backdrop=false){
   output.backdrop=backdrop
   output.placements=placements(tile,grade)
   output.highCrowns=highCrowns(output.shrubs)
-  output.sward=swardData(data,tile.ground)
+  output.sward=swardData(data,tile.ground,compact?null:grade?.line)
   const {uv,p}=output.ground
   let cols=1
   while(uv[2*cols+1]===uv[1])cols++

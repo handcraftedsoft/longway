@@ -341,7 +341,7 @@ export function sunMaps(renderer,light,quality='film'){
   // The Targa, including rack and suspension movement, fits a 2.26 m
   // sphere. Crop the prior 4.35 m projection to its central 75% on both
   // axes. Texel pitch and the 128 m low-sun depth range stay unchanged.
-  const levels=[layer(renderer,size*.75,3.2625,0),layer(renderer,Math.min(3072,size),49,1.7),layer(renderer,far,325,12)]
+  const levels=[layer(renderer,size*.75,3.2625,0),layer(renderer,size,49,1.7),layer(renderer,far,325,12)]
   const nodes=levels.map(l=>l.node),maps=levels.map(l=>l.projected)
   const sampling=sunSampling(renderer)
   const {cascades,chase,foliage,coachShadow}=sunShaders(sampling)
@@ -373,9 +373,9 @@ export function sunMaps(renderer,light,quality='film'){
   const unit=new T.Box3(new T.Vector3(-1,-1,0),new T.Vector3(1,1,1))
   const stripSpan={start:0,count:0}
   let visitorShadow=false
-  function render(scene,vehicle,force=false,populations,meadow,peaks,deferCascades=false){
+  function render(scene,vehicle,force=false,populations,meadow,peaks,deferCascades=false,encoder){
     if(quality!=='film')passengers=vehicle.coachwork
-    const enc=device.createCommandEncoder({label:'Sun / scene'})
+    const enc=encoder??device.createCommandEncoder({label:'Sun / scene'})
     const {stream,data,bind,transforms,leaves,opaque}=ctx
     let used=0,draws=0,triangles=0
     scene.updateMatrixWorld()
@@ -412,8 +412,12 @@ export function sunMaps(renderer,light,quality='film'){
           else if(i===2&&geo.userData.lod[2])range=geo.userData.lod[2]
           else{
             range=lightRange(geo.userData.lod[0],tile.max.z,bounds)
-            if(!range.count)return
           }
+          if(range.strips){
+            const matrix=o.matrixWorld.elements
+            range=stripRange(range.strips,l.frustum,matrix[13],matrix[14],stripSpan)
+          }
+          if(!range.count)return
         }
         if(!geo.boundingSphere)geo.computeBoundingSphere()
         const alpha=o.material.alphaTest>.1&&o.material.map
@@ -492,12 +496,12 @@ export function sunMaps(renderer,light,quality='film'){
     }
     visitorShadow=!!vehicle.visitors?.shadow
     device.queue.writeBuffer(transforms,0,data,0,used*16)
-    device.queue.submit([enc.finish()])
+    if(!encoder)device.queue.submit([enc.finish()])
     return {draws,triangles}
   }
   function preset(q){
     levels[0].resize(resolution(q)*.75)
-    levels[1].resize(Math.min(3072,resolution(q)))
+    levels[1].resize(resolution(q))
   }
   return {render,levels,preset,travel:travel.value,layout:ctx.transformLayout}
 }

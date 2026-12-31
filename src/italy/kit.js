@@ -31,6 +31,7 @@ function packedNormals(mesh){
 
 export function masonry(works,compact=false){
   const {start}=works,results=[],batches={}
+  const packPanels=!compact&&works.line?.turn?.id==='harbour'
   let baseX=0,baseY=0,baseZ=start,c=1,s=0,layer='structure'
   function origin(r){
     baseX=r.x;baseY=r.h;baseZ=start-r.s
@@ -39,9 +40,11 @@ export function masonry(works,compact=false){
   function save(name){
     const b=batches[name]
     if(!b?.idx.length)return
-    // The leaf atlas occupies [0,1]. UNORM16 gives 32 steps per texel
-    // on a 2K sheet. Other surfaces need negative and repeating UVs.
-    const uv=name==='canopy'?Uint16Array.from(b.uv,x=>Math.round(x*65535)):new Float32Array(b.uv)
+    // One-shot plates, ironwork and plain faces use only the four
+    // corners. UNORM16 preserves them exactly. Keep repeated, phased
+    // and metric coordinates at full precision in the adjacent batch.
+    const unit=name.startsWith('unit/')
+    const uv=unit||name==='canopy'?Uint16Array.from(b.uv,x=>Math.round(x*65535)):new Float32Array(b.uv)
     const data={p:new Float32Array(b.p),uv,
       ink:new Uint8Array(b.ink),idx:new Uint16Array(b.idx)}
     data.n=packedNormals(data)
@@ -50,7 +53,7 @@ export function masonry(works,compact=false){
       const strips=stripIndex(data)
       if(strips)data.strips=strips
     }
-    results.push({layer:name,data})
+    results.push({layer:unit?name.slice(5):name,data})
     batches[name]=batch()
   }
   function coords(x,y,z){return [baseX+c*x+s*z,baseY+y,baseZ-s*x+c*z]}
@@ -60,8 +63,10 @@ export function masonry(works,compact=false){
     buf.ink.push(col>>16&255,col>>8&255,col&255,i)
   }
   function poly(a,b,f,g,col=white,i=0,u=1,v=1,shade=1,t=0,phase=0){
-    let buf=batches[layer]??=batch()
-    if(buf.p.length/3>65530){save(layer);buf=batches[layer]}
+    const panel=layer==='structure'||layer==='detail'||layer==='watercraft'||layer==='trim'
+    const key=packPanels&&panel&&g&&u===1&&v===1&&t===0&&phase===0?'unit/'+layer:layer
+    let buf=batches[key]??=batch()
+    if(buf.p.length/3>65530){save(key);buf=batches[key]}
     const n=buf.p.length/3,k=shade===1?col:dim(col,shade)
     vertex(buf,a,phase,t,k,i)
     vertex(buf,b,u+phase,t,k,i)

@@ -1,7 +1,7 @@
 import {lastMatch} from './platform.js'
 // Static lenses and travelling shots use the same rig as the film.
 import {roadFrame,path} from './turnoffs.js'
-import {mod,clamp,mix,smooth,relax,LENGTH,hash,tunnels,band} from './route.js'
+import {mod,clamp,mix,smooth,relax,LENGTH,hash,tunnels,band,harbourRange} from './route.js'
 import {flight,Look,windowSeat} from './camera-rig.js'
 import {VIEW_PROFILES,fovFromFocal,focalFromFov,stepSpring,cameraMotion} from './camera-pipeline.js'
 export const lenses=['Cinema','Chase','Driver','Bonnet','Touring','Portrait','Drone']
@@ -289,6 +289,16 @@ export class Director {
       shot.height=Math.min(shot.height,shot.boom?8.3:4.26-r.lamps*1.17)-this.nose*shot.back*.79
       shot.back+=(forward?1:-1)*clamp((this.rise-18)*.066,-.48,.61)+(v.surge||0)*1.4
       shot.tilt-=this.nose*.79
+      if(active===1&&!rack){
+        // Rise before the lane choice so both exit lines stay visible
+        // over the roof cases. Follow the same arc on both roads.
+        const fork=band(-104,-21,46,147,r.d-harbourRange.from)
+        shot.height+=1.03*fork
+        shot.tilt+=.148*fork
+        shot.side-=.32*fork
+        shot.aim-=.296*fork
+        shot.back+=.30*fork
+      }
       if(forward&&v.branch==='pass'&&!shot.tracking){
         // The top of the spire reaches the high windscreen well before
         // the summit. Pan up with it, keeping the rear tyres in frame

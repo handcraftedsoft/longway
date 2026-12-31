@@ -20,6 +20,9 @@ assert.equal(samples.stops,routes.length)
 await mkdir(dir,{recursive:true})
 
 function reference({branch,u,s}){
+  if(branch==='harbour'&&u<155||!branch&&s>=5250&&s<=5550){
+    return [target+'porto-lario-turnoff-TARGET.png','Denis  /  Porto Lario junction']
+  }
   if(branch||s>=5250&&s<=6480){
     if(branch&&u>=360&&u<700)return [target+'quay-street-chase-TARGET.png','Denis  /  Quay street']
     return [target+'porto-lario-chase-TARGET.png','Denis  /  Harbour road']

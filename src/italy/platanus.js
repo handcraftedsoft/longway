@@ -10,7 +10,7 @@ export const planeSeed=(u,off)=>u*661+(off<0?523:0)
 
 const {cos,sin,PI,hypot,max,min}=Math
 const tau=2*PI
-export const promenadeTrees=[396,421,442,492,518,541,570,592,605,627,650,685,724,743,755]
+export const promenadeTrees=[396,421,452,492,518,541,570,592,605,627,650,685,724,743,755]
 export const setback=u=>7.865+.353*sin(u*1.278)
 // Additional pollards, in metres from the harbour road centreline.
 export const gardenPlanes=[
@@ -23,7 +23,7 @@ const point=([x,y,z],a,d,h,r)=>[x+cos(a)*d,y+h,z+sin(a)*d,r]
 // Run one continuous fluted skin over each fork, swelling at the cut
 // and flaring into the older wood. Measure V along the branch, so a
 // nearly horizontal arm still gets the full bark relief.
-function bark(m,centres,n,col,seed){
+export function bark(m,centres,n,col,seed){
   let length=0,ux=1,uy=0,uz=0,vx,vy,vz
   const phase=sin(seed*2.93)
   const steps=centres.length-1
@@ -103,7 +103,8 @@ function rosette(m,r,arc,a,size,leaf,wood,habit,summer,off){
     }
     // Feather the underside over the open water, well above head level.
     if(summer&&i<3&&tip[1]>3.56+1.44*clearance){
-      for(let j=0;j<4;j++)spray(m,j%2,...tip.slice(0,3),.862*size,(.628+.636*r())*size,
+      for(let j=0;j<4;j++)spray(m,j%2,...along(bend,tip,.75+.25*(j+.5)/4),
+        .72*min(size,1.06),(.60+.37*r())*min(size,1.10),
         PI*.5-b+r()*1.45-.735,-.561-.73*r(),r()-.5,dim(leaf,.689+.296*r()),.64)
     }
   }
@@ -139,26 +140,27 @@ export function treePier(m,off,h){
 // Regrowth from the upper side of a street-facing cut. The crown
 // reaches toward the open sky above the seal. Leave holes between
 // laterals, allowing points of direct sun to reach the pavement.
-function overhang(m,cut,side,seed,tint){
+function overhang(m,cut,side,seed,tint,spread){
   const r=rng(seed),climb=.84+r()*.84
   const ax=side<0?1:-1
   const [x,y,z]=cut
-  const length=1.59+r()*1.41
+  const length=(1.59+r()*1.41)*spread
   const end=[x+ax*length,y+climb,z+(r()-.5)*1.37,.024]
   const mid=[x+ax*length*.39,y+.27*climb,z+(r()-.5)*.44,.068]
   m.pipe([[x,y,z,.093],mid,end],.047,0x85745a,6,P.bark)
   for(let j=0;j<7;j++){
     const origin=j<3?mid:end
     const a=(j%2?.94:-.94)+.49*(r()-.5)+(ax<0?PI:0)
-    const dist=.56+r()*1.09
+    const dist=(.56+r()*1.09)*spread
     const tip=point(origin,a,dist,(r()-.28)*1.07,.011)
     tip[1]=max(4.2,tip[1])
     m.pipe([[...origin.slice(0,3),.034],tip],.023,0x716447,4,P.bark)
     for(let i=0;i<10;i++){
       const phase=i*2.39996+r()*.4
-      const w=.57+r()*.45,h=.64+r()*.63
+      const w=(.52+r()*.38)*spread,h=(.56+r()*.51)*spread
       const lift=(r()-.25)*1.57
-      spray(m,i%2,...tip.slice(0,3),w,h,phase,lift,r()*.78-.39,dim(tint,.62+.37*r()),.71,h*(r()-.5)*.57)
+      const node=along(origin,tip,.36+.64*(i+.5)/10)
+      spray(m,i%2,...node,w,h,phase,lift,r()*.78-.39,dim(tint,.62+.37*r()),.71,h*(r()-.5)*.57)
     }
   }
 }
@@ -186,7 +188,7 @@ export function platanus(m,p,seed,off=7.8){
   }),6,skin,a)
   const head=[lean,h,.183]
   const shaft=[[-.08,w*1.57,.523],[.093,1.36*w,.637],[.26,w*1.14,.79],[.73,w*1.035,.939],
-    [1.29,w,.993],[h-.423,w*1.036,.962],[h-.198,w*1.29,.894],[h,w*1.515,.873],[h+.128,w*1.15,.836],[h+.248,.011,.736]]
+    [1.29,w,.993],[h-.54,w*1.036,.962],[h-.22,w*1.12,.894],[h,w*1.21,.873],[h+.128,w*1.09,.836],[h+.248,.011,.736]]
   bark(m,shaft.map(([y,r,light])=>{
     const t=y/h
     return [lean*t+.053*sin(6*t+a),y,.183*t*t+.058*sin(t*5),r,light]
@@ -217,18 +219,18 @@ export function platanus(m,p,seed,off=7.8){
     bark(m,arc,10,skin,b)
     const size=k*(.864+r()*.36)*(.881+.142*summer)
     rosette(m,r,arc,b,size,leaf,0x766752,habit,summer,off)
-    if(roadSide>.55&&Math.abs(off)<7.25&&cut[1]>3.56)overhang(m,cut,off,seed+597*i,leaf)
+    if(roadSide>.55&&Math.abs(off)<7.25&&cut[1]>3.56)overhang(m,cut,off,seed+597*i,leaf,seed===planeSeed(764,1)||seed===planeSeed(774,1)?.726:1)
     // Old saw cuts leave sideways knuckles, some with fresh suckers.
     const h=arc[3+(i%3)]
     const bump=point(h,b+1.69,.162,.064,thick*.582)
     const end=point(bump,b+1.72,.065,.095,thick*.418)
-    bark(m,[h,bump,end,[end[0],end[1]+.039,end[2],.004,.56]],7,skin,a)
+    bark(m,[[...h.slice(0,3),thick*.5],bump,end,[end[0],end[1]+.039,end[2],.004,.56]],7,skin,a)
     if(summer){
       const twig=point(end,b+1.481,.258,.633,.012)
       m.pipe([[...end.slice(0,3),.044],twig],.016,0x6c5e4a,4,P.bark)
       for(let j=0;j<11;j++){
         const q=j*2.4
-        spray(m,j%2,...twig.slice(0,3),.72+.292*r(),.744+.28*r(),q,1.57*r()-.273,.84*r()-.469,
+        spray(m,j%2,...along(end,twig,.32+.68*(j+.5)/11),.72+.292*r(),.744+.28*r(),q,1.57*r()-.273,.84*r()-.469,
           dim(leaf,.619+.306*r()),.63)
       }
     }
