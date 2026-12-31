@@ -39,10 +39,10 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let wet=weather.x*smoothstep(.32,.69,noise0.g+local.r*.144);
   let roadAge=clamp(.79+.354*noise0.r+.091*noise0.b+.31*(local.r-.5),.713,1.27);
   let gravel=mix(vec3f(.115,.139,.152),vec3f(.143,.159,.173),smoothstep(.306,.744,noise0.b));
-  let mineral=mix(gravel,gravel*vec3f(.74,.73,.71),town);
+  let mineral=mix(gravel,gravel*vec3f(.86,.85,.83),town);
   let bloom=1.-smoothstep(.29,.394,local.r+.108*(grit.g-.51)+.203*(local.a-.51));
   let scuff=bloom*(1.-smoothstep(.108,.283,wheel))*(.5+.409*abrasion);
-  let macadam=mineral*fleck*chips*roadAge*(1.-tire*mix(.217,.42,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
+  let macadam=mineral*fleck*chips*roadAge*(1.-tire*mix(.217,.32,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
   // Weathered village street: realistic rectangular utility-trench asphalt
   // repair patches with dark tar seal seams, worn wheel ruts, oil drip strip,
   // and gritty damp silt gathered along both limestone kerbs.
@@ -62,8 +62,8 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let townPatch=max(rectPatch,town*smoothstep(.54,.72,noise0.g*.58+grit.r*.42)*.55);
   let centreOil=town*(1.-smoothstep(.08,.62,abs(x-1.64)))*(.16+.16*noise0.r);
   let channel=town*smoothstep(2.55,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
-  let soot=vec3f(1.)-vec3f(.62,.64,.66)*channel;
-  let patched=macadam*(1.-.34*townPatch-centreOil)*(1.-.58*tarSeam-.45*crackLine);
+  let soot=vec3f(1.)-vec3f(.34,.36,.38)*channel;
+  let patched=macadam*(1.-.22*townPatch-centreOil*.65)*(1.-.38*tarSeam-.34*crackLine);
   let asphalt=patched*(1.-local.g*.687)*(1.-local.b*.39)*soot;
   let along=max(.026,.5*fwidth(v.y));
   let dash=(marking(v.y+.06+along,10.,3.)-marking(v.y+.06-along,10.,3.))/(2.*along);
@@ -557,7 +557,7 @@ export function surfaceMaterials(a,l,cube,limited=false) {
   // The broad plaster fronts and limestone kerbs return warm light
   // down to the tar, especially beneath the crowns on the promenade.
   const piazza=weather.w.negate().sub(1).clamp(0,1)
-  const plasterReturn=vec3(.018,.015,.012).mul(piazza)
+  const plasterReturn=vec3(.056,.048,.040).mul(piazza)
   road.emissiveNode=road.colorNode.mul(poolsOfLight(l,weather.z,v.x).add(plasterReturn))
   // Road cuts across distant headlands share the air of their slope.
   // Sample scattering and transmittance on the 2 m grid, then apply

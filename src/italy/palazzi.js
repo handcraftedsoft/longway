@@ -8,13 +8,15 @@ import {besideLane,dim} from './kit.js'
 import {rng,route} from '../route.js'
 
 
-// Muted, weathered Lombardy ochres, chalky mineral limewash, dusty rose,
-// faded Venetian terracotta and stone tones (avoiding high-chroma yellow/salmon).
-const borgo=[0xb39458,0xab894f,0xbfb092,0xa56d53,0xb49c72,0xac8775,
-  0xbdb09a,0x9d6944,0xb59e73,0x985748,0xb09362,0xa8826b,
-  0x85493a,0xb6a48a,0x858d7e,0xa8824c,0xa2755e,0xb29e80]
-const roofs=[0x86644f,0x6e594d,0x9b6f51,0x5f4f45,0xa87b5a,0x574b42,
-  0x825942,0x74685c,0x91664a,0x665649,0x9d7457,0x53473e]
+// Authentic Varenna plaster luminance & hue spread: chalky limewash off-whites,
+// pale butter-cream, cool weathered Lombardy stone-grey, dusty ochre/terracotta,
+// and deep faded Venetian oxblood so hillside villas break out of a uniform band.
+const borgo=[0xdad2c0,0xb39458,0xd4c08a,0xa56d53,0xa8a59b,0xb49c72,
+  0xd0c6b3,0x9d6944,0xb59e73,0x7d3e33,0xcdb98c,0xa8826b,
+  0x85493a,0xc2b8a4,0x858d7e,0xa8824c,0xcfc5b2,0xa2755e,0xb29e80]
+// Mix warm aged coppi terracotta with weathered Lombardy grey-slate & pale clay.
+const roofs=[0x86644f,0x64686b,0x9b6f51,0x5f4f45,0xb28967,0x585c5f,
+  0x825942,0x746e68,0x91664a,0x665649,0xa47a5c,0x534c46]
 const shutters=[P.olive,P.olive,P.ocean,P.oxblood,P.olive,P.hotel]
 // Expanded weathered Lombardy shutter paint tones: sage, Lake Como slate-blue,
 // aged chestnut umber, deep oxblood, dark cypress, dusty teal, and worn ochre.
@@ -123,35 +125,55 @@ function upperWindow(m,x,y,z,w,h,cell,light,r,toneSeed=0){
 function belvedere(m,w,d,seed,trim,row=0){
   const r=rng(seed+777),reach=2.273+r()*.568
   const front=.5*d+reach,extra=.826+r()*.803,span=w+extra
-  // Weathered dark Lombardy grey-brown rubble stone retaining terrace walls
-  const tibur=dim(0x746d62,.86+.14*r())
-  m.box(0,-4.8,front-.5*(reach+.5),span,9.8,reach+.5,tibur,P.wall,2.44,.58,'bu')
-  m.box(0,.228,front-.112,span+.114,.166,.449,dim(trim,.86),P.wall,1.7,.74,'bu')
-  const head=seed%4===2
-  m.front(0,.687,front-.221,span,.739,tibur,P.wall,span/1.745,.417,.74)
-  m.box(0,1.061,front-.221,span,.116,.368,trim,P.plaster,1.472,.819,'bu')
+  // Warm weathered Lombardy rubble-stone retaining wall grounded solidly below the sidewalk
+  const tibur=dim(0xa49988,.88+.12*r()),cap=dim(trim,.92),iron=0x262d2a
+  m.box(0,-4.8,front-.5*(reach+.5),span,9.8,reach+.5,tibur,P.wall,2.44,.76,'bu')
+  m.box(0,.56,front-.14,span,1.08,.34,tibur,P.wall,span/1.9,.78,'bu')
+  m.box(0,1.10,front-.12,span+.14,.12,.40,cap,P.plaster,1.6,.88,'bu')
+  // Wrought-iron garden railing seated flush on the stone coping between corner pilasters
   for(const side of [-1,1]){
     const x=side*(span-.393)*.5
-    m.box(x,.579,front-.237,.392,1.147,.375,tibur,P.plaster,.881,.554,'bu')
-    m.box(x,1.237,front-.237,.535,.196,.528,trim,P.wall,1.581)
-    if(r()<.467)m.box(x,1.525,front-.235,.376,.444,.379,dim(0x984e38,r()*.318+.762),P.plaster,1.46)
+    m.box(x,.66,front-.15,.392,1.22,.39,tibur,P.wall,.92,.78,'bu')
+    m.box(x,1.32,front-.15,.51,.16,.50,cap,P.wall,1.58,.90)
+    if(r()<.467)m.box(x,1.60,front-.15,.376,.444,.379,dim(0x984e38,r()*.318+.762),P.plaster,1.46)
     if(r()<.766&&row<3){
-      const width=.866+r()*1.376,h=width*(1.758+r())
-      const g=dim(0xb1cba9,.693+r()*.271)
-      puff(m,r,2,x,h*.074,front-1.137,width,h,g,row>=2?6:10)
+      const width=.92+r()*1.28,h=width*(1.55+r()*.85)
+      const g=dim(0x9eb290,.74+r()*.24)
+      puff(m,r,2,x,.32+h*.14,front-1.08,width,h,g,row>=2?6:10)
     }
   }
   if(row>=3)return
+  if(row===0){
+    const rLen=Math.max(1,span-.78)
+    m.box(0,1.72,front-.14,rLen,.045,.045,iron,0,0,.78,'u')
+    m.box(0,1.26,front-.14,rLen,.036,.036,iron,0,0,.78,'u')
+    const pickets=Math.max(4,Math.round(rLen/.45))
+    for(let k=1;k<pickets;k++){
+      const px=-rLen*.5+rLen*k/pickets
+      m.box(px,1.49,front-.14,.024,.50,.024,iron,0,0,.78,'u')
+    }
+  }
+  // Grounded multi-layered garden shrubs & rounded hydrangea/rose clusters spilling
+  // organically over the coping and railing (street-level row 0 gets full blooms;
+  // uphill row >= 1 stays lean to avoid unseen hillside canopy overdraw).
   const n=1+(w/(row>=2?2.8:1.95)|0)
   for(let i=0;i<n;i++){
     const x=span*((i+.5)/n-.5)
-    if(r()<.791){
-      const v=1.65+r()*.968
-      spray(m,5,x,1.168-v*.832,front+.267,v*1.241,v,0,1.761,.235*r(),0xb1c6a9,.83)
-      spray(m,5,x,.164,front+.14,v,v*.65,0,1.867,.093-r()*.274,0xb7c7a9,.875)
-      if(head)spray(m,6,x,.018,front+.231,1.441,1.423,0,1.678,.063,white,.844)
+    if(r()<.88){
+      puff(m,r,i%2?2:3,x+(r()-.5)*.62,.86+r()*.35,front-.52+(r()-.5)*.24,
+        1.26+r()*.52,1.22+r()*.58,dim(0xa6b898,.78+r()*.26),row>=1?5:8)
     }
-    if(r()<.846)puff(m,r,2,x,.642,front-.841,1.253,1.346+r(),0xb9cbad,row>=2?4:6)
+    if(row===0&&r()<.76){
+      const flowerCol=(seed+i)%3===1?0xeeb8c0:0xe8f0dc
+      const cx=x+(r()-.5)*.58,cy=.98+r()*.52,cz=front-.10+(r()-.5)*.22
+      const blooms=5+((seed+i)%3)
+      for(let k=0;k<blooms;k++){
+        const a=k*2.399+r()*.7
+        const ox=Math.cos(a)*(.14+r()*.18),oy=(r()-.35)*.24,oz=Math.sin(a)*.12+.06
+        spray(m,7,cx+ox,cy+oy,cz+oz,.52+r()*.26,.46+r()*.26,
+          (r()-.5)*1.8,.35+r()*.8,(r()-.5)*1.0,dim(flowerCol,.86+r()*.14),.88)
+      }
+    }
   }
 }
 // Each limewashed front has its own trace of the shutters, balustrades
@@ -165,9 +187,9 @@ function plastered(m,{w,d,color,near,lot},H){
     m.box(0,H/2,0,w,H,d,color,P.plaster,3.149,.781,'utfs')
     const e=Math.max(.4,H-.95),span=3.149
     m.face([-a,0,-b],[-a,0,b],[-a,e,b],[-a,e,-b],color,P.plaster,d/span,e/span,.781)
-    m.face([-a,H,b],[-a,H,-b],[-a,e,-b],[-a,e,b],color,P.plaster,d/span,.95/span,.34,2)
+    m.face([-a,H,b],[-a,H,-b],[-a,e,-b],[-a,e,b],color,P.plaster,d/span,.95/span,.54,2)
     m.face([a,0,b],[a,0,-b],[a,e,-b],[a,e,b],color,P.plaster,d/span,e/span,.781)
-    m.face([a,H,-b],[a,H,b],[a,e,b],[a,e,-b],color,P.plaster,d/span,.95/span,.34,2)
+    m.face([a,H,-b],[a,H,b],[a,e,b],[a,e,-b],color,P.plaster,d/span,.95/span,.54,2)
   }else{
     m.box(0,H/2,0,w,H,d,color,P.plaster,3.149,.781,near?'utfs':'utf')
   }
@@ -186,7 +208,8 @@ function plastered(m,{w,d,color,near,lot},H){
 
 function villa(m,origin,opts){
   const {w,d,levels,color,tint,cell,bays,cellar,seed,near,cafe}=opts
-  const floorH=m.compact?3.04:3.24
+  // Subtle seed-keyed storey height variation prevents uniform horizontal cornice lines.
+  const floorH=m.compact?3.04:3.18+((seed%11)-5)*.028
   const H=levels*floorH+(.103+(seed%83)*.0097),r=rng(seed)
   const carpentry=rng(seed+371)
   const variation=rng(seed+8117)

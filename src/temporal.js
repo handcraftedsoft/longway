@@ -297,16 +297,19 @@ fn mirrorImage(source:texture_2d<f32>, plane:mat3x3f, roundLens:bool, uv:vec2f, 
   let path=textureLoad(flow,mid,0);
   var motion=(path.xy+lens.jitter/res)*lens.shutter*dims;
   var receiver=path.w;
-  if(penumbra(receiver,uv-lens.jitter/res)){
-    motion=shadowMotion(uv,textureLoad(depth,mid,0))*lens.shutter*dims;
-    receiver=1.;
-  }else if(pavement(receiver)){
-    receiver=clamp(textureSampleLevel(flow,linear,uv-lens.jitter/res,0.).w,1.125,1.375);
-  }
-  let extent=length(motion);
+  var extent=length(motion);
   let centre=textureLoad(image,p.xy,0);
   var color=centre.rgb;
-  let radius=min(lens.aperture*abs(1.-lens.focus/max(.059,abs(centre.a))),dims.x*.00625);
+  let radius=select(0.,min(lens.aperture*abs(1.-lens.focus/max(.059,abs(centre.a))),dims.x*.0056),lens.aperture>0.);
+  if((extent>.71||radius>.45)&&pavement(receiver)){
+    if(penumbra(receiver,uv-lens.jitter/res)){
+      motion=shadowMotion(uv,textureLoad(depth,mid,0))*lens.shutter*dims;
+      extent=length(motion);
+      receiver=1.;
+    }else{
+      receiver=clamp(textureSampleLevel(flow,linear,uv-lens.jitter/res,0.).w,1.125,1.375);
+    }
+  }
   if(receiver< -.9){
     if(receiver< -1.5){color=mirrorImage(wingImage,lens.wing,true,uv,dims,color);}
     else{color=mirrorImage(rearImage,lens.rear,false,uv,dims,color);}
@@ -389,16 +392,16 @@ fn mirrorImage(source:texture_2d<f32>, plane:mat3x3f, roundLens:bool, uv:vec2f, 
     let lip=smoothstep(.164,.17,radiusOnWheel)*(1.-smoothstep(.204,.217,radiusOnWheel))*bevel*(1.-valve);
     color=mix(color,sum/total,lens.strength*(1.-lip*.936));
   }else if(radius>.45){
-    // Distribute the same shutter taps over a circular pupil on close
-    // focus shots. Rotate by the golden angle, permuting area separately
-    // from time. This avoids a slanted oval on a travelling highlight.
-    let delta=select(motion*(min(1.,127./extent)/dims),vec2f(0.),lens.cut>.5);
+    // Distribute shutter taps over a circular bokeh pupil on Cinema & Portrait.
+    // Highlight energy weighting preserves circular bokeh speculars while
+    // keeping car silhouettes razor-sharp via signed-depth separation.
+    let delta=select(motion*(min(1.,127./max(1.,extent))/dims),vec2f(0.),lens.cut>.5||extent<.5);
     let dither=fract(52.982*fract(dot(vec2f(p.xy)+lens.frame*.73,vec2f(.06711,.005837))));
     let angle=dither*6.2831853;
     var direction=vec2f(cos(angle),sin(angle));
     let span=length(delta*dims);
-    let taps=clamp(i32(ceil((3.+radius*3.17+span*.63)*lens.density)),5,26);
-    var total=.49;
+    let taps=clamp(i32(ceil((3.+radius*2.2+span*.5)*lens.density)),5,16);
+    var total=.45;
     var sum=centre.rgb*total;
     for(var j=0;j<taps;j++){
       let f=(f32(j)+.17+.66*dither)/f32(taps)-.5;
@@ -412,12 +415,14 @@ fn mirrorImage(source:texture_2d<f32>, plane:mat3x3f, roundLens:bool, uv:vec2f, 
       let here=abs(centre.a);
       let spread=abs(near-here)/max(.13,here);
       let foreground=mix(1.,1.-smoothstep(.05,.36,spread),select(1.,.122,centre.a>0.));
-      let w=select(0.,foreground,side)*exposureWeight(receiver,tapUV,res);
+      let lum=dot(sample.rgb,vec3f(.2126,.7152,.0722));
+      let bokehHighlight=1.+.65*smoothstep(1.1,3.8,lum);
+      let w=select(0.,foreground*bokehHighlight,side)*exposureWeight(receiver,tapUV,res);
       sum+=sample.rgb*w;
       total+=w;
       direction=vec2f(-.737369*direction.x-.67549*direction.y,.67549*direction.x-.737369*direction.y);
     }
-    color=mix(color,sum/total,lens.strength*smoothstep(.48,1.32,max(radius,span)));
+    color=mix(color,sum/total,max(lens.strength,smoothstep(.65,1.65,radius))*smoothstep(.48,1.32,max(radius,span)));
   }else if(extent>.71&&lens.cut<.5){
     let delta=motion*(min(1.,127./extent)/dims);
     let taps=clamp(i32(ceil(extent*.78)),3,21);
@@ -517,8 +522,11 @@ export function temporal(renderer,width,height,auto,motionData,world){
       renderer.setMRT(null)
       renderer.setRenderTarget(null)
     }
+    // Pre-warm Stock auto-exposure & bloom/halation compute pipelines during
+    // startup preflight so zero synchronous pipelines compile mid-drive.
+    stock.meter.warm(renderer)
   }
-  function draw(scene,camera,dt,cut=false,strength=1,speed=0,origin=0,focus,still,retro=false){
+  function draw(scene,camera,dt,cut=false,strength=1,speed=0,origin=0,focus,still,retro=false,fx=null){
     const w=current.width,h=current.height
     cut=cut||!frame
     // A long time step invalidates reprojection. Reflected views and
@@ -538,6 +546,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     const {mist}=world
     const droplets=mist?.active&&!still&&strength>0
     if(droplets)mist.separate.value=1
+    if(world.light?.frame)world.light.frame.value=still?still.index:(frame%32)
     renderer.render(scene,camera)
     targets.submitted(current)
     if(droplets)mist.separate.value=0
@@ -547,7 +556,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     motionData.end()
     auto.occupant.savePose()
     auto.companions?.savePose()
-    contact.create(current).draw(camera,frame)
+    const contactLayer=contact.create(current)
     setup(current)
     values.set([jx,jy,camera.near,camera.far,+reset,exposure/Math.max(.012,dt),frame%16,strength])
     values[8]=strength*speed*exposure/(auto.rollingRadius??rollingRadius)
@@ -571,7 +580,10 @@ export function temporal(renderer,width,height,auto,motionData,world){
       local.invert().toArray(values,28+i*32)
     }
     device.queue.writeBuffer(lens,0,values)
-    const encoder=device.createCommandEncoder({label:'Cinema / history and shutter'})
+    // Fuse Ground contact + Cinema history/shutter + Stock meter/bloom into one
+    // GPUCommandEncoder submission to save command-buffer overhead every frame.
+    const encoder=device.createCommandEncoder({label:'Cinema / post pipeline'})
+    contactLayer.draw(camera,frame,0,encoder)
     encoder.clearBuffer(marks)
     for(const [pipeline,bindings] of current.jobs[frame%2]){
       const pass=encoder.beginComputePass()
@@ -589,12 +601,22 @@ export function temporal(renderer,width,height,auto,motionData,world){
     }
     prior.copy(transform)
     originOfView=origin
+    const evBias=fx?.evBias||0
+    const pinEv=fx?.pinEv??-100
+    // Converge auto-exposure instantaneously on scene cuts or paused stills.
+    const meterCut=cut||!!still
+    stock.meter.render(renderer,dt,meterCut,evBias,pinEv,encoder)
     device.queue.submit([encoder.finish()])
+    if(fx){
+      stock.aspectRatio.value=width/Math.max(1,height)
+      stock.lensFX.value.set(fx.lens[0],fx.lens[1],fx.lens[2],fx.lens[3])
+      stock.filmFX.value.set(fx.film[0],fx.film[1],fx.film[2],fx.film[3])
+      stock.tonemapMode.value=fx.tonemap||0
+    }
     if(retro){
       arcade??=arcadeDisplay(display,width,height,stock.meter.light,current.textures[1])
-      stock.meter.render(renderer,dt,cut)
       arcade.show(renderer,camera,current.textures[1])
-    }else stock.show(renderer,still?0:frame,dt,cut)
+    }else stock.show(renderer,still?17:frame,dt,meterCut,evBias,pinEv,true)
     frame++
   }
   function dispose(){

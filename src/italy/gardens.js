@@ -10,7 +10,7 @@ import impostorMeta from '../impostor-meta.json' with {type:'json'}
 
 const {cos,sin,pow,PI}=Math
 const trunk=0x584633
-const laurel=[0x638232,0x556932,0x63762d,0x395330,0x364e33,0x294235,0x435930,0x677b36]
+const laurel=[0x536341,0x4b583d,0x566143,0x3b4d38,0x38493a,0x2f4338,0x45543c,0x5c6846]
 
 // A narrow crown made from vertical rows of flattened, overlapping
 // sprays. In the upper gardens the scattered domes of bay and olive
@@ -228,7 +228,7 @@ export function gardens(m,line,seat,tile){
   // Vertical accents punctuate the lanes, especially on the approach
   // below the old walls. Avoid planting a regular avenue.
   for(const [offset,points] of [
-    [-6.48,[193,217,272,318,346,378,396,543,587,749,764,787,809,838,889]],
+    [-6.48,[193,217,272,318,346,378,396,543,587,749,809,838,889]],
     [-16.39,[352,370,407,502,525,549,582,623,639,725,751,796,818]],
     [-31.28,[374,416,423,453,512,519,559,571,615,663,688,708,746,769,775]],
     [-47.44,[404,463,489,523,550,596,603,648,704,711,739,751]]
@@ -248,6 +248,16 @@ export function gardens(m,line,seat,tile){
       m.box(0,.046,0,1.52,.119,1.52,0x695139,P.wall,1.33)
     }
     planeTree(m,place,u*661)
+  }
+  // Open airy overarching plane trees flanking the curving 0.8 km northern approach
+  // (clear of the angled retaining wall!) casting dappled afternoon shadows across tarmac.
+  if(!m.compact){
+    for(const [u,off] of [[772,5.55],[791,6.45]]){
+      const p=line.at(u)
+      if(m.owns(p.s))planeTree(m,besideLane(p,off,.132),u*661)
+    }
+    const leftPt=line.at(770)
+    if(m.owns(leftPt.s))holmOak(m,ground(leftPt,-9.2),77009,11.2)
   }
   m.layer='trim'
   for(const u of [413,439,456,479,514,536,546,583,617,651,680,711,729]){
@@ -298,8 +308,7 @@ export function gardens(m,line,seat,tile){
     for(const [u,d,h,yLift,id] of [
       [750,12.2,17.5,2.8,1],[754,16.4,19.2,3.3,0],[759,15.2,21.4,3.5,1],[764,19.8,18.8,2.8,2],
       [769,21.5,17.2,2.0,1],[776,22.0,16.4,1.8,0],[784,21.2,18.2,2.2,0],[789,16.6,21.8,3.4,1],
-      [793,13.2,20.6,3.3,0],[798,16.2,19.8,2.8,1],[803,12.8,18.4,2.2,2],[808,15.0,17.4,1.8,1],
-      [761,9.6,18.2,2.8,1],[795,10.2,18.6,2.8,1]
+      [793,14.4,20.6,3.3,0],[798,16.2,19.8,2.8,1],[803,14.2,18.4,2.2,2],[808,15.0,17.4,1.8,1]
     ]){
       const p=line.at(u)
       if(!m.owns(p.s))continue
@@ -307,7 +316,9 @@ export function gardens(m,line,seat,tile){
       groveTree(m,site,id,h,h*1.12,(u*1.7)%6.28,headTints[id%3])
     }
     for(let i=0;i<44;i++){
-      const u=742+headGroveRng()*112,d=7.4+headGroveRng()*17.5
+      const u=742+headGroveRng()*112
+      const dMin=u<808?14.0:8.5
+      const d=dMin+headGroveRng()*(24.9-dMin)
       if(u>769&&u<787&&d>9.4&&d<18.6)continue
       const p=line.at(u)
       if(!m.owns(p.s))continue

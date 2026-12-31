@@ -18,6 +18,7 @@ export function frameCar(camera,state,shot={}){
     camera.position.x+=x;camera.position.y+=plane.base;camera.position.z+=(state.origin||0)-s
     camera.rotation.x+=shot.tilt
     camera.rotation.y+=shot.turn||0
+    if(shot.roll)camera.rotation.z+=shot.roll
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     return
@@ -86,6 +87,7 @@ export function frameCar(camera,state,shot={}){
   focus.y+=r.h
   focus.z+=(state.origin||0)-s
   camera.lookAt(focus)
+  if(shot.roll)camera.rotateZ(shot.roll)
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
 }

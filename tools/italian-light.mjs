@@ -22,7 +22,7 @@ function illuminate(width,height,walls){
     const grade=earthworks(id,false)
     const tile=makeTile(id,true,undefined,false,grade)
     for(const {layer,data} of scene(grade,false,tile)){
-      if(layer==='canopy'||layer==='watercraft')continue
+      if(layer==='canopy'||layer==='watercraft'||layer==='shrubs')continue
       const {p,idx,uv,ink}=data
       for(let j=2;j<p.length;j+=3)p[j]+=berths.s-id*TILE
       for(let i=0;i<idx.length;i+=3){

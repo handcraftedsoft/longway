@@ -1,7 +1,10 @@
 import {path,lanePosition} from './turnoffs.js'
 import {band,clamp,mix,relax,route,section,smooth,TAU,tunnels} from './route.js'
+import {fovFromFocal} from './camera-pipeline.js'
 
 const {sin,cos,abs,max,min,hypot,atan2,PI}=Math
+// Physical 24 mm full-frame wide drone lens baseline (45.75° on 16:9).
+const drone24=fovFromFocal(24,16/9)
 
 // Drop below portal beams before the car reaches the tunnel. The camera
 // travels behind it, so delay the climb until the whole rig has cleared.
@@ -31,7 +34,7 @@ export function flight(v,r,aspect){
     const dx=from.x-a.x+carry*sin(p.yaw),dz=a.s-from.s+carry*cos(p.yaw)
     return {drone:true,side:dx*cos(r.yaw)-dz*sin(r.yaw),back:dx*sin(r.yaw)+dz*cos(r.yaw),
       height:(pass?39:21)+4*cos(v.u*.013)+p.h-r.h-1.91*cove-11.5*saddle,
-      aim:0,focusY:5+cove*4.1+24*saddle,fov:44+3*cove+5*saddle+17*smooth(1.53,.49,aspect),aperture:0}
+      aim:0,focusY:5+cove*4.1+24*saddle,fov:(drone24-1.75)+3*cove+5*saddle+17*smooth(1.53,.49,aspect),aperture:0}
   }
   const phase=TAU*v.s/1800
   const woods=band(14200,15100,21700,22400,r.d)
@@ -48,7 +51,7 @@ export function flight(v,r,aspect){
   const port=smooth(1.53,.49,aspect)
   return {
     drone:true,side:dx*cos(r.yaw)-trail*sin(r.yaw),back:dx*sin(r.yaw)+trail*cos(r.yaw),
-    height,aim:0,focusY:.84+glide(10.5,1.26,.63),fov:glide(46,41,38)+18*port,aperture:0
+    height,aim:0,focusY:.84+glide(10.5,1.26,.63),fov:glide(drone24,drone24-4.75,drone24-7.75)+18*port,aperture:0
   }
 }
 

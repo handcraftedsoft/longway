@@ -2,7 +2,7 @@
 // clearcoat sees sunlit rock, asphalt, open sky, and the inside of tunnels.
 // 128 equal-area directions, 2 bits per horizon sample, 9 RGB coefficients.
 import * as T from 'three/webgpu'
-import {normalWorld,positionWorld,texture,wgslFn,uniform} from 'three/tsl'
+import {normalWorld,positionWorld,texture,wgslFn,uniform,vec3} from 'three/tsl'
 import {mount} from './bays.js'
 
 // A small overhead fixture is too narrow for the low-frequency environment
@@ -45,8 +45,8 @@ fn interiorFill(E:vec3f,p:vec3f,n:vec3f,axle:vec3f,axis:vec2f,grade:vec2f,amount
   let sky=clamp(.089+.7*(h-.709)+glass*.16,0.,.46);
   let aperture=smoothstep(.36,.814,h);
   let recess=smoothstep(.08,.27,abs(lateral))*(1.-smoothstep(.453,.64,abs(lateral)));
-  let returnLight=(.617+.66*side*side+.336*glass+.296*aperture)*
-    mix(.235+.277*recess,1.,smoothstep(.264,.58,h));
+  let returnLight=(.68+.62*side*side+.336*glass+.296*aperture)*
+    mix(.38+.25*recess,1.,smoothstep(.264,.58,h));
   let neutral=dot(E,vec3f(.226,.705,.069))*vec3f(1.082,1.,.906);
   return mix(E,mix(neutral,E,sky)*returnLight,weight);
 }`)
@@ -56,7 +56,7 @@ fn bounce(sh:texture_2d<f32>,n:vec3f)->vec3f{
   let linear=textureLoad(sh,vec2i(1,0),0).rgb*n.x+textureLoad(sh,vec2i(2,0),0).rgb*n.y+textureLoad(sh,vec2i(3,0),0).rgb*n.z;
   let off=textureLoad(sh,vec2i(4,0),0).rgb*(n.x*n.y)+textureLoad(sh,vec2i(5,0),0).rgb*(n.y*n.z)+textureLoad(sh,vec2i(6,0),0).rgb*(n.z*n.x);
   let diag=textureLoad(sh,vec2i(7,0),0).rgb*(n.x*n.x-n.z*n.z)+textureLoad(sh,vec2i(8,0),0).rgb*(3.*n.y*n.y-1.);
-  return max(dc*.401,dc+linear*.917+off*.72+diag*.73);
+  return max(dc*.56,dc+linear*.917+off*.72+diag*.73);
 }`)
 // The car spans only a few pixels on a phone. Keep the first four SH
 // coefficients and the warm return from the cabin instead of repeating
@@ -68,9 +68,9 @@ fn incident(sh:texture_2d<f32>,n:vec3f,inside:f32,tunnel:f32)->vec3f{
   let dx=textureLoad(sh,vec2i(1,0),0).rgb*n.x;
   let dy=textureLoad(sh,vec2i(2,0),0).rgb*n.y;
   let dz=textureLoad(sh,vec2i(3,0),0).rgb*n.z;
-  let sky=max(dc*.401,dc+(dx+dy+dz)*.917);
+  let sky=max(dc*.56,dc+(dx+dy+dz)*.917);
   let warm=dot(sky,vec3f(.226,.705,.069))*vec3f(1.19,1.12,1.01);
-  return mix(sky,warm,inside*.74)*.72+tunnel*vec3f(.093,.078,.063);
+  return mix(sky,warm,inside*.74)*.98+(1.-tunnel)*vec3f(.038,.044,.050)+tunnel*vec3f(.093,.078,.063);
 }`)
 const source=`
 struct Records {radiance:array<vec4f,128>, visibility:array<u32,8>};
@@ -145,8 +145,10 @@ export function radiance(renderer,scene,light,cube){
   sky.name='LGT_Fill_Valley'
   const direct=overhead(positionWorld,normalWorld,light.axle,light.axes,light.grade,light.shade,light.fixture,light.lining)
   light.cabinFill=uniform(0)
+  const openSky=light.shade.oneMinus()
+  const bounceFloor=vec3(.056,.062,.070).mul(normalWorld.y.mul(.35).add(.65)).mul(openSky)
   sky.colorNode=cabin(light.indirect(normalWorld),positionWorld,normalWorld,
-    light.axle,light.axes,light.grade,light.cabinFill).mul(.72).add(direct)
+    light.axle,light.axes,light.grade,light.cabinFill).mul(1.06).add(bounceFloor).add(direct)
   light.coachFill=lowOrder(table,normalWorld,light.cabinFill,light.shade)
   scene.add(sky)
   const module=device.createShaderModule({label:'Irradiance / 128 directions',code:source})

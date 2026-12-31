@@ -39,11 +39,11 @@ fn tangent(p:vec2i,axis:vec2i,centre:vec3f,size:vec2f)->vec3f{
   let up=tangent(p,vec2i(0,-1),centre,size);
   let nn=cross(across,up);
   let n=nn*inverseSqrt(max(1.e-26,dot(nn,nn)));
-  let radius=clamp(d*.107,.075,1.57);
+  let radius=clamp(d*.092,.052,1.72);
   let screenRadius=clamp(radius/(camera.focus*d),6.,117.);
   let seed=fract(52.982*fract(dot(vec2f(id.xy)+camera.jitter*18.973,vec2f(.0671106,.0058371))));
   let angle=seed*1.0472;
-  let steps=array<f32,5>(.028,.076,.192,.418,.799);
+  let steps=array<f32,5>(.015,.056,.168,.402,.798);
   var occ=0.;
   for(var j=0;j<3;j++){
     let a=angle+f32(j)*1.0471976;
@@ -63,7 +63,7 @@ fn tangent(p:vec2i,axis:vec2i,centre:vec3f,size:vec2f)->vec3f{
       occ+=height;
     }
   }
-  let amount=min(.723,occ*.212)*(1.-smoothstep(52.,96.,d));
+  let amount=min(.71,occ*.210)*(1.-smoothstep(54.,96.,d));
   textureStore(result,id.xy,vec4f(amount,d,0.,0.));
 }
 
@@ -89,8 +89,11 @@ fn tangent(p:vec2i,axis:vec2i,centre:vec3f,size:vec2f)->vec3f{
     }
     v=sum/weights;
   }
-  // Occlusion removes skylight. Leave strong direct sun and glints alone.
-  let correction=1.-v*(.88-.573*smoothstep(.059,.483,dot(c,vec3f(.21,.71,.08))));
+  // Retain grounded contact occlusion on sunlit stone/plaster/snow crevices while
+  // guarding the low-luminance shadow toe and letting direct specular glints shine through.
+  let lum=dot(c,vec3f(.21,.71,.08));
+  let shadowGuard=smoothstep(.003,.028,lum);
+  let correction=1.-v*shadowGuard*(.76-.36*smoothstep(.16,1.65,lum));
   textureStore(result,p,vec4f(c*correction,1.));
 }
 `
@@ -124,11 +127,11 @@ export function contactPass(renderer){
       const b=group(expand,[depth,{buffer:camera},view(out),view(target.texture),view(scratch)])
       return [[trace,a,16],[expand,b,8]]
     }
-    function draw(lens,frame,resolveHeight=0){
+    function draw(lens,frame,resolveHeight=0,encoder=null){
       steps??=prepare()
       data.set([lens.near,lens.far,2/((resolveHeight||h)*lens.projectionMatrix.elements[5]),frame%16])
       device.queue.writeBuffer(camera,0,data)
-      const batch=device.createCommandEncoder({label:'Ground contact'})
+      const batch=encoder||device.createCommandEncoder({label:'Ground contact'})
       for(const [pipe,bind,span] of steps){
         const pass=batch.beginComputePass()
         pass.setPipeline(pipe);pass.setBindGroup(0,bind)
@@ -140,7 +143,7 @@ export function contactPass(renderer){
         batch.copyTextureToTexture({texture:renderer.backend.get(out).texture},
           {texture:renderer.backend.get(target.texture).texture},[w,h])
       }
-      device.queue.submit([batch.finish()])
+      if(!encoder)device.queue.submit([batch.finish()])
       return out
     }
     const layer={texture:out,draw}

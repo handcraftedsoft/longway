@@ -17,7 +17,7 @@ const compactBelts=[
   [405,744,35.81],
   [424,723,50.24]
 ]
-const kinds=['hip','gable','stepped','ridge','stepped','dormer','lean','altana','stepped','gable','lean','hip']
+const kinds=['hip','gable','stepped','ridge','turret','dormer','lean','altana','stepped','gable','lean','hip']
 export function terraces(line,visit,compact=false){
   const belts=compact?compactBelts:fullBelts
   for(const [row,[first,last,depth]] of belts.entries()){
@@ -43,16 +43,18 @@ export function terraces(line,visit,compact=false){
           levels=Math.min(5,2+(r()*maxLevels|0))
         }else{
           const roll=r()
-          const tallBoost=(bays<=2&&seed%3===0)?1:0
-          const base=roll<.10&&row<=1?3:roll<.32?4:roll<.72?5:6
-          levels=Math.min(6,Math.max(2,base+tallBoost-(row===4&&roll>.78?1:0)))
+          const tallBoost=(bays<=2&&seed%4===0)?1:0
+          // Authentic Varenna height spread: mix 2-3 storey cottages, 4 storey
+          // townhouses, 5 storey palazzi, and occasional slender 6 storey accents.
+          const base=roll<.08&&row<=1?2:roll<.28?3:roll<.66?4:roll<.90?5:6
+          levels=Math.min(6,Math.max(2,base+tallBoost-(row===4&&roll>.72?1:0)))
         }
         const form=kinds[seed%kinds.length]
         const shift=width+w*.5
         // Strong forward/back stagger breaks horizontal rows into an organic stack.
-        const advance=compact?(r()*1.698-.936):((r()-.48)*4.8+(i%2?.65:-.65))
+        const advance=compact?(r()*1.698-.936):((r()-.48)*5.2+(i%2?.72:-.72))
         // Subtle per-parcel twist on edge/standalone houses follows rocky contours.
-        const twist=compact?0:(i===0||i===n-1?(r()-.5)*.14:(r()-.5)*.05)
+        const twist=compact?0:(i===0||i===n-1?(r()-.5)*.18:(r()-.5)*.08)
         lots.push({bays,w,d,levels,shift,form,seed,party:i>0||i<n-1,
           left:i>0&&Math.abs(advance)<1.6,right:i<n-1&&Math.abs(advance)<1.6,advance,twist})
         width+=w-(compact?.12:.22)

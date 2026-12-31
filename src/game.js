@@ -2,6 +2,7 @@ import {deferred,checkAbort} from './platform.js'
 import {allocationFailure} from './gpu-allocation.js'
 import {Drive} from './drive.js'
 import {Director,lenses} from './director.js'
+import {parseCameraFXParams} from './camera-pipeline.js'
 import {Cadence,Adaptive,ExposureQueue} from './cadence.js'
 import {hud} from './hud.js'
 import {followPrompt} from './follow.js'
@@ -43,12 +44,30 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   if(loading.resume==='running')atRest(drive,filmLength)
   else if(!loading.start&&!params.has('rolling')&&!(loading.resume&&params.has('s')))drive.ignite()
   v.shake=typeof prefs.shake==='number'?clamp(prefs.shake):+!matchMedia('(prefers-reduced-motion: reduce)').matches
+  const fxParams=parseCameraFXParams(params)
   const director=new Director(view)
+  director.cameraFX=fxParams.enabled
   const cadence=new Cadence()
   const paint=paintwork(v,gl?{...prefs,wishes:false}:prefs,window)
   v.open=!!v.chassis||!!prefs.open
   let carId=loading.car.id
-  const app={started:false,paused:params.has('paused'),drive,director,sound,quality,action,redraw,camera,preset,seek,cadence}
+  let cameraFXEnabled=fxParams.enabled
+  const app={started:false,paused:params.has('paused'),drive,director,sound,quality,action,redraw,camera,preset,seek,cadence,
+    get cameraFX(){return cameraFXEnabled},
+    setCameraFX(on){
+      cameraFXEnabled=!!on
+      director.cameraFX=cameraFXEnabled
+      app.rt?.setCameraFX?.(cameraFXEnabled)
+      redraw()
+    },
+    setTonemap(mode){
+      app.rt?.setTonemap?.(mode==='aces'||mode===1?1:0)
+      redraw()
+    },
+    setPinEv(ev){
+      app.rt?.setPinEv?.(ev)
+      redraw()
+    }}
   const follow=followPrompt(window)
   const ui=hud(app,()=>app.started&&!busy&&!document.hidden&&follow.claim())
   window.addEventListener('pagehide',follow.save)
@@ -92,6 +111,9 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   }
   loading.onDeviceLost=disconnect
   const rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
+  rt.setCameraFX?.(cameraFXEnabled)
+  rt.setTonemap?.(fxParams.tonemap)
+  rt.setPinEv?.(fxParams.pinEv)
   const {world,profile}=rt
   const {auto}=world
   // A tab can leave Safari's shared GPU process alive for the next page.

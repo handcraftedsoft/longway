@@ -220,7 +220,7 @@ export function lighting(scene,a,renderer,quality){
   scene.add(sun,sun.target)
   // The final title sequence introduces three optical layers in order.
   // All are unity for stills, the lab and the normal drive.
-  const l={specular:uniform(1),shadows:uniform(1),aerial:uniform(1),work:0,detail:0,sampleBias:uniform(0),sealBlur:uniform(0),ocean:uniform(0),lamps:uniform(0),axle:uniform(new T.Vector3()),axes:uniform(new T.Vector2()),dir:uniform(new T.Vector3()),sunColor:uniform(new T.Vector3()),gold:uniform(0),t:uniform(0), shade:uniform(0),origin:uniform(0),sun}
+  const l={specular:uniform(1),shadows:uniform(1),aerial:uniform(1),work:0,detail:0,sampleBias:uniform(0),sealBlur:uniform(0),ocean:uniform(0),lamps:uniform(0),frame:uniform(0),axle:uniform(new T.Vector3()),axes:uniform(new T.Vector2()),dir:uniform(new T.Vector3()),sunColor:uniform(new T.Vector3()),gold:uniform(0),t:uniform(0), shade:uniform(0),origin:uniform(0),sun}
   // UVs have their own datum. The view and all four shadow cascades
   // stay near zero, while texture coordinates stay fixed to the terrain.
   l.chart=uniform(0)

@@ -8,10 +8,11 @@ const OUT='.cache/v3/views/'+TAG
 const COMP='.cache/v3/comparison'
 const REF='/Users/digital_den_agent/src/endless_ride_v3/references/v3'
 const REF2='/Users/digital_den_agent/src/endless_ride/references'
+const DENIS_REF='/Users/digital_den_agent/bb_prompts/denis_feedback'
 mkdirSync(OUT,{recursive:true})
 mkdirSync(COMP,{recursive:true})
 
-// Fixed 13-camera 1920x1080 High suite paired like-for-like against real photographs.
+// Fixed 16-camera 1920x1080 High suite paired like-for-like against real photographs + Denis targets.
 const ALL_SHOTS=[
   // Sheet 1: Porto Lario (5 views, lake-vista + drone views first)
   {id:'lake-vista',    query:'car=spyder&branch=harbour&u=565&view=6', override:{side:350,height:15,back:24,target:[-55,82,0],fov:48}, ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Town & Mountain from Lake', refLabel:'Photo / Varenna from Lake Como'},
@@ -29,25 +30,30 @@ const ALL_SHOTS=[
   {id:'targa-cabin',   query:'car=targa&s=5400&view=2',                ref:REF2+'/cockpit/driver-912-1969.webp', label:'Targa Cabin / Driver View', refLabel:'Photo / 1969 912 Driver Cockpit'},
   {id:'glove-closeup', from:'spyder-cabin', crop:{left:430,top:620,width:720,height:405}, ref:REF+'/spyder/28.jpg', label:'Glove-on-Wheel Close-up (1:1 Crop)', refLabel:'Photo / Wheel Rim & Gauges Close-up'},
   {id:'wood-closeup',  from:'spyder-cabin', crop:{left:800,top:580,width:720,height:405}, ref:REF+'/spyder/94.jpg', label:'Wood Rim & Leather Close-up (1:1 Crop)', refLabel:'Photo / Walnut Rim & Saddle Leather'},
+  // Sheet 4: Denis Official Porto Lario Target Pairs (3 views)
+  {id:'porto-lario-chase', color:1, query:'car=targa&color=1&branch=harbour&u=758&view=1', ref:DENIS_REF+'/2026-12-30-porto-lario-chase-TARGET.png', label:'Porto Lario / 0.8 km Chase', refLabel:'Denis Target / 0.8 km Chase'},
+  {id:'quay-street-chase', color:1, query:'car=targa&color=1&branch=harbour&u=475&view=1', ref:DENIS_REF+'/2026-12-30-quay-street-chase-TARGET.png', label:'Porto Lario / Quay Street Chase', refLabel:'Denis Target / Quay Street Chase'},
+  {id:'quay-drone-target', query:'car=spyder&branch=harbour&u=488&view=6', override:{side:46,height:22,back:16,target:[-6,8,-56],fov:42}, ref:DENIS_REF+'/2026-12-30-quay-drone-TARGET.png', label:'Porto Lario / Quay Drone (Target Angle)', refLabel:'Denis Target / Quay Drone'},
 ]
 
 const filter=process.env.ONLY?new Set(process.env.ONLY.split(',')):null
 const shots=filter?ALL_SHOTS.filter(s=>filter.has(s.id)):ALL_SHOTS
 
 if(!process.env.SKIP_CAPTURE){
-  const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
+  const browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']})
   try{
     const context=await browser.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1})
     for(const shot of shots){
       if(shot.from)continue
       const page=await context.newPage()
       page.setDefaultTimeout(120000)
+      if(shot.color!==undefined)await page.addInitScript(c=>localStorage.setItem('longway.prefs',JSON.stringify({color:c})),shot.color)
       const errors=[]
       page.on('pageerror',e=>errors.push(e.message))
       page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
       const url=URL_BASE+'?'+shot.query+'&quality=high&intro=0&paused&clean&rolling'
       await page.goto(url,{waitUntil:'domcontentloaded'})
-      await page.waitForFunction(()=>window.endlessRoad?.started&&!document.querySelector('#loader')&&window.endlessRoad.settled,null,{timeout:90000})
+      await page.waitForFunction(()=>window.endlessRoad?.started&&!document.querySelector('#loader')&&window.endlessRoad.settled,null,{timeout:180000})
       if(shot.override){
         await page.evaluate(ov=>{window.endlessRoad.director.override=ov;window.endlessRoad.redraw()},shot.override)
         await page.waitForTimeout(450)
@@ -102,3 +108,4 @@ async function sheet(name,ids){
 await sheet('village',['lake-vista','quay-drone','hillside','quay-street','harbour-water'])
 await sheet('pass-forest',['hairpin','summit-refuge','tower-closeup','forest'])
 await sheet('cabins',['spyder-cabin','targa-cabin','glove-closeup','wood-closeup'])
+await sheet('targets',['porto-lario-chase','quay-street-chase','quay-drone-target'])

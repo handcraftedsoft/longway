@@ -4,7 +4,8 @@ import {finishWork,stopwatch,compileView,compileVisitor,drainView} from './gpu.j
 import {motion,temporal} from './temporal.js'
 import {prepare} from './world.js'
 import {frameCar} from './lens.js'
-import {sealFilter,optics,shadowTravel} from './optics.js'
+import {sealFilter,liveOptics,shadowTravel} from './optics.js'
+import {resolveDevelopFX} from './camera-pipeline.js'
 import {sunSample} from './develop.js'
 import {pixels} from './cadence.js'
 import {TILE} from './route.js'
@@ -34,14 +35,15 @@ export async function realtime(canvas,width,height,loading,quality='high'){
       world.renderer.setSize(width,height,false)
       world.camera.aspect=width/height
     }
-    return createView(world,width,height)
+    return createView(world,width,height,loading?.quality||quality)
   }catch(error){
     world.dispose()
     throw error
   }
 }
-function createView(world,width,height){
+function createView(world,width,height,initialQuality='high'){
   const {renderer,camera,scene}=world
+  let currentQuality=initialQuality,cameraFX=true,tonemapMode=0,pinEv=null
   const timer=stopwatch(renderer.backend.device)
   const budget=new ViewBudget()
   const meter=waterMeter(renderer)
@@ -138,11 +140,15 @@ function createView(world,width,height){
     return !preparedViews.has(vehicleView(shot))&&preparation.expedite()
   }
   function preset(quality){
+    currentQuality=quality
     const changed=world.preset(quality)
     if(!changed?.size)return
     preparedViews.clear()
     preparation.invalidate(world.scene,changed)
   }
+  function setCameraFX(on){cameraFX=!!on}
+  function setTonemap(mode){tonemapMode=mode?1:0}
+  function setPinEv(ev){pinEv=Number.isFinite(ev)?ev:null}
   async function render(v,shot,dt=1/24,cut=false,refresh=false,shutter=1,pending=0,preflight=false,still){
     const start=performance.now()
     lastExposure=start
@@ -259,7 +265,11 @@ function createView(world,width,height){
         await temporalPass.compile(scene,camera,(n,total)=>preflight('shaders',n,total))
         await preflight('frame')
       }
-      temporalPass.draw(scene,camera,dt,cut,shutter,v.speed,v.origin,optics(shot,camera.aspect),still,v.retro)
+      const fx=resolveDevelopFX(shot,currentQuality,world.views.compact,camera.aspect,cameraFX)
+      fx.tonemap=tonemapMode
+      fx.pinEv=pinEv
+      const focus=liveOptics(shot,camera.aspect,fx.dofScale)
+      temporalPass.draw(scene,camera,dt,cut,shutter,v.speed,v.origin,focus,still,v.retro,fx)
     }finally{
       if(cropped)shell.restore()
       world.light.sampleBias.value=0
@@ -285,5 +295,5 @@ function createView(world,width,height){
     if(index===1)scale(1)
     return render(v,shot,1/24,index===1,index===1,0,0,false,{index,count})
   }
-  return {world,budget,stream,preflight,underCover:group=>prepareVisitor(group),prepareVisitor:preparation.visitor,preparation,waitForCamera,preset,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
+  return {world,budget,stream,preflight,underCover:group=>prepareVisitor(group),prepareVisitor:preparation.visitor,preparation,waitForCamera,preset,setCameraFX,setTonemap,setPinEv,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
 }

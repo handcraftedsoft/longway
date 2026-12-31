@@ -49,6 +49,43 @@ export function optics(shot={},aspect=16/9){
   return {distance,pupil,spread}
 }
 
+// Real-time photographic bokeh DoF for Cinema (view 0) and Portrait (view 5).
+// Focuses accurately on the car/driver using physical 36 mm focal length and
+// f-stop; returns deep focus (`closed`) for Chase, Driver, Bonnet, Touring,
+// Drone, wide landscape booms, and locked comparison overrides (0 ms GPU cost).
+export function liveOptics(shot={},aspect=16/9,dofScale=1){
+  if(shot.depth)return shot.depth
+  if(shot.forward||shot.cockpit||shot.drone||shot.override||shot.boom||shot.aperture===0||dofScale<=0)return closed
+  const view=shot.view
+  if(view!==undefined&&view!==0&&view!==5)return closed
+  const base=optics(shot,aspect)
+  if(base.pupil>0){
+    const s=clamp(dofScale)
+    return {distance:base.distance,pupil:base.pupil*s,spread:base.spread*s}
+  }
+  const {back=9.58,height=1.78,side=1.88,aim=.63,tilt=-.012,fov=36}=shot
+  const dx=(shot.target?.[0]??aim)-side
+  const dy=shot.target?shot.target[1]-height:-tilt*back
+  const dz=(shot.target?.[2]??0)-back
+  const length=Math.hypot(dx,dy,dz)
+  if(length<.25)return closed
+  // Portrait (5) gets full shallow f/2.0-f/2.2 bokeh focused on the driver/car;
+  // Cinema (0) smoothly opens up to f/2.6-f/3.2 on medium/close tracking shots
+  // while keeping wide scenic highway cuts clean and sharp.
+  const along=(x,y,z)=>((x-side)*dx+(y-height)*dy+(z-back)*dz)/length
+  const carFocus=view===5?along(Math.sign(side)*.32,1.02,Math.sign(back)*.45):along(0,.95,0)
+  const distance=shot.focus??Math.max(.5,carFocus>0?carFocus:length)
+  const width=gate/Math.max(1,1/aspect)
+  const focal=width/(2*aspect*Math.tan(Math.PI*fov/360))
+  const cinemaWeight=view===5?1:smooth(clamp((30.5-fov)/4.5))
+  const weight=cinemaWeight*clamp(dofScale)
+  if(weight<=.01)return closed
+  const stop=shot.fStop??(view===5?2.0:2.8)
+  const pupil=.5*weight*focal/stop
+  const spread=pupil*focal/(Math.max(.05,distance-focal)*width)
+  return {distance,pupil,spread}
+}
+
 function gcd(a,b){
   while(b){const r=a%b;a=b;b=r}
   return a

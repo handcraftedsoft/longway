@@ -230,14 +230,25 @@ function waterfrontMasonry(m,line){
   const north=line.at(778)
   if(m.owns(north.s)){
     m.origin(besideLane(north,14.8,0,half-.12))
-    // Lower massive battered stone retaining cliff + dark tidal waterline footing
-    m.box(0,-1.05,.6,42.0,3.6,16.8,0x82786a,P.wall,2.6,.74,'u')
-    m.box(0,-2.65,.8,42.8,1.90,17.6,tidalStone,P.tidal,2.6,.64,'u')
+    // Lower massive battered warm Lombardy rubble-stone retaining cliff + dark tidal footing
+    m.box(0,-1.05,.6,42.0,3.6,16.8,0xb5a996,P.wall,2.6,.84,'u')
+    m.box(0,-2.65,.8,42.8,1.90,17.6,tidalStone,P.tidal,2.6,.68,'u')
     // Raised upper villa garden bastion (+3.15 m above quay) + tiered retaining wall
-    m.box(0,1.65,-.6,35.6,3.1,13.6,0x918574,P.wall,2.5,.78,'u')
-    m.box(0,3.22,-.6,36.0,.26,13.8,stone,P.paving,3.0,.82,'u')
-    m.box(0,3.72,6.05,36.2,.84,.48,0xcbb797,P.plaster,2.4,.84,'u')
+    m.box(0,1.65,-.6,35.6,3.1,13.6,0xc0b49e,P.wall,2.5,.86,'u')
+    m.box(0,3.22,-.6,36.0,.26,13.8,stone,P.paving,3.0,.86,'u')
+    m.box(0,3.72,6.05,36.2,.84,.48,0xd2c0a2,P.plaster,2.4,.86,'u')
     m.box(0,4.18,6.05,36.6,.12,.58,coping,P.plaster,2.4,.90,'u')
+    // Grounded stepped stone bench & plinth flush against the road-facing bastion corner
+    // (u≈761..768) plus a flowering rose/hydrangea cluster cascading near the lamp.
+    m.box(-14.1,.42,-7.85,6.2,.58,.95,0xb8ac98,P.wall,2.2,.84,'u')
+    m.box(-14.1,.75,-7.85,6.4,.12,1.06,0xcbc0ae,P.paving,2.4,.90,'u')
+    const nr=rng(77814)
+    puff(m,nr,2,-17.3,2.75,-7.55,1.25,1.15,0xa6b894,7)
+    for(let k=0;k<6;k++){
+      const a=k*2.399
+      spray(m,7,-17.3+Math.cos(a)*.26,2.85+(nr()-.4)*.32,-7.75-Math.abs(Math.sin(a))*.22,
+        .48+nr()*.24,.42+nr()*.22,Math.PI+(nr()-.5)*1.4,.45+nr()*.6,(nr()-.5)*.8,0xefc0c8,.88)
+    }
     // Stone garden pilasters along the raised lakefront balustrade
     for(let sx=-16;sx<=16;sx+=4){
       m.box(sx,3.82,6.05,.54,1.14,.62,coping,P.plaster,1.5,.88,'u')

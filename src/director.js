@@ -1,11 +1,15 @@
 import {lastMatch} from './platform.js'
 // Static lenses and travelling shots use the same rig as the film.
 import {roadFrame,path} from './turnoffs.js'
-import {mod,clamp,mix,smooth,relax,LENGTH,hash} from './route.js'
+import {mod,clamp,mix,smooth,relax,LENGTH,hash,tunnels,band} from './route.js'
 import {flight,Look,windowSeat} from './camera-rig.js'
+import {VIEW_PROFILES,fovFromFocal,focalFromFov,stepSpring,cameraMotion} from './camera-pipeline.js'
 export const lenses=['Cinema','Chase','Driver','Bonnet','Touring','Portrait','Drone']
-export const opening={back:9.13,height:1.59,side:2.34,aim:.874,tilt:-.024,fov:31}
-const chase={back:8.65,height:1.97,side:.7,aim:.371,tilt:.036,fov:36.5}
+// Physical 36 mm full-frame lens FOVs (cropped to 16:9 gate = 20.25 mm height):
+// opening 36.5mm (31°), chase 35mm (32.3°), bonnet 20mm (54°), touring 28mm (40°),
+// portrait 42mm base / 85mm telephoto on open road, drone 24mm (45.8°).
+export const opening={back:9.13,height:1.59,side:2.34,aim:.874,tilt:-.024,fov:fovFromFocal(36.53,16/9)}
+const chase={back:9.62,height:2.10,side:.78,aim:.371,tilt:.034,fov:fovFromFocal(35,16/9)}
 const driver={cockpit:true}
 export const vehicleView=shot=>shot.cockpit?'driver':shot.forward?'bonnet':'exterior'
 // The last head movement and the Driver camera use the same eye. In
@@ -20,13 +24,13 @@ export function driverView(aspect,{shift}={}){
   const edge=gate*smooth(.494,.42,aspect)
   return {cockpit:true,side:-.322+.237*gate-.027*tall,turn:-.017*gate+.041*tall,
     tilt:-.195-.012*gate-.023*tall-.028*edge,back:.253-.026*q+.022*gate+.018*tall+.054*edge,
-    height:1.087-.002*q-.029*gate+.034*tall+.027*edge,fov:73.5+5*q+7.5*gate}
+    height:1.087-.002*q-.029*gate+.034*tall+.027*edge,fov:fovFromFocal(13.56,16/9)+5*q+7.5*gate}
 }
 // The horizon sits just below centre, with both wings at the lower corners.
 // Keep this rig shared with the Mount Cook photographic comparison.
-export const bonnet={back:-.674,side:-.22,aim:-.22,height:1.153,tilt:.066,fov:54,forward:true}
-const touring={back:12.86,height:4.26,side:2.45,aim:.94,tilt:.146,fov:40}
-const portrait={back:-7.8,height:1.37,side:2.49,aim:.21,tilt:-.057,fov:27}
+export const bonnet={back:-.674,side:-.22,aim:-.22,height:1.153,tilt:.066,fov:fovFromFocal(19.86,16/9),forward:true}
+const touring={back:12.86,height:4.26,side:2.45,aim:.94,tilt:.146,fov:fovFromFocal(27.81,16/9)}
+const portrait={back:-7.8,height:1.37,side:2.49,aim:.21,tilt:-.057,fov:fovFromFocal(42.22,16/9)}
 const over={back:11.76,height:2.27,side:3.6,aim:.37,tilt:.052,fov:30.5}
 const low={back:8.4,height:1.06,side:-1.02,aim:-.27,tilt:-.036,fov:31}
 const trail={back:10.94,height:1.76,side:.027,aim:.5,tilt:.001,fov:29.7}
@@ -158,6 +162,7 @@ export class Director {
   constructor(mode=0){
     this.mode=mode
     this.look=new Look()
+    this.cameraFX=true
     this.reset()
   }
   reset(){
@@ -167,6 +172,10 @@ export class Director {
     this.lag=0
     this.rise=0
     this.nose=0
+    this.latSpring={x:0,v:0}
+    this.speedSpring={x:0,v:0}
+    this.pitchSpring={x:0,v:0}
+    this.yawSpring={x:0,v:0}
   }
   set(index=(this.mode+1)%lenses.length){this.mode=mod(index,lenses.length);this.reset()}
   // Keep the requested framing while the driver takes the wheel. A
@@ -197,7 +206,9 @@ export class Director {
   frame(v,dt,aspect=16/9,waitForCamera){
     if(this.override){
       v.cockpit=false
-      return {shot:{...this.override},cut:false,id:'override'}
+      const ov={...this.override,override:true,view:this.mode}
+      ov.focalMm=ov.focalMm??focalFromFov(ov.fov||36,aspect)
+      return {shot:ov,cut:false,id:'override'}
     }
     const r=roadFrame(v)
     // A stopped Cinema camera normally rests in Chase. Keep that rig
@@ -223,24 +234,48 @@ export class Director {
     this.previous=id
     if(cut){
       this.lag=v.offset;this.rise=v.speed;this.nose=r.pitch
+      this.latSpring.x=v.offset;this.latSpring.v=0
+      this.speedSpring.x=v.speed;this.speedSpring.v=0
+      this.pitchSpring.x=r.pitch;this.pitchSpring.v=0
+      this.yawSpring.x=v.steer||0;this.yawSpring.v=0
     }
-    this.lag=relax(this.lag,v.offset,4.4,dt)
-    this.rise=relax(this.rise,v.speed,1.96,dt)
-    this.nose=relax(this.nose,r.pitch,4,dt)
+    // Critically-damped second-order follow springs give natural mass/lag on
+    // Chase and Touring while keeping framerate-independent convergence.
+    const prof=VIEW_PROFILES[active]
+    if(prof.spring>0&&this.cameraFX){
+      this.lag=stepSpring(this.latSpring,v.offset,4.2,dt)
+      this.rise=stepSpring(this.speedSpring,v.speed,2.4,dt)
+      this.nose=stepSpring(this.pitchSpring,r.pitch,3.8,dt)
+      stepSpring(this.yawSpring,v.steer||0,4.6,dt)
+    }else{
+      this.lag=relax(this.lag,v.offset,4.4,dt)
+      this.rise=relax(this.rise,v.speed,1.96,dt)
+      this.nose=relax(this.nose,r.pitch,4,dt)
+      this.latSpring.x=this.lag;this.latSpring.v=0
+      this.speedSpring.x=this.rise;this.speedSpring.v=0
+      this.pitchSpring.x=this.nose;this.pitchSpring.v=0
+      this.yawSpring.x=v.steer||0;this.yawSpring.v=0
+    }
     if(shot.drone){
       v.cockpit=false
       this.look.apply(shot,v,r,dt,aspect)
+      shot.view=active
+      shot.focalMm=focalFromFov(shot.fov,aspect)
+      shot.fStop=prof.fStop
+      shot.shutter=prof.shutter
+      shot.iso=prof.iso
       return {shot,cut,id}
     }
     if(!shot.cockpit&&!shot.forward){
       if(shot.tracking){shot.side*=-1;shot.aim*=-1}
       const forward=shot.back>0
       const lag=clamp(this.lag-v.offset,-.69,.69)
+      const steerLag=prof.spring>0&&this.cameraFX?clamp((this.yawSpring.x-(v.steer||0))*1.35,-.22,.22):0
       // Only elevated views over the river and coast cross a barrier.
       const span=shot.boom?8.4:3.34,pan=shot.boom?3.1:2.55
       const side=shot.side
-      shot.side=clamp(shot.side+lag,-span-v.offset,span-v.offset)
-      shot.aim=clamp(shot.aim+lag*.23,-pan,pan)
+      shot.side=clamp(shot.side+lag+steerLag*(forward?1:-.5),-span-v.offset,span-v.offset)
+      shot.aim=clamp(shot.aim+lag*.23+steerLag*.12,-pan,pan)
       if(shot.tracking){
         // When the car re-enters cruise near the opposite white line,
         // the lane may not accommodate the full camera arm. Swing
@@ -338,6 +373,43 @@ export class Director {
     v.cockpit=!!shot.cockpit
     this.look.apply(shot,v,r,dt,aspect)
     if(active===5&&v.wishes)windowSeat(shot,this.look,v,r,aspect)
+    // Open-road Portrait (view 5): engage a longer 85 mm portrait telephoto
+    // with matched boom reach outside tunnels, woods & active drag orbits.
+    if(active===5&&!shot.cockpit&&!shot.forward&&!shot.target&&this.cameraFX&&aspect>=1.4&&
+      !this.look.held&&!this.look.yaw&&!this.look.pitch){
+      let confined=band(14200,15100,21700,22400,r.d)
+      for(const [a,b] of tunnels)confined=Math.max(confined,band(a-234,a-40,b+35,b+229,r.d))
+      const tele=1-Math.max(confined,r.falls||0,r.notch||0)
+      if(tele>0){
+        const targetFov=fovFromFocal(85,aspect)
+        const baseFov=shot.fov
+        const nextFov=mix(baseFov,targetFov,tele*.72)
+        const zoom=Math.tan(baseFov*Math.PI/360)/Math.tan(nextFov*Math.PI/360)
+        shot.fov=nextFov
+        shot.back*=zoom
+        shot.height=.84+(shot.height-.84)*mix(1,zoom,.35)
+      }
+    }
+    // Deterministic seeded camera motion (handheld / car-mount micro-shake in
+    // Cinema & Chase, road-vibration jitter in Bonnet). Strictly 0 when static
+    // (dt <= 0), parked (speed < 0.25), reduced-motion, or cameraFX disabled.
+    if(!shot.cockpit&&!rack&&!(this.look.held||this.look.yaw||this.look.pitch)){
+      const m=cameraMotion(active,v,r,dt,this.cameraFX)
+      if(m.dx||m.dy||m.pitch||m.yaw||m.roll){
+        shot.side+=m.dx
+        shot.height+=m.dy
+        shot.tilt=(shot.tilt||0)+m.pitch
+        if(shot.forward)shot.turn=(shot.turn||0)+m.yaw
+        else shot.aim=(shot.aim||0)+m.yaw*Math.abs(shot.back||8)
+        shot.roll=(shot.roll||0)+m.roll
+      }
+    }
+    // Attach physical full-frame camera metadata (strictly finite numbers).
+    shot.view=active
+    shot.focalMm=focalFromFov(shot.fov||36,aspect)
+    shot.fStop=prof.fStop
+    shot.shutter=prof.shutter
+    shot.iso=prof.iso
     return {shot,cut,id}
   }
 }

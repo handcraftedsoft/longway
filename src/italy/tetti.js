@@ -211,8 +211,8 @@ export function tetto(m,opts,H,trim,seed){
   if((!near&&opts.form==='stepped'&&w>5.2)||(near&&!m.compact&&opts.form==='stepped'&&w>7.8)){
     const split=.42+r()*.20,wA=w*split,wB=w-wA,lift=1.35+r()*1.15
     const xA=-w*.5+wA*.5,xB=w*.5-wB*.5,hi=seed%2
-    const riseA=near?min(2.35,max(1.1,d*(.24+r()*.22))):min(3.95,max(2.20,(d*.5+.54)*(.60+r()*.18)))
-    const riseB=near?min(2.45,max(1.1,d*(.24+r()*.22))):min(3.85,max(2.15,(d*.5+.54)*(.58+r()*.18)))
+    const riseA=near?min(2.35,max(1.1,d*(.24+r()*.22))):min(3.75,max(1.55,(d*.5+.54)*(.44+r()*.28)))
+    const riseB=near?min(2.45,max(1.1,d*(.24+r()*.22))):min(3.55,max(1.45,(d*.5+.54)*(.42+r()*.26)))
     // Higher wing masonry riser + independent eaves/roof
     const xHi=hi?xA:xB,wHi=hi?wA:wB,xLo=hi?xB:xA,wLo=hi?wB:wA
     m.box(xHi,H+lift*.5,0,wHi+.08,lift+.2,d+.04,dim(color,.97),P.plaster,3.1,.78,'u')
@@ -247,7 +247,7 @@ export function tetto(m,opts,H,trim,seed){
   const cross=opts.form==='gable'||opts.form==='lean'
   const lean=opts.form==='lean'
   const half=cross?w*.5:d*.5
-  const rise=(!near&&!cross)?min(4.10,max(2.20,(half+.58)*(.60+r()*.18))):
+  const rise=(!near&&!cross)?min(3.85,max(1.50,(half+.58)*(.42+r()*.32))):
     min(2.85,max(1.08,half*(.25+r()*.31)))*(lean?1.153:1)+(near?(seed%5-2)*.14:0)
   const hip=opts.form==='ridge'||opts.form==='dormer'?0:.52+r()*.44
   m.box(0,H-.074,0,w+(cross?.76:1.00),.143,d+(cross?.98:1.18),eaves,P.timber,2,1,'t')
