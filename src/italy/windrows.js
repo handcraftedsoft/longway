@@ -29,7 +29,10 @@ function berm(u,inner,side,line){
   const drift=noise(.059*u,inner+9.12)
   const cutback=smooth(.59,.271,drift+.17*(lobe-.45))
   const summitLift=.32*band(1265,1295,1318,1336,u)+.22*(side<0?band(1275,1300,1370,1410,u):0)
-  const volume=.085+summitLift+.462*run**2.1+.255*lobe+.20*(scrape-.45)+.155*drift
+  // Wind piles deeper snow against the uphill blade. The downhill
+  // edge stays low so the rail still projects above the windrow.
+  const deposit=side>0?band(902,1034,1243,1310,u)*(.197+.138*drift):0
+  const volume=.085+deposit+summitLift+.462*run**2.1+.255*lobe+.20*(scrape-.45)+.155*drift
   const h=cut*Math.max(0,volume*(1.-.88*cutback)+.145*smooth(.56,.82,run))
   const pad=side<0?0:layby(u)
   const spread=.381+.478*h+.389*run+.414*noise(.3*u,inner+.164)
@@ -79,12 +82,16 @@ export function windrows(m,line,tile){
       const dirty=noise(.34*u,k*.88+inner)
       const seam=noise(.24*u,inner*.081+k*.55)*2-1
       const flake=noise(.39*u+inner*1.3,k*1.12)-.5
-      const bite=k>=3&&k<=5?(.11*(chunk-.48)+.065*flake+.055*seam):
+      const bite=k>=3&&k<=5?(.14*(chunk-.48)+.085*flake+.061*seam):
         k>=6&&k<=7?(.16*(chunk-.46)+.085*flake+.07*seam):
         k===2?(.038*(chunk-.48)+.022*flake):0
       const broken=smooth(.24,.83,noise(u*.724,inner*.27+k*.55))
       const thaw=smooth(.07,.44,h)*smooth(.61,.36,off)*smooth(-.09,.014,off)
-      const rawLat=x+off*spread+bite*smooth(-.08,.093,off)+.069*thaw*(broken-.45)
+      // A short overhang fails along the old blade marks. The lower
+      // toe stays tied to the plough width while the lip recedes.
+      const slump=smooth(.38,.79,noise(.222*u+inner,inner*.713)+.16*(broken-.5))
+      const roll=slump*smooth(.31,.84,v)*smooth(.17,.49,h)
+      const rawLat=x+off*spread+bite*smooth(-.08,.093,off)+.069*thaw*(broken-.45)+roll*.249
       const lateral=k>=1&&k<=5?Math.max(3.55,rawLat):rawLat
       const churn=noise(.32*u+inner,k*.64)
       const ledge=k>=4&&k<=6?(.24*(macro-.46)+.16*(chunk-.48)+.12*(dirty-.48)+.07*flake):
@@ -94,7 +101,7 @@ export function windrows(m,line,tile){
       const dome=v+.34*(chunk-.5)+.28*(dirty-.5)+.08*seam+.08*flake
       const face=mix(v+.03*seam,dome,smooth(.02,.52,off))
       const salt=-.069-.122*cutback-.096*smooth(.79,2.11,off)-.337*(1.-cut)
-      const y=h*face+salt+.055*(churn-.5)+ledge+(.26+.131*h)*thaw*(broken-.61)
+      const y=h*face+salt+.055*(churn-.5)+ledge+(.27+.16*h)*thaw*(broken-.61)-roll*(.12+.212*h)
       const merge=smooth(.541,1.712,off+.184*(chunk-.39)+.172*(dirty-.5))
       const level=merge||!k?base(row,side*lateral,.016*seam):0
       const taper=level-.043+.079*(chunk-.5)+.081*(dirty-.48)-.28*(1-cut)
@@ -113,24 +120,25 @@ export function windrows(m,line,tile){
     for(let i=start;i<end;i++){
       const u=(i+.5)*step
       const r=rng(Math.imul(i,1522819)+inner)
-      const dirty=noise(.357*u,inner+.163)
+      const fall=smooth(.38,.79,noise(.222*u+inner,inner*.713))
+      const dirty=.74*fall+.26*noise(.357*u,inner+.163)
       const {x,h,cut}=berm(u,inner,side,line)
       const hiZone=u>1080&&u<1340
-      const thresh=hiZone?(.40+r()*1.18):(.531+r()*1.92)
+      const thresh=hiZone?(.52+r()*1.22):(.62+r()*2.63)
       if(cut<.21||(side>0&&layby(u)>(hiZone?1.5:.01))||dirty<thresh)continue
       m.origin(line.at(u))
       const count=1+Math.floor(r()*2.6)
       for(let j=0;j<count;j++){
-        const radius=.06+r()**1.6*(.14+.15*h)
-        const ox=Math.max(3.50+radius,x-.32+.32*r())
+        const radius=.055+r()**1.6*(.113+.136*h)
+        const ox=Math.max(3.51+radius,x-.224+.31*r())
         const oz=(r()-.5)*.726,angle=.73*r(),shear=.76*r()-.41
-        const value=.54+.44*r()
+        const value=.72+.27*r()
         // Angular chiseled slumped snow clods along cut toe (rings(2,5) = 13v/506 B,
         // 33% lighter than rings(3,5) so dense foreground toes save -57 KiB on Pass!).
         m.rings(2,5,P.firn,radius*3.27,(t,a)=>{
           const k=radius*(1-t**2.6)*(.72+.54*r())
           const u=k*Math.cos(a+angle),v=k*Math.sin(a+angle)
-          const y=radius*(1.14-(1.-t)**1.85*2.05+(t===1?0:.34*(r()-.6)))-.06
+          const y=radius*(.978-(1.-t)**1.85*2.05+(t===1?0:.31*(r()-.6)))-.076
           return [side*ox+u+y*shear,y,oz+v*1.423,dim(0xd9d7d2,value*(.48+.56*t))]
         })
       }

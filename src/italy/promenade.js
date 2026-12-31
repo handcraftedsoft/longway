@@ -1,4 +1,4 @@
-import {cipressi,cornerGarden} from './cipressi.js'
+import {cipressi,gardenReturn} from './cipressi.js'
 import {pavement} from './berths.js'
 import {riva,supported} from './riva.js'
 import {lampione,panchina} from './lungolago.js'
@@ -287,13 +287,8 @@ function waterfrontMasonry(m,line){
     m.box(0,4.18,6.05,19.6,.12,.58,coping,P.plaster,2.4,.86,'u')
     // Grounded stepped mossy stone bench & plinth flush against the road-facing bastion corner
     // (u≈759..766), sunken storm drain grate at kerb, plus climbing blush-pink roses on corner.
-    m.box(-6.4,.42,-7.55,5.4,.58,.95,0xb0a38d,P.tidal,2.99,.72,'u')
-    for(let i=0;i<7;i++){
-      const cap=dim(0xab9d89,.86+.084*Math.sin(1.3+2.41*i))
-      m.box(-8.8+i*.8,.758,-7.553,.794,.126,1.065,cap,P.tidal,2.48+i*.09,.76,'u')
-    }
+    gardenReturn(m,line)
     m.box(-8.2,.04,-9.65,.62,.05,.46,0x28292b,0,0,.62,'u')
-    cornerGarden(m)
     // Stone garden pilasters along the raised lakefront balustrade
     for(let sx=-8;sx<=8;sx+=4){
       m.box(sx,3.82,6.05,.54,1.14,.62,coping,P.plaster,1.5,.88,'u')
@@ -691,7 +686,7 @@ export function caffe(m,line){
   const red=0xb6302b,green=0x21594b,canvas=0xfff0d2
   const tables=[[442,green,2],[489.5,canvas,2],[527,red,3],[553,red,2],
     [634,0xdaa044,2],[693,green,2],[715,red,2]]
-  if(!m.compact)tables.push([596,green,2],[499.6,canvas,1],[474.2,green,1])
+  if(!m.compact)tables.push([596,green,2],[499.6,canvas,1],[474.2,green,1],[470.5,canvas,1])
   for(const [u,brand,count] of tables){
     for(let i=0;i<count;i++){
       const lakeside=u===489.5||u===499.6
@@ -701,12 +696,12 @@ export function caffe(m,line){
       const depth=m.compact?7.58:lakeside?(6.65+(i%2)*.75):7.074+.697*Math.sin(u*4+i*1.52)
       // The green parasol by the oven sits between the pollards.
       const oven=u===474.2
-      const off=oven?8.1:u===499.6?6.1:depth+.21*Math.sin(u+i)+(u===596&&i===1?.84:0)
+      const off=oven?8.1:u===470.5?8.3:u===499.6?6.1:u===489.5&&i?6.25:depth+.21*Math.sin(u+i)+(u===596&&i===1?.84:0)
       const yaw=oven?Math.PI*.5+((u%7)-3)*.11:u===499.6?1.34:i*.34+Math.sin(u*.76)*.54
       const place=besideLane(p,off,pavementHeight(u+i*spacing,off),yaw)
       m.origin(place)
       if(!m.compact){
-        const seats=terrace(m,brand,oven?449:u+i,(u===553||u===693)&&i===0,lakeside)
+        const seats=terrace(m,brand,oven?449:u+i,(u===553||u===693)&&i===0,lakeside||u===470.5)
         if(oven)menu(m,-1.18,0,.22)
         if(lakeside||i===0&&u!==553&&u!==693&&u!==715){
           const first=oven?1:u===499.6?4:u===489.5?2*i:Math.floor(u%6)
@@ -733,7 +728,7 @@ export function promenade(m,line){
   alleys(m,line)
   for(let u=389;u<765;u+=23.4){
     const byOven=!m.compact&&Math.round(u)===483
-    const p=line.at(byOven?477.15:u)
+    const p=line.at(byOven?478.6:u)
     if(m.owns(p.s)){
       m.layer='trim'
       if(m.compact)lamp(m,p,4.81)

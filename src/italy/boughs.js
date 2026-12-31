@@ -93,7 +93,7 @@ export function puff(m,r,id,x,y,z,w,h,col,n,stems=false,scale=1,limit){
 
 // Each head has a visible stem and collar of leaves. Radiate smaller
 // heads around the outside of a dome, not a row of parallel cutouts.
-export function hydrangea(m,r,x,y,z,width,col,n,yaw=0){
+export function hydrangea(m,r,x,y,z,width,col,n,yaw=0,limit){
   for(let j=0;j<n;j++){
     const a=2.39996*j+r()*.42
     const t=Math.sqrt((j+.3)/n),radius=t*width*.43
@@ -101,7 +101,7 @@ export function hydrangea(m,r,x,y,z,width,col,n,yaw=0){
     const lift=1.47-t*(.26+.46*r())
     const X=x+radius*Math.cos(a),Z=z+radius*Math.sin(a)*.72
     spray(m,7,X,y-.08*t+.05*r(),Z,h*(.85+r()*.33),h,
-      yaw+a,lift,(r()-.5)*.68,dim(col,.80+.20*r()),.72,h*(r()-.5)*.55)
+      yaw+a,lift,(r()-.5)*.68,dim(col,.80+.20*r()),.72,h*(r()-.5)*.55,limit)
   }
 }
 
@@ -152,13 +152,18 @@ export function pergola(m,r,w,z){
   m.layer=layer
 }
 
-export function boxFlowers(m,x,y,z,w,seed){
+export function boxFlowers(m,x,y,z,w,seed,riva=false){
   for(let j=0;j<5;j++){
     const X=x+w*(j-2)*.185,d=.40+.08*sin(seed+j)
-    spray(m,5,X,y-.012,z,.76,.31,j*.731-1,.22,0,0xb6ca9e,.734)
+    spray(m,5,X,y-.012,z,.81,.48,j*.731-1,.22,0,0x93ac74,.734)
     const c=(Math.round(seed)+j)%3===0?0xe85878:(Math.round(seed)+j)%3===1?0xf2a0b4:0xd82e2e
     const rise=j%3===2?-.61+.27*sin(seed):.79+.48*sin(seed*7+j*2.4)
-    spray(m,7,X,y+.016,z+.072,.37+.074*cos(seed-j),d,.36*cos(j),rise,.23*sin(seed+j),c,.92)
+    spray(m,7,X,y+.016,z+.072,.53+.074*cos(seed-j),d+.18,.36*cos(j),rise,.23*sin(seed+j),c,.92)
+    if(!riva)continue
+    // Lobelia tumbling over the iron, away from the flat rail.
+    const drop=.66+.23*cos(j*1.8+seed)
+    spray(m,5,X,y+.061,z+.094,.71,drop,.52*sin(j),-1.26,.46*sin(j+seed),0x769958,.719)
+    spray(m,7,X,y+.112,z+.191,.49,drop*.72,.67*sin(j),-1.01,.36*cos(j+seed),j%2?c:0xda3d32,.93)
   }
 }
 

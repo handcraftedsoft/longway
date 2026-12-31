@@ -205,6 +205,19 @@ function apronHeight(r,off,q){
   return fall
 }
 
+// Snow creeps back over the bench behind the plough. Integrate the
+// change of grade across a rounded toe instead of meeting the flat
+// shoulder at a crease. Use distance along the spur for repeat laps.
+export function snowToe(e,u,side){
+  const wind=noise(u*.036,73.4+side)
+  const runnel=noise(u*.129,127.1+side)
+  const centre=7.72-(wind-.5)*2.64-(runnel-.5)*1.05
+  const rise=e-centre,arc=Math.min(1.29+.63*wind,centre-4.58)
+  if(rise<=-arc)return 0
+  if(rise>=arc)return rise
+  return (rise+arc)*(rise+arc)/(4*arc)
+}
+
 export function earthworks(id,compact=false){
   const turn=turnForTile(id)
   if(!turn)return
@@ -274,7 +287,7 @@ export function earthworks(id,compact=false){
       // The shore and street furniture share the fixed village survey.
       // Its soil cannot drift with the unwrapped highway odometer.
       const pad=near.h-.236+(noise(off*.48,(pass?r.s:r.d)*.48)-.61)*.116
-      const rise=max(0,e-(compact?9.5:7.5))
+      const rise=pass&&!compact?snowToe(e,near.u,near.side):max(0,e-(compact?9.5:7.5))
       // Break up the top of a road cut. A constant 45 degree batter
       // would leave a perfectly straight join with the windblown snow.
       const rib=pass?.69*(noise(r.s*.163,(off-r.s*.279)*.167)-.5)+

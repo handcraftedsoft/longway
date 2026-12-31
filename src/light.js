@@ -195,6 +195,10 @@ fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, highland:f32, t:f32, adv
   let dir=normalize(p-eye);
   let mu=dot(dir,sun);
   var color=clearAir(dir,sun,gold,lut,sm);
+  // Above the inversion the overhead path has less aerosol. Keep
+  // horizon scatter and the colour of the sun, thinning only the sky.
+  let thin=highland*(1.-gold)*smoothstep(.028,.324,dir.y)*(1.-smoothstep(.836,.998,mu));
+  color*=mix(vec3f(1.),vec3f(.397,.587,.803),thin);
   let denom=max(.025,dir.y);
   let xy=(dir.xz/denom*(3200.-eye.y)+eye.xz)/32400.+advection;
   let q=textureSample(clouds,cl,xy);
@@ -208,9 +212,9 @@ fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, highland:f32, t:f32, adv
   // high ribbons. Leave the lower decks and snow-shadow pass alone.
   let el=clamp(asin(line.y)*.69+.06*highland,.01,.998);
   let film=textureSampleLevel(high,hi,vec2f(az,el),.08);
-  let cirrus=smoothstep(.46,.92,film.r+film.b*.22-q.g*.07-.12*highland)*smoothstep(.02,.22,dir.y);
+  let cirrus=smoothstep(.46,.92,film.r+film.b*.22-q.g*.07-.176*highland)*smoothstep(.02,.22,dir.y);
   let value=mix(vec3f(.78,.835,.92),white,saturate(film.g+film.b*.13));
-  let cirrusWeight=mix(.22+.06*highland,.36,gold);
+  let cirrusWeight=mix(.22-.07*highland,.36,gold);
   color=mix(color,value*mix(1.,.67,gold),cirrus*cirrusWeight);
   let prev=column(dir,field,cloudSampler,atlas.x,atlas.w,shiftA,eye.y*.001);
   var next=prev;
@@ -218,7 +222,7 @@ fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, highland:f32, t:f32, adv
     next=column(dir,field,cloudSampler,atlas.y,atlas.w,shiftB,eye.y*.001);
   }
   let border=smoothstep(.04,.111,dir.y)*(1.-smoothstep(.691,.821,dir.y));
-  let volume=mix(prev,next,atlas.z)*border;
+  let volume=mix(prev,next,atlas.z)*border*(1.-.38*thin);
   let cloud=volume.a;
   let phase=.835+.253*mu*mu+.948*pow(max(0.,mu),12.);
   let rim=mix(vec3f(1.831,1.816,1.801),vec3f(1.929,.632,.239),gold);

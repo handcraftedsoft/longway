@@ -163,6 +163,7 @@ function lucia(m,length,r,tint,tent){
     m.pipe([a,b],.024,0xc9955a,5)
     m.box(.543*sign,g*.968,-1.489,.144,.028,.386,oak,P.boards,.517)
   }
+  return pos
 }
 
 function tender(m,length,color,tarp,seed){
@@ -270,6 +271,34 @@ function cruiser(m,k,sail,r){
   m.pipe(arc(15,t=>v([.295*cos(t*PI*2),1.064+.295*sin(t*PI*2),3.053])),.019,oak,5)
   for(let j=0;j<6;j++)m.pipe([wheel,v([.295*cos(j*PI/3),1.064+.295*sin(j*PI/3),3.053])],.009,fitting,3)
 }
+// Metres along the quay, bearing, double-ended hull, paint and canvas.
+// Keep the stair at 476 m and the corner of the yellow boathouse clear.
+export const quayBerths=[
+  [451.5,-1,false,0x8c5634,3],[455.2,0,true,0x7d4b2d,-1],
+  [463.0,1,false,0x72442a,4],[467.0,-1,true,0x8e5736,-1],[471.0,1,true,0x6e432a,-1],
+  [480.7,-1,false,0x8c5534,4],[483.5,0,true,0x724629,-1],
+  [486.3,1,false,0x944827,-1],[489.2,0,true,0x925b38,-1]
+]
+function quayBoat(m,line,[u,k,openWood,hullCol,coverIdx]){
+  const p=line.at(u)
+  if(!m.owns(p.s))return
+  const r=rng(Math.round(u*197))
+  const L=4.35+r()*.75
+  const yaw=half+k*.14+(r()-.5)*.16
+  const mooring=L*.5+1.35+r()*.35
+  const at=point(p,quayWidth(u)+mooring,yaw)
+  m.origin(at)
+  m.layer='watercraft'
+  const sample=openWood?lucia(m,L,r,hullCol,false):
+    tender(m,L,hullCol,coverIdx<0?null:polythene[coverIdx],Math.round(u))
+  // Back-project the tie to the actual wall, irrespective of yaw.
+  const ring=-mooring+.042
+  cable(m,sample(0),[ring*cos(yaw),1.22,ring*sin(yaw)],.24,.016,tar)
+  const knot=m.coords(...sample(1))
+  const stern=at.yaw+half
+  const buoy=besideLane({...at,yaw:stern,nx:cos(stern),ns:sin(stern)},-L*.5-1.45)
+  float(m,buoy,knot,k<0?0xbc5031:0xe8e2d4,.16)
+}
 export function flotilla(m,line){
   // Change the lateral position, heading and loading at every berth.
   for(const [u,L] of [[509,17],[576,26],[666,11]]){
@@ -308,33 +337,7 @@ export function flotilla(m,line){
     float(m,besideLane({...at,yaw:at.yaw+half,nx:cos(at.yaw+half),ns:sin(at.yaw+half)},-L*.5-1.684),
       m.coords(...tie),u%3?white:0xd88459,.176)
   }
-  // Tidy rank of 9 varnished-timber & cream-covered Lake Como wooden rowboats moored
-  // snugly along the unbroken u=450..491 red-railed seawall (clear of u=476 water stairs)
-  // matching Denis's quay-drone target waterfront & visible below quay-street railing.
-  for(const [u,k,openWood,hullCol,coverIdx] of [
-    [451.5,-1,false,0x8c5634,3],[455.2,0,true,0x7d4b2d,-1],[459.0,-1,true,0x945d3a,-1],
-    [463.0,1,false,0x72442a,4],[467.0,-1,true,0x8e5736,-1],[471.0,1,true,0x6e432a,-1],
-    [481.2,-1,true,0x8c5534,-1],[485.4,1,false,0x78482c,3],[489.2,0,true,0x925b38,-1]
-  ]){
-    const p=line.at(u)
-    if(!m.owns(p.s))continue
-    const r=rng(Math.round(u*197))
-    const L=4.35+r()*.75
-    const yaw=half+k*.14+(r()-.5)*.16
-    const at=point(p,quayWidth(u)+L*.5+1.35+r()*.35,yaw)
-    m.origin(at)
-    m.layer='watercraft'
-    if(openWood){
-      lucia(m,L,r,hullCol,false)
-    }else{
-      const sample=tender(m,L,hullCol,polythene[coverIdx],Math.round(u))
-      const bow=sample(0)
-      cable(m,bow,[k*.32,1.22,-L*.5-1.65],.24,.016,tar)
-      const tie=sample(1)
-      float(m,besideLane({...at,yaw:at.yaw+half,nx:cos(at.yaw+half),ns:sin(at.yaw+half)},-L*.5-1.45),
-        m.coords(...tie),0xe8e2d4,.16)
-    }
-  }
+  for(const berth of quayBerths)quayBoat(m,line,berth)
   for(const [u,d,k,open] of [[412,35,.861,false],[442,38,.734,false],[493,46,1.042,false],
     [528,33,.884,false],[540,48,.797,false],[587,66,.957,false],[609,30,.945,false],
     [646,124,1.28,true],[688,43,.816,false],[716,54,1.164,false],[744,94,.989,true]]){

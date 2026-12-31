@@ -42,7 +42,10 @@ fn dolomite(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,marble:vec3f,granite:vec3f,face:
   let normal=normalize(rock+edge*(1.-.8*ice));
   let ao=mix(.24,1.,saturate(sky.r*1.54));
   let vis=smoothstep(.239,.778,sky.g+.127*planes)*smoothstep(-.13,.21,dot(rock,sun));
-  let diffuse=light*max(.0,dot(normal,sun))*vis;
+  // Fresh calcite and warm iron stains on exposed planes. The sky
+  // remains blue in the joints and the snow is a separate layer.
+  let oxide=mix(vec3f(1.21,1.054,.875),vec3f(1.076,.967,.81),weather*.66);
+  let diffuse=light*max(.0,dot(normal,sun))*vis*mix(oxide,vec3f(1.),ice);
   let bounce=(vec3f(.18,.215,.27)*(.42+.67*saturate(normal.y))+vec3f(.075,.06,.046))*ao;
   let reach=clamp(1.+(grit-.08)*1.76,.42,1.236);
   let d=distance(p,eye);

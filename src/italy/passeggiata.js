@@ -7,7 +7,7 @@ import {seatHeight} from './terrace.js'
 const {cos,sin,PI}=Math
 const tan=0xb47c5f,calf=0xc18f6c,espresso=0x30251f
 export const walkers=[
-  // Station, signed offset, facing, shirt, bottoms, head, pose, stature, hat
+  // Station, signed offset, facing, shirt, bottoms, head, pose, stature, hat, optional hand gesture
   [478.7,6.40,PI+.066,0xf2e8d2,0xe6dbc6,0x422c21,2,.947,0xd9bd8d],
   [479.1,7.34,PI-.082,0xc6bfb7,0x243144,0x37271e,3,1.064,0],
   [482.2,-4.65,PI+.194,0xece1cd,0x8f9b7b,0x291b15,2,.979,0],
@@ -18,10 +18,19 @@ export const walkers=[
   [505.5,5.9,.28,0xd2c0a4,0x384a58,0x36281e,0,1.00,0],
   [464.8,6.95,.17,0xcabaa0,0x344658,0x3b2c22,0,1.00,0],
   [464.4,7.91,-.22,0xc89c69,0x5f7481,0x523624,2,.94,0xcfb990],
-  [529.0,8.2,1.28,0x466070,0xb4a58c,0x2d241e,1,.98,0],
+  // A conversation at the parapet, beside the water stairs.
+  [481.8,9.42,-2.12,0x375362,0xb4a58c,0x2d241e,1,1.012,0,true],
   [544.5,6.8,3.04,0x486250,0x36383c,0x442e20,0,1.01,0],
   [546.2,6.0,3.18,0xc49852,0x3a4858,0x2a201b,2,.94,0xcab68e],
-  [562.5,7.4,.18,0xb6624a,0x35404a,0x4a3424,0,.98,0xcab68e]
+  [482.7,8.30,.83,0xb6624a,0x35404a,0x4a3424,1,.961,0xcab68e],
+  [484.7,8.68,1.52,0xa63e25,0xe2c89a,0x372922,1,.938,0],
+  [486.2,4.84,.25,0x31505c,0xddc997,0x392b24,0,1.057,0],
+  [495.4,-5.83,-.27,0xc08248,0x954d3e,0x784830,2,.957,0xe6cc9b],
+  [505.8,-5.12,3.22,0xe3dbb4,0x61483c,0x432c21,2,.949,0],
+  [511.3,5.05,2.88,0xab5939,0xc3b093,0x684327,0,.992,0],
+  [512.2,5.99,3.19,0xe1c896,0x3f6857,0x37251f,2,.96,0xb9966e],
+  [453.9,4.65,.24,0x435e75,0xd9d5b1,0x31271f,0,1.012,0],
+  [455.6,5.43,.05,0xf4e9cf,0xb14229,0x684629,2,.965,0]
 ]
 
 // The profiles change width, depth and centre along a joint. Tessellate
@@ -100,15 +109,15 @@ function carriage(m,s,phase,glance){
   }
 }
 
-function walk(m,shirt,pants,cap,pose,s,straw,basket,phase,glance){
+function walk(m,shirt,pants,cap,pose,s,straw,basket,phase,glance,talking){
   const dress=pose===2,shorts=pose===3,standing=pose===1
   const skin=dress?calf:tan
-  const stride=standing?0:phase*(dress?.201:.267)
+  const stride=standing?0:phase*(dress?.172:.247)
   const hem=basket?.305:!straw?.469:s<.94?.384:.343
   const shoe=dress?0x835133:0x463126
   for(const side of [-1,1]){
-    const step=-side*stride,x=side*.092
-    const lift=step<0?.154+.121*Math.abs(phase):0
+    const step=standing?side*(talking?.073:-.041):-side*stride,x=side*(standing?.111:.092)
+    const lift=!standing&&step<0?.154+.121*Math.abs(phase):0
     const track=standing?0:dress?.041:.032
     loafer(m,s,x-side*track,step,shoe,dress,lift)
     const c=dress||shorts?skin:pants
@@ -152,20 +161,27 @@ function walk(m,shirt,pants,cap,pose,s,straw,basket,phase,glance){
   head(m,s,0,1.415,.047,skin,cap,straw,dress)
   for(const side of [-1,1]){
     const point=(x,y,z,r)=>[x*side*s,y*s,z*s,r*s]
-    const swing=standing?.105:side*stride
+    const speaking=talking&&side>0
+    const swing=standing?speaking?.291:side*.064+.062:side*stride
+    // A slight bend opens the space between forearm and waist.
+    // The gesturing palm turns up, while the other hand hangs down.
+    const angle=standing?side>0?.64:.34:Math.max(0,swing*2.77+.21)
     const holding=basket&&side===-1
     const upper=point(dress?.14:.163,1.326,0,dress?.037:.045)
-    const elbow=point(dress?.194:.246,1.072+.029*phase,swing*.59-.052,.038)
-    const wrist=point(holding?.235:dress?.179:.222,standing?1.003:.827+.37*swing*swing,
-      standing?.267:holding?.05:swing+.066,.026)
+    const elbow=point(dress?.209:.253,1.062+.027*phase+.018*angle,swing*.59-.052,.038)
+    const wrist=speaking?point(.261,1.275,.308,.027):
+      point(holding?.235:dress?.192:.22,holding?.838:standing?.837+.233*angle:.819+.44*swing*swing+.062*angle,
+        standing?.089+.267*angle:holding?.05:swing+.064+.063*angle,.026)
     if(!dress)m.pipe([upper,point(.191,1.293,-.006,.067),point(.206,1.229,.15*swing-.021,.068),
       point(.221,1.16,.32*swing-.036,.067),point(.225,1.128,.41*swing-.041,.073),
       point(.225,1.116,.42*swing-.041,.062)],.054*s,shirt,8,P.plaster)
-    const palm=[wrist[0],wrist[1]-.073*s,wrist[2]+.017*s,.036*s]
-    const tips=[palm[0]-.012*s*side,palm[1]-.056*s,palm[2]+.012*s,.014*s]
+    const palm=speaking?point(.246,1.324,.36,.036):
+      [wrist[0],wrist[1]-.067*s,wrist[2]+.017*s,.036*s]
+    const tips=speaking?point(.219,1.345,.411,.013):
+      [palm[0]-.012*s*side,palm[1]-.056*s,palm[2]+.012*s,.014*s]
     const bicep=point(dress?.17:.216,dress?1.257:1.181,swing*.216-.024,dress?.044:.047)
-    const forearm=point(holding?.223:dress?.192:.241,standing?1.027:.993,
-      standing?.173:holding?.01:.786*swing-.02,.043)
+    const forearm=[.64*elbow[0]+.36*wrist[0],.64*elbow[1]+.36*wrist[1],
+      .64*elbow[2]+.36*wrist[2],.043*s]
     m.pipe([...(dress?[upper]:[]),bicep,elbow,forearm,wrist,palm,tips],.037*s,skin,7)
     m.pipe([wrist,[palm[0]-.021*side*s,palm[1]+.028*s,palm[2]+.03*s],
       [palm[0]-.026*side*s,palm[1]-.006*s,palm[2]+.024*s,.01*s]],.014*s,skin,4)
@@ -220,13 +236,13 @@ export function strollers(m,line,chairs,pavementHeight){
   if(m.compact)return
   const original=m.layer
   m.layer='detail'
-  for(const [i,[u,off,yaw,...wardrobe]] of walkers.entries()){
+  for(const [i,[u,off,yaw,shirt,pants,cap,pose,s,hat,talking]] of walkers.entries()){
     const p=line.at(u)
     if(!m.owns(p.s))continue
     const y=pavementHeight(u,off)
     m.origin(besideLane(p,off,y,yaw))
-    const glance=i===1?.67:i===0?-.21:.375*sin(u*3.44)
-    walk(m,...wardrobe,i===0,(i%2?-.86:1)*(.83+.176*cos(u*1.62)),glance)
+    const glance=i===1?.67:i===0?-.37:talking?-.125:pose===1?.065:.375*sin(u*3.44)
+    walk(m,shirt,pants,cap,pose,s,hat,i===0,(i%2?-.86:1)*(.83+.176*cos(u*1.62)),glance,talking)
   }
   for(const [frame,id] of chairs)guest(m,frame,id)
   m.layer=original

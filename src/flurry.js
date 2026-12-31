@@ -105,7 +105,7 @@ export function flurryField(v,r,auto,t,amount,g){
       }
       const onSeal=off>=-3.45&&off<=3.45+width
       const distance=y-height-(onSeal?sealHeight(off):0)
-      const size=(.011+.026*a*a)*(.83+.165*sin(phase*3.145))
+      const size=(.007+.017*a*a)*(.83+.165*sin(phase*3.145))
       if(distance<=.006){
         if(!onSeal)continue
         const age=-distance/f
@@ -116,7 +116,7 @@ export function flurryField(v,r,auto,t,amount,g){
         g.flat(x,height+sealHeight(off)+.0065,-station,side,back,4+.993*smooth(.026,.482,age),alpha)
       }else{
         const tilt=.98+.56*(.5+.5*cos(phase*2.67))
-        g.facing(x,y,-station,size,size*tilt,3+a*.981,alpha*smooth(.036,.327,d))
+        g.facing(x,y,-station,size,size*tilt,3+a*.981,alpha*.679*smooth(.056,.461,d))
       }
     }
   }

@@ -114,11 +114,11 @@ function gable(m,z,rnd,main){
     const a=W*(i/count-.5),b=a+W/count-.014
     const height=x=>y-rise*abs(x)*2/W
     const d=z+.013+.021*rnd(),k=eave-.31
-    m.face([a,k,d],[b,k,d],[b,height(b),d],[a,height(a),d],dim(0xffddb1,.76+.277*rnd()),
+    m.face([a,k,d],[b,k,d],[b,height(b),d],[a,height(a),d],dim(0xe2b589,.732+.237*rnd()),
       P.spruce,.119,1.66,.89,0,rnd())
   }
   m.box(0,eave-.257,z+.059,W+.037,.152,.189,edge,P.timber,2.35,.791)
-  m.front(0,6.988,z+.064,5.731,.607,0xffebc8,P.title)
+  m.front(0,6.988,z+.064,6.23,.727,0xfff2d4,P.title)
   for(const k of [-1,1])window(m,k*.918,8.197,z+.041,.915,.744,true,false,k+4,rnd)
   if(main){
     m.box(0,3.775,z+1.437,4.237,.883,.15,pine,P.timber,2,.734)
@@ -133,9 +133,9 @@ export function chalet(m,line,tile){
   const centre=besideLane(p,22.11,-.199,-.133),rnd=rng(61599)
   m.origin(centre)
   m.box(0,-.379,0,W+1.31,1.224,D+1.58,0xb5a899,P.wall,2.65,.541,'u')
-  m.box(0,1.326,0,W,4.179,D,0xe9c7a2,P.spruce,3.186,.681,'ut')
+  m.box(0,1.326,0,W,4.179,D,0xb2967b,P.spruce,3.186,.681,'ut')
   m.box(0,.183,0,W+.114,1.286,D+.114,stone,P.wall,2.658,.642,'ut')
-  m.box(0,4.899,0,W,3.223,D,0xd3ac8a,P.spruce,2.81,.931,'ut')
+  m.box(0,4.899,0,W,3.223,D,0xad8567,P.spruce,2.81,.931,'ut')
   roof(m,W,D,eave,rise,rnd)
   for(let i=0;i<4;i++){
     m.origin({...centre,yaw:centre.yaw-i*PI*.5})

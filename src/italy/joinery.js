@@ -40,6 +40,33 @@ export function sash(m,x,y,z,w,h,trim,code,exposure){
   // Interrupt the rake of light with a shallow drip moulding.
   if(code%3!==1)m.box(x,y+h*.5+.142,z+.112,w+.386,.067,.248,trim,P.wall,2,.86,'b')
 }
+// Loaves on the oak rails in the two bakery windows. Split the rack
+// at the mullions, with the scored crust catching the low evening sun.
+function bakery(m,x,sill,z,w,leaves){
+  const width=w/leaves
+  for(const [i,sy] of [sill+.72,sill+1.17,sill+1.61].entries()){
+    m.box(x,sy,z+.141,w-.20,.055,.156,0xb3783f,P.boards,1.2,.92,'b')
+    for(let k=0;k<leaves;k++){
+      const cx=x+width*(k+.5)-w*.5
+      const n=(i+k)%2?2:1
+      for(let j=0;j<n;j++){
+        const centre=cx+width*((j+.5)/n-.5)*.84
+        const r=(width-.199)*.46/n,h=n===1?.176:.127
+        const crust=[0xb65c1f,0xd18a43,0xbf712b][(i+k+j)%3]
+        m.rings(4,8,0,1,(t,a)=>{
+          const y=Math.sin(t*1.57)
+          const l=.16+.84*Math.cos(t*1.57)
+          return [centre+Math.cos(a)*r*l,sy+.028+y*h,z+.144+Math.sin(a)*.076*l,
+            dim(crust,t<.5?.79:1.13)]
+        })
+        for(let g=-1;g<=1;g++){
+          const u=centre+r*.342*g
+          m.beam([u-.026,sy+h*.464,z+.212],[u+.025,sy+h*.928,z+.186],.014,0xe8ba76)
+        }
+      }
+    }
+  }
+}
 export function shopfront(m,x,y,z,w,h,door,trim,seed,cafe,r,warmDisplay=false){
   const paint=warmDisplay?0x2e2118:cafe?0x254c3b:[0x382e28,0x524537,olive,0x4e3325,0x57372e][seed%5]
   const reveal=z+.146
@@ -65,11 +92,8 @@ export function shopfront(m,x,y,z,w,h,door,trim,seed,cafe,r,warmDisplay=false){
   const shop=(seed*301)%8
   const room=warmDisplay||cafe?0:shop===3||shop===5||shop===6?2:shop===0||shop===1?0:1
   pane(m,x,y+.072,z+.067,w,h-.156,room,warmDisplay?.98:.664+r()*.324)
-  if(warmDisplay){
-    // Warm sunlit oak pastry display shelves visible inside the FORNO bay window
-    for(const sy of [sill+.72,sill+1.16])m.box(x,sy,z+.088,w-.20,.055,.14,0xca9454,P.boards,1.2,.92,'b')
-  }
   const leaves=seed%3===2?2:3
+  if(warmDisplay)bakery(m,x,sill,z,w,leaves)
   for(let i=0;i<=leaves;i++)m.box(x+w*(i/leaves-.5),y,z+.134,
     i===0||i===leaves?.119:.066,h,.153,paint,P.timber,1.16,.77,'utb')
   for(const Y of [sill+.313,sill+h-.421,sill+h-.025])m.box(x,Y,z+.133,w,.088,.141,paint,P.timber,1.78,.91,'bs')

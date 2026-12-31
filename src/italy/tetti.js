@@ -215,7 +215,19 @@ export function tetto(m,opts,H,trim,seed){
     const riseB=near?min(2.45,max(1.1,d*(.24+r()*.22))):min(3.55,max(1.45,(d*.5+.54)*(.42+r()*.26)))
     // Higher wing masonry riser + independent eaves/roof
     const xHi=hi?xA:xB,wHi=hi?wA:wB,xLo=hi?xB:xA,wLo=hi?wB:wA
-    m.box(xHi,H+lift*.5,0,wHi+.08,lift+.2,d+.04,dim(color,.97),P.plaster,3.1,.78,'u')
+    const addition=near&&opts.lot===8
+    m.box(xHi,H+lift*.5,0,wHi+.08,lift+.2,d+.04,addition?0xe8bf8e:dim(color,.97),P.plaster,3.1,.78,'u')
+    if(addition){
+      // Shuttered granary windows in the raised wing overlooking
+      // the quay. Set the stone jambs slightly proud of the plaster.
+      const z=d*.5+.026,y=H+lift*.49
+      for(let j=-1;j<=1;j++){
+        const x=xHi+j*wHi*.267
+        m.front(x,y,z,.75,.83,0xbea47f)
+        m.front(x,y,z+.014,.612,.703,0x39402b,P.louvre)
+        m.box(x,y-.422,z+.08,.856,.092,.21,0x998567,P.plaster,1,.76,'b')
+      }
+    }
     m.box(xHi,H+lift-.07,0,wHi+.88,.14,d+1.06,eaves,P.timber,2,1,'t')
     const aH=wHi*.5+.46,bH=d*.5+.54,topH=H+lift+riseA,ridgeH=max(.2,aH-.55*bH)
     for(const s of [-1,1]){

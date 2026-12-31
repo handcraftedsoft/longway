@@ -158,7 +158,7 @@ const outwash=crossings.find(c=>c.outwash)
 const glacial=wgslFn(`
 fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:vec3f,noise:vec3f,detail:vec3f,
    depth:f32,sounding:f32,pebbles:vec3f,visible:f32,wind:vec4f,gust:f32,silt:f32,flow:vec4f,breakers:vec4f,raft:vec3f,station:f32,portoView:f32,
-   inflow:vec2f,ocean:f32,contact:vec3f,travel:f32,lut:texture_2d<f32>,sm:sampler)->vec3f{
+   inflow:vec2f,ocean:f32,contact:vec4f,travel:f32,lut:texture_2d<f32>,sm:sampler)->vec3f{
   let v=normalize(eye-p);
   let distance=length(eye-p);
   let river=1.-min(1.,abs(site.y));
@@ -388,7 +388,14 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let skyMuted=mix(skyReturn,skyReturn/(1.+mix(.75,3.4,highAerial)*max(0.,sheenLuma-mix(.48,.22,highAerial))),max(viewUp,highAerial));
     let reflTint=mix(vec3f(.18,.29,.35),vec3f(.26,.35,.37),nearHorizon*(1.-highAerial));
     let windowTint=mix(vec3f(.689,.822,.778),vec3f(.48,.81,.717),nearHorizon);
-    let glass=mix(backscatter,skyMuted*(reflTint*windowTint+vec3f(.098,.049,.01)*slip),sheltered);
+    // The shore intercepts skylight between the short wind waves.
+    // A nearby terrace can still reflect warm light off a steep facet.
+    // Keep direct sun glints and the distant open basin independent.
+    let lee=contact.w*(.977-.162*smoothstep(.58,.88,detail.g+fineWave*.22));
+    let column=backscatter*(1.-.575*lee);
+    let horizon=skyMuted*(reflTint*windowTint+vec3f(.098,.049,.01)*slip);
+    let harbourSky=horizon*(1.-lee*(.684-.397*slip));
+    let glass=mix(column,harbourSky,sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
     let cavity=saturate(.591*contact.g+.502*contact.b+.434*contact.r);
@@ -545,13 +552,22 @@ export function water(scene,a,l,cube,renderer,rich,views){
   const wave=ripple(p,l.mapPoint(cameraPosition),st,time,coarse,fine,wind,gust,flow,surf,field,sampler(field))
   // The mooring chart arrives with the village. A single black texel
   // keeps the pipeline stable as the boat geometry streams in.
-  let chart,contact=vec3(0),n=wave
+  let chart,contact=vec4(0),n=wave
   if(!views.compact){
     const blank=new T.DataTexture(new Uint8Array(4),1,1)
     blank.needsUpdate=true
     chart=texture(blank)
     const at=vec2(positionWorld.x.sub(berths.x),station.sub(berths.s)).add(wind.xy.mul(.716))
-    contact=chart.sample(at.div(vec2(berths.w,berths.h)).clamp(.001,.999)).rgb
+    // Reuse the waterline distance. The original scale of submerged
+    // masonry is exp(-.74*d) and the shore cuts the sky over a wider
+    // arc. Fade the chart before clamping to its last row.
+    const size=vec2(berths.w,berths.h)
+    const sample=chart.sample(at.div(size).clamp(.001,.999)).rgb
+    const borders=at.min(size.sub(at))
+    const edge=borders.x.min(borders.y).smoothstep(.35,7)
+    const g2=sample.g.mul(sample.g),g4=g2.mul(g2)
+    const near=g4.mul(g4).mul(g2)
+    contact=vec4(sample.r,near,sample.b,sample.g.smoothstep(.063,.472).mul(edge))
     const harbour=contact.g.max(contact.b)
     const lee=harbour.mul(-.49).add(1)
     const lap=fine.rg.sub(.5).mul(contact.r.mul(.157))

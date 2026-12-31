@@ -6,12 +6,12 @@ import {pattern as P} from './patterns.js'
 import {leaders,roots} from './plane-curves.js'
 
 // Opposite trees at a given station need independent silhouettes.
-export const planeSeed=(u,off)=>u*661+(off<0?523:0)
+export const planeSeed=(u,off)=>Math.round(u*661)+(off<0?523:0)
 
 const {cos,sin,PI,hypot,max,min}=Math
 const tau=2*PI
-export const promenadeTrees=[396,421,452,492,518,541,570,592,605,627,650,685,724,743,755]
-export const setback=u=>7.865+.353*sin(u*1.278)
+export const promenadeTrees=[396,421,452,492,505.5,541,570,592,605,627,650,685,724,743,755]
+export const setback=u=>u===505.5?7.55:7.865+.353*sin(u*1.278)
 // Additional pollards, in metres from the harbour road centreline.
 export const gardenPlanes=[
   [472,setback(472)-1.5],[484,setback(484)-1.4],
@@ -92,7 +92,7 @@ function rosette(m,r,arc,a,size,leaf,wood,habit,summer,off,bends,open){
     // A spray's base really joins a twig, including on the underside.
     // Older leaders carry alternating vigorous and spindly growth.
     // Retain long bare twigs between clusters to admit flecks of sun.
-    const scale=open?(i%3?.38:.864):summer&&count===10?(i%3?.45:.93):1
+    const scale=open?(i%3?.586:.985):summer&&count===10?(i%3?.45:.93):1
     const n=9+(i%4)
     for(let j=0;j<n;j++){
       const theta=b+j*2.39996+r()*.263
@@ -178,11 +178,12 @@ function overhang(m,cut,side,seed,tint,spread,scale,goal){
 // Long branches across the gaps at the two ends of the quay. Each
 // goal is a local XYZ position reached from the nearest high fork.
 const extension=new Map([
-  [planeSeed(484,1),[[-4.90,5.87,5.27],[-3.30,5.45,-2.85]]],
-  [planeSeed(492,1),[[-4.67,5.45,.89]]],
+  [planeSeed(472,1),[[-2.48,4.92,2.87,1.31],[1.49,4.22,-2.05,1.34]]],
+  [planeSeed(484,1),[[-1.52,4.81,-2.72,1.46],[-2.91,5.76,-3.11,.93],[-4.05,5.47,4.23,1.02]]],
+  [planeSeed(492,1),[[-4.67,5.45,.89,1.27],[-2.16,4.4,3.56,1.34]]],
   [planeSeed(755,1),[[-6.37,5.96,-3.56]]],
   [planeSeed(764,1),[[-4.54,5.83,2.19]]],
-  [planeSeed(774,1),[[-3.40,5.45,4.10,.537]]]
+  [planeSeed(774,1),[[-3.42,5.63,4.17,.76]]]
 ])
 
 function lateral(m,bends,goal,seed,leaf){
@@ -215,12 +216,17 @@ function lateral(m,bends,goal,seed,leaf){
 // Old plane trees beside the lake. Alternate cuts and ages across the
 // row, with the sunny, lake-facing arms free to grow furthest.
 export function platanus(m,p,seed,off=7.8){
+  // Survey stations include half-metres. Resolve all grade and
+  // palette indices from the same integer before choosing a leader.
+  seed=Math.round(seed)
   m.origin(p)
   const r=rng(seed)
   const habit=r(),summer=+(habit<.782)
   const k=(1.18-.263*habit)*(.904+.258*r())
-  const h=1.854+.813*r(),a=tau*r(),lean=(r()-.5)*.619
-  const w=(.247+r()*.082)*k
+  const villa=seed===planeSeed(764,-1)||seed===planeSeed(776,-1)
+  const bank=seed===planeSeed(764,1)||seed===planeSeed(774,1)
+  const h=1.854+.813*r()+(villa?1.852:bank?.741:0),a=tau*r(),lean=(r()-.5)*.619
+  const w=(.247+r()*.082)*k*(villa?.858:bank?1.132:1)
   const tone=seed%4
   const skin=[0x928c73,0x92886d,0x786e5c,0x847c68][tone]
   const leaf=[0x88a074,0x7c9468,0x90a476,0x829a6e][tone]
@@ -254,7 +260,7 @@ export function platanus(m,p,seed,off=7.8){
     // giving it a measured centreline, taper and lateral bow.
     const leader=leaders[(seed+7*i)%leaders.length]
     const lift=(i===0?.22:i===2?-.11:0)+tilt
-    const length=l*(i===0?.82:i===1?1.15:.97)
+    const length=l*(i===0?.82:i===1?1.15:.97)*(villa&&lake<.1?.611:1)
     const arc=leader.map(([x,y,z,r])=>[
       head[0]+length*(cos(b)*x-sin(b)*z),head[1]-.10+lift+(up-.07+lift)*y,
       head[2]+length*(sin(b)*x+cos(b)*z),thick*(r*.72+.35)
@@ -267,13 +273,15 @@ export function platanus(m,p,seed,off=7.8){
     bark(m,arc,10,skin,b)
     // Two of the older pollards grow in the open gap by the café.
     // Let them retain fuller leaders between the two stone buildings.
-    const square=seed===planeSeed(472,1)||seed===planeSeed(492,1)
-    const size=k*(.864+r()*.36)*(square?.985:.881+.142*summer)
+    const square=seed===planeSeed(472,1)||seed===planeSeed(484,1)||seed===planeSeed(492,1)
+    const byLanding=seed===planeSeed(484,1)
+    const overStreet=byLanding&&cut[0]<-1.37&&cut[2]>-2.93
+    const size=k*(.864+r()*.36)*(overStreet?.79:square?1.29:.881+.142*summer)
     const inner=roadSide>.55&&Math.abs(off)<7.25&&cut[1]>3.56
     const open=inner&&seed===planeSeed(774,1)
     rosette(m,r,arc,b,size,leaf,0x766752,habit,summer,off,bends,open)
     if(inner){
-      const short=seed===planeSeed(764,1)||seed===planeSeed(774,1)
+      const short=overStreet||seed===planeSeed(764,1)||seed===planeSeed(774,1)
       const bend=open&&cut[2]<0?[-4.40,5.45,-1.02]:null
       overhang(m,cut,off,seed+597*i,leaf,short?.726:1,open?.77:1,bend)
     }

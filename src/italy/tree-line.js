@@ -8,6 +8,27 @@ export function treeLine(start,base,contact,plant,clear,shrubs,marks,compact=fal
   const grove=rng(Math.imul(start/TILE,75926951))
   // Keep the seed of each grove and thin the second generation. A
   // shortened run reproduces the same first group of adult stems.
+  // Small lee-side stands above the two fractured shelves, beyond
+  // the road and the graded parking court. Bed orientation sets the
+  // direction of growth. Clear the ledge where snow cannot settle.
+  for(const [s,x,reach,fall] of [[13761,3434,19,.31],[13802,3452,21,.23],[13923,3442,18,-.29]]){
+    const groveStart=start+s-start%32400
+    if(groveStart<start-reach||groveStart>=start+TILE+reach)continue
+    const cluster=rng(s*73421)
+    for(let i=0;i<14;i++){
+      const delta=reach*(cluster()+cluster()-1),z=groveStart+delta
+      const pos=x+delta*fall+10*(cluster()-.5)
+      const h=2.53+cluster()**1.48*6.92,lean=cluster(),hue=cluster()
+      if(z<=start||z+1>=start+TILE||compact&&i>=6)continue
+      const off=pos-route(z).x
+      if(off<18||clear(pos,z,h*.55+2.3))continue
+      const root=contact(z,off)
+      const dx=root.y-contact(z,off+1).y,dz=root.y-contact(z+1,pos-route(z+1).x).y
+      const grade=Math.hypot(dx,dz)
+      if(grade>.73||root.y>284||root.y<198)continue
+      plant(pos,root.y-.24-.47*grade,z,off,h,lean,hue,h*.294,.88)
+    }
+  }
   const groups=compact?142:225
   for(let i=0;i<groups;i++){
     const x=3146+random()*391,d=start+random()*TILE

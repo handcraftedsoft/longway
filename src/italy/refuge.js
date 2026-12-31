@@ -132,9 +132,9 @@ function overlook(m,line){
   // Retain the downhill side with coursed stone and a cap of snow.
   for(let i=-4;i<5;i++){
     const z=5.7*i
-    m.box(-10.442,-.866,z,1.12,2.507,5.699,stone,P.wall,3.4,.558,'u')
+    m.box(-10.442,-.866,z,1.12,2.507,5.699,stone,P.wall,3.4,.558,'ut')
     m.box(-10.442,.465,z,1.15,.184,5.703,snow,P.plaster,3)
-    for(let j=-1;j<=1;j++)m.box(-10.42,.798,z+j*1.9,.142,.879,.142,pine)
+    for(let j=-1;j<=1;j++)m.box(-10.42,.798,z+j*1.9,.142,.879,.142,pine,0,0,1,'t')
     m.box(-10.42,1.264,z,.16,.153,5.703,oak,P.timber,2.4)
     m.box(-10.42,1.356,z,.156,.047,5.703,snow)
   }
@@ -155,10 +155,10 @@ function overlook(m,line){
   }
   // A pair of flags breaks the long roof silhouette against the snow.
   for(let j=0;j<2;j++){
-    const x=11.879,z=-14+j*4.23
+    const x=11.879+j*4.26,z=-14+j*2.65
     m.box(x,3.311,z,.069,7.606,.069,0xb8bcba)
     for(let i=0;i<9;i++){
-      const point=(q,h)=>[x+q*.167,6.92-q*.037+h,z+Math.sin(q*.89)*.115]
+      const point=(q,h)=>[x+q*.217,6.92-q*.048+h*1.22+.056*Math.sin(q*.76),z+Math.sin(q*.89)*.169-.04*q]
       const color=j===0?[0x15613d,0xf8f3e3,0xba2c27][Math.floor(i/3)]:[0x98281a,0xf9edcf,0x98281a][Math.floor(i/3)]
       m.face(point(i,-1),point(i+1,-1),point(i+1,0),point(i,0),color)
     }

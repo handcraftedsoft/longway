@@ -9,7 +9,7 @@ import {resolveDevelopFX} from './camera-pipeline.js'
 import {sunSample} from './develop.js'
 import {pixels} from './cadence.js'
 import {TILE} from './route.js'
-import {warmup} from './warmup.js'
+import {warmup,primeTraces} from './warmup.js'
 import {vehicleView} from './director.js'
 import {compactGraphics} from './picture.js'
 
@@ -92,7 +92,7 @@ function createView(world,width,height,initialQuality='high'){
     // stop presentation for ~400 ms. Prime it under cover before Skip.
     // The travelling queue cannot run until resume(), so use the same
     // detached camera pass directly, with no concurrent scene draws.
-    if(profile.cold||v.screen?.snow)await ensureTraces()
+    if(primeTraces(currentQuality,compactGraphics,profile.cold,v.screen?.snow))await ensureTraces()
     return count
   }
   // Compact views share the driving lens's velocity layout. Desktop

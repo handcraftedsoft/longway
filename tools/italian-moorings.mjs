@@ -6,7 +6,7 @@ import sharp from 'sharp'
 import {masonry} from '../src/italy/kit.js'
 import {marina} from '../src/italy/marina.js'
 import {promenade} from '../src/italy/promenade.js'
-import {berths} from '../src/italy/berths.js'
+import {berths,pilingTransmission} from '../src/italy/berths.js'
 import {TILE} from '../src/route.js'
 import {path} from '../src/turnoffs.js'
 
@@ -66,7 +66,7 @@ const rgb=Buffer.alloc(w*h*3)
 for(let i=0;i<w*h;i++){
   const a=piles[i]/samples,b=hulls[i]/samples
   rgb[i*3]=Math.round(255*exp(-3.66*min(a,b)))
-  rgb[i*3+1]=Math.round(255*exp(-.74*a))
+  rgb[i*3+1]=Math.round(255*pilingTransmission(a))
   rgb[i*3+2]=Math.round(255*exp(-1.32*b))
 }
 const width=w/2,height=h/2

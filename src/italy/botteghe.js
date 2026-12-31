@@ -22,10 +22,10 @@ export function plumbing(m,x,z,height){
   m.layer=previous
 }
 
-export function canvas(m,x,y,z,w,color){
+export function canvas(m,x,y,z,w,color,depth){
   const stripe=.352+.082*sin(w*6.84)
   const n=1+2*Math.floor(.5*w/stripe),pitch=w/n
-  const reach=1.321+.271*cos(w*.513)
+  const reach=depth??1.321+.271*cos(w*.513)
   const pale=color===0xdec8a3||color===0xebd7b9
   const ivory=pale?cream:0xffedd2
   const lowering=.42+.144*(.5+.5*sin(w*1.287))
@@ -90,12 +90,20 @@ export function signwriting(m,w,z,seed,n,pitch,store,cafe,flower,r,lot){
   const right=w*.5
   const street=seed%7
   if(!cafe&&store&&!flower){
-    const size=Math.min(3.946,w*.746)
-    const at=lot===6?0:seed%3?.0:-right+size*.5+.595
-    m.box(at,3.087,z+.196,size+.166,.682,.192,wood,P.boards,1.018,.812,'b')
-    m.front(at,3.087,z+.296,size,.588,lot===6?0x6e6050:cream,shop)
-    m.box(at,3.439,z+.197,size+.274,.072,.334,dim(wood,1.774),P.boards,1.864)
-    if(seed%2===0){
+    if(lot===7){
+      // Lettering mounted on the right door leaf of the two-bay
+      // bottega. The reveal is at .146, between 68 mm timber stiles.
+      const x=.5*pitch+.38
+      m.box(x,1.637,z+.157,.598,.192,.023,wood,P.boards,1.018,.812,'b')
+      m.front(x,1.637,z+.17,.564,.161,cream,shop)
+    }else if(lot!==6){
+      const size=Math.min(3.946,w*.746)
+      const at=seed%3?.0:-right+size*.5+.595
+      m.box(at,3.087,z+.196,size+.166,.682,.192,wood,P.boards,1.018,.812,'b')
+      m.front(at,3.087,z+.296,size,.588,cream,shop)
+      m.box(at,3.439,z+.197,size+.274,.072,.334,dim(wood,1.774),P.boards,1.864)
+    }
+    if(lot===6||seed%2===0){
       // Suspended double-sided trade board, perpendicular to the wall.
       const x=right-.431
       m.box(x,3.135,z+.796,.066,.078,1.572,iron)
@@ -115,7 +123,7 @@ export function signwriting(m,w,z,seed,n,pitch,store,cafe,flower,r,lot){
   }
   if(lot===6){
     // Place FORNO chalkboard prominently right beside the bakery bay facing quay-street-chase.
-    menu(m,right-1.15,.158,z+1.06)
+    menu(m,right-.82,.158,z+1.53)
     kitchenGarden(m,r,-right+.72,.135,z+.86,.46)
     kitchenGarden(m,r,right-.36,.139,z+.82,.48)
     return

@@ -1,9 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,Group,MeshBasicMaterial} from 'three/webgpu'
-import {warmup,warmCar,retireMesh} from '../src/warmup.js'
+import {warmup,warmCar,retireMesh,primeTraces} from '../src/warmup.js'
 import {imminent,terrainReach} from '../src/route-assets.js'
 import {TILE} from '../src/route.js'
+
+test('Warm High starts with both trace pipelines resident and snow always primes on arrival',()=>{
+  for(const quality of ['low','medium','high'])for(const compact of [true,false]){
+    assert.equal(primeTraces(quality,compact,false,0),!compact&&quality==='high')
+    assert.ok(primeTraces(quality,compact,true,false))
+    assert.ok(primeTraces(quality,compact,false,.01))
+  }
+})
 
 function queue(t,compile,room,canStart,shared){
   const abort=new AbortController()

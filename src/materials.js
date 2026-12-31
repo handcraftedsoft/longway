@@ -49,10 +49,13 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   // Fresh, dark basalt binder on the ploughed course. Keep the salt,
   // worn enamel and loose shoulder as separate, much lighter materials.
   let clinker=mix(vec3f(.029,.027,.025),vec3f(.043,.039,.034),smoothstep(.15,.83,grit.g));
-  let mineral=mix(mix(gravel,townChip,town),clinker,plough);
+  // Salt and crushed dolomite brighten the old climbing road. A
+  // newer cap of basalt starts at the regularly cleared parking bay.
+  let salted=plough*(1.-smoothstep(1253.,1324.,v.y)+smoothstep(1416.,1492.,v.y));
+  let mineral=mix(mix(gravel,townChip,town),clinker,plough)*(1.+.893*salted);
   let bloom=1.-smoothstep(.29,.394,local.r+.108*(grit.g-.51)+.203*(local.a-.51));
   let scuff=bloom*(1.-smoothstep(.108,.283,wheel))*(.5+.409*abrasion);
-  let macadam=mineral*mix(fleck,1.,town*.56)*chips*roadAge*(1.-tire*mix(.217,.11,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
+  let macadam=mineral*mix(fleck,1.,town*.56)*chips*roadAge*(1.-tire*mix(.217,.11,max(town,salted))+.437*(local.r-.5))*(1.-wet*(.526-.226*salted))*(1.-.34*scuff);
   // Weathered village street: realistic rectangular utility-trench asphalt
   // repair patches with dark tar seal seams, worn wheel ruts, oil drip strip,
   // and gritty damp silt gathered along both limestone kerbs.
@@ -122,7 +125,7 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   // plus dried winter salt haze between damp tyre ruts on Passo delle Torri.
   let salt=plough*smoothstep(.019,.146,weather.x)*markings;
   let saltHaze=plough*markings*(1.-tire*.78)*(.011+.026*grit.r)*smoothstep(.35,.79,noise0.g+.29*(local.a-.5)+.27*rough);
-  let dampRut=plough*tire*smoothstep(.18,.78,noise0.b+.29*(local.r-.5))*.217;
+  let dampRut=plough*tire*smoothstep(.18,.78,noise0.b+.29*(local.r-.5))*(.217-.092*salted);
   let meltSeam=plough*markings*smoothstep(2.68,3.22,x+widening+.22*(noise0.r-.5)+warp*2.4)*
     (1.-smoothstep(3.48,3.74,x+widening))*smoothstep(.16,.64,noise0.g+.24*(local.r-.5)+.32*weather.x);
   let passPave=mix(pavement*(1.-dampRut),vec3f(.44,.46,.49),saltHaze)*(1.-.56*meltSeam);
@@ -402,12 +405,16 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let direct=(1.-roots.g*.397)*slopeLight*(.76+.372*noise0.r)*visibility*(.31+.69*cavity)*
     (1.+torri*(.68*slopeLight-.38-.14*edgePack-.16*trough));
   let glintGrain=smoothstep(.76,.98,grass.r*.58+snowDetail.b*.42);
+  // The rolled bank collects cool skylight. Its small hollows see
+  // very little direct sun once the lip masks the lower hemisphere.
+  let hollow=torri*snow*saturate(1.14*trough+.46*edgePack+.71*(1.-smoothstep(.24,.89,slopeLight)));
+  let snowLight=shade*mix(vec3f(1.),vec3f(.44,.54,.72),hollow)+light*direct*(1.-.57*hollow);
   let crystal=snow*pow(max(0.,dot(normalize(normalize(eye-p)+sun),dn)),72.)*visibility*(1.25+22.*glintGrain);
   let spangle=pow(max(dot(normalize(normalize(eye-p)+sun),dn),0.),139.)*damp*visibility;
   let snowAngle=pow(max(0.,dot(normalize(eye-p),sun)),8.);
   let sheen=pow(saturate(.988+.38*(grass.r-.5)+.44*(snowDetail.b-.89)+.24*(fine.b-.5)),28.);
   let sparks=snow*visibility*sheen*(.13+.28*snowAngle)*(1.-smoothstep(5.,74.,d));
-  let color=surface*(1.-.52*roots.r)*(shade+light*direct)+(crystal+.274*spangle+sparks)*light;
+  let color=surface*(1.-.52*roots.r)*snowLight+(crystal+.274*spangle+sparks)*light;
   // The lake road turns in front of successive old moraine ramps.
   // On the larger shoulders keep short scrub and loose gravel visible
   // beyond the last individual plants in the streamed tiles.

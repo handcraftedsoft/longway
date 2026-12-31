@@ -31,7 +31,8 @@ function packedNormals(mesh){
 
 export function masonry(works,compact=false){
   const {start}=works,results=[],batches={}
-  const packPanels=!compact&&works.line?.turn?.id==='harbour'
+  const district=works.line?.turn?.id
+  const packPanels=!compact&&(district==='harbour'||district==='pass')
   let baseX=0,baseY=0,baseZ=start,c=1,s=0,layer='structure'
   // Optional tangent plane at the contact patch. Keep the basis
   // orthonormal so even a canted prop retains its round cross sections.
@@ -144,7 +145,7 @@ export function masonry(works,compact=false){
     // Slot zero is the plain white patch. On an untextured turning
     // wrap the last face back to the first post so the lighting normal
     // has no seam. Patterned work still needs the repeated UV end post.
-    const closed=packPanels&&cell===0&&cols>=3&&(layer==='structure'||
+    const closed=packPanels&&district==='harbour'&&cell===0&&cols>=3&&(layer==='structure'||
       layer==='trim'||layer==='detail'||layer==='watercraft')
     const key=closed?'unit/'+layer:layer
     let buf=batches[key]??=batch()

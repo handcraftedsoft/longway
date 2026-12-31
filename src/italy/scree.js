@@ -20,6 +20,20 @@ export function bedrockPose(dx,dz,aspect,roll,variation){
 // diagonally. Project the centres on the terrain triangles after grading.
 export function scree(start,contact,clear,marks,debris,compact=false){
   const random=rng(Math.imul(start/TILE+156,12239031))
+  const axis=Array.from({length:TILE+1},(_,i)=>route(start+i).x)
+  const rX=z=>{
+    const d=z-start,i=Math.min(TILE-1,Math.floor(d))
+    return axis[i]+(d-i)*(axis[i+1]-axis[i])
+  }
+  function seat(q,z,a,depth,aspect,roll,lay){
+    // The mesh is sampled in road space, but debris rotates about
+    // world axes. Hold eastings fixed on the fore and aft samples.
+    const step=Math.min(2.62,Math.max(.52,depth*.417))
+    const near=Math.max(start,z-step),far=Math.min(start+TILE,z+step)
+    const dx=(contact(z,a+step).y-contact(z,a-step).y)/(2*step)
+    const dz=(contact(near,q.x-rX(near)).y-contact(far,q.x-rX(far)).y)/(far-near)
+    return bedrockPose(dx,dz,aspect,roll,lay)
+  }
   // Terracing above the hut exposes slate below a thin snow cap.
   // Graded parking and the path behind the building stay clear.
   if(start%32400<14110&&start%32400+TILE>13770){
@@ -41,18 +55,14 @@ export function scree(start,contact,clear,marks,debris,compact=false){
         if(q.x<3425.46+size||clear(q.x,z,.83*size,28.89))continue
         const width=size*(.683+.416*cut()),height=size*(.53+.66*cut())
         const depth=size*(.91+.89*cut())
-        const yaw=-.36+.53*(cut()-.5),tilt=-.21+(cut()-.5)*.311
+        const lay=cut(),dip=-.18+(cut()-.5)*.31
         if(compact&&size<.775)continue
         const key=size<.49?3:size<1.13?11:4+Math.floor(4*cut())
-        debris.push(key,q.x,q.y-height*.433,-z,width,height,depth,yaw,tilt,.493+.321*cut())
+        const {yaw,tilt,cover}=seat(q,z,a,depth,-.36+.53*(lay-.5),dip,lay)
+        debris.push(key,q.x,q.y-height*cover,-z,width,height,depth,yaw,tilt,.429+.275*cut())
         marks.push(a,z-start,size*.86,.89)
       }
     }
-  }
-  const axis=Array.from({length:TILE+1},(_,i)=>route(start+i).x)
-  const rX=z=>{
-    const d=z-start,i=Math.min(TILE-1,Math.floor(d))
-    return axis[i]+(d-i)*(axis[i+1]-axis[i])
   }
   function slabAt(z,a,mass,fall,dip,rand,expose=0){
     // Avoid instancing sub-pixel chips on a compact display. Every
@@ -63,14 +73,15 @@ export function scree(start,contact,clear,marks,debris,compact=false){
     const h=mass*(.592+.637*rand()),width=mass*(.821+1.14*rand()),depth=mass*(.641+.718*rand())
     const span=.63*Math.hypot(width,depth)+.46
     if(q.x-rX(z)<5.11+span||clear(q.x,z,span))return
-    const step=Math.min(2.62,Math.max(.52,depth*.417))
-    const near=Math.max(start,z-step),far=Math.min(start+TILE,z+step)
-    const dx=(contact(z,a+step).y-contact(z,a-step).y)/(2*step)
-    const dz=(contact(near,q.x-rX(near)).y-contact(far,q.x-rX(far)).y)/(far-near)
     const spin=rand(),lay=rand(),tint=.514+.487*rand()
     const shape=mass<.286?3:mass<1.13?11:spin<.58?4+Math.floor(4*rand()):15+Math.floor(3*rand())
-    const {yaw,tilt,cover}=bedrockPose(dx,dz,fall+(rand()-.5)*2.442,dip+(spin-.5)*.754,lay)
-    debris.push(shape,q.x,q.y-h*(cover-expose),-z,width,h,depth,yaw,tilt,tint)
+    const {yaw,tilt,cover}=seat(q,z,a,depth,fall+(rand()-.5)*2.442,dip+(spin-.5)*.754,lay)
+    // Wind fills the chute on the last climb. Loose debris below the
+    // connected beds is buried progressively deeper toward the road.
+    const lee=band(13649,13702,13799,13842,mod(z,LENGTH))*band(3397,3409,3445,3473,q.x)
+    const bank=lee*(.298+.35*(1-noise(z*.074,q.x*.067)))
+    if(bank>.37&&mass<1.16)return
+    debris.push(shape,q.x,q.y-h*(cover-expose+bank),-z,width,h,depth,yaw,tilt,tint)
     marks.push(a,z-start,.491*Math.hypot(width,depth),.731)
   }
   // Angular debris breaks from the downhill lip of each exposed bed.

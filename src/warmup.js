@@ -1,5 +1,12 @@
 import {Object3D} from 'three/webgpu'
 
+// High's native main lens and reflection compiler compete for exactly
+// the same Metal queue as the first moving views. Compile weather once
+// under cover. Preserve the inexpensive start for warm compact devices.
+export function primeTraces(quality,compact,cold,snow){
+  return !!(snow||cold||(!compact&&quality==='high'))
+}
+
 // An eviction is immediate for visibility, but Three may still be
 // reading a render list in slices. Never compile a freed mesh or
 // re-register disposed geometry on the second camera pass.

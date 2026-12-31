@@ -25,3 +25,20 @@ export function patchList(boxes,planes,dz,records,draw,packed=false,terrain){
   draw[0]=cells*6
   return n/3
 }
+
+// The dense index buffer belongs to one mesh. Coarser levels and the
+// shadow caster never write into it. A patch can survive across lenses
+// only when its source, extent, packing AND output address still match.
+// Walk in draw order. The changed records compact toward the front of
+// the scratch list, keeping their original GPU destination offsets.
+export function changedPatches(records,count,resident,previous){
+  let end=0
+  for(let i=0;i<count*3;i+=3){
+    const start=records[i],shape=records[i+1],first=records[i+2]
+    if(i<3*previous&&resident[i]===start&&resident[i+1]===shape&&resident[i+2]===first)continue
+    resident[i]=records[end++]=start
+    resident[i+1]=records[end++]=shape
+    resident[i+2]=records[end++]=first
+  }
+  return end/3
+}

@@ -286,13 +286,21 @@ export function district(maps,l,cube){
       const gritToe=tint.r.smoothstep(.46,.16)
       const gritGrain=fineSnow.r.sub(.5).mul(.28).add(crust.r.sub(.5).mul(.18))
       const rawSnow=crust.g.mul(.51).add(fineSnow.g.mul(.38)).add(.566).clamp(.54,1.16)
-        .mul(vec3(1.00,1.005,1.015)).mul(vec3(1).sub(vec3(.312,.243,.168).mul(pockets)))
-      const colour=mix(rawSnow,rawSnow.mul(vec3(.70,.71,.74)).add(gritGrain),gritToe.mul(.68))
+        .mul(vec3(.963,.993,1.041)).mul(vec3(1).sub(vec3(.389,.28,.118).mul(pockets)))
+        .mul(vec3(1).sub(vec3(.246,.132,.034).mul(exposed)))
+      const packed=mix(rawSnow,rawSnow.mul(vec3(.70,.71,.74)).add(gritGrain),gritToe.mul(.68))
+      // Blue light filters through the compressed snow on the cut.
+      // Preserve white powder on roofs and the windrow crest.
+      const colour=packed.mul(mix(vec3(1),vec3(.635,.706,.806),exposed))
       // Render P.hull bodywork cleanly in true vertex-tinted glossy alpine car paint
       // (without maps.botteghe on Pass, P.hull previously fell through to borghi's
       // blue motorway sign cell!).
       material.colorNode=painted.select(tint,snow.select(tint.mul(colour),slate.select(shelf.colour,
         zinc.select(tint.mul(crust.r.add(.273)),material.colorNode))))
+      // Brown enamel absorbs light between the reflective letters.
+      // Keep their cream stroke and its antialiased boundary intact.
+      const enamel=grain.rgb.mul(mix(.26,1.,grain.g.smoothstep(.06,.64)))
+      material.colorNode=slot.equal(P.summit).select(enamel.mul(tint),material.colorNode)
       const n0=bank.sub(.5),f0=fineBank.sub(.5)
       const fRot=vec2(f0.x.mul(.45).add(f0.y.mul(.89)),f0.x.mul(-.89).add(f0.y.mul(.45)))
       const n=n0.mul(.78).add(fRot.mul(.82)).clamp(-.46,.46).add(.5)
@@ -303,8 +311,8 @@ export function district(maps,l,cube){
         snow.select(mix(.84,.34,fineSnow.b.smoothstep(.58,.90)).add(crust.g.mul(.10)),material.roughnessNode)))
       material.metalnessNode=painted.select(.212,zinc.select(.552,0))
       const sky=normalWorldGeometry.y.abs().smoothstep(.48,.927).mul(tint.r.smoothstep(.391,.784))
-      material.aoNode=snow.select(mix(.72,.48,sky),material.aoNode??1)
-      const bounce=tint.mul(colour).mul(mix(vec3(.025,.031,.047),vec3(.076,.090,.114),sky))
+      material.aoNode=snow.select(mix(.31,.48,sky),material.aoNode??1)
+      const bounce=tint.mul(colour).mul(mix(vec3(.009,.014,.031),vec3(.071,.086,.112),sky))
       material.emissiveNode=zinc.select(tint.mul(vec3(.074,.099,.133)).mul(crust.r.add(.27)),
         snow.select(bounce,slate.select(shelf.colour.mul(vec3(.052,.107,.184)),vec3(0))))
       if(metalwork){
@@ -312,7 +320,10 @@ export function district(maps,l,cube){
         // and embankments must never sample the cube they are drawing.
         const grazing=normalWorldGeometry.dot(positionWorld.sub(cameraPosition).normalize()).abs().oneMinus().pow(5)
         const plated=tint.r.mul(.205).add(.016)
-        const weight=painted.select(grazing.mul(.274).add(.036),zinc.select(grazing.mul(.25).add(plated),0))
+        // The snowfield fills most of the lower probe. A thin clear
+        // coat reflects it at grazing angles and reveals paint at
+        // normal incidence. Use the actual Fresnel coverage here.
+        const weight=painted.select(grazing.mul(.29).add(.017),zinc.select(grazing.mul(.25).add(plated),0))
         const image=cubeTexture(cube,reflectVector,painted.select(1.27,2.25))
         const response=image.rgb.min(3.4).mul(weight).mul(l.specular)
         material.emissiveNode=material.emissiveNode.add(response)
@@ -340,7 +351,17 @@ export function district(maps,l,cube){
     // driving, quay-street, or quay-drone views.
     const aerialSign=cameraPosition.y.smoothstep(180,280).mul(positionWorld.distance(cameraPosition).smoothstep(520,760))
       .mul(slot.equal(0).or(slot.equal(P.porto)).or(slot.equal(P.portExit)).or(slot.equal(P.pole)))
-    const surface=mix(rawSurf,vec3(.012,.020,.014),aerialSign.mul(.96))
+    // The brown sign is matte vitreous enamel. Its porous print
+    // breaks up the broad white return from the snow, while the
+    // retroreflective cream lettering and edging remain exposed.
+    let finish=rawSurf
+    if(maps.powder){
+      const enamel=slot.equal(P.summit)
+      const pigment=grain.rgb.mul(vec3(.56,.41,.35)).add(.004)
+      const scatterLimit=mix(rawSurf.min(pigment),rawSurf,grain.g.smoothstep(.065,.618))
+      finish=enamel.select(scatterLimit,rawSurf)
+    }
+    const surface=mix(finish,vec3(.012,.020,.014),aerialSign.mul(.96))
     material.outputNode=vec4(shoreAir(surface,positionWorld,cameraPosition,l.dir,l.gold,l.lario??0),output.a)
     return material
   }

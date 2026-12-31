@@ -12,6 +12,37 @@ export function cipressi(line,x=0,z=0,y=0){
     s:base.s+base.ns*x-base.nx*z,h:base.h+y}
 }
 export const terraceTop=3.35
+
+// A return keeps the high garden above the bend. The bench stops
+// before the first plane tree, leaving the root flare and lantern free.
+export function gardenReturn(m,line){
+  const r=rng(700113),base=cipressi(line)
+  m.origin(base)
+  const stone=0x92816b,cap=0x86755e
+  m.box(-10.042,1.583,-6.748,1.974,3.19,2.566,stone,P.tidal,3.44,.76,'u')
+  m.box(-10.075,3.212,-6.747,2.09,.159,2.71,cap,P.tidal,2.28,.78,'u')
+  m.box(-10.065,3.318,-6.724,2.179,.079,2.832,0xb3a28a,P.paving,2.214,.73,'u')
+  // Return the same course around the corner. The lip takes
+  // the last light and casts a narrow shadow on the rubble face.
+  m.box(-10.068,2.98,-6.737,2.021,.081,2.653,0x77634e,P.tidal,3.282,.71,'u')
+  m.box(-9.264,.344,-7.985,4.2,.659,1.243,0x968169,P.tidal,2.55,.69,'u')
+  for(let j=0;j<6;j++){
+    const x=-11.034+.701*j
+    const tint=dim(0xb29b79,.822+.179*r())
+    m.box(x,.713,-7.994,.694,.127,1.36,tint,P.tidal,1.42+.38*r(),.703,'u')
+    m.box(x,.783,-7.99,.683,.029,1.32,dim(tint,1.045),P.paving,2.375,.77,'u')
+  }
+  m.origin(cipressi(line,.733,-.641,.047))
+  cornerGarden(m)
+  m.origin(base)
+  m.box(-10.093,3.347,-6.799,1.846,.09,2.256,0x473f27,P.wall,1.42,.71,'u')
+  for(let i=0;i<6;i++){
+    const x=-10.626+.98*r(),z=-7.39+.343*i
+    puff(m,r,2+i%2,x,3.34,z,1.36+.48*r(),1.46+r()*.97,
+      dim(0x8d995e,.69+.27*r()),13)
+  }
+}
+
 export const residence={x:2.32,z:-.56,w:12.64,d:8.54}
 export const orchard=[
   [-7.92,-4.57,15.8],[-5.22,-2.54,18.8],[-7.65,1.33,16.6],
@@ -31,10 +62,10 @@ export function cornerGarden(m){
   limb(m,root,elbow,.058,.036,0x5c4934)
   const branches=[
     [[-9.63,1.75,-7.89],[-9.61,2.66,-7.75]],
-    [[-10.15,1.79,-8.07],[-10.14,2.07,-8.23]],
+    [[-10.15,1.79,-7.67],[-10.14,2.07,-7.83]],
     [[-9.45,1.64,-7.42],[-9.51,2.22,-7.28]],
     [[-10.32,1.22,-7.61],[-10.54,1.63,-7.76]],
-    [[-9.83,2.05,-7.82],[-10.01,2.34,-8.03]]
+    [[-9.83,2.05,-7.68],[-10.01,2.34,-7.82]]
   ]
   for(const [i,[arch,head]] of branches.entries()){
     limb(m,i===3?root:elbow,arch,.024,.013,0x695239,4)

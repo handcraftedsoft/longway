@@ -11,7 +11,7 @@ const spoke=(a,r,h)=>[sin(a)*r,h,cos(a)*r]
 const seatBase=.423,seatTop=.053
 export const seatHeight=seatBase+seatTop
 function canopy(m,brand,spin,closed,rand){
-  const height=2.721+rand()*.148
+  const height=2.712+rand()*.358
   m.lathe(0,0,0,[[.312,0],[.312,.042],[.183,.058],[.077,.133],[.054,.333],[.035,.337],
     [.034,height+.038,pecan],[.054,height+.063,brass],[.038,height+.125,brass],[0,height+.156,brass]],iron,8)
   const ecru=rand()<.43?0xfff5dc:0xffebca,solid=rand()>.53||!closed&&(brand===0xfff5dc)
@@ -25,7 +25,7 @@ function canopy(m,brand,spin,closed,rand){
     m.frustum(0,height-.743,0,.167,.167,.088,.984,brand,P.linen,12)
     return
   }
-  const n=8,drop=.471+rand()*.108,reach=1.526+.176*rand(),rim=height-drop
+  const n=8,drop=.468+rand()*.171,reach=1.526+.176*rand(),rim=height-drop
   const left=Array.from({length:n+1},(_,i)=>spin+i*TAU/n)
   m.lathe(0,height-1.152,0,[[.038,0],[.067,.031],[.069,.148],[.031,.165]],brass,7)
   for(let i=0;i<n;i++){

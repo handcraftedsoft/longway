@@ -3,7 +3,7 @@
 // the current lens. The shadow pass retains its own static index copy.
 import * as T from 'three/webgpu'
 import {compactGraphics} from './picture.js'
-import {patchList} from './patch-list.js'
+import {changedPatches,patchList} from './patch-list.js'
 import {stripRange} from './strip-range.js'
 import {countIndirect,gpuAttribute,indirect,makeBuffer} from './gpu.js'
 
@@ -120,7 +120,8 @@ export function gridView(renderer){
       // include the separate indirect command when disposing a geometry.
       renderer._attributes.delete(geo.indirect)
     })
-    const set={args,view,bind,boxes,groups:bounds.length/8,pairs:geo.index.array instanceof Uint16Array}
+    const set={args,view,bind,boxes,groups:bounds.length/8,pairs:geo.index.array instanceof Uint16Array,
+      resident:ordered?new Uint32Array(size):null,previous:0}
     input.set(mesh,set)
     return set
   }
@@ -138,7 +139,9 @@ export function gridView(renderer){
     direct[0]=coarse?coarse.count:0
     direct[2]=coarse?coarse.start:0
     if(ordered&&!coarse){
-      set.groups=patchList(mesh.geometry.userData.cells,frustum.planes,dz,records,direct,set.pairs,terrain)
+      const count=patchList(mesh.geometry.userData.cells,frustum.planes,dz,records,direct,set.pairs,terrain)
+      set.groups=changedPatches(records,count,set.resident,set.previous)
+      set.previous=count
       if(set.groups){
         device.queue.writeBuffer(set.boxes,0,records,0,set.groups*3)
         pending.push(set)

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,PerspectiveCamera,Frustum,Matrix4,WebGPUCoordinateSystem} from 'three'
 import {quads} from '../src/quads.js'
-import {patchList} from '../src/patch-list.js'
+import {changedPatches,patchList} from '../src/patch-list.js'
 import {rng} from '../src/route.js'
 
 function surface(cols,rows){
@@ -86,4 +86,58 @@ test('A grazing patch keeps its guard band and an empty draw clears the previous
   planes[0].constant=-.02
   assert.equal(patchList(box,planes,0,list,draw),0)
   assert.deepEqual([...draw],[0,1,0,0,0])
+})
+
+test('Reusing unchanged patches preserves the exact index stream across moving views, empty cuts and origin shifts',()=>{
+  const write=(out,records,count)=>{
+    for(let j=0;j<count*3;j+=3){
+      const start=records[j],shape=records[j+1],stride=(shape&0x7fffffff)>>>7
+      let pos=6*records[j+2]
+      for(let y=0;y<=((shape>>>3)&15);y++)for(let x=0;x<=(shape&7);x++){
+        const a=start+y*stride+x,b=a+stride
+        out.set([a,a+1,b,b,a+1,b+1],pos)
+        pos+=6
+      }
+    }
+  }
+  for(const packed of [false,true]){
+    const lens=new PerspectiveCamera(58,16/9,.05,4096)
+    const vp=new Matrix4(),f=new Frustum()
+    const boxes=surface(76,93),resident=new Uint32Array(boxes.length/8*3)
+    const tmp=new Uint32Array(resident.length),draw=new Uint32Array([0,1,0,0,0])
+    const Index=packed?Uint16Array:Uint32Array
+    const live=new Index(6*75*93+1).fill(0xabcd)
+    let previous=0,retained=0,updated=0,empty=0
+    for(let i=0;i<103;i++){
+      const z=1800*Math.floor(i/41),station=i%41
+      lens.position.set(-29+station,3.1,z+(station===32?44:9-station*.5))
+      lens.rotation.set(-.11,station===32?Math.PI:station%15===2?1.12:-.17,0)
+      lens.updateMatrixWorld()
+      f.setFromProjectionMatrix(vp.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse))
+      const count=patchList(boxes,f.planes,z,tmp,draw,packed)
+      if(!count)empty++
+      const reference=new Index(draw[0])
+      write(reference,tmp,count)
+      const delta=changedPatches(tmp,count,resident,previous)
+      write(live,tmp,delta)
+      assert.deepEqual(live.subarray(0,draw[0]),reference)
+      assert.equal(live.at(-1),0xabcd)
+      retained+=count-delta
+      updated+=delta
+      previous=count
+      assert.equal(patchList(boxes,f.planes,z,tmp,draw,packed),count)
+      assert.equal(changedPatches(tmp,count,resident,previous),0)
+    }
+    assert.ok(retained>400&&updated>100&&empty>0,[retained,updated,empty].join(' '))
+  }
+})
+
+test('A retained source is rewritten if its destination, width or packed format changes',()=>{
+  const old=new Uint32Array([0,0,0,9,7,1,72,3,9,77,2,13])
+  const now=new Uint32Array([0,0,0,9,3,1,72,3,5,77,0x80000002,9])
+  const expected=now.slice()
+  assert.equal(changedPatches(now,4,old,4),3)
+  assert.deepEqual(now.slice(0,9),expected.slice(3))
+  assert.deepEqual(old,expected)
+  assert.equal(changedPatches(expected,4,old,0),4)
 })

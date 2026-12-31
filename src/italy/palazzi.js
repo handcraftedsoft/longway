@@ -50,7 +50,7 @@ function awning(m,x,y,z,w,tint){
     m.beam([a,y-1,z],[a,y-.585,z+1.34],.034,iron)
   }
 }
-function balcony(m,x,y,z,w,flowers,sparse=false){
+function balcony(m,x,y,z,w,flowers,sparse=false,riva=false){
   m.box(x,y,z+.429,w,.15,.896,pietra,P.paving,2,.72,'b')
   m.box(x,y+.976,z+.834,w,.065,.064,iron)
   if(!m.compact&&!sparse)m.box(x,y+.41,z+.834,w,.046,.045,iron)
@@ -63,7 +63,7 @@ function balcony(m,x,y,z,w,flowers,sparse=false){
   if(flowers){
     m.box(x,y+.793,z+.958,w*.724,.248,.257,0xb66346)
     m.box(x,y+.953,z+.961,w*.75,.188,.32,0x63803d,P.leaves,.71,.57)
-    if(!m.compact)return boxFlowers(m,x,y+.991,z+1.04,w,x+y)
+    if(!m.compact)return boxFlowers(m,x,y+.991,z+1.04,w,x+y,riva)
     for(let j=0;j<9;j++){
       const X=x+w*(j-4)*.087
       m.front(X,y+.989+.073*Math.sin(j*4),z+1.126,.119,.095,j%3?0xc92742:0xf0a2b6)
@@ -158,7 +158,7 @@ function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
   // Warm weathered Lombardy rubble-stone retaining wall grounded solidly below the sidewalk
   const tibur=dim(0xa49988,.88+.12*r()),cap=dim(trim,.92),iron=0x262d2a
   const top=roadside?.61+.13*r():1.10
-  const hedge=apron?front+.32:undefined
+  const hedge=apron?front+.302:undefined
   m.box(0,-4.8,front-.5*(reach+.5),span,9.8,reach+.5,tibur,P.wall,1.68,.76,'bu')
   if(apron){
     // A low stepped plinth between gateposts, stained just above the
@@ -180,7 +180,7 @@ function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
   // Wrought-iron garden railing seated flush on the stone coping between corner pilasters
   for(const side of [-1,1]){
     const x=side*(span-.393)*.5
-    m.box(x,top*.5+.11,front-.15,.392,top+.12,.39,tibur,P.wall,.92,.78,'bu')
+    m.box(x,top*.5+.11,front-.15,.392,top+.12,.39,tibur,P.wall,.92,.78,'but')
     m.box(x,top+.22,front-.15,.51,.16,.50,cap,P.wall,1.58,.90)
     if(r()<.467){
       const clay=dim(0xaa6549,r()*.318+.762)
@@ -191,7 +191,7 @@ function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
         ],clay,12,P.plaster)
         puff(m,plant,3,x,top+.536,front-.16,.51,.41,0xa5ac78,10)
         hydrangea(m,plant,x,top+.723,front-.123,.46,0xffebc9,4)
-      }else m.box(x,top+.50,front-.15,.376,.444,.379,clay,P.plaster,1.46)
+      }else m.box(x,top+.50,front-.15,.376,.444,.379,clay,P.plaster,1.46,1,'u')
     }
     if(r()<.766&&row<3){
       const width=.92+r()*1.28,h=width*(1.55+r()*.85)
@@ -223,7 +223,7 @@ function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
       continue
     }
     const width=1.04+.48*r(),height=(.82+.84*r())*(apron?1.287:1)
-    const shCol=i%3?0x9baa75:0x7a9165
+    const shCol=apron?(i%3?0x778958:0x637654):i%3?0x9baa75:0x7a9165
     puff(m,r,i%3?2:3,x,top-.23,front-.57,width,height,dim(shCol,.82+r()*.18),15,false,1,hedge)
     if(roadside){
       // A second, scattered row closes the spaces between the shrubs
@@ -239,9 +239,21 @@ function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
       // tier of glossy laurel deeper in the bed and let a few sprays
       // hang over the coping, against the wall rather than the street.
       const trail=rng(seed*17+i*74)
-      const reach=1.32+1.36*trail()
+      const reach=1.72+2.09*trail()
       puff(m,trail,i%3?3:2,x,top-.19,front-1.43,1.23+trail()*.52,reach,0x718a53,13,false,1,hedge)
-      if(trail()<.725)ivy(m,trail,x+.771*trail()-.386,top,front)
+      // A bank of glossy leaves and heavy round heads leans through
+      // the ironwork. Stagger the heights so the eye can still read
+      // the base of the wall and the shutters above the bed.
+      const base=x+.481*trail()-.229
+      const h=.86+1.124*trail(),size=.87+.569*trail()
+      puff(m,trail,i%2?2:3,base,top-.147,front-.16,size,h,dim(0x899763,.74+.169*trail()),18,false,1,hedge)
+      if((i+seed)%4!==2){
+        const blush=(seed+2*i)%7===0
+        const pigment=blush?0xe9a599:i%2?0xfff2d4:0xfff5e3
+        hydrangea(m,trail,base,top+h*.691,front-.053,.826+.397*trail(),pigment,14,0,hedge)
+        hydrangea(m,trail,base+.276,top+h*.403,front-.083,.72,pigment,8,0,hedge)
+      }
+      if(trail()<.84)ivy(m,trail,x+.771*trail()-.386,top,front)
     }
     if(r()<.46){
       // Trail over the lip of the stone without reaching the driving lane.
@@ -284,6 +296,26 @@ function plastered(m,{w,d,color,near,lot},H){
   }else panel(lot,1536,64,32,8,-a,b,a,b)
 }
 
+// The shops along the quay share a continuous pavement. Span only the
+// display bays, leaving room for an open door under the balconies.
+// Lot, fabric, height of the wall rail, depth of the fabric.
+const tendoni=new Map([
+  [7,[0xa74932,2.89,1.94]],[8,[0x315738,2.95,1.79]],
+  [9,[0xdeba7c,2.96,2.14]],[10,[0xa94a36,2.83,1.56]],
+  [11,[0x344f43,2.94,1.76]]
+])
+function shopShades(m,z,pitch,n,portal,[cloth,rail,depth],hanging){
+  const span=(first,count)=>{
+    if(!count)return
+    // A hanging trade sign projects from the outside jamb. Trim
+    // that edge only so the opposite side still shades the window.
+    const inset=hanging&&first+count===n?.33:0
+    const x=(first+(count-n)*.5)*pitch-inset*.5
+    canvas(m,x,rail,z+.29,pitch*count-.34-inset,cloth,depth)
+  }
+  span(0,portal)
+  span(portal+1,n-portal-1)
+}
 function villa(m,origin,opts){
   const {w,d,levels,color,tint,cell,bays,cellar,seed,near,cafe}=opts
   const detailed=near||(!!opts.roadside&&!m.compact)
@@ -329,7 +361,8 @@ function villa(m,origin,opts){
     const n=j===0?bays:Math.max(2,Math.round(a/3.42))
     const pitch=(a-.391)/n
     const portal=j===0?Math.floor(n*.5):-1
-    const hasShop=(cafe||r()>.31||opts.lot===6)&&near
+    const shade=near&&!m.compact&&j===0?tendoni.get(opts.lot):null
+    const hasShop=(cafe||r()>.31||opts.lot===6||!!shade)&&near
     const wing=j!==0
     const style=Math.floor(r()*4)
     if(near&&j===0&&flowering&&!m.compact)pergola(m,carpentry,a,z)
@@ -427,7 +460,13 @@ function villa(m,origin,opts){
         }
         m.layer='trim'
         m.box(x,cy-paneH/2-.054,z+.127,width+.223,.101,.319,trim,0,0,.91,'b')
-        if(tall&&col%2===style%2||y===2&&col===1&&j===0)balcony(m,x,cy-paneH*.5,z+.028,w0+.177,r()>.37||(near&&opts.lot>=5&&opts.lot<=7))
+        const riva=near&&!m.compact&&j===0&&opts.lot>=1&&opts.lot<=11
+        const rail=tall&&col%2===style%2||y===2&&col===1&&j===0
+        if(rail||riva&&y===1&&(col+opts.lot)%2===1){
+          const paint=rail&&r()>.37
+          const planted=paint||near&&opts.lot>=5&&opts.lot<=7||riva&&y===1
+          balcony(m,x,cy-paneH*.5,z+.028,w0+.177,planted,false,riva)
+        }
         m.layer='structure'
       }
     }
@@ -452,8 +491,8 @@ function villa(m,origin,opts){
         const roll=r()
         // Leave the shop door and its painted board clear. Shade the
         // fruit stands one or two bays at a time between the iron ties.
-        if(!m.compact&&opts.lot===8){
-          awning(m,-1.5*pitch,2.86,z+.29,pitch*2-.49,0x395942)
+        if(shade){
+          shopShades(m,z,pitch,n,portal,shade,!flowering&&seed%2===0)
         }else if(roll>.31){
           const color=r()>.53?0xaf432e:0xd79035
           if(m.compact)awning(m,-pitch/2,2.76,z+.1,a-pitch-.21,color)
@@ -734,7 +773,14 @@ export function palazzi(m,line,ground){
     const color=borgo[seed%borgo.length]
     const form=m.compact?(bays<=3&&seed%3===1?'gable':seed%3?'hip':'ridge'):
       ['gable','stepped','dormer','hip','dormer','ridge'][seed%6]
-    villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:1.786,seed,near:true,cafe,form})
+    // A low boatman's house and the taller neighbouring pensione
+    // break the line of equal cornices beside the ferry landing. Keep
+    // the same parcel, doorway and baked façade address at street level.
+    const extra=lot===3||lot===8||lot===10?-1:lot===4?1:0
+    const profile=lot===8?'stepped':lot===4?'hip':lot===10?'ridge':form
+    const lime=lot===8?0xe0af65:lot===10?0xd69a75:lot===4?0xdbb17a:color
+    villa(m,x,{lot,levels:levels+(m.compact?0:extra),w,d,color:m.compact?color:lime,
+      tint,cell,bays,cellar:1.786,seed,near:true,cafe,form:m.compact?form:profile})
   }
   if(!m.compact)borghi(m,ground,spit,roof)
 }
