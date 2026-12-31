@@ -8,12 +8,12 @@ import {regional,regionsAt,surveyMaps,streamLead} from './route-assets.js'
 import {uploadSurvey,surveyDecoder} from './survey-upload.js'
 import {unpackPosts} from './elevation.js'
 
-export function openingModels(spyder){
-  const body=spyder?['valdora']:['targa','honey','claret']
+export function openingModels(spyder,both=false){
+  const body=both?['targa','honey','claret','valdora']:spyder?['valdora']:['targa','honey','claret']
   return [...body,'coat','portrait','gravel','basalt','granite']
 }
 // Only the open roadster uses the fine upholstery and laminated rim.
-export const coachTextures=spyder=>spyder?['valdora-walnut','valdora-saddle']:[]
+export const coachTextures=(spyder,both=false)=>(spyder||both)?['valdora-walnut','valdora-saddle']:[]
 const textures=['chip','chip-n','seal','foam','powder','scree','scree-n','talus','beds','splits','asphalt','asphalt-n','grass','meadow','pasture','rock','rock-n','ground','shale','shale-n','hide','flora','scrub','contact','clouds','cirrus']
 const desktopTextures=['impostor-albedo','impostor-surface']
 // Decode scenery in the approach corridor. TextureLoader can leave the
@@ -40,8 +40,8 @@ export function releaseBitmap(map){
   map.onUpdate=null
 }
 
-export async function assets({progress,film,compact,renderer,compression,manager,onSurvey,start,spyder=false}){
-  const models=openingModels(spyder)
+export async function assets({progress,film,compact,renderer,compression,manager,onSurvey,start,spyder=false,both=false}){
+  const models=openingModels(spyder,both)
   const {signal:lifetime}=manager.abortController
   const loader=new T.TextureLoader(manager),gltf=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
   const streaming=start!==undefined
@@ -162,7 +162,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
   }
   const early=streaming?regionsAt(start,compact?0:streamLead):Object.keys(regional)
   // The occlusion table is valid only at the full survey pitch.
-  const opening=['massif',...models,...textures,...coachTextures(spyder),...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
+  const opening=['massif',...models,...textures,...coachTextures(spyder,both),...(both?['valdora-contact']:[]),...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
   if(!compact)opening.push('sight',...desktopTextures)
   // The live title uses a second survey. Quote the size of the exact
   // variant it will request without adding it to the first-frame meter.

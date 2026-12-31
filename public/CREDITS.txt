@@ -193,6 +193,27 @@ and smoke are generated in the game from the rear wheel contacts.
 Three.js and meshoptimizer are distributed under the MIT license.
 See THIRD-PARTY.txt beside this file for the copyright and license texts.
 
+## Drop Zone - CORE
+
+Smithsonian National Air and Space Museum, Command Module Apollo 11
+interior and exterior scans, CC0. Agency markings were removed.
+https://www.si.edu/object/command-module-apollo-11%3Anasm_A19700102000
+
+NASA Earth Observatory, Blue Marble Next Generation day, night,
+cloud and topography maps. NASA media usage guidelines; no NASA
+insignia is shown. Elevation also uses GEBCO and partner sources.
+https://science.nasa.gov/earth/earth-observatory/
+
+Poly Haven, Clean Asphalt by Dimitrios Savva, CC0.
+https://polyhaven.com/a/clean_asphalt
+
+@takram/three-atmosphere 0.19.1, @takram/three-clouds 0.7.6 and
+@takram/three-geospatial 0.9.1, MIT. Atmosphere lookup tables and the
+star catalogue are self-hosted from those packages.
+
+astronomy-engine 2.1.19, MIT.
+postprocessing 6.39.7, Zlib.
+
 ## Drop Zone - FX
 
 Unmarked airliner, fighter, helicopter and supersonic meshes were adapted

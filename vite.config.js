@@ -9,6 +9,7 @@ import {compactModel,webGLCar} from './tools/compact-model.mjs'
 import {districtSheet} from './tools/italian-pocket.mjs'
 import {surveyMaps} from './src/route-assets.js'
 import {mediaPath} from './src/media.js'
+import {takramR188Plugin} from './tools/takram-r188-plugin.mjs'
 
 // Isolate the local, entirely self-hosted game for the dedicated high-
 // resolution simulation clock. Static hosts can also use timer mode.
@@ -42,7 +43,7 @@ async function compactImage(path,bytes,limit=path.startsWith('terrain/')?768:512
 }
 export default defineConfig(async({command,isPreview})=>{
   if(isPreview)return {
-    plugins:[{
+    plugins:[takramR188Plugin(),{
       // The static preview middleware normally omits headers on a 304.
       // WebKit checks worker isolation even when reusing its cached body.
       name:'preview-worker-isolation',
@@ -109,7 +110,7 @@ export default defineConfig(async({command,isPreview})=>{
     server:{headers},
     preview:{headers},
     define:{__LONGWAY_MEDIA__:JSON.stringify(media),__LONGWAY_TITLE_BYTES__:artwork},
-    plugins:[{
+    plugins:[takramR188Plugin(),{
       name:'versioned-media',
       writeBundle({dir}){
         if(dir&&command==='build')inspectBuild(dir)
