@@ -130,7 +130,7 @@ try{
   async function open(mode,quality='low'){
     media.length=pages.length=0
     const intro=mode==='chained'?1:0
-    await page.goto(new URL('?intro='+intro+'&quality='+quality+'&s=712&fault='+mode,URL_BASE).href,{waitUntil:'domcontentloaded'})
+    await page.goto(new URL('?cruise=1&intro='+intro+'&quality='+quality+'&s=712&fault='+mode,URL_BASE).href,{waitUntil:'domcontentloaded'})
   }
   async function failure(title,detail){
     await page.locator('#retry').waitFor()

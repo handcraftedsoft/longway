@@ -29,7 +29,7 @@ try{
         }
       }
     },unsupported)
-    await page.goto(URL_BASE+'?s=17680')
+    await page.goto(URL_BASE+'?cruise=1&s=17680')
     await page.waitForFunction(()=>window.longway?.started)
     const key=k=>page.keyboard.press(k)
     const read=()=>page.evaluate(()=>{

@@ -8,7 +8,7 @@ import {boot,modern,prepareAt} from '../src/intro/timeline.js'
 const {URL_BASE='http://127.0.0.1:4180/',WEBKIT,PHONE=WEBKIT,RAW,ONLY}=process.env
 const launch=WEBKIT?()=>webkit.launch():()=>chromium.launch({channel:'chrome',args:['--mute-audio']})
 const browser=await launch()
-const startURL=query=>new URL('?'+query+(RAW?'&rawRoad':''),URL_BASE).href
+const startURL=query=>new URL('?cruise=1&'+query+(RAW?'&rawRoad':''),URL_BASE).href
 async function setup(){
   const page=await browser.newPage(PHONE?
     {viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}:

@@ -168,7 +168,7 @@ function createView(world,width,height,initialQuality='high'){
     renderer.info.reset()
     v.cockpit=!!shot.cockpit
     if(!stagingTraces&&!preflight&&!v.intro&&travelling&&
-      (presented>=86||v.brake>.18||v.screen?.snow||v.offset>2.43)){
+      (presented>=86||!v.gear||v.handbrake>.1||v.brake>.18||v.screen?.snow||v.offset>2.43)){
       stageTraces(group=>preparation.visitor(group,null,snowNeeded.promise)).catch(e=>{fault=e})
     }
     if(!v.intro){
@@ -271,7 +271,9 @@ function createView(world,width,height,initialQuality='high'){
       fx.tonemap=tonemapMode
       fx.pinEv=pinEv
       const focus=liveOptics(shot,camera.aspect,fx.dofScale)
-      temporalPass.draw(scene,camera,dt,cut,shutter,v.speed,v.origin,focus,still,v.retro,fx)
+      const manual=v.player&&!v.assistance
+      temporalPass.draw(scene,camera,dt,cut,shutter,manual?Math.abs(v.longitudinal):v.speed,
+        v.origin,focus,still,v.retro,fx,manual?Math.abs(v.rearSpeed):v.speed)
     }finally{
       if(cropped)shell.restore()
       world.light.sampleBias.value=0

@@ -8,7 +8,7 @@ import {swatches} from '../src/paint.js'
 
 const {URL_BASE='http://127.0.0.1:4192/',OUT='recordings/daughter-wishes',WEBKIT,PHONE=WEBKIT,NATIVE}=process.env
 const portrait={width:390,height:844}
-const url=URL_BASE+'?intro=0&view=5&paused&s=210&quality='+(PHONE?(WEBKIT?'low':'medium'):'high')
+const url=URL_BASE+'?cruise=1&intro=0&view=5&paused&s=210&quality='+(PHONE?(WEBKIT?'low':'medium'):'high')
 const name="Denis's Daughter's Wishes"
 const errors=[],requests=[]
 await mkdir(OUT,{recursive:true})

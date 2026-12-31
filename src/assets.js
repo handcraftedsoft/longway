@@ -4,8 +4,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {pressSurfaces,surfaceMaps} from './press.js'
 import {media,mediaSize,compactPath,previewPath} from './media.js'
-import {regional,regionsAt,surveyMaps} from './route-assets.js'
-import {uploadSurvey} from './survey-upload.js'
+import {regional,regionsAt,surveyMaps,streamLead} from './route-assets.js'
+import {uploadSurvey,surveyDecoder} from './survey-upload.js'
 import {unpackPosts} from './elevation.js'
 
 export function openingModels(spyder){
@@ -16,6 +16,10 @@ export function openingModels(spyder){
 export const coachTextures=spyder=>spyder?['valdora-walnut','valdora-saddle']:[]
 const textures=['chip','chip-n','seal','foam','powder','scree','scree-n','talus','beds','splits','asphalt','asphalt-n','grass','meadow','pasture','rock','rock-n','ground','shale','shale-n','hide','flora','scrub','contact','clouds','cirrus']
 const desktopTextures=['impostor-albedo','impostor-surface']
+// Decode scenery in the approach corridor. TextureLoader can leave the
+// first full WebP decode until WebGPU copies from an HTMLImageElement.
+const townMaps=new Set(['borghi','intonaco','intonaco-n','saloni','fronde','fronde-n','botteghe',
+  'ormeggi','lario-impostor-albedo','lario-impostor-surface','albergo'])
 const terrain=[...surveyMaps,'bars','soundings','karst','gorge']
 const inflate=blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 
@@ -42,6 +46,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
   const loader=new T.TextureLoader(manager),gltf=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
   const streaming=start!==undefined
   let strips=typeof OffscreenCanvas!=='undefined'
+  const decoder=strips&&surveyDecoder(lifetime)
   async function texture(blob,bitmap){
     if(bitmap){
       const t=new T.Texture(await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'}))
@@ -58,7 +63,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
     map.wrapS=map.wrapT=T.RepeatWrapping
     map.flipY=false
     try{
-      await uploadSurvey(renderer,map,blob,signal)
+      await uploadSurvey(renderer,map,blob,signal,decoder)
       return map
     }catch(error){
       signal.throwIfAborted()
@@ -82,8 +87,9 @@ export async function assets({progress,film,compact,renderer,compression,manager
     const path=(relief?'terrain/':'textures/')+asset+(relief&&name!=='horizon'&&name!=='soundings'?'.jpg':'.webp')
     const file=compact?compactPath(path):streaming&&!upgrade?previewPath(path):path
     return [file,async blob=>{
+      const district=background&&townMaps.has(name)
       const t=background&&relief&&strips?await terrainTexture(blob,name,signal):
-        await texture(blob,compact&&relief||!relief&&surfaceMaps.includes(name))
+        await texture(blob,district||compact&&relief||!relief&&surfaceMaps.includes(name))
       t.wrapS=t.wrapT=T.RepeatWrapping
       const paving=name.startsWith('asphalt')||name.startsWith('chip')||name==='seal'
       const crowns=['flora','scrub','sprays'].includes(name)||name.includes('impostor-')
@@ -91,7 +97,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
       t.flipY=!relief&&name!=='contact'&&!name.includes('impostor-')
       if(name==='contact'||name.includes('impostor-'))t.wrapS=t.wrapT=T.ClampToEdgeWrapping
       t.name=name
-      if((compact||upgrade)&&t.image.close)t.onUpdate=releaseBitmap
+      if((district||compact||upgrade)&&t.image.close)t.onUpdate=releaseBitmap
       return t
     }]
   }
@@ -154,7 +160,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
       throw error
     }
   }
-  const early=streaming?regionsAt(start):Object.keys(regional)
+  const early=streaming?regionsAt(start,compact?0:streamLead):Object.keys(regional)
   // The occlusion table is valid only at the full survey pitch.
   const opening=['massif',...models,...textures,...coachTextures(spyder),...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
   if(!compact)opening.push('sight',...desktopTextures)

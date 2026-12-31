@@ -1,5 +1,5 @@
 import {chapters,chapterAt,LENGTH,clamp,mod} from './route.js'
-import {path,junction,turnById,turns} from './turnoffs.js'
+import {path,junctionAhead,turnById,turns} from './turnoffs.js'
 import {icon} from './icons.js'
 import {still} from './route-notes.js'
 
@@ -72,6 +72,9 @@ export function currentRoute(v){
   const line=v.branch&&path(v.branch,v.s)
   return {line,unit:line?clamp(v.u/line.length):mod(v.s,LENGTH)/LENGTH}
 }
+// At zero the two ribbons share one centre line. Put the manual
+// driver on the chosen exit after the right lane has actually split.
+export const turnEntry=v=>v.assistance?0:35
 export function cursor(s,line,unit){
   if(line){
     const u=clamp(unit)*line.length
@@ -104,7 +107,8 @@ export function ribbon(app,bar,e,{wake,open,close}){
   let on,plot,last,notice,drag
   const lap=()=>Math.floor(v.s/LENGTH)*LENGTH
   function actionText(){
-    const near=!v.branch&&junction(v.s)?.id===notice?.id
+    const near=junctionAhead(v)?.id===notice?.id
+    if(near&&!v.assistance)return v.choice?'Cancel signal':'Signal right'
     return near?(v.choice?'Stay on the main road':'Take the next right'):'Drive from the junction'
   }
   function release(){
@@ -133,8 +137,8 @@ export function ribbon(app,bar,e,{wake,open,close}){
     if(!notice)return
     const turn=notice
     close()
-    if(!v.branch&&junction(v.s)===turn)app.action('KeyT')
-    else app.seek(lap()+turn.from,turn.id,0)
+    if(junctionAhead(v)===turn)app.action('KeyT')
+    else app.seek(lap()+turn.from,turn.id,turnEntry(v))
   }
   e.returnRoad.onclick=()=>{if(on)app.seek(on.to)}
   for(const b of stops)b.onclick=()=>app.seek(lap()+chapters[+b.dataset.chapter].start)
@@ -167,15 +171,15 @@ export function ribbon(app,bar,e,{wake,open,close}){
   e.track.onpointercancel=()=>{clear();wake()}
   function update(visible,canTurn){
     const {unit,line}=currentRoute(v)
-    const active=!line&&canTurn&&junction(v.s)
+    const active=canTurn&&junctionAhead(v)
     if(prompt.hidden===!!active)prompt.hidden=!active
     if(active){
       const turn=!!v.choice
-      const label=turn?'Turning to '+active.name:active.name
+      const label=turn?(v.assistance?'Turning to ':'Steer right · ')+active.name:active.name
       if(destination.textContent!==label){
         destination.textContent=label
         prompt.setAttribute('aria-pressed',turn)
-        prompt.title=turn?'Stay on the main road':'Take the next right'
+        prompt.title=v.assistance?(turn?'Stay on the main road':'Take the next right'):(turn?'Cancel signal':'Signal right')
       }
       const dist=metres(active.from-mod(v.s,LENGTH))
       if(distance.textContent!==dist)distance.textContent=dist

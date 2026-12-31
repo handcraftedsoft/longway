@@ -28,12 +28,17 @@ const plaster=[0xedc896,0xc6895b,0xddd1ae,0xcb7953,0xdca464,0xe1b285,0xddc099]
 const tiles=[0x9c5839,0x934b32,0x814b34,0xa06645,0x9a5543]
 const half=Math.PI*.5
 
+// The new lake bends can expose another 3.6 m of retaining wall on
+// the downhill corners. Extend the footing two masonry repeats below
+// grade while preserving the terrace and floor datums.
+const embed=5
+
 // A short retaining wall follows the downhill facade. Keep the gardens
 // on the extension of the floor slab, even on the steepest switchback.
 function loggia(m,w,d,seed){
   const r=rng(470+seed),edge=d*.5+2.1,span=w+2.35
   const stone=dim(0xb1a084,.9+.14*r())
-  m.box(0,-5.05,edge-1.62,span,10.14,3.24,stone,P.wall,2.5,.62,'u')
+  m.box(0,-5.05-embed*.5,edge-1.62,span,10.14+embed,3.24,stone,P.wall,2.5,.62,'u')
   m.box(0,.06,edge-1.51,span+.24,.24,3.28,0xcabba1,P.paving,2,.82,'u')
   m.box(0,.49,edge-.14,span,.69,.33,stone,P.wall,2.4,.81,'u')
   m.box(0,.86,edge-.14,span+.11,.12,.46,0xe0cbae,P.paving,1.9,.73,'u')
@@ -137,7 +142,8 @@ export function borghi(m,ground,plots,roof){
     if(!(anchor.y>4.55))continue
     const site={x:anchor.x??route(s).x+off,s,h:anchor.y+(off<0?1.76:.62),yaw}
     m.origin(site)
-    m.box(0,-4.63,0,w+.78,9.38,d+.76,0xa89985,P.wall,2.45,.72,'u')
+    const below=off<0?embed:0
+    m.box(0,-4.63-below*.5,0,w+.78,9.38+below,d+.76,0xa89985,P.wall,2.45,.72,'u')
     if(off<0)loggia(m,w,d,at)
     if(bell)campanile(m,site,w,roof)
     else casa(m,site,w,d,at,roof)

@@ -1,4 +1,5 @@
-import {LENGTH,TILE,harbourRange,frame,route,clamp,mix,band,smooth,mod} from './route.js'
+import {apronWidth} from './road-profile.js'
+import {LENGTH,TILE,noise,harbourRange,frame,route,clamp,mix,band,smooth,mod} from './route.js'
 
 export const turns=[
   {id:'harbour',name:'Porto Lario',kind:'Harbour',...harbourRange,
@@ -8,12 +9,61 @@ export const turns=[
 ]
 export const turnById=id=>turns.find(t=>t.id===id)
 export const advanceSign=280
+// Shared by the survey mesh, the roadside furniture and tyre contacts.
+export const forkSeam=3.421
+export const portKerb=3.527
+export function mouth(turn,s){
+  const delta=Math.min(s-turn.from,turn.to-s)
+  return delta>-12&&delta<(turn.id==='pass'?65:74)
+}
+// Keep the same chords and rolled-down terminals in the mesh and the
+// rigid body contact survey, including the sharpest switchbacks.
+export const railCount=(a,b,pass)=>Math.ceil((b-a)/(pass?2.77:4.86))
+export const terminalDrop=(i,n)=>Math.max(0,1-Math.min(i,n-i)/2)**1.27
+export function railRuns(pass,length){
+  return pass?[[87,511,-1],[515,902,1],[902,1301,-1],[1430,1886,-1],[1894,2305,1],[2258,length-86,-1]]:
+    [[98,224,1],[910,length-97,1]]
+}
 // Part of the pass surface, so a stopped driver can actually pull
 // clear of the lane in front of the refuge. Distances are metres.
 export const layby=u=>4.56*band(1290,1332,1398,1455,u)
+// Both widened strips are on the outside of the positive shoulder.
+export function extraSeal(branch,u,off){
+  return off>0?(branch==='harbour'?apronWidth(u):branch==='pass'?layby(u):0):0
+}
+
+// The blade leaves a fairly regular kerb on the lane side. Behind it
+// powder is thrown in pulses, then slumps in the thaw. Seed everything
+// by distance, including the two end sections of each streamed strip.
+export function windrow(u,side,length){
+  const inner=side<0?86:117
+  const cut=band(54,109,length-93,length-51,u)*(1.-band(1312,1332,1398,1422,u))
+  const run=noise(.0187*u,inner)
+  const lobe=noise(.235*u,inner*.795)
+  const scrape=noise(.38*u,1.2*inner)
+  const drift=noise(.059*u,inner+9.12)
+  const cutback=smooth(.59,.271,drift+.17*(lobe-.45))
+  const summitLift=.32*band(1265,1295,1318,1336,u)+.22*(side<0?band(1275,1300,1370,1410,u):0)
+  // Wind piles deeper snow against the uphill blade. The downhill
+  // edge stays low so the rail still projects above the windrow.
+  const deposit=side>0?band(902,1034,1243,1310,u)*(.197+.138*drift):0
+  const volume=.085+deposit+summitLift+.462*run**2.1+.255*lobe+.20*(scrape-.45)+.155*drift
+  const h=cut*Math.max(0,volume*(1.-.88*cutback)+.145*smooth(.56,.82,run))
+  const pad=side<0?0:layby(u)
+  const spread=.381+.478*h+.389*run+.414*noise(.3*u,inner+.164)
+  const x=3.773+.14*(scrape-.53)+.15*lobe+.391*cutback+pad
+  return {u,h,x,spread,cut,cutback,drift}
+}
+
 export function junction(s,reach=advanceSign){
   const d=mod(s,LENGTH)
   return turns.find(t=>d<=t.from&&t.from-d<=reach)
+}
+// A shared station can be kilometres from the carriageway. Only
+// announce a turn while approaching it from the through road.
+export function junctionAhead(v){
+  if(v.branch||v.ground||v.gear<0||v.longitudinal<-.05||Math.cos(v.steer)<.4)return
+  return junction(v.s)
 }
 export function beside(s,before=0,after=0){
   const d=mod(s,LENGTH)
@@ -29,7 +79,7 @@ const unwrap=(a,b)=>a+atan2(sin(b-a),cos(b-a))
 const cubic=(a,b,c,d,t)=>a*(1-t)**3+3*b*t*(1-t)**2+3*c*t*t*(1-t)+d*t**3
 function pass(A,B,emit){
   const base=A.s-13390
-  const x=3265,y=13775,r=37
+  const x=3265,y=13761,r=37
   function spline(p,q,k,l){
     for(let i=0;i<260;i++){
       const t=i/260
@@ -39,14 +89,18 @@ function pass(A,B,emit){
   function arc(mx,d,side,sign){
     for(let i=0;i<88;i++){
       const th=i*PI/88
-      emit(mx+side*r*cos(th),base+d+sign*r*sin(th))
+      emit(mx+side*r*cos(th),base+d+sign*(side*sign<0?43:48)*sin(th))
     }
   }
+  // A convex shoulder just before the refuge carries the road
+  // out around the rock and back into the summit clearing.
+  const shoulder=(s,centre,run)=>abs(s-centre)>=run?0:cos(.5*PI*(s-centre)/run)**4
   function line(x,p,q,bend){
     const n=ceil(abs(p-q)/1.65)
     for(let i=0;i<n;i++){
       const d=mix(p,q,i/n)
-      emit(x+bend*sin(PI*i/n)**2,base+d)
+      const sweep=p===13492?-6.4*shoulder(d,13694,112)+5.6*shoulder(d,14168,125):0
+      emit(x+bend*sin(PI*i/n)**2+sweep,base+d)
     }
   }
   spline([A.x,13390],[A.x-85*tan(A.yaw),13475],[x,13650],[x,y])
@@ -55,9 +109,9 @@ function pass(A,B,emit){
   arc(x+3*r,13492,-1,-1)
   line(x+4*r,13492,14368,-13)
   arc(x+3*r,14368,1,1)
-  line(x+2*r,14368,14085,-4.6)
-  arc(x+r,14085,1,-1)
-  spline([x,14085],[x,14210],[B.x+85*tan(B.yaw),14345],[B.x,14430])
+  line(x+2*r,14368,14099,-4.6)
+  arc(x+r,14099,1,-1)
+  spline([x,14099],[x,14210],[B.x+85*tan(B.yaw),14345],[B.x,14430])
   emit(B.x,B.s)
 }
 
@@ -65,7 +119,8 @@ function harbour(A,B,emit){
   for(let i=0;i<=560;i++){
     const d=(B.s-A.s)*i/560,s=A.s+d
     const lateral=(135+9*sin(d*.0243)+4*cos(d*.044))*band(0,320,701,980,d)
-    emit(route(s).x+lateral,s)
+    const point=abs(d-780)<80?5.7*cos(.5*PI*(d-780)/80)**4:0
+    emit(route(s).x+lateral-point,s)
   }
 }
 
@@ -81,7 +136,7 @@ function loft(A,B,peak,span,u,pass){
   const q=u<span*.5?A:B
   const d=u<span*.5?u:span-u
   const grade=tan(q.pitch)*(q===A?1:-1)
-  const crest=pass?span*.5-35:q===A?418:321
+  const crest=pass?span*.5-35:q===A?418:278
   const climb=ramp(33,crest,pass?107:64,d)
   const toe=q.h+grade*d*smooth(132,0,d)
   return mix(toe,peak,climb)
@@ -101,7 +156,7 @@ function survey(turn,lap){
   draw(A,B,(x,s)=>{
     // Open the returning taper early even on laps where the highway
     // bends toward the exit. Keep both endpoints tangent.
-    const flare=summit?14*band(0,114,122,306,B.s-s):0
+    const flare=summit?14*smooth(3300,3266,x)*band(0,114,122,306,B.s-s):0
     points.push({x:x+flare,s})
   })
   const last=points.length-1
@@ -164,7 +219,7 @@ function survey(turn,lap){
     return {s,d:s-offset,x,h,yaw,pitch,u,k:mix(a.k,b.k,t),limit:mix(a.limit,b.limit,t),
       nx:mix(1,cos(yaw),seal),ns:sin(yaw)*seal,branch:turn.id}
   }
-  return {turn,lap,points,at,highest,length,from:A.s,to:B.s}
+  return {turn,lap,points,at,highest,length,from:A.s,to:B.s,rails:railRuns(summit,length)}
 }
 
 export function path(id,s){
@@ -182,4 +237,13 @@ export function roadFrame(v){
   if(!v.branch)return frame(v.s)
   const section=path(v.branch,v.s).at(v.u)
   return Object.assign(route(section.s),section,{left:0,right:0,notch:0,falls:0})
+}
+
+// The survey remains the navigation reference. Render detached cars in
+// a frame at the tyre contacts, including when a deck is far overhead.
+export function vehicleFrame(v){
+  const g=v.ground
+  if(!g)return roadFrame(v)
+  return Object.assign(route(g.s),{x:g.x,h:g.base,nx:0,ns:0,ground:g,
+    yaw:g.yaw,pitch:g.pitch,bridge:0,tunnel:0,lamps:0,notch:0,falls:0})
 }

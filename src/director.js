@@ -1,7 +1,7 @@
 import {lastMatch} from './platform.js'
 // Static lenses and travelling shots use the same rig as the film.
-import {roadFrame,path} from './turnoffs.js'
-import {mod,clamp,mix,smooth,relax,LENGTH,hash,tunnels,band,harbourRange} from './route.js'
+import {vehicleFrame,path,lanePosition,forkSeam} from './turnoffs.js'
+import {mod,clamp,mix,smooth,relax,LENGTH,hash,tunnels,band,harbourRange,frame} from './route.js'
 import {flight,Look,windowSeat} from './camera-rig.js'
 import {VIEW_PROFILES,fovFromFocal,focalFromFov,stepSpring,cameraMotion} from './camera-pipeline.js'
 export const lenses=['Cinema','Chase','Driver','Bonnet','Touring','Portrait','Drone']
@@ -97,7 +97,7 @@ const arch=[{back:9.04,height:1.62,side:.43,aim:.26,tilt:-.023,fov:41},
 // through the rock galleries stay anchored to their safe clearances.
 const reel=[
   [0,approach],[432,cockpit],[720,follow,rise],[1026,wing,face],[1170,quarter,glide],
-  [1458,hood],[1656,couloir,track],[2020,cockpit],[2320,glide,follow],
+  [1458,hood],[1656,couloir,track],[2020,delta],[2320,glide,follow],
   [2630,outlet],[2950,track,descend],[3300,sweep,behind],[3470,hood,cockpit],
   [3700,depart,follow],[4050,descend,quarter],[4420,cockpit],[4800,follow,rise],[5190,face],
   // Lake Pūkaki. Let the road crest in frame, drop to the shoreline,
@@ -107,13 +107,13 @@ const reel=[
   [8430,follow,glide],[8790,cockpit],[9150,lakeside],[9450,behind,face],
   [9620,bars],[9970,track,rise],[10360,hood,cockpit],
   // The three tunnels have different coverage on the way in and out.
-  [10800,couloir],[11160,cockpit],[11500,quarter],[11770,face,behind],
+  [10800,couloir],[11160,cockpit],[11500,delta],[11770,face,behind],
   [11960,arch],[12345,glide,depart],[12710,hood],[12900,spray],
   [13150,cockpit],[13510,track,follow],[13840,couloir],[14260,behind],
   [14440,descend,quarter],[14810,hood,cockpit],[15120,follow,glide],
   [15530,quarter],[15830,cockpit,hood],
   // Pine canopy. Hold the driver's seat through the second bore.
-  [16200,depart],[16590,face,behind],[16790,cockpit],[17150,arch,track],
+  [16200,depart],[16590,face,behind],[16790,rapids],[17150,arch,track],
   [17570,rapids],[17910,glide,follow],[18230,spray],[18510,quarter],
   [18770,cockpit],[19120,follow,rise],[19430,wing,face],[19620,hood,cockpit],
   [19920,descend],[20320,track,follow],[20690,cockpit],[21120,surf],
@@ -172,15 +172,18 @@ export class Director {
     this.lag=0
     this.rise=0
     this.nose=0
+    this.launch=0
+    this.pullAway=0
     this.latSpring={x:0,v:0}
     this.speedSpring={x:0,v:0}
     this.pitchSpring={x:0,v:0}
     this.yawSpring={x:0,v:0}
   }
   set(index=(this.mode+1)%lenses.length){this.mode=mod(index,lenses.length);this.reset()}
-  // Keep the requested framing while the driver takes the wheel. A
-  // forward-facing view is needed until assisted driving resumes.
+  // A temporary nudge in Scenic Cruise suspends its editorial cuts.
+  // A player driving manually owns the camera selection throughout.
   active(v,index=this.mode){
+    if(v.player&&!v.assistance)return index
     if(index===0&&v.visits?.look)return 0
     return !v.cruise&&(index===0||index===5)?1:index
   }
@@ -210,7 +213,10 @@ export class Director {
       ov.focalMm=ov.focalMm??focalFromFov(ov.fov||36,aspect)
       return {shot:ov,cut:false,id:'override'}
     }
-    const r=roadFrame(v)
+    const r=vehicleFrame(v),driverState=v
+    // Frame the vehicle, never the highway datum, once clear of the
+    // shoulder. Keep the actual navigation state for the controls.
+    if(r.ground)v={...v,branch:null,offset:0,steer:0}
     // A stopped Cinema camera normally rests in Chase. Keep that rig
     // until the departing bird has cleared the luggage, including when
     // the driver turns cruise back on before touching the pedals.
@@ -226,13 +232,14 @@ export class Director {
     // switch. The car continues moving, and the latest selection wins.
     // Consume the cut only when both mirrors and the main view are ready.
     if(this.lastShot&&vehicleView(shot)!==vehicleView(this.lastShot)&&waitForCamera?.(shot)){
-      v.cockpit=!!this.lastShot.cockpit
+      driverState.cockpit=!!this.lastShot.cockpit
       return {shot:this.lastShot,cut:false,id:this.previous,pending:true}
     }
     this.lastShot=shot
     const cut=this.previous!==id
     this.previous=id
-    if(cut){
+    if(cut||this.inField!==!!r.ground){
+      this.inField=!!r.ground
       this.lag=v.offset;this.rise=v.speed;this.nose=r.pitch
       this.latSpring.x=v.offset;this.latSpring.v=0
       this.speedSpring.x=v.speed;this.speedSpring.v=0
@@ -256,8 +263,19 @@ export class Director {
       this.pitchSpring.x=this.nose;this.pitchSpring.v=0
       this.yawSpring.x=v.steer||0;this.yawSpring.v=0
     }
+    const grove=(active===4||v.player&&!v.assistance)&&!r.ground?band(-118,20,142,247,r.d-harbourRange.from):0
     if(shot.drone){
-      v.cockpit=false
+      // Follow the gap below the chestnut canopy. Transform the arm
+      // into the slip-road frame as it branches off the through road.
+      if(grove){
+        const p=lanePosition(r,v.offset),q=frame(p.s)
+        const d=v.branch?(q.yaw-r.yaw)*(1-smooth(forkSeam,8,p.x-q.x)):0
+        shot.side=mix(shot.side,.33*Math.cos(d)+15*Math.sin(d),grove)
+        shot.back=mix(shot.back,15*Math.cos(d)-.33*Math.sin(d),grove)
+        shot.height=mix(shot.height,3.72,grove)
+        shot.focusY=mix(shot.focusY,1.69,grove)
+      }
+      driverState.cockpit=v.cockpit=false
       this.look.apply(shot,v,r,dt,aspect)
       shot.view=active
       shot.focalMm=focalFromFov(shot.fov,aspect)
@@ -268,13 +286,29 @@ export class Director {
     }
     if(!shot.cockpit&&!shot.forward){
       if(shot.tracking){shot.side*=-1;shot.aim*=-1}
+      // In the manual chase view the instruments stay on screen. Aim
+      // below the horizon to leave both tyre contacts clear of them.
+      if(active===1&&v.player&&!v.assistance&&!rack){
+        // Let the car pull away from the camera as the rear tyres
+        // break loose. Hold the extra space until both prints have
+        // cleared the haze, then settle back into the usual framing.
+        const slip=smooth(1.2,6.2,v.wheelspin||0)*smooth(11,5,v.speed)
+        this.launch=Math.max(slip,this.launch-dt*.61)
+        this.pullAway=relax(this.pullAway,smooth(.02,.52,this.launch),this.launch>this.pullAway?4.5:2.8,dt)
+        const gap=this.pullAway*smooth(.55,1.56,aspect)
+        shot.tilt+=.039+.019*smooth(.79,1.51,aspect)+.032*gap
+        shot.back+=.97+1.47*gap
+        shot.fov+=2.2*gap
+      }
       const forward=shot.back>0
       const lag=clamp(this.lag-v.offset,-.69,.69)
       const steerLag=prof.spring>0&&this.cameraFX?clamp((this.yawSpring.x-(v.steer||0))*1.35,-.22,.22):0
       // Only elevated views over the river and coast cross a barrier.
       const span=shot.boom?8.4:3.34,pan=shot.boom?3.1:2.55
       const side=shot.side
-      shot.side=clamp(shot.side+lag+steerLag*(forward?1:-.5),-span-v.offset,span-v.offset)
+      const desired=shot.side+lag+steerLag*(forward?1:-.5)
+      const constraint=v.player&&!v.assistance?smooth(2.35,3.73,Math.abs(v.offset)):0
+      shot.side=mix(clamp(desired,-span-v.offset,span-v.offset),desired,constraint)
       shot.aim=clamp(shot.aim+lag*.23+steerLag*.12,-pan,pan)
       if(shot.tracking){
         // When the car re-enters cruise near the opposite white line,
@@ -289,7 +323,7 @@ export class Director {
       shot.height=Math.min(shot.height,shot.boom?8.3:4.26-r.lamps*1.17)-this.nose*shot.back*.79
       shot.back+=(forward?1:-1)*clamp((this.rise-18)*.066,-.48,.61)+(v.surge||0)*1.4
       shot.tilt-=this.nose*.79
-      if(active===1&&!rack){
+      if(active===1&&!rack&&!r.ground){
         // Rise before the lane choice so both exit lines stay visible
         // over the roof cases. Follow the same arc on both roads.
         const fork=band(-104,-21,46,147,r.d-harbourRange.from)
@@ -316,10 +350,16 @@ export class Director {
           // the tower over the crest. Dolly back with the lens so the
           // driver and the two road margins keep a steady scale.
           const ridge=band(931,1068,1154,1244,v.u)
-          shot.fov=fovFromFocal(focalFromFov(shot.fov,aspect)*(1+.302*ridge),aspect)
+          // Keep room for the instrument panel without losing the
+          // summit off the top of the hand-driven Chase view.
+          const panel=v.player&&!v.assistance?smooth(.79,1.51,aspect):0
+          shot.fov=fovFromFocal(focalFromFov(shot.fov,aspect)*(1+(.302-.133*panel)*ridge),aspect)
           shot.height-=.617*ridge
-          shot.tilt-=.045*ridge
+          shot.tilt-=(.051+.037*panel)*ridge
           shot.side-=.286*ridge
+          // Swing the arm across the rear axle as the road winds
+          // around the shoulder, holding the spire beside the car.
+          shot.side-=9.65*clamp(r.yaw-.043,-.08,.116)*band(1016,1092,1154,1214,v.u)
           shot.aim+=.063*ridge
           shot.back+=2.867*ridge
         }
@@ -337,7 +377,8 @@ export class Director {
         shot.back+=v.surge||0
         shot.tilt-=v.nod*.26
       }
-      shot.turn=(shot.turn||0)-v.steer*.24+(v.branch?clamp(r.k*5.3,-.153,.153):0)
+      shot.turn=(shot.turn||0)+(v.player&&!v.assistance?clamp(v.yawRate*.16,-.14,.14):
+        -v.steer*.24+(v.branch?clamp(r.k*5.3,-.153,.153):0))
     }
     // Retain the full car on narrow windows. A modest lens shift keeps
     // small screens usable without dramatic wide-angle distortion.
@@ -397,7 +438,11 @@ export class Director {
       shot.tilt+=watch*.159
       shot.turn+=watch*(.065+.249*smooth(29,2,gap))
     }
-    v.cockpit=!!shot.cockpit
+    if(active===4&&grove){
+      shot.height-=.59*grove
+      shot.tilt-=.59*grove/shot.back
+    }
+    driverState.cockpit=v.cockpit=!!shot.cockpit
     this.look.apply(shot,v,r,dt,aspect)
     if(active===5&&v.wishes)windowSeat(shot,this.look,v,r,aspect)
     // Open-road Portrait (view 5): engage a longer 85 mm portrait telephoto
@@ -416,6 +461,20 @@ export class Director {
         shot.back*=zoom
         shot.height=.84+(shot.height-.84)*mix(1,zoom,.35)
       }
+    }
+    // The car rotates under the player's hands. A long arm can then
+    // put the eye through a chevron even when the car is in its lane.
+    // Measure the road at the eye, including the return leg of a bend.
+    if(v.player&&!v.assistance&&v.branch&&(active===4||active===5)&&
+      !shot.target&&!this.look.held&&!this.look.yaw&&!this.look.pitch){
+      const d=shot.back,p=path(v.branch,v.s).at(v.u-d)
+      const a=lanePosition(r,v.offset),dy=r.yaw+v.steer-p.yaw
+      const drift=(a.x-p.x)*Math.cos(p.yaw)+(a.s-p.s)*Math.sin(p.yaw)+d*Math.sin(dy)
+      const cross=Math.cos(dy)
+      const inset=v.branch==='harbour'&&active===4?.55:0
+      const at=drift+shot.side*cross
+      const limit=Math.min(3.14,v.offset+shot.side)-inset
+      if(cross>.25)shot.side+=clamp((clamp(at,-3.14,limit)-at)/cross,-3.75,3.75)
     }
     // Deterministic seeded camera motion (handheld / car-mount micro-shake in
     // Cinema & Chase, road-vibration jitter in Bonnet). Strictly 0 when static

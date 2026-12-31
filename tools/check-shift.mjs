@@ -38,7 +38,7 @@ try{
   const finger={x:103,y:458,id:1}
   const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
   try{
-    await page.goto(URL_BASE+'?view=2&quality=low',{waitUntil:'domcontentloaded'})
+    await page.goto(URL_BASE+'?cruise=1&view=2&quality=low',{waitUntil:'domcontentloaded'})
     if(WEBKIT)await click('listen')
     await page.waitForFunction(()=>window.longway?.started)
     const launch=await page.evaluate(async()=>{

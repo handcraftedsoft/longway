@@ -185,5 +185,10 @@ The open GT pairs new Sound engine takes with a model of two
 cross-plane exhaust banks, gear engagement and a ring-gear starter.
 The mix follows engine speed, throttle, clutch and camera position.
 
+The road alignments, masonry vaults, stone piers, ironwork, river
+channels and expansion joints are original procedural models. Bridge
+surfaces use the valley's existing CC0 stone maps. Tyre tracks, dust
+and smoke are generated in the game from the rear wheel contacts.
+
 Three.js and meshoptimizer are distributed under the MIT license.
 See THIRD-PARTY.txt beside this file for the copyright and license texts.

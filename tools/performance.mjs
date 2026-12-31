@@ -1,3 +1,4 @@
+import {liveCharts,requireDesktopHigh} from './high-textures.mjs'
 import {chromium} from 'playwright'
 import {watchGPU} from './browser-checks.mjs'
 import fs from 'node:fs'
@@ -5,6 +6,7 @@ import {TILE} from '../src/route.js'
 import {desktopCadence} from './check-high-cadence.mjs'
 const {W=1920,N=12,NAME='cadence',URL_BASE='http://localhost:4178/',ARGS='',QUERY='',VISIBLE='',AUDIO='',PIPELINES=''}=process.env
 const width=+W,height=Math.round(width*9/16)
+const {PEDAL,TAKE}=process.env
 const browser=await chromium.launch({channel:'chrome',headless:!VISIBLE,args:ARGS?ARGS.split(' '):[]})
 try{
  const p=await browser.newPage({viewport:{width,height}})
@@ -28,9 +30,23 @@ try{
  await p.waitForFunction(()=>window.ready!==undefined)
  await p.evaluate(()=>window.ready)
  if(await p.evaluate(()=>longway.sound.enabled)!==!!AUDIO)await p.keyboard.press('m')
+ const charts=await p.evaluate(liveCharts)
+ console.log('Bound textures',JSON.stringify(charts))
+ if(charts.quality==='high'&&width===1920)requireDesktopHigh(charts)
+ const launch=PEDAL==='launch'
+ if(launch){
+   await p.keyboard.press('0')
+   await p.waitForFunction(()=>longway.drive.state.gear===0&&longway.drive.state.shift===1)
+   await p.keyboard.down('w')
+   await p.waitForFunction(()=>longway.drive.state.rpm>5700)
+ }else if(PEDAL)await p.keyboard.down(PEDAL)
+ if(TAKE){
+   const {playInputs}=await import('./recorded-input.mjs')
+   await p.evaluate(playInputs,JSON.parse(fs.readFileSync(TAKE,'utf8')))
+ }
  const start=Date.now()
  console.log('loaded',await p.evaluate(()=>longway.loadingMs))
- const rec=await p.evaluate(async ({secs,tile,inspect})=>{
+ const recording=p.evaluate(async ({secs,tile,inspect})=>{
    const {rt,drive,cadence,sound}=longway
    const dropsAtStart=cadence.drops
    const render=rt.render
@@ -107,6 +123,10 @@ try{
        cube:rt.world.cube.width,probe:rt.profile.probe,deferSun:rt.profile.deferSun,water:rt.profile.water,surface:rt.profile.surface,
        pending:args[6]||0,work:rt.profile.work,views:rt.profile.views,shot:longway.director.previous,
        cut:args[3],driver:!!args[1].cockpit,rear,wing,pages:rt.world.pavementCache.perf.pages,bake:rt.profile.paving}
+     const {speed,steering,offset,throttle,brake,gear,assistance,recoveries}=drive.state
+     const {rpm,impact,wheelspin}=drive.state
+     Object.assign(row,{speed,steering,offset,throttle,brake,gear,assistance,recoveries,
+       rpm,impact,wheelspin,marks:rt.world.auto.traces?.skids})
      promise.then(res=>{row.finish=elapsed();row.ms=res.ms;row.gpu=res.gpu})
      samples.push(row)
      return promise
@@ -135,6 +155,11 @@ try{
      width:rt.profile.width,height:rt.profile.height,quality:longway.quality,
      ...(inspect?{pipelines,longTasks}:{}),duration:elapsed(),memory:rt.world.renderer.info.memory}
  },{secs:+N,tile:TILE,inspect:!!PIPELINES})
+ if(launch){
+   await p.waitForTimeout(460)
+   await p.keyboard.press('1')
+ }
+ const rec=await recording
  console.log('canvas textures',rec.acquired,'overwrites',rec.overwrites,'calls',rec.calls)
  console.log('wall time',Date.now()-start,'fps',rec.samples.length/rec.duration*1000,'callbacks/s',rec.intervals.length/rec.duration*1000)
  for(const row of rec.seconds)console.log(Math.round(row.t),Math.round(row.s),row.n,row.raf,row.w,row.dropped,row.fps.toFixed(1),row.acquired,row.overwrites,row.MB)
@@ -142,12 +167,24 @@ try{
    const a=values.filter(x=>Number.isFinite(x)).sort((a,b)=>a-b)
    console.log(k,[0,.05,.5,.95,.99,1].map(q=>a[Math.round(q*(a.length-1))]?.toFixed(1)).join(' / '))
  }
- fs.writeFileSync('.cache/bench/'+NAME+'.json',JSON.stringify({...rec,unix:start}))
+ fs.writeFileSync('.cache/bench/'+NAME+'.json',JSON.stringify({...rec,charts,unix:start}))
+ if(charts.quality==='high'&&width===1920){
+   requireDesktopHigh(await p.evaluate(liveCharts))
+   if(rec.samples.some(f=>f.width!==width||f.height!==height||f.scale!==1))throw Error('Non-native Desktop High exposure')
+ }
  if(rec.width===1920&&rec.height===1080&&rec.quality==='high')console.log('Desktop High',JSON.stringify(desktopCadence(rec)))
  if(PIPELINES){
    const sync=rec.pipelines.filter(c=>!c.method.endsWith('Async'))
    console.log('Pipelines during drive',rec.pipelines.length,'synchronous',sync.length,'long tasks',rec.longTasks.length)
    if(rec.pipelines.some(c=>c.failed))throw Error('A background pipeline failed')
+ }
+ const distance=rec.seconds.at(-1).travel-rec.seconds[0].travel
+ if(+N>=2&&!(distance>0))throw Error('Stationary cadence run. Supply TAKE, PEDAL or a cruise=1 query.')
+ if(PEDAL||TAKE){
+   console.log('Player-driven distance after first second',distance.toFixed(1),'m')
+   if(distance<+N||rec.samples.some(r=>r.assistance||r.recoveries))throw Error('Expected uninterrupted manual driving')
+   if(launch&&(!rec.samples.some(r=>r.gear===0&&r.rpm>=5700&&r.speed<.06)||
+      !rec.samples.some(r=>r.gear===1&&r.wheelspin>3&&r.marks>=2)))throw Error('Expected a neutral drop and paired tyre marks')
  }
  if(errors.length)throw new Error(errors.length+' console errors')
 }finally{await browser.close()}

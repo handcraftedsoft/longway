@@ -1,3 +1,4 @@
+import {parkedSize} from './street-sites.js'
 // Low-volume parked cars in the alpine lay-by. Local +Z points at the
 // tail. The chassis, tyres and greenhouse share one wheelbase datum.
 import {dim} from './kit.js'
@@ -34,7 +35,7 @@ function wheel(m,side,x,z,r,segments){
 
 export function parkedCar(m,lot,at,paint,style,skis,segments=24){
   const estate=style===1,utility=style===2,fastback=style===3,notch=style===4
-  const hl=estate?2.15:utility?1.93:2.01,hw=utility?.826:.808
+  const size=parkedSize(style),hl=size.length*.5,hw=size.width*.5
   const belt=utility?.927:.837,roof=utility?1.57:fastback?1.296:estate||notch?1.4:1.347
   const radius=utility?.342:.306,axle=hl*.63,track=hw-.108
   lot.park(at,track,axle)

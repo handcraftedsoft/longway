@@ -14,7 +14,13 @@ Endless Road is a fan-made, non-commercial tribute to nature and classic cars. T
 
 Choose a car under **Settings → Garage**. The Targa carries two cases on the roof. Open it and a cream case rides on a chrome rack above the rear grille. The Spyder has a 4.7-litre V8, a walnut wheel, a saddle leather cockpit and a five-speed manual. Changing cars reloads the drive at your location and keeps your camera, picture quality and pause state. Only the selected car loads.
 
-Two optional roads leave and rejoin the main route. Tap a sign, signal right or press **T** as you approach the junction. Choose again to cancel before the split. Scenic Cruise handles the turn and adjusts its speed for each bend. You can also drive and shift yourself.
+**You drive from the first frame after the intro.** The car waits in first. Hold **W** to pull away, steer with **A** and **D**, brake with **S** and shift with **Q** and **E**. Speed is in km/h. The rev strip turns orange near the redline.
+
+The main road winds through S-bends and descends to seven one-lane crossings. At the **GIVE WAY** signs, ease off and follow the converging white lines. The deck follows the right lane. Leave room for the mirrors and expect a small bump at each expansion joint.
+
+Start above the braided river with `?intro=0&view=1&s=2634` or try the inlet at `s=8060`. Three stone viaducts have vaulted arches and low parapets. Approach them from `s=1980`, `s=11450` or `s=16725`. Use **C** to switch to Drone for a view of the channels and gravel bars.
+
+Two optional roads leave and rejoin the main route. Tap a sign, signal right or press **T** to signal your intention. Steer right onto the slip road yourself. Only **Scenic Cruise** takes a selected fork for you.
 
 * **Porto Lario** follows the lakeside cafés and stone quays below a hillside village. With the radio on, *Caffè sul lago* fades in as you arrive.
 * **Passo delle Torri** climbs four hairpins to the refuge. Look for the turnout on the right at the top. The arrangement of *Le Torri* grows fuller with elevation.
@@ -45,9 +51,9 @@ The same switch unlocks **Rubystone Red (Ruby Star) 82N** and **Ultraviolet M4A*
 
 The passenger models download only when the switch is on. On return visits, they load after the opening film or Skip, so you can drive while they arrive. The bark recording waits until the passengers are aboard and the Road mix is audible.
 
-At the start of the road the engine cranks, catches and settles before the driver selects first. Pause the radio with **J** to hear the engine on its own.
+At station zero the engine cranks before the car can move. Hold the accelerator and it will pull away as soon as it catches. Press **J** to hear the engine on its own.
 
-On a touchscreen, **drag in the upper half to look around**. In the lower half, drag left or right to steer, up to accelerate and down to brake. You can steer with one finger while looking with another. Lift your finger to let Scenic Cruise take over, or tap the steering wheel for sustained manual control. The guide fades away as you drive. Tap the road to reveal the controls and tap **?** for the guide. The camera changes your view, the speaker toggles sound, and the waves pause the radio. Tap a dot or drag along the route to change location.
+On a touchscreen, **drag above the line to look around**. Slide the wheel marked **Steer** left or right below the line. Use your other thumb on **Gas** or **Brake** and slide up for more pressure or down for less. A single diagonal drag on the open lower half also works, with up to accelerate and down to brake. Tap **−** or **+** to shift, the gear number to switch to automatic, and the circular arrow to reset. Tap **?** for the guide.
 
 To run a local copy, use a recent Node.js release and npm from the project directory.
 
@@ -59,13 +65,16 @@ npm run preview -- --host 127.0.0.1 --strictPort
 
 Open [the local preview](http://localhost:4180/). The repository includes all driving assets and music. For live development use `npm run dev` and [port 4178](http://localhost:4178/).
 
-Scenic Cruise starts in the right lane. The full intro leaves you in Driver view. Skip it to start in Cinema, which changes cameras as you travel. Press **C** to change views. Toggle sound with **M**. The controls fade when left alone. Move the pointer to bring them back. Settings include Light Ivory 6804, Sand Beige 6807, three graphics presets and independent master, road and radio volume.
+The full intro leaves you in Driver view. Skip it to start in Chase. All seven views work while driving. Press **C** to change views or **M** to toggle sound. The settings panel includes paint, a gearbox switch, three graphics presets and independent master, road and radio volume.
 
 | Control | Action |
 | --- | --- |
 | W / S or ↑ / ↓ | Accelerate and brake |
 | A / D or ← / → | Steer |
-| R | Toggle Scenic Cruise and sustained manual driving |
+| R | Toggle Scenic Cruise |
+| V | Toggle automatic shifting while retaining steering and pedal control |
+| Z | Hold the handbrake to lock the rear wheels |
+| Backspace | Return to the right lane on the same road, stopped in first |
 | Q / E | Shift down or up and take manual control |
 | 1–5 / 0 | Select a gear directly or coast in neutral |
 | X | Hold the clutch pedal down |
@@ -73,7 +82,7 @@ Scenic Cruise starts in the right lane. The full intro leaves you in Driver view
 | Mouse drag | Orbit the car or turn your head. Release to centre the view |
 | Shift + drag | Steer sideways, accelerate up, brake down |
 | G | Open or close the Targa roof |
-| T | Take the signed side road or cancel before the fork |
+| T | Signal for the side road or cancel before the fork |
 | Comma / Period | Signal left or right. Press again to cancel |
 | U | Sweep the windscreen |
 | Y | Wave |
@@ -87,9 +96,17 @@ Scenic Cruise starts in the right lane. The full intro leaves you in Driver view
 | H, F, ? | Hide or show controls, full screen, keyboard help |
 | Backtick | Frame rate, rendering time and streaming diagnostics |
 
-Scenic Cruise shifts for you, including during brief steering, throttle and brake inputs. Let go and cruise resumes after a short delay. For manual driving press **R** or make a shift. Select **Driver** with **C** to see the right hand work the dog-leg lever. Press **0** for neutral, shown as **N** on the dash. Press **E** for first and **Q** to return to neutral. The driver handles the clutch and matches revs unless you hold **X**. An unsafe downshift is refused. Press **R** to resume cruise.
+**Gearbox.** The driver works the clutch and matches revs. Hold **X** for clutch control. To reverse, stop, press **0** for neutral, then **Q** to select **R**. Use **W** to back up. Stop and press **1** to go forward. An unsafe downshift or reversal stays out of gear. A shift exits automatic or cruise mode. Automatic shifting remembers your preference.
 
-On touchscreens, tap the steering wheel for manual control and use **−** and **+** to shift while steering. A standard gamepad uses the left stick and triggers, D-pad down/up to shift, and the right face button for the clutch. The vibration slider adjusts engine and shift motion. It defaults to zero when the browser requests reduced motion.
+**Steering and recovery.** The car follows its heading as the road bends away. Lift before the bend and brake in a straight line to leave front grip for turning. The rear can step out under the handbrake. Gravel and slush reduce grip, raised kerbs displace individual wheels, and the body can strike a guardrail. Drive beyond an open shoulder to explore the terrain. There is no lateral limit or automatic return. To get back to the road, steer onto it or ask for a reset with **Backspace**, **View** on a gamepad or the circular arrow on touch. A reset takes you back to the last road or turn-off you left. If you were accelerating, release the pedal before pulling away. Steering and both brakes still work while you release it.
+
+**One-lane bridges.** Slow before the priority sign, steer between the converging edge lines and cross in single file. The rails follow the taper all the way to the deck. From the riverbed, check your clearance under the stone arches and steel beams. If the roof or rack would hit the bridge, move clear before closing it or changing cars.
+
+**Standing start.** With either car stopped in manual, select **0** for neutral. Hold **W** until the rev strip fills, then press **1** while holding the throttle. The rear wheels spin as the clutch bites, leaving rubber on asphalt and throwing dust on loose ground. On a gamepad, press **D-pad Down** from first, hold **RT** to full revs and tap **D-pad Up**. On touch, tap **−** from first and slide up on **Gas** to full throttle, then tap **+**. In landscape, drag up beside the wheel with your left thumb to leave your right thumb free to shift.
+
+**Scenic Cruise** is optional. Press **R** or tap the steering wheel while facing forward on the road below 100 km/h. Cruise handles steering, speed and shifts, and resumes after a brief steering or pedal input. Press **R** again to drive manually. With cruise off, releasing the controls leaves the car coasting.
+
+**Standard gamepad.** Steer with the left stick. RT accelerates and LT brakes. A holds the handbrake and B the clutch. Use the D-pad up and down to shift, left for automatic and right to signal for a fork. LB and RB signal, the right stick click honks, and the left stick click flashes the lights. X cycles cameras, Y toggles cruise, View resets and Start pauses.
 
 To hold a composition, pause and drag. Press **Esc** or choose the view again to reset it.
 
@@ -107,7 +124,7 @@ At cruise speed the first 32.4 km take about half an hour. The road continues at
 | 15–20 min | [Silver Forest](https://endlessroad-alps.vercel.app/?s=16200) | [The gorge crossing](https://endlessroad-alps.vercel.app/?s=17684) |
 | 20–30 min | [West Coast](https://endlessroad-alps.vercel.app/?s=21600) | [Estuary and evening light](https://endlessroad-alps.vercel.app/?s=25208) |
 
-The URL accepts `s` in metres, `view` from 0 to 6 in camera order, and `quality=high`, `medium` or `low`. Add `paused`, `clean` or `debug` for a paused start, a hidden HUD or performance readouts. Add `rolling` to skip ignition at station zero. Later stations and chapter jumps always start with the engine running.
+The URL accepts `s` in metres, `view` from 0 to 6 in camera order, and `quality=high`, `medium` or `low`. Add `paused`, `clean` or `debug` for a paused start, a hidden HUD or performance readouts. Use `auto=1` for automatic gears or `cruise=1` for Scenic Cruise. Add `rolling` for a moving start. Later stations and chapter jumps have a running engine and normally wait for the accelerator.
 
 For a local tour, try [the Spyder on the quay](http://localhost:4180/?car=spyder&branch=harbour&u=454&view=1&intro=0), [the cafés from the driver’s seat](http://localhost:4180/?car=spyder&branch=harbour&u=525&view=2&intro=0) and [the summit from above](http://localhost:4180/?car=targa&branch=pass&u=1302&view=6&intro=0). The branch distance `u` follows the bends in metres. A highway station alone can correspond to multiple places on a hairpin.
 
@@ -123,7 +140,7 @@ Production builds place each file from `public/{terrain,models,textures,sound}`,
 
 ## Rendering and checks
 
-Both renderers share the same world, lenses and film development. The offline path integrates jittered exposures across a 1/48 second shutter. The live path aims for 24 presentations per second, steps the drive at 240 Hz and resolves a jittered image using depth and motion. It can reduce the sampling resolution while preserving the displayed dimensions. The vehicle, water and mirrors have separate motion and reflection handling.
+Both renderers share the same world, lenses and film development. The offline path integrates jittered exposures across a 1/48 second shutter. The live path aims for 24 presentations per second, steps the drive at 240 Hz and resolves a jittered image using depth and motion. Desktop High keeps native sampling at 1920×1080. Other presets can adapt their sampling resolution while preserving the displayed dimensions. The vehicle, water and mirrors have separate motion and reflection handling.
 
 Low, Medium and High have different moving resolution limits even on a 1× display. When the GPU falls behind, the renderer reduces sampling in proportion to each limit. Paused photos resolve at full display size. Changing quality preserves roadside sightlines and plant sizes.
 
@@ -216,6 +233,12 @@ node tools/south-island.mjs film live
 node tools/check-ready.mjs
 URL_BASE=http://localhost:4180/ node tools/check-load-errors.mjs
 node tools/check-controls.mjs
+node tools/check-manual.mjs                            # desktop controls and all seven cameras
+node tools/check-return.mjs                            # parked far from the pass, then manual reset
+node tools/check-launch.mjs                            # neutral, full revs, first and rear slip
+CAR=spyder GL=1 DIRT=1 node tools/check-launch.mjs      # drive off road and launch on gravel
+PHONE=1 node tools/check-manual.mjs                    # multitouch and rotation
+PHONE=1 GL=1 CAR=spyder node tools/check-manual.mjs    # WebGL2 input parity
 node tools/check-surfaces.mjs
 RAW=1 node tools/check-surfaces.mjs
 node tools/check-spray.mjs
@@ -224,7 +247,7 @@ URL_BASE=http://localhost:4180/ node tools/check-audio-clock.mjs
 W=1920 N=324 node tools/check-sightlines.mjs
 node tools/motion.mjs
 node tools/resize.mjs
-URL_BASE=http://localhost:4180/ N=109 NAME=inlet AUDIO=1 QUERY='s=8620&view=0' node tools/performance.mjs
+URL_BASE=http://localhost:4180/ N=109 NAME=inlet AUDIO=1 QUERY='s=8620&view=0&cruise=1' node tools/performance.mjs
 node tools/cadence-report.mjs inlet
 ```
 
@@ -234,7 +257,7 @@ The startup benchmark opens a fresh browser profile per run. It records time fro
 
 The streaming check holds a lake download during Skip, blocks a required forest asset on a direct link and holds a shader during a camera switch. It also interrupts the film and chapter jumps, and simulates a failed detail upgrade on desktop. The readiness check resizes the window while a required shader compiles. The load error check simulates a missing height survey and a failed shader. Both errors should leave the cover in place with a message and stop the workers.
 
-For a full lap use `N=1870 NAME=lap AUDIO=1 PIPELINES=1 QUERY='s=0&rolling&quality=high' node tools/performance.mjs`. The trace records where the browser requested each pipeline after startup, whether the request was asynchronous, and any long main-thread tasks. Run `node tools/cadence-report.mjs lap` for timing percentiles, distinct WebGPU canvas textures per second, overwrites, changes of sampling width, the minimum continuous road ahead and the radio tracks used. Physical display timings depend on the compositor and monitor.
+For a full lap use `N=1870 NAME=lap AUDIO=1 PIPELINES=1 QUERY='s=0&rolling&cruise=1&quality=high' node tools/performance.mjs`. The trace records where the browser requested each pipeline after startup, whether the request was asynchronous, and any long main-thread tasks. Run `node tools/cadence-report.mjs lap` for timing percentiles, distinct WebGPU canvas textures per second, overwrites, changes of sampling width, the minimum continuous road ahead and the radio tracks used. Physical display timings depend on the compositor and monitor.
 
 With sound enabled, the game can also use audio device callbacks to wake the frame timer between browser updates. This is optional and does not change the mix, vehicle speed or shutter timing. The browser check runs with speaker output muted and exercises both this path and its fallback.
 

@@ -1,4 +1,7 @@
+import {fieldProps} from '../field-props.js'
+import {outskirts} from '../hinterland.js'
 import * as T from 'three/webgpu'
+import {terrainContact,groundMesh} from '../terrain-contact.js'
 import {mountainGrid} from '../mountain-grid.js'
 import {deltaBlocks,deltaSurface} from '../floodplain.js'
 import {LENGTH,TILE,tunnels} from '../route.js'
@@ -80,7 +83,7 @@ function roadTile(group,data,mats){
   ground.geometry.setIndex(new T.BufferAttribute(index,1))
   group.add(road,ground)
   if(data.slip)group.add(surface(data.slip,mats.road))
-  for(const part of data.italy||[]){
+  for(const part of [...data.italy||[],...data.bridges]){
     const d=part.data
     if(!d?.p?.length)continue
     const geo=new T.BufferGeometry()
@@ -89,7 +92,9 @@ function roadTile(group,data,mats){
     if(d.ink)geo.setAttribute('ink',new T.BufferAttribute(d.ink,4,true))
     if(d.idx)geo.setIndex(new T.BufferAttribute(d.idx,1))
     if(!d.n)geo.computeVertexNormals()
-    group.add(new T.Mesh(geo,mats.italian))
+    const bridge=part.layer==='bridge'
+    if(bridge)geo.setAttribute('uv',new T.BufferAttribute(d.uv,2))
+    group.add(new T.Mesh(geo,bridge?mats.bridge:mats.italian))
   }
   const items=[]
   const hardware=['east','up','along','seat']
@@ -154,14 +159,17 @@ export function valley(scene,a,light){
   scene.add(sky)
   const mountains=relief(scene,a.heights,mats.mountain)
   const delta=deltaBlocks(a.heights)
-  a.heights=null
   const terrain=new Map()
+  const outside=outskirts(scene,buf=>surface(buf,mats.ground))
+  const floor=terrainContact(terrain,a.heights,4)
+  a.heights=null
   function install(data){
     const group=new T.Group()
     let move
     if(data.water!==undefined){
       const geo=new T.BufferGeometry()
       geo.setAttribute('position',new T.BufferAttribute(data.p,3))
+      geo.setAttribute('flow',new T.BufferAttribute(data.flow,4))
       geo.setIndex(new T.BufferAttribute(data.index,1))
       group.add(new T.Mesh(geo,mats.lake))
       move=(s,origin)=>{group.position.z=origin-data.lap*LENGTH}
@@ -175,7 +183,7 @@ export function valley(scene,a,light){
       contact.needsUpdate=true
       move=roadTile(group,data,mats)
     }
-    terrain.set(data.key??data.id,{group,move})
+    terrain.set(data.key??data.id,{group,move,obstacles:data.ground&&fieldProps(data),field:data.ground&&groundMesh(data.id,data.ground)})
     scene.add(group)
   }
   const request=survey(delta,install)
@@ -203,10 +211,11 @@ export function valley(scene,a,light){
     return pending
   }
   return {
-    stream,get streaming(){return pending},
+    floor,stream,get streaming(){return pending},
     suspend(){live=false;return pending},
     resume(){live=true},
-    update(s,origin,camera){
+    update(s,origin,camera,ground){
+      outside.update(ground,origin)
       if(failure)throw failure
       if(live&&!pending&&centre!==Math.floor(s/TILE))stream(s).catch(e=>{failure=e})
       sky.position.copy(camera.position)
@@ -216,6 +225,7 @@ export function valley(scene,a,light){
     dispose(){
       live=false
       request.stop()
+      outside.release()
       contact.dispose()
       for(const m of Object.values(mats))m.dispose()
       for(const part of terrain.values())retire(part.group)

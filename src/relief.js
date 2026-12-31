@@ -170,6 +170,7 @@ export function groundView(corridor){
       if(!ground.visible)continue
       const distance=Math.abs(group.position.z-TILE*.5-eye.z)-TILE*.5
       const tier=secondary?(distance<14?1:distance<168?2:3):(distance<530-115*work?0:distance<906-125*work?1:distance<1410-137*work?2:3)
+      ground.userData.fine=tier===0
       grids.submit(ground,group.position.z,tier)
       const profile=geo.userData.profile
       if(mask&&profile&&distance>0&&ground.layers.test(camera.layers)&&

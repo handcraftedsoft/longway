@@ -19,7 +19,11 @@ self.onmessage=async({data})=>{
     const pixels=mask?occlusionStrip(rgba):rgba
     self.postMessage({width,height,y,rows,pixels},[pixels.buffer])
     y+=rows
-    if(y===height)image.close()
+    if(y===height){
+      image.close()
+      image=context=null
+      y=0
+    }
   }catch(error){
     self.postMessage({error:error.message})
   }

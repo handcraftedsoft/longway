@@ -67,7 +67,7 @@ try{
     await route.continue()
   },{times:1})
   try{
-    await page.goto(URL_BASE,{waitUntil:'domcontentloaded'})
+    await page.goto(URL_BASE+'?cruise=1',{waitUntil:'domcontentloaded'})
     assert.equal(await page.title(),'Endless Road — Southern Alps')
     await page.locator('#ui').waitFor({state:'attached'})
     const format=page.locator('#screening .format select')
@@ -181,7 +181,7 @@ try{
     await page.addInitScript(()=>{
       if(navigator.gpu)Object.getPrototypeOf(navigator.gpu).requestAdapter=async()=>null
     })
-    await page.goto(URL_BASE,{waitUntil:'domcontentloaded'})
+    await page.goto(URL_BASE+'?cruise=1',{waitUntil:'domcontentloaded'})
     await page.locator('#retry').waitFor()
     assert.equal(await page.locator('#journal h2').textContent(),'Graphics unavailable')
     assert.match(await page.locator('#problem').textContent(),/adapter/i)

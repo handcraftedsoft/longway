@@ -1,10 +1,10 @@
 // The plough pushes the dirty first cut to the inside of a windrow.
 // Reuse the snow survey for the pale windward ridge and the current
 // lane position for both edges as the road doubles back on itself.
-import {noise,band,smooth,mix,rng} from '../math.js'
+import {noise,smooth,mix,rng} from '../math.js'
 import {route,TILE} from '../route.js'
 import {footing} from '../footing.js'
-import {layby} from '../turnoffs.js'
+import {layby,windrow} from '../turnoffs.js'
 import {dim} from './kit.js'
 import {pattern as P,pocket} from './patterns.js'
 
@@ -17,28 +17,6 @@ const sections=[
   [.414,.924,0xf3f5f7],[.74,.685,0xf5f6f7],[1.18,.385,0xf6f7f7],
   [1.76,.125,0xf6f7f7],[2.48,-.235,0xf7f8f8]
 ]
-
-// The blade leaves a fairly regular kerb on the lane side. Behind it
-// powder is thrown in pulses, then slumps in the thaw. Seed everything
-// by distance, including the two end sections of each streamed strip.
-function berm(u,inner,side,line){
-  const cut=band(54,109,line.length-93,line.length-51,u)*(1.-band(1312,1332,1398,1422,u))
-  const run=noise(.0187*u,inner)
-  const lobe=noise(.235*u,inner*.795)
-  const scrape=noise(.38*u,1.2*inner)
-  const drift=noise(.059*u,inner+9.12)
-  const cutback=smooth(.59,.271,drift+.17*(lobe-.45))
-  const summitLift=.32*band(1265,1295,1318,1336,u)+.22*(side<0?band(1275,1300,1370,1410,u):0)
-  // Wind piles deeper snow against the uphill blade. The downhill
-  // edge stays low so the rail still projects above the windrow.
-  const deposit=side>0?band(902,1034,1243,1310,u)*(.197+.138*drift):0
-  const volume=.085+deposit+summitLift+.462*run**2.1+.255*lobe+.20*(scrape-.45)+.155*drift
-  const h=cut*Math.max(0,volume*(1.-.88*cutback)+.145*smooth(.56,.82,run))
-  const pad=side<0?0:layby(u)
-  const spread=.381+.478*h+.389*run+.414*noise(.3*u,inner+.164)
-  const x=3.773+.14*(scrape-.53)+.15*lobe+.391*cutback+pad
-  return {u,h,x,spread,cut,cutback,drift}
-}
 
 export function windrows(m,line,tile){
   const contact=footing(tile.ground,tile.id),baseStation=tile.id*TILE
@@ -68,7 +46,7 @@ export function windrows(m,line,tile){
     m.grid(end-start,ribs.length-1,m.compact?pocket.firn:P.firn,(i,j)=>{
       if(!j){
         const u=(start+i)*step
-        row=berm(u,inner,side,line)
+        row=windrow(u,side,line.length)
         row.road=line.at(u)
         m.origin(row.road)
       }
@@ -122,7 +100,7 @@ export function windrows(m,line,tile){
       const r=rng(Math.imul(i,1522819)+inner)
       const fall=smooth(.38,.79,noise(.222*u+inner,inner*.713))
       const dirty=.74*fall+.26*noise(.357*u,inner+.163)
-      const {x,h,cut}=berm(u,inner,side,line)
+      const {x,h,cut}=windrow(u,side,line.length)
       const hiZone=u>1080&&u<1340
       const thresh=hiZone?(.52+r()*1.22):(.62+r()*2.63)
       if(cut<.21||(side>0&&layby(u)>(hiZone?1.5:.01))||dirty<thresh)continue

@@ -1,8 +1,24 @@
-import {route,section,rng,TILE,bend,clamp,smooth,crossings,noise} from './route.js'
+import {pierPressure,bridgePlan,bridgeCentre} from './bridge-profile.js'
+import {route,section,rng,TILE,bend,clamp,smooth,crossings,noise,benchEnd} from './route.js'
 
 // Both the obstacle field and the visible outcrops come from this survey.
+// The water worker and instance pass can request the same absolute
+// tiles in either order. Keep one reach of read-only placements per
+// worker, including the lap in the key so later banks vary naturally.
+const surveys=new Map()
 export function streamRocks(id){
+  if(!surveys.has(id)){
+    if(surveys.size>=8)surveys.delete(surveys.keys().next().value)
+    surveys.set(id,survey(id))
+  }
+  return surveys.get(id)
+}
+
+function survey(id){
   const boulders=[]
+  // Broad outwash fans are mostly sorted shingle. Preserve the stones
+  // in the flow and their wakes together, thinning the dry shelves most.
+  const keep=rng(Math.imul(id+231,0x46be3df))
   const tumble=rng(Math.imul(id+231,0x75e089d))
   // Stones grade from small, wet gravel to large angular blocks at the
   // toe of the cut. Cluster around natural shoals, leaving deeper runs.
@@ -11,18 +27,32 @@ export function streamRocks(id){
     if(!c)continue
     const sign=tumble()<.5?-1:1
     const off=sign*(6.47+158*tumble()**1.31)
-    const q=section(r,off)
+    // Lay down the natural field before the end supports are graded.
+    // Excavating a dry terrace must not change the distribution of
+    // wet obstacles or shift a whole tile's standing waves downstream.
+    const q=section(r,off,false)
     const level=q.y-c.water
     if(q.river<.061||level< -1.53)continue
     const bluff=level>2.61
     if(bluff&&q.rock<.25||!bluff&&tumble()<.22)continue
     const size=(bluff?1.24+6.1*tumble()**1.82:.295+2.25*tumble()**2.01)
     if(level+size*.61<-.38)continue
-    boulders.push([r.x+off,q.y-size*(bluff?.58:.426),-s,size*(1.15+tumble()*.91),size,size*(.966+.74*tumble()),tumble()*6.28,.42+.462*tumble()])
+    const ground=c.braided&&Math.abs(off)<benchEnd?section(r,off).y:q.y
+    const piece=[r.x+off,ground-size*(bluff?.58:.426),-s,size*(1.15+tumble()*.91),size,size*(.966+.74*tumble()),tumble()*6.28,.42+.462*tumble()]
+    if(!c.braided||keep()<(level>0?.08:.24))boulders.push(piece)
   }
   const r=route((id+.5)*TILE)
   if(r.crossing?.gorge)erratics(id,r.crossing,boulders)
-  if(r.crossing?.outwash)bars(id,r.crossing,boulders)
+  if(r.crossing?.braided)bars(id,r.crossing,boulders)
+  // Fast water scours the foot of a cutwater. Reject any large stone
+  // in that trench before constructing either meshes or the flow map.
+  if(r.crossing?.arches){
+    const piers=bridgePlan(r.crossing).bearings.slice(1,-1)
+    return boulders.filter(([x,,z,w,,d])=>{
+      const at=route(-z)
+      return Math.abs(x-at.x-bridgeCentre)>18+w*.56||!piers.some(s=>Math.abs(s-at.d)<3.7+d*.57)
+    })
+  }
   return boulders
 }
 
@@ -31,10 +61,13 @@ export function streamRocks(id){
 // same train on both sides of a tile boundary before clipping its members.
 function bars(id,c,stones){
   const start=id*TILE,origin=start-route(start).d
-  const random=rng(Math.imul(origin+57,142967))
+  const random=rng(Math.imul(origin+(c.outwash?57:c.from),142967))
   const centre=origin+(c.from+c.to)*.5
-  for(let i=0;i<65;i++){
-    const side=random()<.5?-1:1
+  // In the inlet, sediment buries the trains beyond the bridge.
+  // Confine the exposed riffles to the incoming side arms.
+  const countTrains=c.outwash?65:31
+  for(let i=0;i<countTrains;i++){
+    const side=(!c.outwash||random()<.5)?-1:1
     const axis=side*(10.6+141*random()**1.49)
     const width=(random()-.5)*63
     const strike=random()*1.089-.544
@@ -95,8 +128,13 @@ function erratics(id,c,stones){
 export function riverFlow(start,end,base,steps,rows,sign,mode,id,bed,level){
   const columns=steps.length
   const size=(rows+1)*columns
-  const obstacle=new Float32Array(size),wake=new Float32Array(size),height=new Float32Array(size)
+  const obstacle=new Float32Array(size),wake=new Float32Array(size)
   const c=crossings.find(c=>c.water===level)
+  // Shallow gravel slows the flow without breaking everywhere. Higher
+  // energy reaches in stone gorges shed their bubbles in the deep pools.
+  const gravel=c.braided?.14:.33
+  const drag=c.braided?.654:c.gorge?.55:.479
+  const mixing=c.gorge?.62:c.braided?.443:.5
   const dy=(end-start)/rows
   const direction=sign||mode
   const course=steps.map(x=>x*direction)
@@ -106,33 +144,59 @@ export function riverFlow(start,end,base,steps,rows,sign,mode,id,bed,level){
   for(let n=a;n<=b;n++){
     const mid=route((n+.5)*TILE)
     if(mid.crossing!==c)continue
-    for(const [x,y,z,w,h,d] of streamRocks(n)){
+    for(const [x,y,z,w,h,d,yaw] of streamRocks(n)){
       const top=y+h-level
       if(top<-.69||y>level+.85)continue
-      const block=smooth(-.69,.49,top)
+      // A shallow tongue crossing a tall, just-submerged boulder
+      // still sheds a standing wave. Pressure depends on the depth
+      // above its lip relative to the rise from the gravel bed.
+      const sill=c.braided?smooth(.51,1.6,h)*smooth(-.69,-.24,top)*smooth(-.39,.007,top/h):0
+      const block=Math.max(smooth(-.69,.49,top),Math.min(.685,sill))
       const ox=x-route(-z).x,along=ox*direction
-      const width=.41+w*.62,span=.25+.61*d
+      // Work in the rock's own axes, like the instance transform.
+      // Pressure rises steeply upstream, then releases into the lee.
+      // The subsequent advection pass stretches the bubbly tail.
+      const width=.32+w*.51,span=.27+.505*d
+      const C=Math.cos(yaw),S=Math.sin(yaw)
+      const radius=1.45*Math.max(width,span)
       for(let j=0;j<columns;j++){
-        const dx=(course[j]-along)/width
-        if(Math.abs(dx)>1.57)continue
+        const fromRock=course[j]-along
+        const xLocal=fromRock*direction*(fromRock<0?1.18:.83)
+        if(Math.abs(xLocal)>radius)continue
         const station=-z-base-start-(sign?0:bend(course[j],c.from))
-        const lo=Math.max(0,Math.floor((station-span*1.47)/dy))
-        const hi=Math.min(rows,Math.ceil((station+span*1.47)/dy))
+        const lo=Math.max(0,Math.floor((station-radius)/dy))
+        const hi=Math.min(rows,Math.ceil((station+radius)/dy))
         for(let row=lo;row<=hi;row++){
-          const dz=(row*dy-station)/span
-          const hit=block*smooth(2.147,.037,dx*dx+dz*dz)
+          const zLocal=station-row*dy
+          const dx=(C*xLocal-S*zLocal)/width
+          const dz=(S*xLocal+C*zLocal)/span
+          const hit=block*smooth(2.09,.034,dx*dx+dz*dz)
           const k=row*columns+j
           obstacle[k]=Math.max(obstacle[k],hit)
         }
       }
     }
   }
+  // Insert each pier before advecting the wake. The same stations
+  // locate the cutwaters on the deck and split the stream below.
   const flow=new Float32Array(4*size)
+  for(let j=0;j<columns;j++){
+    const x=course[j]
+    if(Math.abs(x)>8)continue
+    const d=start+(sign?0:bend(x,c.from))
+    for(let i=0;i<=rows;i++){
+      const k=i*columns+j
+      const station=d+i*dy
+      obstacle[k]=Math.max(obstacle[k],pierPressure(c,station,x))
+      // Flow turns ahead of the nose, but there is no wake there.
+      flow[4*k+1]=pierPressure(c,station-dy,x,true)-pierPressure(c,station+dy,x,true)
+    }
+  }
   for(let j=first;j>=0&&j<columns;j+=inc){
     const prev=j===first?j:j-inc
     const dx=Math.abs(course[j]-course[prev])
-    const retention=Math.exp(-dx*.127)
-    const spread=clamp(dx*.21/dy,0,.36)
+    const retention=Math.exp(-dx*(c.braided?.079:.127))
+    const spread=clamp(dx*(c.braided?.163:.21)/dy,0,.36)
     const bendRate=sign?0:(bend(course[j]+.5,c.from)-bend(course[j]-.5,c.from))
     for(let i=0;i<=rows;i++){
       const k=j+i*columns
@@ -142,25 +206,32 @@ export function riverFlow(start,end,base,steps,rows,sign,mode,id,bed,level){
       const shallow=1.-smooth(.065,1.36,depth)
       const isWet=smooth(-.32,.32,depth)
       const slope=clamp((bed[id+last]-depth)/(dx+.36),-1.,1.)
-      const shoal=shallow*(.33+.44*Math.abs(slope))
+      const shoal=shallow*(gravel+.44*Math.abs(slope))
       const obstacleEnergy=Math.max(obstacle[k],shoal)
       const spreadWake=spread*(wake[l+prev-j]+wake[r+prev-j])
       const carry=retention*(wake[last]*(1.-2*spread)+spreadWake)
       const jump=clamp(.42*obstacleEnergy+.65*Math.max(0,slope)+.21*obstacle[last])
-      const surge=Math.max(carry,obstacleEnergy,.61*jump)*(.61+.39*isWet)
+      // A dry gravel bar interrupts the wake. Foam cannot advect
+      // through it into an independent branch downstream.
+      const surge=Math.max(carry,obstacleEnergy,.61*jump)*isWet
       wake[k]=surge
       const deviation=.701*(obstacle[l]-obstacle[r])+.379*(wake[l+prev-j]-wake[r+prev-j])
       const ripple=.27*noise(course[j]*.216,(base+start+i*dy)*.15)
-      const block=clamp(.68*obstacle[k]+.479*shallow)
+      const block=clamp(.68*obstacle[k]+drag*shallow)
       const speed=(.864+ripple+.246*jump)*(1.-.81*block)
-      height[k]=.709*jump+.228*carry+.312*Math.abs(deviation)
+      const crest=.709*jump+.228*carry+.312*Math.abs(deviation)
       flow[4*k]=speed
-      flow[4*k+1]=clamp(bendRate*speed+deviation,-1.45,1.45)
+      flow[4*k+1]=clamp(bendRate*speed+deviation+flow[4*k+1],-1.45,1.45)
       // Keep the pressure wave downstream of each erratic. In the
       // deep pools the bubbles mix through a larger water column.
-      const dilution=smooth(.52,2.32,depth)*(.5-.25*obstacle[k])
-      flow[4*k+2]=surge*(1.-dilution)
-      flow[4*k+3]=height[k]
+      const dilution=smooth(.52,2.32,depth)*(mixing-.25*obstacle[k])
+      // The upstream pressure lifts the surface. Aeration trails it
+      // as the current accelerates into the lee. Keep these separate
+      // so the crest is not also painted as a circular patch of foam.
+      const release=Math.max(0,obstacle[last]-obstacle[k])
+      const bubbles=Math.max(carry+.22*release,.34*jump,.84*shoal)
+      flow[4*k+2]=Math.min(surge,bubbles)*(1.-dilution)
+      flow[4*k+3]=crest
     }
   }
   return flow

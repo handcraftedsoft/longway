@@ -44,10 +44,14 @@ try{
     return [v.s,v.offset,v.speed,v.brake,q?.count,q?.skids,v.screen.snow].map(x=>+x?.toFixed(3))
   })
   try{
-    await p.goto(URL_BASE+'?s=810&quality='+QUALITY+'&view=1&car='+CAR+(CLOSEUPS?'&intro=0&clean':''))
+    await p.goto(URL_BASE+'?cruise=1&s=810&quality='+QUALITY+'&view=1&car='+CAR+(CLOSEUPS?'&intro=0&clean':''))
     await p.waitForFunction(()=>window.endlessRoad?.started,null,{timeout:120000})
     const [ready,cold]=await p.evaluate(()=>[!!endlessRoad.rt.world.auto.traces,endlessRoad.rt.profile.cold])
-    assert.equal(ready,cold,'Only slow compilers need the weather batch before driving')
+    // Desktop High also needs the pair of tyre marks on the very
+    // first launch. Compact and other tiers keep the cold-driver rule.
+    const high=await p.evaluate(()=>!endlessRoad.rt.world.views.compact&&endlessRoad.quality==='high')
+    if(high)assert.equal(ready,true,'Desktop High needs tyre marks at launch')
+    else assert.equal(ready,cold,'Only slow compilers need the weather batch before driving')
     await p.waitForFunction(()=>endlessRoad.drive.state.s>=935)
     await p.keyboard.down('ArrowRight')
     await p.waitForFunction(()=>endlessRoad.drive.state.offset>3.13)

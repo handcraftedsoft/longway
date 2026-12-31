@@ -1,6 +1,8 @@
 import {focusSelector} from './platform.js'
+import {touchButton} from './input.js'
 import {ribbon,routeTemplate} from './ribbon.js'
-import {junction} from './turnoffs.js'
+import {junctionAhead} from './turnoffs.js'
+import {canPreselectFirst,canPreselectReverse} from './gearbox.js'
 import {lenses} from './director.js'
 import {garage} from './garage.js'
 import {swatches,available} from './paint.js'
@@ -9,12 +11,14 @@ import {mobile} from './picture.js'
 import {webgl} from './render-path.js'
 import './style.css'
 import './ribbon.css'
+import './driving.css'
 
 const shortcutList=[
   ['Steer','A D', '← →'],['Accelerate / brake','W S','↑ ↓'],['Scenic Cruise','R'],
+  ['Handbrake','Z'],['Reset on road','Backspace'],['Automatic gearbox','V'],
   ['Shift down / up','Q','E'],['Select gear / neutral','1–5','0'],['Hold clutch','X'],
   ['Change camera','C'],['Targa top','G'],['Pause drive','Space'],
-  ['Take or cancel a turn','T'],['Previous / next chapter','[ ]'],['Sound','M'],['Radio / next song','J','N'],
+  ['Signal for the turn','T'],['Previous / next chapter','[ ]'],['Sound','M'],['Radio / next song','J','N'],
   ['Previous song','Shift N'],['Flash headlights','L'],['Horn','B'],
   ['Signal left / right',',','.'],['Wipe windscreen','U'],['Wave','Y'],['Point right / left','K','Shift K'],
   ['Replay intro','I'],['Full screen','F'],['Show or hide controls','H'],['Performance','`']
@@ -39,21 +43,27 @@ const gestures=`<div class="gestures">
 </div>`
 const touchHelp=`
   <section class="touch-help">
-    <p>Drive in the lower half</p>
+    <p>Steer in the lower half</p>
     ${gestures}
     <ul>
-      <li>${icon('steering')}<span>Scenic Cruise resumes after you lift. For manual driving, tap the wheel before you drag.</span></li>
-      <li>${icon('up')}<span>In manual, tap − or + beside the gear. From neutral (N), tap + for first. The driver operates the clutch.</span></li>
+      <li>${icon('steering')}<span>Slide the wheel left or right. Hold GAS or BRAKE with your other thumb and slide up for more pressure. Off the wheel, one diagonal drag can also steer and work the pedals. Hold Ⓟ for the handbrake.</span></li>
+      <li>${icon('up')}<span>Tap − or + to shift. At rest, shift down past neutral for reverse. Tap the gear to switch between manual and automatic.</span></li>
+      <li>${icon('speed')}<span>For a fast start, tap − from first to select N. Drag up beside the wheel with your left thumb. Hold at full revs and tap + with your right.</span></li>
       <li>${icon('camera')}<span>Drag in the upper half to look around. Lift to centre the view while driving. When paused, tap the same camera view to reset it.</span></li>
-      <li>${icon('blink')}<span>Tap an arrow to signal. Tap again to cancel. At a junction the right arrow also takes the side road.</span></li>
+      <li>${icon('blink')}<span>Tap an arrow to signal. Tap again to cancel. Steer through the fork to take a side road.</span></li>
       <li>${icon('wipe')}<span>Wipers run in spray and snow. Tap the windscreen icon or the right stalk for an extra sweep.</span></li>
-      <li>${icon('horn')}<span>Tap the horn or headlight button when it appears. The wheel centre also sounds the horn.</span></li>
+      <li>${icon('horn')}<span>Tap the horn or the steering wheel centre to honk. Use the circular arrow to reset the car.</span></li>
       <li>${icon('sound')}<span>Turn all sound on or off.</span></li>
       <li>${icon('radio')}<span>Tap the waves to pause the radio. In Driver view, turn your phone sideways and tap either end of the radio scale to tune.</span></li>
       <li>${icon('settings')}<span>Skip a song, adjust volume, ${webgl?'':'change picture quality '}or open the roof.</span></li>
-      <li>${icon('pin')}<span>Drag along the route or tap a dot to travel. Tap the anchor or flag to preview a side road. At a junction, tap the sign to take the turn.</span></li>
+      <li>${icon('pin')}<span>Drag along the route or tap a dot to travel. Tap the anchor or flag to preview a side road. Tap the steering icon to let Scenic Cruise drive, then tap a sign to take a turn.</span></li>
     </ul>
   </section>`
+const gamepadHelp=`
+  <p>Gamepad</p>
+  <div class="copy">Steer with the left stick. Use RT for gas, LT for the brake, A for the handbrake and B for the clutch. Tap X for the camera or Y for Scenic Cruise.</div>
+  <div class="copy">Shift up or down with the D-pad. From first, tap Down for N, hold RT to full revs and tap Up to spin the rear wheels. Tap Left for automatic shifting or Right to signal for a fork.</div>
+  <div class="copy">LB and RB signal. Click the left stick to flash the lights or the right stick to honk. Press Menu to pause or View to reset the car.</div>`
 const template=`
   <header>
     <h1 class="signature">Endless Road</h1>
@@ -68,11 +78,14 @@ const template=`
       ${button('full','Full screen (F)','full')}
     </nav>
   </header>
-  <aside id="touch-hint" hidden>
-    <b>Drag in the lower half</b>
-    ${gestures}
-    <small>Look around in the upper half <i></i> ${icon('help')} for help</small>
+  <aside id="touch-hint" hidden role="status">
+    <span>${icon('camera')}Drag above the line to look</span>
+    <span>${icon('sideways')}Steer below · Hold a pedal to drive</span>
   </aside>
+  <div id="zones" hidden aria-hidden="true">
+    <span id="look-zone">${icon('camera')} Drag to look</span>
+    <span id="steer-pad">${icon('forward')}<i>${icon('steering')}</i>${icon('forward')}<b>Steer</b></span>
+  </div>
   <div id="touch-point" aria-hidden="true"><i></i></div>
   <aside id="follow" class="glass" aria-labelledby="follow-title" hidden>
     <h2 id="follow-title">Love the game?</h2>
@@ -80,12 +93,25 @@ const template=`
     <a ${profileLink} aria-label="Follow @NekDenis on X (opens in a new tab)">Follow @NekDenis on X ${icon('up')}</a>
   </aside>
   <div id="controls">
+    <aside id="lesson" hidden>
+      <span><kbd>W</kbd> Gas</span><span><kbd>S</kbd> Brake</span>
+      <span><kbd>A</kbd><kbd>D</kbd> Steer</span>
+      <span><kbd>Q</kbd><kbd>E</kbd> Shift</span>
+      <span><kbd>Z</kbd> Handbrake</span><span><kbd>?</kbd> Help</span>
+    </aside>
+    <div id="pedals" role="group" aria-label="Foot pedals" hidden>
+      <button type="button" data-pedal="brake" aria-label="Brake">Brake</button>
+      <button type="button" data-pedal="throttle" aria-label="Accelerate">Gas</button>
+    </div>
     <div id="stalks" role="group" aria-label="Steering column">
       ${button('leftLamp','Signal left (,)','blink','','aria-pressed="false"')}
       ${button('wipe','Wipe windscreen (U)','wipe')}
       ${button('rightLamp','Signal right (.)','blink','','aria-pressed="false"')}
+      ${button('honk','Horn (B)','horn')}
+      ${button('handbrake','Hold handbrake (Z)','handbrake','','data-pedal="handbrake"')}
+      ${button('rescue','Reset on road (Backspace)','restart')}
     </div>
-    <section aria-label="Location" id="place">
+    <section aria-label="Location"  id="place">
       <div id="part"><b>01</b><i></i>05</div>
       <h2>Tasman Valley</h2>
     </section>
@@ -98,10 +124,13 @@ const template=`
     <section id="speed" aria-label="Speed and gear">
       <div id="gears" role="group" aria-label="Five-speed gearbox">
         <button type="button" id="lower" title="Shift down (Q)" aria-label="Shift down (Q)">−</button>
-        <output id="gear" aria-label="Gear"></output>
+        <button type="button" id="gearbox" title="Automatic gearbox (V)" aria-label="Automatic gearbox (V)" aria-pressed="false">
+          <span id="gearType"></span><output id="gear" aria-label="Gear"></output>
+        </button>
         <button type="button" id="higher" title="Shift up (E)" aria-label="Shift up (E)">+</button>
       </div>
-      <b>65</b><small>km/h</small>
+      <b>0</b><small>km/h</small>
+      <i id="revs" aria-hidden="true"></i>
     </section>
   </div>
   ${routeTemplate}
@@ -112,6 +141,7 @@ const template=`
     <div class="title"><h2 id="panel-title">Settings</h2>${button('close','Close','close')}</div>
     <div id="setup">
       ${button('replay','Replay intro','play','<span>Replay intro</span>')}
+      <button id="automatic" type="button" role="switch" aria-checked="false">Automatic gearbox<span class="toggle"></span></button>
       <button id="visitors" type="button" role="switch" aria-checked="true">Roadside encounters<span class="toggle"></span></button>
       <button id="wishes" type="button" role="switch" aria-checked="false">Denis's Daughter's Wishes<span class="toggle"></span></button>
       <hr>
@@ -143,11 +173,12 @@ const template=`
     <div id="help" hidden>
       ${mobile?touchHelp:shortcutText+`
       <p>Five-speed manual</p>
-      <div class="copy">Shift to take control. Select first with E or 1. Press 0 for neutral (N). The driver works the clutch unless you hold X. Press R to return to cruise.</div>
+      <div class="copy">Start in first. Press Q to shift down, E to shift up. Stop and shift down past neutral for reverse. To spin the rear wheels, select 0, hold W to full revs and press 1. The driver works the clutch unless you hold X. Press V for automatic shifting. Steer through forks yourself, or press R for Scenic Cruise.</div>
       <p>Look around</p>
       <div class="copy">Drag to orbit the car or turn your head. Release to centre the view. Pause to hold a view and press Esc to reset it.</div>
       <p>Drive with the mouse</p>
-      <div class="copy">Hold Shift and drag sideways to steer, up to accelerate and down to brake. Release to let Scenic Cruise take the wheel.</div>`}
+      <div class="copy">Hold Shift and drag sideways to steer, up to accelerate and down to brake. Let go to coast.</div>`}
+      ${gamepadHelp}
       <button type="button" id="back">${mobile?'Open settings':'Back to settings'}</button>
       <footer>
         <a href="./CREDITS.txt" target="_blank" rel="noopener">Credits</a>
@@ -203,6 +234,7 @@ export function hud(app,claimFollow){
   if(mobile){
     bar.classList.add('touch')
     e.guide.hidden=false
+    e.pedals.hidden=false
     e.full.hidden=!document.fullscreenEnabled
     e.full.append(document.createElement('span'))
     e.setup.append(e.full)
@@ -239,6 +271,7 @@ export function hud(app,claimFollow){
       signal.hidden=false
     }
   }
+  let launched=false
   let taught=false,hintTimer,arrival,steering=false,needsFirst=false
   function dismissHint(){
     if(hint.hidden||hint.hasAttribute('aria-hidden'))return
@@ -249,11 +282,18 @@ export function hud(app,claimFollow){
     autoHide()
   }
   function teach(){
-    if(!mobile||taught||locked||app.paused||!drive.state.branch&&junction(drive.state.s))return
+    if(!mobile||taught||locked||app.paused||note.classList.contains('show')||junctionAhead(drive.state))return
     taught=true
+    // Leave an always-visible boundary and controls after the one-time
+    // guide fades. Private browsing may deny storage.
+    try{
+      if(localStorage.getItem('longway.touchZones'))return
+      localStorage.setItem('longway.touchZones','1')
+    }catch{}
+    if(drive.state.assistance)hint.lastElementChild.lastChild.textContent='Drag below to steer and change speed'
     hint.hidden=false
     requestAnimationFrame(()=>{if(!hint.hasAttribute('aria-hidden'))hint.classList.add('show')})
-    hintTimer=setTimeout(()=>{dismissHint();autoHide(1200)},7500)
+    hintTimer=setTimeout(()=>{dismissHint();autoHide(1200)},5200)
   }
   // Only the road captures driving drags. Map the dot to the exact
   // dead zones and limits used by the simulation, including diagonals.
@@ -262,6 +302,8 @@ export function hud(app,claimFollow){
       if(steering){
         steering=false
         point.classList.remove('show')
+        e['steer-pad'].style.removeProperty('--angle')
+        e['steer-pad'].classList.remove('held')
         autoHide()
       }
       return
@@ -273,12 +315,21 @@ export function hud(app,claimFollow){
       clearTimeout(hideTimer)
       point.style.left=pointer.start+'px'
       point.style.top=pointer.y+'px'
-      point.classList.add('show')
+      point.classList.toggle('show',!pointer.pad)
+      e['steer-pad'].classList.add('held')
     }
+    e['steer-pad'].style.setProperty('--angle',pointer.x*110+'deg')
+    if(pointer.pad)return
     point.firstChild.style.transform='translate('+pointer.x*29+'px,'+(-pointer.speed*29)+'px)'
   }
   const notice=(text,symbol='')=>{
     if(locked||arrival&&symbol==='radio')return
+    // A controller can trigger a notice without a touch on the HUD.
+    // The hint and notice share screen space on a narrow phone.
+    if(!hint.hidden){
+      dismissHint()
+      hint.hidden=true
+    }
     note.replaceChildren()
     if(symbol)note.innerHTML=icon(symbol)
     note.append(document.createTextNode(text))
@@ -295,7 +346,7 @@ export function hud(app,claimFollow){
   function autoHide(delay=3200){
     clearTimeout(hideTimer)
     // Keep the shift buttons reachable while the other thumb steers.
-    if(mobile&&!drive.state.assistance)return
+    if(!drive.state.assistance)return
     if(!active&&!app.paused&&!hovered&&!map.dragging&&!steering&&!tabFocus&&
       (hint.hidden||hint.hasAttribute('aria-hidden')))hideTimer=setTimeout(()=>setVisible(false),delay)
   }
@@ -367,7 +418,20 @@ export function hud(app,claimFollow){
   }
   function update(){
     const v=drive.state
-    const stopped=!v.assistance&&v.speed<.3&&v.shift===1&&v.pedal<.1&&v.throttle>.24
+    launched||=v.speed>1||drive.inputsHeld
+    const lesson=!mobile&&!launched&&!v.assistance&&!app.paused&&!active&&v.parked
+    if(e.lesson.hidden===lesson)e.lesson.hidden=!lesson
+    if(visible){
+      const rev=Math.round(100*v.rpm/(v.chassis?.redline??5800))
+      if(e.revs.value!==rev){
+        e.revs.value=rev
+        e.revs.style.setProperty('--rev',rev+'%')
+        e.revs.classList.toggle('shift',rev>=90)
+      }
+      e.handbrake.classList.toggle('engaged',v.handbrake>.05)
+      e.rescue.classList.toggle('offroad',v.loose>.4||Math.cos(v.steer)<Math.cos(.56))
+    }
+    const stopped=!v.assistance&&!v.firstPending&&!v.reversePending&&v.speed<.3&&v.shift===1&&v.pedal<.1&&v.throttle>.24
     const wrongGear=stopped&&(!v.gear||v.gear>2)
     if(wrongGear&&!needsFirst)notice(v.gear?'Shift down to first':'Select first gear')
     needsFirst=wrongGear
@@ -379,23 +443,40 @@ export function hud(app,claimFollow){
       e.wipe.classList.toggle('wiping',v.screen?.age<2)
     }
     map.update(visible,!locked&&!bar.inert&&!active)
-    if(visible)speed.textContent=String(Math.round(v.speed*3.6))
+    if(visible){
+      const kmh=String(Math.round(v.speed*3.6))
+      if(speed.textContent!==kmh)speed.textContent=kmh
+    }
     const openRoof=app.requestedRoof??v.open
-    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,want,
+    const ready=v.shift===1&&!v.firstPending&&!v.reversePending
+    const canRaise=ready||canPreselectFirst(v)
+    const canLower=ready||canPreselectReverse(v)
+    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.automatic,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,canRaise,canLower,want,
       sound.enabled,sound.radio,sound.title,!!document.fullscreenElement].join('/')
     if(id===displayed)return
     displayed=id
     e.leftLamp.setAttribute('aria-pressed',want<0)
     e.rightLamp.setAttribute('aria-pressed',want>0)
-    e.wipe.disabled=e.leftLamp.disabled=e.rightLamp.disabled=app.paused
+    e.honk.disabled=e.wipe.disabled=e.leftLamp.disabled=e.rightLamp.disabled=app.paused
     glyph(e.playing,app.paused?'play':'pause',(app.paused?'Resume':'Pause')+' drive (Space)')
-    e.pilot.setAttribute('aria-pressed',v.cruise)
-    mode.textContent=v.cruise?'Scenic Cruise':v.assistance?'Steering':'Manual'
-    const gear=String(v.gear||'N')
+    e.pilot.setAttribute('aria-pressed',v.assistance)
+    const held=v.assistance&&!v.cruise
+    const label=held?'Scenic Cruise on hold. Switch off to keep driving manually (R)':'Toggle Scenic Cruise (R)'
+    e.pilot.setAttribute('aria-label',label)
+    e.pilot.title=label
+    mode.textContent=v.cruise?'Scenic Cruise':held?'Cruise on hold':'Manual'
+    const gear=v.gear===-1?'R':String(v.gear||'N')
+    e.gearType.textContent=v.assistance?'':v.automatic?'A':'M'
+    e.gearbox.setAttribute('aria-pressed',v.automatic)
+    e.gearbox.disabled=v.assistance
+    e.automatic.setAttribute('aria-checked',v.automatic)
+    e.zones.hidden=e.pedals.hidden=!mobile||v.assistance
+    e.handbrake.hidden=v.assistance
+    e.rescue.hidden=v.assistance
     if(e.gear.textContent!==gear)e.gear.textContent=gear
     e.lower.hidden=e.higher.hidden=v.assistance
-    e.lower.disabled=app.paused||v.shift<1||!v.gear
-    e.higher.disabled=app.paused||v.shift<1||v.gear===5
+    e.lower.disabled=app.paused||!canLower||v.gear===-1
+    e.higher.disabled=app.paused||!canRaise||v.gear===5
     const view=director.active(v)
     lens.textContent=lenses[view]
     e.centre.textContent=app.paused?(mobile?'Reselect to centre':'Esc to centre'):'Release to centre'
@@ -422,6 +503,8 @@ export function hud(app,claimFollow){
     if(mobile)e.full.lastChild.textContent=document.fullscreenElement?'Exit full screen':'Full screen'
   }
   const click={
+    honk:()=>app.action('KeyB'),rescue:()=>app.action('Backspace'),
+    automatic:()=>app.action('KeyV'),gearbox:()=>app.action('KeyV'),
     lower:()=>app.action('KeyQ'),higher:()=>app.action('KeyE'),
     wipe:()=>app.action('KeyU'),leftLamp:()=>app.action('Comma'),rightLamp:()=>app.action('Period'),
     full:()=>app.action('KeyF'),pilot:()=>app.action('KeyR'),playing:()=>app.action('Space'),
@@ -434,14 +517,10 @@ export function hud(app,claimFollow){
     guide:()=>active===panel&&!e.help.hidden?close():open(panel,true)
   }
   for(const [key,fn] of Object.entries(click))e[key].onclick=fn
-  // A second touch while dragging the road doesn't produce a click.
-  for(const key of ['lower','higher','leftLamp','rightLamp','wipe'])e[key].onpointerdown=ev=>{
-    if(ev.pointerType==='touch'&&!ev.isPrimary&&!e[key].disabled){
-      ev.preventDefault()
-      click[key]()
-    }
+  for(const key of ['lower','higher','leftLamp','rightLamp','wipe','honk','rescue','gearbox','playing','pilot','lens']){
+    touchButton(e[key],click[key])
   }
-  for(const b of bar.querySelectorAll('[data-view]'))b.onclick=()=>{app.camera(+b.dataset.view);close()}
+  for(const b of bar.querySelectorAll('[data-view]'))touchButton(b,()=>{app.camera(+b.dataset.view);close()},true)
   for(const b of bar.querySelectorAll('[data-colour]'))b.onclick=()=>app.action('paint',+b.dataset.colour)
   e.about.ontoggle=()=>{if(e.about.open)e.about.scrollIntoView({block:'nearest'})}
   for(const b of bar.querySelectorAll('[data-quality]'))b.onclick=()=>app.preset(b.dataset.quality)

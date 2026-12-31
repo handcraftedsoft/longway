@@ -69,7 +69,7 @@ try{
     assert.ok(await page.evaluate(()=>endlessRoad.drive.state.cruise))
   }
   try{
-    await page.goto(URL_BASE+'?view=1&quality=medium&s=210',{waitUntil:'domcontentloaded'})
+    await page.goto(URL_BASE+'?cruise=1&view=1&quality=medium&s=210',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.endlessRoad?.started||document.querySelector('#problem')?.textContent||
       document.querySelector('#recover')?.open,null,{timeout:180000})
     assert.equal(await page.locator('#problem').textContent(),'')

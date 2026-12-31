@@ -5,6 +5,8 @@ import {dim,besideLane} from './kit.js'
 import {spray,puff} from './boughs.js'
 import {pattern as P} from './patterns.js'
 import {rng} from '../route.js'
+import {supported} from './berths.js'
+export {supported}
 
 const {sin,cos,PI}=Math
 const stone=0xbdb19d,iron=0x41433d,red=0xa23026,bronze=0x786751
@@ -39,10 +41,6 @@ function planter(m,x,y,z,r,width){
     spray(m,5,x+width*a,y-.488,z+.406,.748,.456+r()*.259,r()-.5,1.925,.937*r()-.48,0xd1e8bd)
   }
   for(const sign of [-1,1])m.box(x+width*.4*sign,y-.193,z-.136,.044,.046,.664,iron)
-}
-const range=(u,start,end)=>u>=start&&u<end
-export function supported(u){
-  return range(u,440,473)||range(u,480,491)||range(u,608,632)||range(u,692,719)
 }
 function catwalk(m,line,width){
   for(let u=440;u<720;u+=3){

@@ -2,40 +2,36 @@ import {band,smooth,route} from '../route.js'
 import {besideLane} from './kit.js'
 import {pattern as P} from './patterns.js'
 
-// A paved fan outside the right edge gives turning traffic a little
-// extra shoulder by the sign. Keep both surveyed centrelines intact.
-// Skew the flare towards the entrance. A single peak avoids a
-// second bend in the painted margin as it rejoins the narrow lane.
-export const apron={start:0,span:48,width:2.14,skew:.38}
-export function apronWidth(u){
-  const t=(u-apron.start)/apron.span
-  if(t<=0||t>=1)return 0
-  // A raised cosine leaves both ends tangent to the seal with
-  // finite curvature. The early peak follows the outside of the turn.
-  const phase=t*(1+apron.skew*(1-t))
-  return apron.width*Math.sin(Math.PI*phase)**2
-}
+import {apronWidth} from '../road-profile.js'
+export {apron,apronWidth} from '../road-profile.js'
 
 // The flare carries the outer stripe across the main seal near
 // the first three metres. Its inside edge reaches the same seam at +42.5 m.
 // The wide vehicle/rail exclusion must continue beyond the paint.
 export function forkPaint({line,start},{road,slip}){
   if(!road?.state||!slip?.state||line.turn.id!=='harbour')return
+  const returning=start>line.from
+  // The return bend is slightly tighter than the opening Y. Its
+  // inside line meets the trunk 39 m before the end of the survey.
+  const nose=returning?39:42
   for(let i=0;i<road.uv.length/2;i++){
     const x=road.uv[i*2]
     if(x<=0||road.state[i*4+3]>=0)continue
-    const d=start-road.p[i*3+2]-line.from
+    const station=start-road.p[i*3+2]
+    const d=returning?line.to-station:station-line.from
     if(d< -12||d>74)continue
-    road.state[i*4+3]=-band(6,8,42,44,d)
+    road.state[i*4+3]=-band(6,8,nose,nose+2,d)
     if(x>=3.25&&d>=0&&d<=46){
       // The branch axis departs from the main road quadratically.
       // The two cross sections are staggered. Average over the
       // overlap to carry the slip's outer shoulder across the join.
       const open=Math.min(8,d),release=smooth(11,8,d)
-      const u=1.04*open
+      // At the fork the station axes are tangent. Ease into the
+      // slip's longer arc length as the centrelines diverge.
+      const u=open*(1+.04*smooth(0,6,open))
       const fan=(apronWidth(u-.35)+apronWidth(u+.35))*.5
       const startFlare=.00407*open*open*release
-      const exitFlare=.14*smooth(4,0,Math.abs(d-42))
+      const exitFlare=.14*smooth(4,0,Math.abs(d-nose))
       road.state[i*4+1]=-startFlare-exitFlare
       // Negative Z is the shoulder on top of the centreline flare.
       // Positive Z belongs to tunnels, which never overlap a junction.
@@ -44,7 +40,10 @@ export function forkPaint({line,start},{road,slip}){
   }
   // The slip is already clipped at the shared seam. Its outer edge,
   // broken centre and finally the inside edge emerge independently.
-  for(let i=0;i<slip.uv.length/2;i++)if(slip.uv[i*2+1]<85)slip.state[i*4+3]=0
+  for(let i=0;i<slip.uv.length/2;i++){
+    const u=slip.uv[i*2+1]
+    if((returning?line.length-u:u)<85)slip.state[i*4+3]=0
+  }
 }
 
 const board={u:27.48,offset:6.527,rotation:-.37,width:2.654,height:1.082}

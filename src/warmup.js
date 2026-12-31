@@ -7,6 +7,19 @@ export function primeTraces(quality,compact,cold,snow){
   return !!(snow||cold||(!compact&&quality==='high'))
 }
 
+// A visible river rock already has an opaque pipeline. The first planar
+// reflection also needs the cut-face material, even for a visible mesh.
+// Warm just one instance layout per material, without drawing the river.
+export function prepareRiverbanks(pools,enqueue){
+  const known=new Set()
+  for(const {shape,levels} of pools){
+    const material=shape.sliced
+    if(!material||known.has(material))continue
+    known.add(material)
+    enqueue(levels[0].mesh,false,true,material)
+  }
+}
+
 // An eviction is immediate for visibility, but Three may still be
 // reading a render list in slices. Never compile a freed mesh or
 // re-register disposed geometry on the second camera pass.
@@ -25,19 +38,20 @@ function batch(list,compile){
   const root=new Object3D()
   root.matrixWorldAutoUpdate=false
   root.children=list.map(item=>item.mesh)
-  const saved=list.map(({mesh})=>[mesh.visible,mesh.material,mesh.layers.mask])
+  const saved=list.map(({mesh})=>[mesh.visible,mesh.material,mesh.layers?.mask])
   try{
     for(const {mesh,material} of list){
       mesh.visible=true
       mesh.material=material
       // A culled district strip can stand in for a visible neighbour
       // with the same vertex layout and material during compilation.
-      if(mesh.geometry.userData.strips)mesh.layers.enable(0)
+      if(mesh.geometry?.userData?.strips)mesh.layers.enable(0)
     }
     return compile(root)
   }finally{
     for(const [i,{mesh}] of list.entries()){
-      [mesh.visible,mesh.material,mesh.layers.mask]=saved[i]
+      [mesh.visible,mesh.material]=saved[i]
+      if(mesh.layers)mesh.layers.mask=saved[i][2]
     }
   }
 }

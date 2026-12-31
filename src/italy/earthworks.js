@@ -1,95 +1,17 @@
 // Executed in the terrain worker for the two junctions only. The highway
 // lives on a grid of constant Z. The spurs are strips of road distance
 // which can cross a row of that grid three times in opposite directions.
-import {TILE,route,smooth,band,noise,mix,clamp} from '../route.js'
-import {turnForTile,path,lanePosition,layby} from '../turnoffs.js'
+import {TILE,LENGTH,route,smooth,band,noise,mix,clamp} from '../route.js'
+import {turnForTile,path,lanePosition,layby,forkSeam,mouth as atFork} from '../turnoffs.js'
 import {treeLine} from './tree-line.js'
 import {apronWidth} from './turnoff.js'
 import {scree} from './scree.js'
 import {sealHeight} from '../road-profile.js'
 import {normals} from '../normals.js'
 import {extent} from '../extent.js'
-const {abs,min,max,sqrt,floor,ceil}=Math
-const span=32
-const key=(x,s)=>floor(x/span)+floor(s/span)*8192
-const fields=new WeakMap()
-
-// Bin short pieces of the survey rather than searching an entire
-// serpentine per vertex, rock or reed. Store also the side of the road.
-export function surveyField(line){
-  if(fields.has(line))return fields.get(line)
-  const rows=new Map(),{points}=line
-  for(let i=0;i<points.length-1;i+=3){
-    const a=points[i],b=points[min(i+3,points.length-1)]
-    const dx=b.x-a.x,ds=b.s-a.s,inv=1/(dx*dx+ds*ds)
-    const piece={a,b,dx,ds,inv}
-    const centre=key(a.x,a.s)
-    for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
-      const n=centre+j*8192+k
-      let r=rows.get(n)
-      if(!r)rows.set(n,r=[])
-      r.push(piece)
-    }
-  }
-  function closest(x,s){
-    let best=3600,match,at=0
-    const near=rows.get(key(x,s))
-    if(!near)return
-    for(let i=0;i<near.length;i++){
-      const p=near[i],u=x-p.a.x,v=s-p.a.s
-      const along=clamp((u*p.dx+v*p.ds)*p.inv)
-      const r=u-along*p.dx,k=v-along*p.ds
-      const d2=r*r+k*k
-      if(d2>=best)continue
-      best=d2
-      match=p
-      at=along
-    }
-    if(!match)return
-    const {a,b,dx,ds}=match
-    const dist=sqrt(best)
-    return {h:mix(a.h,b.h,at),u:mix(a.u,b.u,at),dist,side:(x-a.x)*ds>(s-a.s)*dx?1:-1}
-  }
-  function section(s){
-    let i=0,j=points.length-1
-    while(j>i+1){
-      const k=(i+j)>>>1
-      if(points[k].s<s)i=k
-      else j=k
-    }
-    const p=points[i],q=points[j]
-    const v=clamp((s-p.s)/(q.s-p.s))
-    return {x:mix(p.x,q.x,v),h:mix(p.h,q.h,v),u:mix(p.u,q.u,v),nx:mix(p.nx,q.nx,v)}
-  }
-  // Estimate the open mountainside between switchbacks by interpolating
-  // each surveyed height's residual from the mean slope. Projecting the
-  // highway's normal all the way to the top leaves a trench on both sides.
-  const samples=points.filter((_,i)=>i%11===0)
-  const incline=.356
-  function contour(main){
-    const row=[]
-    for(const p of samples){
-      const d=main.s-p.s
-      if(abs(d)>184)continue
-      row.push(p.x,d*d+358,p.h-p.x*incline,smooth(184,104,abs(d)))
-    }
-    const anchor=main.h-incline*main.x
-    return off=>{
-      const x=main.x+off
-      let sum=14/(950+off*off)**2,value=anchor*sum
-      for(let i=0;i<row.length;i+=4){
-        const dx=x-row[i]
-        const k=row[i+3]/(dx*dx+row[i+1])**2
-        sum+=k
-        value+=row[i+2]*k
-      }
-      return value/sum+x*incline
-    }
-  }
-  const result={closest,section,contour}
-  fields.set(line,result)
-  return result
-}
+import {surveyField} from '../road-survey.js'
+export {surveyField}
+const {abs,min,max,ceil}=Math
 
 function shore(main,off,bank,q){
   // Broad shoulders at the hotel end, tapering away into the shingle
@@ -327,6 +249,10 @@ export function earthworks(id,compact=false){
       q.wet*=1-t
       q.cleared=e<7.15
     }
+    // Keep a compacted slope under the verge. At the first pass
+    // split the wider cut would otherwise leave a vertical slot between
+    // two adjacent strips of asphalt.
+    if(pass&&off<11)y=max(y,r.h-.16-.49*max(0,off-3.46))
     const strength=influence*smooth(reach,reach-54,off)
     q.y=mix(q.y,y,strength)
     // Retire overhang displacements together with their old height.
@@ -340,8 +266,7 @@ export function earthworks(id,compact=false){
     return p.dist<5.85+margin+(pass&&p.side>0?layby(p.u):0)
   }
   function mouth(s){
-    const delta=min(s-line.from,line.to-s)
-    return delta>-12&&delta<(pass?65:74)
+    return atFork(line.turn,s-line.lap*LENGTH)
   }
   const extra=[]
   function offsets(original){
@@ -390,10 +315,10 @@ function row(p,line,buffer,base){
   // meets the outer white line with no coplanar overlapping pavement.
   let boundary=-99
   if(separation<12){
-    boundary=(3.421-separation)/p.nx
+    boundary=(forkSeam-separation)/p.nx
     for(let n=0;n<3;n++){
       const at=lanePosition(p,boundary)
-      boundary+=(route(at.s).x+3.421-at.x)/p.nx
+      boundary+=(route(at.s).x+forkSeam-at.x)/p.nx
     }
   }
   const start=buffer.p.length/3
@@ -404,8 +329,13 @@ function row(p,line,buffer,base){
   // The finer village surface ends at the last garden. Centre paint
   // resumes a little later, beyond the narrow tree-lined pier.
   const pier=pass?0:band(773,786,824,854,p.u)
+  // Fold the last gravel chord under the inner edge as the two roads
+  // meet. A broad submerged skirt here used to surface as a triangular
+  // tooth whenever a row was clipped to the through carriageway.
+  const fold=pass?0:smooth(113,78,end)
   for(const off of lanes){
-    const x=max(off,boundary),extra=off>=3.25?bay:0,at=lanePosition(p,x+extra)
+    const lip=off< -3.65?mix(off,off< -5?-3.92:-3.76,fold):off
+    const x=max(lip,boundary),extra=off>=3.25?bay:0,at=lanePosition(p,x+extra)
     let y=p.h+(pass&&extra&&x<=3.65?sealHeight(x+extra):height(x)-min(.09,extra*(pass?.021:.012)))
     // Blend the gravel lip into the grass outside the Porto Lario Y.
     // Leave the running surface and its seam with the main road fixed.
@@ -414,10 +344,11 @@ function row(p,line,buffer,base){
       const drop=mix(.188+.176*grain,.052+.056*grain,band(8,15,42,54,p.u))
       y-=drop*band(0,12,75,103,end)*smooth(3.65,4.21,x)
     }
+    if(off< -5&&fold&&x< -3.76)y=p.h+mix(-1.14,height(x),smooth(lip,-3.76,x))
     if(separation<14){
       const r=route(at.s)
       const d=at.x-r.x
-      y=mix(r.h+sealHeight(3.421)+.007,y,smooth(3.43,6.93,d))
+      y=mix(r.h+sealHeight(forkSeam)+.007,y,smooth(3.43,6.93,d))
       // Bury the beginning of the loose gravel behind the main lip.
       // Applying this after the level blend avoids a rectangular shelf
       // at u=0. The shared running surface keeps its original height.

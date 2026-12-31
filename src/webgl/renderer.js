@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {roadFrame} from '../turnoffs.js'
+import {vehicleFrame} from '../turnoffs.js'
 import {originAt} from '../route.js'
 import {frameCar} from '../lens.js'
 import {GraphicsError} from '../graphics.js'
@@ -9,6 +9,8 @@ import {opening} from './opening.js'
 import {daylight} from './surfaces.js'
 import {valley} from './valley.js'
 import {targa} from './targa.js'
+import {traces} from '../traces.js'
+import {glFinish} from './traces.js'
 
 export const dimensions=()=>glDimensions()
 
@@ -73,6 +75,8 @@ export async function realtime(canvas,width,height,loading){
     terrain=valley(scene,a,light)
     await loading.stage('car')
     auto=targa(scene,a,light,loading.coach)
+    auto.traces=traces({auto,assets:a,light,glFinish},'low')
+    scene.add(auto.traces.group)
     await loading.stage('camera')
     check()
   }catch(error){
@@ -84,12 +88,13 @@ export async function realtime(canvas,width,height,loading){
     check()
     v.cockpit=!!shot.cockpit
     v.origin=originAt(v.s)
-    const r=roadFrame(v)
+    const r=vehicleFrame(v)
     auto.car.visible=!shot.forward
     auto.update(v,r)
     light.update(r,auto,v)
+    auto.traces.update(v,r,v.time,'low')
     frameCar(camera,v,shot)
-    terrain.update(v.s,v.origin,camera)
+    terrain.update(v.s,v.origin,camera,v.ground)
   }
   async function render(v,shot){
     const started=performance.now()
@@ -119,5 +124,5 @@ export async function realtime(canvas,width,height,loading){
   return {profile,opening,resize,preflight,render,freeze:render,
     stream:terrain.stream,get streaming(){return terrain.streaming},
     suspend:terrain.suspend,resume:terrain.resume,
-    world:{auto,scene,camera,renderer,light,dispose,signal:life.signal}}
+    world:{auto,scene,camera,floor:terrain.floor,renderer,light,dispose,signal:life.signal}}
 }

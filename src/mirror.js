@@ -24,7 +24,7 @@ export function horizontalMirror(renderer,rich,views){
   const plane=new T.Plane(),normal=new T.Vector3(0,1,0)
   const projection=uniform(new T.Matrix4())
   const far=new T.Vector4(),clip=new T.Vector4(),look=new T.Vector3()
-  function draw(scene,camera,height) {
+  function draw(scene,camera,height,blur=true) {
     view.position.copy(camera.position)
     view.position.y=height*2-camera.position.y
     eye.value.copy(view.position)
@@ -47,7 +47,7 @@ export function horizontalMirror(renderer,rich,views){
       renderer.setRenderTarget(image)
       renderer.render(scene,view)
     })
-    mips.update()
+    if(blur)mips.update()
   }
   return {draw,projection,image,view,eye}
 }

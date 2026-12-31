@@ -1,4 +1,4 @@
-import {LENGTH,LANE,hash,clamp,smooth,band,mix,frame} from '../route.js'
+import {LENGTH,TILE,LANE,hash,clamp,smooth,band,mix,frame} from '../route.js'
 
 // Each of the sites is on an unobstructed forward shot. The two bends
 // have shallow verges and no guard rail. Choose once per 32.4 km lap,
@@ -9,6 +9,16 @@ export function sites(lap){
     crossing:base+(hash(421*lap)<.5?2214:5994),
     meeting:base+[8900,24825,31150][Math.floor(hash(997*lap)*3)]
   }
+}
+// When a covered cut lands within two tiles of an encounter's
+// streaming window, its meshes can prepare alongside the approach.
+// This changes neither the encounter station nor when it can appear.
+const flockLead=335,carLead=420
+export function nearVisit(s){
+  const {crossing,meeting}=sites(Math.floor(s/LENGTH))
+  const d=crossing-s,gap=meeting-s
+  if(d>=81&&d<flockLead+2*TILE)return 'flock'
+  if(gap>=67&&gap<carLead+2*TILE)return 'other'
 }
 const {max,min,sqrt,abs}=Math
 export const touchdown=20
@@ -165,7 +175,7 @@ export class Visits {
       return Infinity
     }
     const d=this.sites.crossing-v.s
-    if(d<335&&d>=81&&this.ready('flock')&&d<=125){
+    if(d<flockLead&&d>=81&&this.ready('flock')&&d<=125){
       // A route jump can land partway through the approach. Only start
       // with at least 18 m of margin at 4.5 m/s².
       if(d>18+v.speed*v.speed/9)this.flock=flockAt(this.sites.crossing,v.speed,d)
@@ -176,7 +186,7 @@ export class Visits {
       else return moveFlock(this.flock,v,dt)
     }
     const gap=this.sites.meeting-v.s
-    if(gap<420&&gap>=67&&this.ready('other')&&gap<=99){
+    if(gap<carLead&&gap>=67&&this.ready('other')&&gap<=99){
       if(v.offset>.69&&v.speed>4)this.other=traveller(v,this.sites.meeting)
       this.sites.meeting=-Infinity
     }

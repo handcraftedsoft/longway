@@ -311,6 +311,7 @@ export function lighting(scene,a,renderer,quality){
   l.lining=uniform(new T.Vector4())
   l.direct=p=>shadeClouds(p,l.dir,l.wind,l.highland,clouds,sampler(clouds))
   const cloud=cumulus(renderer,a.clouds,quality)
+  l.skyChart=cloud.samples
   l.preset=cloud.preset
   sky.colorNode=skyColor(positionWorld,cameraPosition,l.dir,l.gold,l.highland,l.t,l.wind,l.cirrus,lut,sampler(lut),clouds,sampler(clouds),high,sampler(high),
     cloud.samples,sampler(cloud.samples),cloud.state,cloud.a,cloud.b,l.ocean)

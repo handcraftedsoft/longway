@@ -90,8 +90,9 @@ function mechanisms(c,samples,linkage,exhaust){
       }
       if(from)event(gate.grip,'slide',.139,.94)
       const rails=v.chassis?.rail??rail
-      if(rails[from]!==rails[to])event(gate.out,'click',.113,.91)
-      if(to)event(gate.in-.115/(rate*v.shiftDuration),'gear'+to,.256)
+      const row=n=>n===-1?(v.chassis?1:-1):rails[n]
+      if(row(from)!==row(to))event(gate.out,'click',.113,.91)
+      if(to)event(gate.in-.115/(rate*v.shiftDuration),'gear'+Math.abs(to),.256,to<0?.82:1)
       phase=until
     }
     // A few uneven, muted exhaust puffs on a loaded lift, never a
@@ -176,11 +177,13 @@ export function engine(c,samples,env,noise){
     set(top.frequency,2150+6050*out+1570*load)
     set(echo.gain,r.tunnel*.42)
     set(linkage.gain,v.cockpit?1:.32)
-    const teeth=(v.chassis?.inputTeeth??inputTeeth)[v.gear]
-    if(teeth)set(mesh.frequency,Math.max(90,shaftRPM(v.gear,v.speed,v.chassis)*teeth/60),.033)
-    set(whine.gain,(.025+.11*load+.04*coast)*v.clutch*clamp(speed*2)*(1-.52*out),.032)
-    set(asphalt.frequency,1380+2100*out+710*speed)
-    set(rubber.gain,(.18+.11*out+.17*v.brake+.19*r.falls)*speed**.92)
+    const teeth=(v.chassis?.inputTeeth??inputTeeth)[Math.abs(v.gear)]
+    const axle=v.player&&!v.assistance?Math.abs(v.rearSpeed):v.speed
+    if(teeth)set(mesh.frequency,Math.max(90,shaftRPM(v.gear,axle,v.chassis)*teeth/60),.033)
+    set(whine.gain,(.025+.11*load+.04*coast)*v.clutch*clamp(axle/9)*(1-.52*out),.032)
+    set(asphalt.frequency,1380+2100*out+710*speed+1240*smooth(1,6,v.wheelspin||0))
+    const spin=smooth(.42,6.6,v.wheelspin||0)
+    set(rubber.gain,(.18+.11*out+.17*v.brake+.19*r.falls)*speed**.92+spin*(.29-.14*(v.loose||0)))
     set(left.playbackRate,.37+.63*speed)
     set(right.playbackRate,.39+.615*speed)
   }

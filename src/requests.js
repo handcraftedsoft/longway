@@ -34,7 +34,7 @@ export function neighborhood(s,arrival=false){
 
 // The title tracks the original lake road. The last camera starts
 // beyond the village and can't see the district behind it. Use the
-// original tiles for that cut and discard them on a driving seek.
+// original tiles for that cut. A seek or a drive back restores the town.
 export function tileRequest(job,title){
   if(title&&Number.isInteger(job)&&turnForTile(job)?.id==='harbour')
     return {key:job,backdrop:job}

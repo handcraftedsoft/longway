@@ -2,7 +2,7 @@ import {tuftShadow} from './tuft-shadow.js'
 import {sward} from './sward.js'
 import * as T from 'three/webgpu'
 import {attribute,positionWorld,positionLocal,cameraPosition,varying,uv,wgslFn,vec3} from 'three/tsl'
-import {countIndirect,gpuAttribute,indirect,compute,makeBuffer,generatedInstances} from './gpu.js'
+import {countIndirect,gpuAttribute,indirect,compute,computeKernel,makeBuffer,generatedInstances} from './gpu.js'
 import {rng} from './route.js'
 import {plantPages,meadowCapacity,canopyCapacity} from './plant-pages.js'
 import {bladeMat,impostorMat,fescue} from './nature.js'
@@ -198,6 +198,11 @@ export function grass(renderer,scene,l,a){
     gpuAttribute(renderer,spec),...atlas])
   let impMesh,impSilhouettes,impAtlas,runTrees,treeView
   let larioImpMesh,larioSilhouettes,runLarioTrees
+  // The culling kernel is independent of the atlas and the instance
+  // buffers. Build it with the other compute pipelines before driving.
+  // Leave the textures and large allocations on the regional stream.
+  const larioLabel='Lario / octahedral forest'
+  const bindLario=hasImpostors&&computeKernel(device,larioLabel+' / compact',scatterTrees(true))
   const makeImpostorLayer=(albedoKey,surfaceKey,label,lario,cap)=>{
     const g=new T.InstancedBufferGeometry()
     g.index=planes.index
@@ -215,14 +220,16 @@ export function grass(renderer,scene,l,a){
     scene.add(mesh)
     const ind=indirect(renderer,g,g.index.count)
     const stream=[ind,gpuAttribute(renderer,pl),gpuAttribute(renderer,sp)]
-    const kernel=compute(device,label+' / compact',scatterTrees(lario),[treeView,rootData,...stream])
+    const buffers=[treeView,rootData,...stream]
+    const kernel=lario?bindLario(buffers):compute(device,label+' / compact',scatterTrees(false),buffers)
     return {mesh,ind,stream,kernel}
   }
   const installLario=(maps)=>{
     if(larioImpMesh||!hasImpostors||!maps?.['lario-impostor-albedo']||!maps?.['lario-impostor-surface'])return
     Object.assign(a,maps)
-    const lario=makeImpostorLayer('lario-impostor-albedo','lario-impostor-surface','Lario / octahedral forest',true,38000)
+    const lario=makeImpostorLayer('lario-impostor-albedo','lario-impostor-surface',larioLabel,true,38000)
     larioImpMesh=lario.mesh;larioSilhouettes=lario.ind;runLarioTrees=lario.kernel
+    larioImpMesh.visible=false
   }
   if(hasImpostors){
     treeView=makeBuffer(device,128,GPUBufferUsage.UNIFORM)
@@ -246,6 +253,9 @@ export function grass(renderer,scene,l,a){
   function roots(s,corridor,prefetch){
     const plants=pages(s,corridor,prefetch)
     size=plants.size;meadow=plants.meadow;shrubEnd=plants.shrubEnd;trees=plants.trees;layers=plants.layers;spans=plants.spans
+    // A zero-instance indirect draw still compiles its program. The
+    // upstream district arrives several tiles before its first tree.
+    if(larioImpMesh)larioImpMesh.visible=!!(layers&2)
   }
   const frame=new Float32Array(32),treeFrame=new Float32Array(32),vp=new T.Matrix4(),frustum=new T.Frustum()
   function cull(camera,target,encoder) {
@@ -286,5 +296,8 @@ export function grass(renderer,scene,l,a){
   }
   const eye=new T.Vector3()
   const cast=tuftShadow(renderer,a.flora,rootData)
-  return {roots,cull,installLario,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)}
+  function prepare(enqueue){
+    if(larioImpMesh)enqueue(larioImpMesh)
+  }
+  return {roots,cull,installLario,prepare,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)}
 }

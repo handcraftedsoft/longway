@@ -64,7 +64,7 @@ try{
     await hold.promise
     await route.continue()
   })
-  await page.goto(URL_BASE+'?quality=low',{waitUntil:'domcontentloaded'})
+  await page.goto(URL_BASE+'?cruise=1&quality=low',{waitUntil:'domcontentloaded'})
   await page.waitForFunction(t=>window.roadIntro?.time>=t,eras[0].ink+1)
   const before=await info()
   console.log('Vector',before)

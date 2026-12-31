@@ -1,3 +1,4 @@
+import {parking} from './street-sites.js'
 import {skier} from './skiers.js'
 // Crushed firn on the path to each door. Let the edges and a few
 // patches in the centre dip back through the actual terrain triangles.
@@ -214,15 +215,7 @@ export function forecourt(m,tile,rnd,line){
   // 7 smoothly curved period winter cars in varied glossy alpine paints
   // (glacier white, metallic silver, warm ochre, burgundy, slate blue, pine green,
   // pale ivory — cleanly separated across the forecourt & snug to Rifugio le Torri).
-  for(const [u,off,yawOff,col,style,skis] of [
-    [1331.5,10.4,.54,0xc7baab,4,false],
-    [1336.5,12.6,.50,0x56604d,0,false],
-    [1341.8,14.8,.46,0x621f1c,3,true],
-    [1347.2,17.0,.42,0x34404e,2,false],
-    [1334.5,16.8,.48,0xc99c4a,0,true],
-    [1340.5,19.0,.44,0x4c6252,1,true],
-    [1347.0,21.2,.40,0xdfd6c3,2,true]
-  ]){
+  for(const [u,off,yawOff,col,style,skis] of parking){
     parkedCar(m,lot,besideLane(line.at(u),off,0,yawOff),col,style,skis,off<16?24:16)
   }
   lot.cover()

@@ -46,7 +46,7 @@ const shader=/* wgsl */`
 struct Axle{ forward:mat4x4f, inverse:mat4x4f }
 struct Lens{ jitter:vec2f, near:f32, far:f32, cut:f32, shutter:f32, frame:f32, strength:f32,
              turn:f32, focus:f32, aperture:f32, density:f32, wheels:array<Axle,4>, shadowToLast:mat4x4f,
-             rear:mat3x3f, wing:mat3x3f, stillWeight:f32, reaching:f32 }
+             rear:mat3x3f, wing:mat3x3f, stillWeight:f32, reaching:f32, rearTurn:f32 }
 @group(0) @binding(0) var image:texture_2d<f32>;
 @group(0) @binding(1) var flow:texture_2d<f32>;
 @group(0) @binding(2) var depth:texture_depth_2d;
@@ -90,6 +90,10 @@ fn history(uv:vec2f,dims:vec2f)->vec4f {
   return vec4f(max(vec3f(0.),col/(1.-(a.x+d.x)*(a.y+d.y))),centre.a);
 }
 fn wheelTag(z:f32)->bool{return z<0.&&z>= -8.;}
+// Rotors 1,3 are the fronts. Uprights repeat those ids plus four.
+fn axleTurn(tag:f32)->f32{
+  return select(lens.turn,lens.rearTurn,(i32(-tag)&1)==0);
+}
 fn pavement(v:f32)->bool{return v>1.09&&v<1.41;}
 // The car's contact patch and penumbra move with the car. Reproject just
 // the penumbra in its frame. Inside both flat regions the aggregate stays
@@ -199,7 +203,7 @@ var<workgroup> yWeights:array<vec3f,8>;
   let current=clamp(weighted/total,lo,high);
   let dest=uv-motion;
   var colour=current;
-  if(lens.cut<.5&&(!wheelTag(path.z)||lens.turn<.016)&&all(dest>vec2f(0.))&&all(dest<vec2f(1.))){
+  if(lens.cut<.5&&(!wheelTag(path.z)||axleTurn(path.z)<.016)&&all(dest>vec2f(0.))&&all(dest<vec2f(1.))){
     let old=history(dest,dims);
     let mean=sum/9.;
     let spread=sqrt(max(vec3f(0.),second/9.-mean*mean));
@@ -302,7 +306,8 @@ fn mirrorImage(source:texture_2d<f32>, plane:mat3x3f, roundLens:bool, uv:vec2f, 
   if(receiver< -.9){
     if(receiver< -1.5){color=mirrorImage(wingImage,lens.wing,true,uv,dims,color);}
     else{color=mirrorImage(rearImage,lens.rear,false,uv,dims,color);}
-  }else if(wheelTag(path.z)&&lens.turn>.016){
+  }else if(wheelTag(path.z)&&axleTurn(path.z)>.016){
+    let travelAngle=axleTurn(path.z);
     // At 65 km/h a spoke turns ~134 degrees in one frame. A straight
     // current-to-previous velocity is a chord through the tyre and fender.
     // Unproject onto the wheel, turn each sample about its axle, reproject.
@@ -338,13 +343,13 @@ fn mirrorImage(source:texture_2d<f32>, plane:mat3x3f, roundLens:bool, uv:vec2f, 
     }
     let r=local.yz+ray.yz*offset;
     let origin=q+vec4f(0.,0.,offset,0.);
-    var total=mix(.85,.09,spoke*smoothstep(.06,.65,lens.turn));
+    var total=mix(.85,.09,spoke*smoothstep(.06,.65,travelAngle));
     var sum=centre.rgb*total;
     let jitter=fract(52.982*fract(dot(vec2f(p.xy)+lens.frame*.73,vec2f(.06711,.005837))));
     let phase=mix(.5,jitter,.72);
-    let count=clamp(i32(lens.turn*27.),6,43);
+    let count=clamp(i32(travelAngle*27.),6,43);
     for(var j=0;j<count;j++){
-      let a=lens.turn*((f32(j)+phase)/f32(count)-.5);
+      let a=travelAngle*((f32(j)+phase)/f32(count)-.5);
       let ca=cos(a)-1.;
       let sa=sin(a);
       let arc=ca*r+sa*vec2f(-r.y,r.x);
@@ -515,7 +520,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     // startup preflight so zero synchronous pipelines compile mid-drive.
     stock.meter.warm(renderer)
   }
-  function draw(scene,camera,dt,cut=false,strength=1,speed=0,origin=0,focus,still,retro=false,fx=null){
+  function draw(scene,camera,dt,cut=false,strength=1,speed=0,origin=0,focus,still,retro=false,fx=null,rearSpeed=speed){
     const w=current.width,h=current.height
     cut=cut||!frame
     // A long time step invalidates reprojection. Reflected views and
@@ -554,6 +559,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     values[11]=Math.max(.63,w/width)
     values[180]=still?1/index:0
     values[181]=+auto.occupant.reaching
+    values[182]=strength*rearSpeed*exposure/(auto.rollingRadius??rollingRadius)
     transform.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     local.multiplyMatrices(transform,auto.car.matrixWorld)
     if(reset)lastCar.copy(local)

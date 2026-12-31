@@ -136,7 +136,7 @@ const check=async fn=>{
 }
 try{
   const begin=performance.now()
-  await page.goto(URL_BASE+'?quality='+QUALITY+(trace?'&introStats':natural||rapid?'':preroll?'&rehearse&preroll':'&rehearse'),{waitUntil:'domcontentloaded'})
+  await page.goto(URL_BASE+'?cruise=1&quality='+QUALITY+(trace?'&introStats':natural||rapid?'':preroll?'&rehearse&preroll':'&rehearse'),{waitUntil:'domcontentloaded'})
   await check(()=>window.roadIntro)
   assert.equal(await page.evaluate(()=>roadIntro.duration),length)
   const readyTime=await page.evaluate(()=>performance.now())

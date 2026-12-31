@@ -75,7 +75,7 @@ try{
     assert.ok(stats.fps>=21.9&&stats.p95<1000/24)
   }
   try{
-    await p.goto(URL_BASE+'?s=5315&view=1&quality=low&car='+CAR)
+    await p.goto(URL_BASE+'?cruise=1&s=5315&view=1&quality=low&car='+CAR)
     await p.waitForFunction(()=>window.endlessRoad?.started)
     await p.waitForSelector('#junction')
     assert.ok(!files.some(f=>/lario\.mp3|torri\.mp3/.test(f)))

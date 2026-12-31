@@ -49,6 +49,9 @@ async function visit(){
     await page.waitForFunction(()=>window.longway?.started||
       document.querySelector('#problem').textContent,null,{timeout:240000})
     assert.equal(await page.locator('#problem').textContent(),'')
+    assert.equal(await page.evaluate(()=>longway.drive.state.assistance),false)
+    await page.keyboard.press('r')
+    await page.waitForFunction(()=>longway.drive.state.assistance)
     // The film hands off at the lake with several kilometres already on
     // the odometer. Wait for actual driving, including the first record
     // and roadside effects, before comparing the two resource lists.

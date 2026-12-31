@@ -1,5 +1,5 @@
 import {path,lanePosition} from './turnoffs.js'
-import {band,clamp,mix,relax,route,section,smooth,TAU,tunnels} from './route.js'
+import {band,clamp,mix,relax,frame,route,section,smooth,TAU,tunnels} from './route.js'
 import {fovFromFocal} from './camera-pipeline.js'
 
 const {sin,cos,abs,max,min,hypot,atan2,PI}=Math
@@ -18,6 +18,10 @@ function shelter(d){
 // rotating car. The wide orbit then glides across bends without whipping
 // back and forth with each correction at the front wheels.
 export function flight(v,r,aspect){
+  if(r.ground){
+    return {drone:true,side:15,back:42,height:27,aim:0,focusY:2.4,
+      fov:drone24+18*smooth(1.53,.49,aspect),aperture:0}
+  }
   if(v.branch){
     const line=path(v.branch,v.s),pass=v.branch==='pass'
     // Out over the lake the view should include the complete shore
@@ -26,15 +30,35 @@ export function flight(v,r,aspect){
     // Float out over the valley on the exposed traverse. Its long
     // tangent gives room for the whole tower, the refuge and the car.
     const saddle=pass?band(964,1176,1442,1783,v.u):0
-    const dist=pass?53+34*saddle:34+4*cove
+    // When driving on the quay, look down the open lane. From the
+    // lake, roofs and foreground trees can hide the next input.
+    const manual=v.player&&!v.assistance
+    const quay=manual&&!pass
+    const dist=quay?18:pass?53+34*saddle:34+4*cove
     const a=lanePosition(r,v.offset),p=line.at(max(0,v.u-dist))
-    const shift=(pass?-6:15)+6*sin(v.u*.009)+cove*(39+6*cos(.039*v.u))-32*saddle
+    const shift=quay?-1.5:(pass?-6:15)+6*sin(v.u*.009)+cove*(39+6*cos(.039*v.u))+(manual?6:-32)*saddle
     const from=lanePosition(p,shift)
     const carry=max(0,dist-v.u)
     const dx=from.x-a.x+carry*sin(p.yaw),dz=a.s-from.s+carry*cos(p.yaw)
-    return {drone:true,side:dx*cos(r.yaw)-dz*sin(r.yaw),back:dx*sin(r.yaw)+dz*cos(r.yaw),
-      height:(pass?39:21)+4*cos(v.u*.013)+p.h-r.h-1.91*cove-11.5*saddle,
-      aim:0,focusY:5+cove*4.1+24*saddle,fov:(drone24-1.75)+3*cove+5*saddle+17*smooth(1.53,.49,aspect),aperture:0}
+    const shot={drone:true,side:dx*cos(r.yaw)-dz*sin(r.yaw),back:dx*sin(r.yaw)+dz*cos(r.yaw),
+      height:(pass?39:quay?29:21-1.91*cove)+4*cos(v.u*.013)+p.h-r.h-11.5*saddle,
+      aim:0,focusY:5+(quay?0:cove*4.1)+(manual?21.4:24)*saddle,fov:(drone24-1.75)+3*cove+5*saddle+17*smooth(1.53,.49,aspect),aperture:0}
+    // The physical fork can be crossed anywhere along the taper, in
+    // either direction. Match the through-road shot at both ends and
+    // interpolate in the branch frame so a lane change never cuts.
+    const w=band(55,188,line.length-193,line.length-65,v.u)
+    if(manual&&w<1){
+      const q=frame(a.s)
+      const main=flight({...v,branch:null,s:a.s,offset:a.x-q.x},q,aspect)
+      const t=q.yaw-r.yaw
+      const lateral=band(55,105,line.length-193,line.length-65,v.u)
+      shot.side=mix(main.side*cos(t)+main.back*sin(t),shot.side,lateral)
+      shot.back=mix(main.back*cos(t)-main.side*sin(t),shot.back,w)
+      shot.height=mix(main.height+q.h-r.h,shot.height,w)
+      shot.focusY=mix(main.focusY+q.h-r.h,shot.focusY,w)
+      shot.fov=mix(main.fov,shot.fov,w)
+    }
+    return shot
   }
   const phase=TAU*v.s/1800
   const woods=band(14200,15100,21700,22400,r.d)
@@ -134,7 +158,7 @@ function orbit(shot,v,r,yaw,pitch,aspect){
   const reach=hypot(side,back)
   const range=hypot(reach,height-.84)
   const tunnel=shelter(r.d),trees=band(14200,15100,21700,22400,r.d)
-  const clear=max(tunnel,trees,r.falls,r.notch)
+  const clear=r.ground?0:max(tunnel,trees,r.falls,r.notch)
   // Under a roof, pan along the bore. Limit the angle rather than
   // compressing the arm against the car when looking out of the lane.
   const sign=Math.sign(back)
@@ -167,7 +191,7 @@ function orbit(shot,v,r,yaw,pitch,aspect){
     const headroom=end.h-r.h+3.28
     shot.height=mix(high,min(headroom,high+pitch*2.8),tunnel)
   }
-  const samples=drone?12:4
+  const samples=r.ground?0:drone?12:4
   for(let j=1;j<=samples;j++){
     const t=j/samples,road=j===samples?end:route(v.s-dz*t)
     const off=r.x+v.offset+dx*t-road.x

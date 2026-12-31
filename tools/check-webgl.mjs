@@ -88,6 +88,7 @@ try{
     }
   },{ipad:!CHROME,force:!!FORCE,old:!!OLD,noWorker:!!NO_WORKER})
   const start=new URL(URL_BASE)
+  start.searchParams.set('cruise','1')
   if(FORCE)start.searchParams.set('renderer','webgl2')
   const response=await page.goto(start.href,{waitUntil:'domcontentloaded'})
   assert.equal(response.status(),200)

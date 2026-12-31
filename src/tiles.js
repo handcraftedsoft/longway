@@ -1,5 +1,6 @@
 import {shelfRocks} from './reefs.js'
 import {sealHeight,sealSteps} from './road-profile.js'
+import {throat,wingLength,bridgePlan,bridgeCentre,columnOffset,columnSeat} from './bridge-profile.js'
 import {wetRoad} from './spill.js'
 import {foreshore} from './floodplain.js'
 import {trimScrub} from './clearance.js'
@@ -29,7 +30,8 @@ const dirt=symmetric([...groundSteps.slice(0,8),...Array.from({length:52},(_,i)=
 // shared samples meet exactly at each seam and the road stays unchanged.
 const mobileGround=dirt.filter((off,i)=>{
   const d=abs(off)
-  return d<6||d>305||(i-(dirt.length>>1))%(d<22?3:2)===0
+  // Keep the tributary joins on the fan, including the 232.5 and 276 m rows.
+  return d<6||d>212||(i-(dirt.length>>1))%(d<22?3:2)===0
 })
 // The banks need more transverse samples than the high alpine meadows.
 // Keep all original vertices. At the boundary with a coarser neighbour,
@@ -79,8 +81,13 @@ export function makeTile(id,local=false,delta,compact=false,grade,webgl=false){
       if(r.snow)snowy=true
       const buf=type?ground:road
       const steps=type?shape:ribbon
+      const deck=!type&&r.crossing&&throat(r.crossing,r.d)
       for(let i=0;i<steps.length;i++){
-        const off=steps[i],a=abs(off)
+        // Keep the crown on its surveyed axis as the opposing lane
+        // merges. On the high pass the seal continues under the raised
+        // footway, isolated by a second low stone wall.
+        const x=steps[i],off=deck?.t&&!r.crossing.walk?
+          x*(deck.edge+Math.sign(x)*deck.centre)/sealSteps.at(-1):x,a=abs(off)
         const q=type?section(r,off):null
         const t=k*steps.length+i
         const lane=mod(s,2880)
@@ -102,7 +109,7 @@ export function makeTile(id,local=false,delta,compact=false,grade,webgl=false){
           // Negative woodland density denotes the broadleaf litter on the harbour ridge.
           buf.state.set([q.rock,q.grove?-q.grove:r.wood,r.snow*(1.-bank)*(1.-r.tunnel*smooth(9,5,a)),(off<0&&r.falls>0)?-r.falls*(.161+.839*q.chute):Math.max(q.wet,bank*2)],4*t)
         }
-        else buf.state.set([wetRoad(r,off),r.snow,r.tunnel,grade&&off>0&&grade.mouth(s)?-1:r.bridge],4*t)
+        else buf.state.set([wetRoad(r,off),r.snow,r.tunnel,grade&&off>0&&grade.mouth(s)?-1:deck?.t||0],4*t)
       }
     }
   }
@@ -139,6 +146,17 @@ export function makeTile(id,local=false,delta,compact=false,grade,webgl=false){
 
   const contact=footing(ground,id)
   const marks=[],scrub=[],grass=[],shrubs=[],conifers=[],boulders=[],posts=[],fences=[],rails=[]
+  if(channel&&!mid.crossing.arches){
+    const c=mid.crossing
+    for(const s of bridgePlan(c).bearings){
+      const local=s-mid.d+TILE*.5
+      if(s===c.from||s===c.to||local<0||local>=TILE)continue
+      for(const sign of [-1,1]){
+        const radius=columnSeat(c,s,sign)===null?1.31:1.65
+        marks.push(bridgeCentre+sign*columnOffset,local,radius,.84)
+      }
+    }
+  }
   const {plant,resolve}=woodland(id,base,marks,!!grade?.trees)
   const rand=rng(Math.imul(id,0x369dea0f))
   // The compatibility drive uses individual tufts and no compute sward.
@@ -401,9 +419,11 @@ export function makeTile(id,local=false,delta,compact=false,grade,webgl=false){
     for(let i=0;i<TILE;i+=4){
       const s=start+i,r=route(s),off=side*4.22
       if(side>0&&grade?.mouth(s))continue
+      // Both the flared rails and the deck are owned by bridges().
+      if(r.crossing&&r.d>=r.crossing.from-wingLength&&r.d<r.crossing.to+wingLength)continue
       const rail=barrier(r,side)
       if(r.tunnel>.02)continue
-      if(rail)rails.push(s,side,+(r.crossing!=null&&r.d>=r.crossing.from&&r.d<r.crossing.to))
+      if(rail)rails.push(s,side,0)
       else if(i%36===0&&!barrier(route(s-4),side)&&!barrier(route(s+4),side)){
         // Sparse paired guide posts in the straight open country.
         // Keep the short interval on bridges, approaches and cuttings.

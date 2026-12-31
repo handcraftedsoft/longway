@@ -9,9 +9,11 @@ import {palazzi,mountainside} from './palazzi.js'
 import {guardrail,signBack} from './guardrail.js'
 import {forkPaint,portSign} from './turnoff.js'
 import {cutbank,outcrops} from './cutbank.js'
+import {railCount} from '../turnoffs.js'
+import {lakeWalls} from './berths.js'
 import {windrows} from './windrows.js'
 import {refuge} from './refuge.js'
-import {masonry,besideLane} from './kit.js'
+import {masonry,besideLane,dim} from './kit.js'
 import {pattern as P} from './patterns.js'
 export {earthworks,slip} from './earthworks.js'
 
@@ -42,7 +44,7 @@ function wayfinding(m,{line,pass},ground){
   }
   panel(m,line.at(1341),10.36,1.27,2.69,1.83,P.summit,-.21)
   panel(m,line.at(1398),-6.43,1.37,2.69,1.83,P.summit,Math.PI+.23)
-  for(const [u,sign] of [[475,-1],[878,1],[1859,1],[2262,-1]]){
+  for(const [u,sign] of [[471,-1],[868,1],[1877,1],[2273,-1]]){
     panel(m,line.at(u-106),4.86,1.38,1.12,1.12,P.hairpin,-.29,1)
     for(const d of [-49,-18,13,44]){
       const at=u+d
@@ -50,7 +52,50 @@ function wayfinding(m,{line,pass},ground){
     }
   }
 }
+// On the compact tier retain both stone faces and the iron handrail.
+// Endpoints follow the road normal so adjoining spans meet on a grade.
+function compactWalls(m,line){
+  m.layer='structure'
+  for(const [from,to,x,w] of lakeWalls){
+    const top=x>0?.48:1.10
+    const count=Math.ceil((to-from)/3.6)
+    const stations=[]
+    let a=line.at(from)
+    for(let i=1;i<=count;i++){
+      const b=line.at(from+(to-from)*i/count)
+      if(m.owns((a.s+b.s)*.5)){
+        if(!stations.length)stations.push(a)
+        stations.push(b)
+        m.origin(a)
+        m.box(x,top+.288,0,.071,.58,.071,0x262d2a,0,1,.8,'tu')
+      }
+      a=b
+    }
+    if(!stations.length)continue
+    // A shared strip per exposed face, hard edges at the coping. The
+    // solid stone base has no underside or top beneath the cap.
+    function part(lo,hi,radius,tint,base=false){
+      const ring=[[-radius,lo],[-radius,hi],[radius,hi],[radius,lo]]
+      const coords=(p,j)=>{
+        m.origin(p)
+        const [d,y]=ring[j%4]
+        return m.coords(x+d,y,0)
+      }
+      for(const j of base?[0,2]:[0,1,2,3]){
+        m.grid(stations.length-1,1,0,(i,k)=>[coords(stations[i],j+k),i,k,
+          j===1?tint:dim(tint,ring[(j+k)%4][1]===lo?.68:.94)])
+      }
+      const start=stations[0],end=stations.at(-1)
+      if(start.u===from)m.poly(...[3,2,1,0].map(j=>coords(start,j)),tint)
+      if(end.u===to)m.poly(...[0,1,2,3].map(j=>coords(end,j)),tint)
+    }
+    part(-1.15,top-.09,w-.035,0xa59b8a,true)
+    part(top-.09,top,w,0xc3b8a4)
+    part(top+.533,top+.6,.033,0x262d2a)
+  }
+}
 function guard(m,line,pass){
+  if(!pass&&m.compact)compactWalls(m,line)
   // W-beams follow the actual downhill edge, changing hands as the
   // road turns back on itself. Keep the inside of a bend low.
   const silver=0xb1b6b6
@@ -90,10 +135,8 @@ function guard(m,line,pass){
     pole(a,d,sign)
   }
   m.layer='trim'
-  const segments=pass?[[87,511,-1],[539,864,1],[902,1301,-1],[1430,1886,-1],[1920,2242,1],[2305,line.length-86,-1]]:
-    [[98,224,1],[910,line.length-97,1]]
-  for(const [start,stop,sign] of segments){
-    const n=Math.ceil((stop-start)/(m.winter?2.77:4.86))
+  for(const [start,stop,sign] of line.rails){
+    const n=railCount(start,stop,m.winter)
     if(m.winter){
       guardrail(m,line,sign,start,stop,n)
       continue
@@ -146,7 +189,7 @@ export function scene(grade,compact,tile){
     refuge(m,grade.line,tile)
   }
   else{
-    if(m.owns(grade.line.from))forkPaint(grade,tile)
+    if(m.owns(grade.line.from)||m.owns(grade.line.to))forkPaint(grade,tile)
     palazzi(m,grade.line,ground)
     gardens(m,grade.line,ground,tile)
     promenade(m,grade.line)

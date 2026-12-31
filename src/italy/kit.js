@@ -33,6 +33,7 @@ export function masonry(works,compact=false){
   const {start}=works,results=[],batches={}
   const district=works.line?.turn?.id
   const packPanels=!compact&&(district==='harbour'||district==='pass')
+  const packRails=!compact&&district==='pass'
   let baseX=0,baseY=0,baseZ=start,c=1,s=0,layer='structure'
   // Optional tangent plane at the contact patch. Keep the basis
   // orthonormal so even a canted prop retains its round cross sections.
@@ -81,7 +82,7 @@ export function masonry(works,compact=false){
   }
   function poly(a,b,f,g,col=white,i=0,u=1,v=1,shade=1,t=0,phase=0){
     const panel=layer==='structure'||layer==='detail'||layer==='watercraft'||layer==='trim'||layer==='glazing'
-    const key=packPanels&&panel&&g&&u===1&&v===1&&t===0&&phase===0?'unit/'+layer:layer
+    const key=(packPanels&&panel||packRails&&layer==='trim')&&g&&u===1&&v===1&&t===0&&phase===0?'unit/'+layer:layer
     let buf=batches[key]??=batch()
     if(buf.p.length/3>65530){save(key);buf=batches[key]}
     const n=buf.p.length/3,k=shade===1?col:dim(col,shade)

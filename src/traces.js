@@ -42,12 +42,14 @@ fn roadParticles(card:vec4f,cloud:vec3f,seal:vec3f,altitude:f32,shade:f32,gold:f
     return vec4f(.003,.0026,.0022,rut*load*rubber*start*card.w);
   }
   let r2=dot(uv,uv);
-  if(card.z<2.){
+  if(card.z<2.||card.z>=6.){
     let turbulence=.866*noise+.583*(cloud.b-.49)+.28*(cloud.r-.56);
     let shell=dot(uv,uv)+turbulence*.52+.217*uv.x*uv.y;
     let drift=1.-smoothstep(.077,.997,shell);
     let lobe=clamp(.51+.532*uv.y+.247*uv.x+.73*turbulence,0.,1.);
-    let tint=mix(vec3f(.153,.129,.081),vec3f(.716,.607,.438),lobe);
+    let grit=mix(vec3f(.153,.129,.081),vec3f(.716,.607,.438),lobe);
+    let vapour=mix(vec3f(.342,.378,.426),vec3f(.872,.908,.951),lobe);
+    let tint=select(grit,vapour,card.z>=6.);
     let soft=drift*(1.-smoothstep(.61,1.,r2))*(.887+.616*turbulence);
     return vec4f(tint*day,soft*card.w*smoothstep(.029,.163,altitude));
   }
@@ -76,18 +78,23 @@ fn roadParticles(card:vec4f,cloud:vec3f,seal:vec3f,altitude:f32,shade:f32,gold:f
     crystal*card.w*(1.-.77*wet));
 }`)
 
-function material({assets,light}){
+function material({assets,light,glFinish}){
   const m=new T.MeshBasicNodeMaterial({side:T.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:false})
   const card=attribute('traces','vec4')
   const plane=attribute('span','vec2')
-  const dust=card.z.greaterThanEqual(1).and(card.z.lessThan(2))
+  const dust=card.z.greaterThanEqual(1).and(card.z.lessThan(2)).or(card.z.greaterThanEqual(6))
   const height=dust.select(plane.x.mul(card.z.fract().mul(.224).add(.682)),plane.y)
   const upright=cameraWorldMatrix.mul(vec4(card.xy.mul(vec2(plane.x,height)),0,0)).xyz
   m.positionNode=positionLocal.add(card.z.lessThan(1).select(vec3(0),upright))
   const st=varying(card)
   const grain=texture(assets.clouds,st.xy.mul(.128).add(st.z.fract())).rgb
+  const altitude=varying(upright.y.add(plane.y))
+  if(glFinish){
+    m.fragmentNode=glFinish(st,grain,altitude,light.sun.w)
+    return m
+  }
   const seal=texture(assets.seal??assets.clouds,sealMap(varying(plane))).bias(-1.2).rgb
-  const rgba=finish(st,grain,seal,varying(upright.y.add(plane.y)),light.shade,light.gold)
+  const rgba=finish(st,grain,seal,altitude,light.shade,light.gold)
   m.colorNode=vec3(rgba.rgb)
   m.opacityNode=rgba.a.clamp()
   return m

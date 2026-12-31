@@ -338,12 +338,13 @@ export function chassis(scene,original,spec=dimensions){
     car.rotation.set(plane.pitch,plane.yaw,plane.bank,'YXZ')
     body.position.y=bob
     body.rotation.set(nod,0,roll)
-    for(const {pivot,steering,front} of wheels){
+    for(const [i,{pivot,steering,front}] of wheels.entries()){
       const {x,z}=steering.position
       contact.set(x,hub-tread,z).applyEuler(car.rotation)
-      steering.position.y=uprightHeight(plane,contact,spec)
-      steering.rotation.y=front?wheelAngle(state.wheel||0,steering.position.x,spec):0
-      pivot.rotation.x=-(state.travel??s)/rollingRadius
+      steering.position.y=uprightHeight(plane,contact,spec,state.assistance?null:state.tyres?.[i])
+      steering.rotation.y=front?wheelAngle(state.assistance?state.wheel:(state.rack??state.wheel??0),x,spec):0
+      const spin=state.assistance?state.travel:front?state.rolling:state.rearTravel
+      pivot.rotation.x=-(spin??state.travel??s)/rollingRadius
     }
     return plane
   }
@@ -407,13 +408,14 @@ export function automobile(scene,a,cube,light,views,coach) {
     const {s,offset=0,nod=0}=state
     const plane=position(state,r)
     light.axle.value.copy(car.position)
+    light.groundShade?.update(car,state)
     light.axes.value.set(Math.cos(car.rotation.y),Math.sin(car.rotation.y))
     light.grade.value.set(Math.cos(plane.pitch+nod),Math.sin(plane.pitch+nod))
     // Transform a reflection's intersection with the local road plane
     // into the same transverse and longitudinal UVs as its pavement.
     // The through road is sampled in X and Z, the spurs in arc length.
     if(finish.roadBasis){
-      const x=r.nx??1,t=r.ns??0
+      const x=r.ground?1:r.nx??1,t=r.ns??0
       finish.roadBasis.value.set(x,plane.dx-t,offset,-t,-x,(r.branch?r.u:r.s)%2880,0,0,1)
     }
     finish.livery(state)

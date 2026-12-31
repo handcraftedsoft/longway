@@ -1,3 +1,7 @@
+import {terrainRows} from './terrain-sight.js'
+import {fieldProps} from './field-props.js'
+import {outskirts} from './hinterland.js'
+import {stonework} from './bridge-stone.js'
 import {allocationFailure} from './gpu-allocation.js'
 import {gridView} from './grid-view.js'
 import {compactGraphics,picture} from './picture.js'
@@ -5,7 +9,7 @@ import {secondaryViews} from './develop.js'
 import {coachLight} from './coach-light.js'
 import {GraphicsError,graphicsDetail,watchGraphics,requestGraphicsDevice,fullTextureSlots} from './graphics.js'
 import {compactUniformWrites,reserveDetail,transientPrograms,staticVertices,releaseUploads} from './gpu.js'
-import {retireMesh} from './warmup.js'
+import {retireMesh,prepareRiverbanks,warmCar} from './warmup.js'
 import {deltaBlocks} from './floodplain.js'
 import {BLOCK} from './mountain-grid.js'
 import {neighborhood,requests,tileRequest} from './requests.js'
@@ -21,13 +25,14 @@ import {cubeMipmaps} from './cube-mips.js'
 import {sunMaps} from './sun.js'
 import * as T from 'three/webgpu'
 import {assets,releaseMaps} from './assets.js'
-import {regional,regionsAt,sharedLoad,surveyLayers,nearFalls,waterReach,terrainReach,imminent} from './route-assets.js'
+import {regional,regionsAt,sharedLoad,surveyLayers,nearFalls,waterReach,terrainReach,imminent,streamLead} from './route-assets.js'
 import { lighting } from './light.js'
 import {pinnacles} from './limestone.js'
 import { massif } from './massif.js'
 import { outcrops,simplifierReady } from './outcrops.js'
 import { nature,woodland } from './nature.js'
-import {roadFrame,turnById,turnForTile} from './turnoffs.js'
+import {vehicleFrame,turnById,turnForTile} from './turnoffs.js'
+import {groundMesh,terrainContact} from './terrain-contact.js'
 import { automobile } from './automobile.js'
 import { probeHeight } from './finish.js'
 import { surface,surfaceMaterials,groundVariant,groundSamples } from './materials.js'
@@ -184,8 +189,12 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const shapes=nature(a,light)
   if(a.sprays)Object.assign(shapes,Object.fromEntries(woodland(a,light)))
   const regions={}
-  // The original height samples are no longer used once the mountain
-  // and shrub grids have been built and the delta sent to the worker.
+  // Keep the packed elevation survey for off-road contacts. Its spatial
+  // index is only built if the player drives away from the seal.
+  const corridor=new Map()
+  const outside=outskirts(scene,buf=>surface(buf,mats.coast))
+  signal.addEventListener('abort',outside.release,{once:true})
+  const floor=terrainContact(corridor,a.massif,compact?2:1)
   const installed=new Set()
   delete a.massif
   delete a.sight
@@ -280,11 +289,11 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   await loading?.stage('plants')
   const meadow=grass(renderer,scene,light,a)
   const props=populations(renderer,scene,sun,shapes,meadow.cards)
-  const corridor=new Map()
   const grids=gridView(renderer)
   const stage=stageTerrain(renderer,grids)
   const terrain=groundView(corridor)
   const torriVP=new T.Matrix4(),torriFrustum=new T.Frustum(),torriBox=new T.Box3()
+  const primary=camera
   scene.onBeforeRender=(_,root,camera,target)=>{
     // A detached visitor borrows the scene lights for compilation.
     // Only a world view should rebuild the terrain visibility lists.
@@ -300,7 +309,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       }
     }
     const encoder=device.createCommandEncoder({label:'View / visibility'})
-    grids.begin(camera)
+    grids.begin(camera,!compact&&camera===primary?target:null)
     const land=terrain(camera,target,grids,light.detail)
     if(reflection.group.visible){
       for(const w of reflection.group.children)if(w.visible)grids.submit(w,w.position.z,0,land)
@@ -309,7 +318,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     peaks.cull(camera,target,encoder)
     // Far trees append to the meadow silhouettes for this view.
     meadow.cull(camera,target,encoder)
-    props.camera(camera,target,encoder,light.detail)
+    props.camera(camera,target,encoder,light.detail,!compact&&camera===primary)
     device.queue.submit([encoder.finish()])
   }
   const fittings=sharedLoad(()=>library.load(compact?['borghi']:['borghi','intonaco','intonaco-n','saloni']))
@@ -331,15 +340,17 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     signal.throwIfAborted()
     return district({...base,...signs,powder:a.powder,drift:a['powder-n'],shale:a.shale,beds:a.beds},light,cube.texture)
   })
+  const crossing=stonework(a,light)
   async function addTile(buf){
     const district=buf.italy?.length?buf.italy.map(await (buf.snowy?highlands:towns)()):[]
+    for(const part of buf.bridges)district.push(crossing(part))
     const group=new T.Group()
     // The next world update places the tile relative to the car and
     // opens it only when it has entered the visible corridor.
     group.visible=false
     const material=mats[groundVariant(buf)]
     const ground=terrainLayer(surface(buf.ground,material),buf.ground)
-    ground.userData.groundSamples=groundSamples(buf.id)
+    ground.userData.groundSamples=groundSamples(buf.id,buf.ground.state)
     staticVertices(ground.geometry,true)
     const road=surface(buf.road,mats.road)
     staticVertices(road.geometry,road.castShadow)
@@ -362,7 +373,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
     scene.add(group)
     const items=props.collect(buf)
-    corridor.set(buf.id,{group,ground,road,items,slip,district,backdrop:buf.backdrop,grass:buf.grass,tussocks:buf.tussocks,sward:buf.sward,
+    corridor.set(buf.id,{field:groundMesh(buf.id,buf.ground),obstacles:fieldProps(buf),sight:!compact&&terrainRows(buf.ground),group,ground,road,items,slip,district,backdrop:buf.backdrop,grass:buf.grass,tussocks:buf.tussocks,sward:buf.sward,
       shrubs:buf.shrubs,highCrowns:buf.highCrowns,conifers:buf.conifers,points:buf.points,sod:buf.sod})
   }
   function missing(job){
@@ -375,7 +386,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     const id=Math.floor(s/TILE)
     if(compact)reflection.trim(s)
     const pending=prerequisites(s)
-    const revisit=arrival&&!title&&mod(s,LENGTH)<=turnById('harbour').to
+    // Reversing past the film set must restore the driveable harbour too.
+    const revisit=!title&&mod(s,LENGTH)<=turnById('harbour').to+TILE
     for(const [key,{group,backdrop}] of corridor){
       if(key<id-5||key>id+12||backdrop&&revisit){
         group.removeFromParent()
@@ -412,6 +424,19 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
   }
   function approach(s,enqueue,cold){
+    meadow.prepare(enqueue)
+    if(!compact){
+      // Manual camera changes cannot wait for a quiet stretch of road
+      // between GPU submissions. Prepare the parked vehicle under cover.
+      warmCar(auto,enqueue)
+      const water=reflection.group.children
+      if(water.length){
+        // A basin can arrive before any of it is in the camera. Prepare
+        // both variants on the smallest resident grid during the cut.
+        enqueue(water.reduce((a,b)=>a.geometry.attributes.position.count<b.geometry.attributes.position.count?a:b))
+        prepareRiverbanks(props.active,enqueue)
+      }
+    }
     // A first jump to the port also brings the first waterfall into
     // range. The mist and plunge-pool shaders can take hundreds of
     // milliseconds on a cold Metal cache. Finish that *resident* group
@@ -434,8 +459,16 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         if(material!==ground.material)enqueue(ground,true,true,material)
       }
     }
-    landmarks(s,(mesh,distance)=>{if(imminent(distance,cold||compact))enqueue(mesh)})
+    landmarks(s,(mesh,distance)=>{
+      // The first sight of a river shrub can be less than a tile away,
+      // even on a desktop with an otherwise warm terrain cache.
+      if(imminent(distance,cold||compact||mesh.userData.bakedOrigin))enqueue(mesh)
+    })
     for(const [id,{ground,road,items,district,slip}] of corridor){
+      // A distant abutment is already resident when its first tile
+      // enters the draw range. Prepare it for both the eye and probe.
+      const deck=district.find(o=>o.userData.layer==='bridge')
+      if(deck)enqueue(deck)
       if(!imminent((id+.5)*TILE-s-terrainReach))continue
       enqueue(ground)
       enqueue(road)
@@ -462,7 +495,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   }
   const rearReach=630
   function prepareAhead(s,{enqueue,leading,vehicle},departure){
-    prefetch(s,1550)
+    prefetch(s,streamLead)
+    meadow.prepare(leading)
     landmarks(s,(mesh,distance)=>distance>=0?leading(mesh):enqueue(mesh))
     // The first rear-view mirror can see the inlet behind the car.
     // Include these passes in the camera-change barrier before queuing
@@ -508,7 +542,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   }
   function update(state,time,jitter,arrival,deferCascades=false,exposures=1){
     const preflight=arrival==='preflight'
-    const s=state.s,r=roadFrame(state),origin=originAt(s)
+    const s=state.s,r=vehicleFrame(state),origin=originAt(s)
     if(coach){state.chassis=coach.spec;state.open=true}
     state.origin=origin
     light.origin.value=origin
@@ -517,6 +551,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // The first visible view can then advance a single strip at a time.
     light.update(r,s,time,jitter,preflight&&!compact)
     light.cabinFill.value=state.cockpit?(state.open?.28:1):0
+    outside.update(state.ground,origin)
     auto.update(state,r)
     auto.traces?.update(state,r,time,quality)
     if(auto.traces)auto.traces.group.visible=!!auto.traces.count
@@ -659,6 +694,6 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     bounce.project(face<0,update)
     device.queue.submit([update.finish()])
   }
-  return {preset,scene,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,
+  return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
 }

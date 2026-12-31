@@ -1,7 +1,10 @@
+import {lamps,alleys as alleyStations,firstStep} from './street-sites.js'
 import {cipressi,gardenReturn} from './cipressi.js'
 import {pavement} from './berths.js'
-import {riva,supported} from './riva.js'
+import {riva} from './riva.js'
 import {lampione,panchina} from './lungolago.js'
+import {quayWidth,walkEdge,balustrade} from './berths.js'
+import {portKerb} from '../turnoffs.js'
 import {gutter} from './gutter.js'
 import {mercato,sagrato} from './mercato.js'
 import {terrace,seatFrame} from './terrace.js'
@@ -13,12 +16,11 @@ import {pattern as P,pocket as Q} from './patterns.js'
 import {besideLane,dim} from './kit.js'
 
 const stone=0xcfc5b6,marble=0xeee2ce,iron=0x28302d,oxide=0xa62f26
-export const quayWidth=u=>5.2+(6.81+1.37*Math.sin(.036*u))*band(364,409,742,785,u)
-const footway=(u,side)=>side>0?quayWidth(u):-6.21-5.1*band(380,412,739,771,u)
+export {quayWidth}
 // Interpolate the same 25 mm fall from the kerb as the paving mesh.
 export function pavementHeight(u,off){
-  const edge=3.772*Math.sign(off)
-  return .144-.025*(off-edge)/(footway(u,off)-edge)
+  const edge=(portKerb+.245)*Math.sign(off)
+  return .144-.025*(off-edge)/(walkEdge(u,off)-edge)
 }
 const front=(m,p,off,y)=>{
   m.origin(p)
@@ -77,9 +79,9 @@ function waterside(m,line){
         step/span,Math.hypot(x-r,y-t)/span,shade,0,u/span)
     }
     for(const side of [-1,1]){
-      const edge=3.527*side,cap=edge+.245*side
-      const verge=footway(u,side)
-      const far=footway(u+step,side)
+      const edge=portKerb*side,cap=edge+.245*side
+      const verge=walkEdge(u,side)
+      const far=walkEdge(u+step,side)
       ribbon(edge,-.451,edge,top,stone,P.wall,2.417,-.451,edge,after,edge,.59)
       ribbon(edge,top,cap,top,marble,P.plaster,1.68,after,edge,after,cap)
       const rock=side>0?0xc9beb0:0xd8cbbd
@@ -122,9 +124,7 @@ function waterside(m,line){
       ribbon(verge+.038,-1.69,verge+.18,-3.428,0x61604a,P.tidal,2.005,
         -1.69,far+.038,-3.428,far+.18,.72)
       ribbon(verge-.436,top+.011,verge+.041,top+.011,marble,P.plaster,2.381,after+.011,far-.436,after+.011,far+.041)
-      if(u<380||u>=767||u>=500&&u<520||u>=569&&u<583||u>=658&&u<674)continue
-      if(!m.compact&&(u>=490&&u<502||u>=519&&u<535||u>=586&&u<606||u>=677&&u<693))continue
-      if(!m.compact&&(supported(u)||[433,476,552,643,732].some(j=>u>=j-3&&u<j+3)))continue
+      if(!balustrade(u,m.compact))continue
       // Oxide-red balustrade modelled after a lakeside passerella.
       m.layer='trim'
       const x=verge-.237,r=far-.237
@@ -563,14 +563,14 @@ function piazza(m,line){
 function alleys(m,line){
   // Steep stepped granite lanes (contrade) with weathered stone parapets and
   // arched masonry sottoportici climb between the staggered townhouse clusters.
-  const lanes=m.compact?[424,492,636,682]:[384,418,452,486,518,544,596,630,666,704,742]
+  const lanes=alleyStations(m.compact)
   const steps=m.compact?20:54
   for(const [idx,u] of lanes.entries()){
     const r=line.at(u)
     if(!m.owns(r.s))continue
     m.origin(besideLane(r,-15,.03,Math.PI*.5))
     for(let j=0;j<steps;j++){
-      const y=.085+j*(m.compact?.153:.272),z=6.547-j*.435
+      const y=.085+j*(m.compact?.153:.272),z=15-firstStep-j*.435
       m.box(0,y,z,1.62,.42,.46,stone,P.paving,2,1,'ub')
       if(!m.compact&&j%5===0){
         for(const side of [-1,1])m.box(side*.96,y+.62,z-.68,.26,1.48,1.95,0xb8ae9f,P.wall,2.2,.74,'u')
@@ -726,13 +726,12 @@ export function promenade(m,line){
   riva(m,line,quayWidth)
   piazza(m,line)
   alleys(m,line)
-  for(let u=389;u<765;u+=23.4){
-    const byOven=!m.compact&&Math.round(u)===483
-    const p=line.at(byOven?478.6:u)
+  for(const {u,off,seed} of lamps(m.compact)){
+    const p=line.at(u)
     if(m.owns(p.s)){
       m.layer='trim'
-      if(m.compact)lamp(m,p,4.81)
-      else lampione(m,p,byOven?4.94:4.771,Math.round(u))
+      if(m.compact)lamp(m,p,off)
+      else lampione(m,p,off,seed)
       m.layer='structure'
     }
   }

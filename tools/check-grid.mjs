@@ -129,7 +129,12 @@ try{
             device.queue.writeBuffer(b,0,a)
             return b
           }
-          const view=buffer(new Float32Array([...planes.flat(),Number(packed),0,0,0]),U.UNIFORM)
+          // Clip also holds two projection rows for sub-pixel lake coverage.
+          // Keep them zero for a plain ribbon, as in gridView.submit.
+          const clip=new Float32Array(36)
+          clip.set(planes.flat())
+          clip[24]=Number(packed)
+          const view=buffer(clip,U.UNIFORM)
           const count=buffer(new Uint32Array(stable?.draw??[0,1,0,0,0]))
           const cells=buffer(stable?new Uint32Array(stable.list):new Float32Array(boxes))
           const index=buffer(new Uint32Array(len*(packed?3:6)+1).fill(0xffffffff))

@@ -87,18 +87,43 @@ async function pacedMipmaps(renderer,map,signal){
   return device.queue.onSubmittedWorkDone()
 }
 
+// Keep one decoder for the lifetime of a drive. Only reuse it once the
+// final strip has been acknowledged and the mip chain has been submitted.
+// Concurrent uploads never share a message channel.
+const decoder=()=>new Worker(new URL('./survey.worker.js',import.meta.url),{type:'module'})
+export function surveyDecoder(lifetime){
+  let idle
+  lifetime.addEventListener('abort',()=>{
+    idle?.terminate()
+    idle=null
+  },{once:true})
+  return {
+    take(){
+      lifetime.throwIfAborted()
+      const worker=idle??decoder()
+      idle=null
+      return worker
+    },
+    release(worker){
+      if(idle||lifetime.aborted)worker.terminate()
+      else idle=worker
+    }
+  }
+}
+
+
 // Pull one strip at a time. This bounds both CPU copies in flight and
 // GPU queue pressure on slow devices. Never publish a partially filled
 // texture or replace the old survey until its mip chain is complete.
-export async function uploadSurvey(renderer,map,blob,signal){
+export async function uploadSurvey(renderer,map,blob,signal,pool){
   signal.throwIfAborted()
-  const worker=new Worker(new URL('./survey.worker.js',import.meta.url),{type:'module'})
+  const worker=pool?.take()??decoder()
   const {device}=renderer.backend
   const mask=map.name==='horizon'
   const done=Promise.withResolvers()
   const abort=()=>done.reject(signal.reason)
   signal.addEventListener('abort',abort,{once:true})
-  let timer,strips=0
+  let timer,strips=0,ready=false
   try{
     worker.onerror=e=>done.reject(new Error(e.message))
     worker.onmessageerror=()=>done.reject(new Error('Invalid terrain strip'))
@@ -131,12 +156,15 @@ export async function uploadSurvey(renderer,map,blob,signal){
     }
     worker.postMessage({blob,mask})
     await done.promise
+    ready=true
   }catch(error){
     map.dispose()
     throw error
   }finally{
     clearTimeout(timer)
     signal.removeEventListener('abort',abort)
-    worker.terminate()
+    worker.onmessage=worker.onerror=worker.onmessageerror=null
+    if(pool&&ready)pool.release(worker)
+    else worker.terminate()
   }
 }

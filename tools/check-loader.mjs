@@ -53,6 +53,9 @@ for(const mobile of WEBKIT?[true]:[false,true]){
     const ready=async()=>{
       await page.waitForFunction(()=>window.longway?.started||document.querySelector('#problem').textContent)
       assert.equal(await page.locator('#problem').textContent(),'')
+      assert.equal(await page.evaluate(()=>longway.drive.state.assistance),false)
+      await page.keyboard.press('r')
+      await page.waitForFunction(()=>longway.drive.state.assistance)
       // Cross several 12 m road updates. A failed GPU timer can show
       // up after the first successful frame when the next page arrives.
       await page.waitForFunction(()=>!document.querySelector('#loader')&&longway.drive.state.travel>38||document.querySelector('#problem').textContent)

@@ -6,14 +6,16 @@ import {compactGraphics} from './picture.js'
 import {changedPatches,patchList} from './patch-list.js'
 import {stripRange} from './strip-range.js'
 import {countIndirect,gpuAttribute,indirect,makeBuffer} from './gpu.js'
+import {waterRows} from './water-visibility.js'
 
 export const gridShader=/* wgsl */`
 struct Box{ centre:vec4f, span:vec4f }
-struct Clip{planes:array<vec4f,6>,pairs:vec4f}
+struct Clip{planes:array<vec4f,6>,pairs:vec4f,rowY:vec4f,rowW:vec4f}
 @group(0) @binding(0) var<uniform> view:Clip;
 @group(0) @binding(1) var<storage,read> boxes:array<Box>;
 @group(0) @binding(2) var<storage,read_write> index:array<u32>;
 @group(0) @binding(3) var<storage,read_write> args:array<atomic<u32>>;
+${waterRows}
 var<workgroup> cursor:u32;
 // One SIMD group tests a patch. On a 32-lane GPU the old 128-thread
 // group left three waves idle for the entire visibility test, even
@@ -31,6 +33,7 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
       let p=view.planes[j];
       if(dot(p.xyz,box.centre.xyz)+p.w+dot(abs(p.xyz),box.span.xyz)<0.){keep=false;}
     }
+    if(keep&&view.pairs.y>0.&&!waterCoversRow(box)){keep=false;}
     cursor=0xffffffffu;
     if(keep){cursor=atomicAdd(&args[0],cells*6u);}
   }
@@ -101,10 +104,13 @@ export function gridView(renderer){
   const input=new WeakMap()
   const pending=[],cut={start:0,count:0}
   const vp=new T.Matrix4(),frustum=new T.Frustum()
+  const projected=new Float32Array(36)
+  let halfHeight=0
+  const waterBounds=new T.Box3()
   function create(mesh){
     const geo=mesh.geometry
     const bounds=geo.userData.cells
-    const view=ordered?null:makeBuffer(device,data.byteLength,GPUBufferUsage.UNIFORM)
+    const view=ordered?null:makeBuffer(device,projected.byteLength,GPUBufferUsage.UNIFORM)
     const size=bounds.length/8*3
     const boxes=makeBuffer(device,ordered?4*size:bounds.byteLength)
     if(!ordered)device.queue.writeBuffer(boxes,0,bounds)
@@ -125,8 +131,9 @@ export function gridView(renderer){
     input.set(mesh,set)
     return set
   }
-  function begin(camera){
+  function begin(camera,target){
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    halfHeight=target&&!target.samples&&target.viewport.y===0&&target.viewport.w===target.height?target.height*.5:0
     frustum.setFromProjectionMatrix(vp,T.WebGPUCoordinateSystem,true)
     pending.length=0
   }
@@ -138,8 +145,21 @@ export function gridView(renderer){
     if(coarse?.strips)coarse=stripRange(coarse.strips,frustum,0,dz,cut)
     direct[0]=coarse?coarse.count:0
     direct[2]=coarse?coarse.start:0
+    if(!coarse&&mesh.userData.water&&mesh.geometry.boundingBox){
+      // Reject the entire basin before testing individual cells, keeping
+      // enough space for the tallest crest and clearing the previous draw.
+      waterBounds.copy(mesh.geometry.boundingBox)
+      waterBounds.min.z+=dz
+      waterBounds.max.z+=dz
+      waterBounds.expandByScalar(1.48)
+      if(!frustum.intersectsBox(waterBounds)){
+        device.queue.writeBuffer(args,0,direct)
+        return
+      }
+    }
+    const rows=mesh.userData.water&&mesh.userData.rows?halfHeight:0
     if(ordered&&!coarse){
-      const count=patchList(mesh.geometry.userData.cells,frustum.planes,dz,records,direct,set.pairs,terrain)
+      const count=patchList(mesh.geometry.userData.cells,frustum.planes,dz,records,direct,set.pairs,terrain,vp.elements,rows)
       set.groups=changedPatches(records,count,set.resident,set.previous)
       set.previous=count
       if(set.groups){
@@ -149,13 +169,24 @@ export function gridView(renderer){
     }
     device.queue.writeBuffer(args,0,direct)
     if(coarse||ordered)return
+    const clip=rows?projected:data
     for(let i=0;i<6;i++){
       const p=frustum.planes[i]
-      p.normal.toArray(data,i*4)
-      data[i*4+3]=p.constant+p.normal.z*dz
+      p.normal.toArray(clip,i*4)
+      clip[i*4+3]=p.constant+p.normal.z*dz
     }
-    data[24]=Number(set.pairs)
-    device.queue.writeBuffer(view,0,data)
+    clip[24]=Number(set.pairs)
+    clip[25]=rows
+    if(clip[25]){
+      const m=vp.elements
+      for(let i=0;i<4;i++){
+        clip[28+i]=m[4*i+1]
+        clip[32+i]=m[4*i+3]
+      }
+      clip[31]=m[13]+m[9]*dz
+      clip[35]=m[15]+m[11]*dz
+    }
+    device.queue.writeBuffer(view,0,clip)
     pending.push(set)
   }
   function finish(enc){

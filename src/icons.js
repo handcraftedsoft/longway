@@ -1,5 +1,8 @@
 // One optical size across the instrument bar.
 const paths={
+  speed:'<path d="M4 19a10 10 0 1 1 16 0M5 13h1m1-5 .8.8M12 6v1m6 6h1M13 14l4-6"/><circle cx="12" cy="15.5" r="1.7"/>',
+  handbrake:'<circle cx="12" cy="12" r="7"/><path d="M4 5a11 11 0 0 0 0 14M20 5a11 11 0 0 1 0 14M10.5 15.5V8.7h2a2.1 2.1 0 0 1 0 4.2h-2"/>',
+  restart:'<path d="M4 10a8 8 0 1 1 1.8 7M4 4v6h6"/><path d="M10 15l1-6m3 6-1-6"/>',
   wipe:'<path d="m1.5 7.7 4.2 10a16 16 0 0 1 12.6 0l4.2-10q-10.5-5.4-21 0ZM12 20l5.7-10"/><circle cx="12" cy="20" r="1"/>',
   blink:'<path d="M2.1 9.1H12V4l9.9 8-9.9 8v-5.1H2.1Z"/>',
   flag:'<path d="M5.5 21V3.5m0 1C11 .5 14 9 20 4v9c-6 5-9-3.5-14.5.5M2 21h8"/>',
