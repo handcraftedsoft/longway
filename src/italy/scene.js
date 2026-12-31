@@ -1,11 +1,11 @@
 // Only imported in the terrain worker as the distant junction enters
 // the staging corridor. All output buffers transfer without cloning.
-import {frame} from '../route.js'
+import {frame,TILE} from '../route.js'
 import {footing} from '../footing.js'
 import {gardens} from './gardens.js'
 import {marina} from './marina.js'
 import {promenade} from './promenade.js'
-import {palazzi} from './palazzi.js'
+import {palazzi,mountainside} from './palazzi.js'
 import {guardrail,signBack} from './guardrail.js'
 import {cutbank,outcrops} from './cutbank.js'
 import {windrows} from './windrows.js'
@@ -146,5 +146,13 @@ export function scene(grade,compact,tile){
     promenade(m,grade.line)
     marina(m,grade.line)
   }
+  return m.finish()
+}
+
+// Houses across the inlet use the unmodified terrain. No slip or road
+// grading is necessary on this side of the waterfall.
+export function hillside(tile){
+  const m=masonry({start:tile.id*TILE})
+  mountainside(m,footing(tile.ground,tile.id))
   return m.finish()
 }

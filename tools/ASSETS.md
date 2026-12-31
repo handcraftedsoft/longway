@@ -353,6 +353,17 @@ The game and both elevation surveys use the sun in `src/daylight.json`
 `dolomites.py` to update the two horizon textures. With the dev server up,
 `W=1920 node tools/check-sightlines.mjs` compares the depth from the
 complete and clipped surveys. The test renders only the mountains.
+Run the same check with `SIGHT_BRANCH=harbour N=138` and
+`SIGHT_BRANCH=pass N=138` to cover all three driving cameras on the
+excursions, and `DELTA=1 N=93` to isolate scanline rejection.
+
+The v4 table stores the road row count separately from the total. Extra
+rows enclose short stretches of each excursion. Their station ranges
+overlap on hairpins, so a camera must pass all three bounds before it
+can use a row. Rebuild with `python3 tools/sightlines.py` after changing
+either excursion or the lake skyline. This invokes `lario-floor.mjs` on
+the same survey to bound the lowest possible occluder over the entire
+transition. Target heights stay at the original survey maximum.
 
 The inlet just before the loop is in the negative-station portion of
 the survey. `headland.py` forms two small ridges during the `moraine.py`

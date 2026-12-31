@@ -196,3 +196,14 @@ test('Partial vegetation uploads recover on seeks, reversals and late worker rep
   advance(30761)
   verify(30762)
 })
+
+test('Impostor culling dispatches every represented atlas, including at a mixed region boundary',async()=>{
+  const {treeLayers}=await import('../src/plant-pages.js')
+  const forest=new Float32Array([35,36,44,40,42,39,40,41, 42,43,45,46,47,40,48,49])
+  assert.equal(treeLayers(forest.subarray(0,8)),1)
+  assert.equal(treeLayers(forest.subarray(8)),2)
+  assert.equal(treeLayers(forest),3)
+  assert.equal(treeLayers(forest.subarray(0,0)),0)
+  forest[5]=39.5
+  assert.equal(treeLayers(forest),2)
+})

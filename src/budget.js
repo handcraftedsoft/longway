@@ -13,6 +13,28 @@ export class ViewBudget{
     this.detail=0
     this.calm=0
     this.stagger=0
+    this.heldFace=false
+    this.heldSun=false
+  }
+  // Water very close to the lens can need a new planar reflection on
+  // every frame. Let the two other updates alternate under that load.
+  // A deferred cascade is reconsidered on the very next frame, even
+  // if the lake never leaves the view.
+  deferSun(water){
+    this.heldSun=water&&!this.heldSun
+    return this.heldSun
+  }
+  balanceProbe(plan,water,age=1){
+    if(plan.full){this.heldFace=false;return}
+    if(plan.face===null)return
+    // Isolated lake updates follow a reused projection. Keep these
+    // off the cube frame even when the sun is also free to wait.
+    if(water&&(age>1||!this.heldSun)&&!this.heldFace){
+      // Return the reservation to the front of the six-face sequence.
+      this.face--
+      plan.face=null
+      this.heldFace=true
+    }else this.heldFace=false
   }
   sample(ms){
     if(!Number.isFinite(ms))return

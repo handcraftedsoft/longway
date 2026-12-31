@@ -24,7 +24,7 @@ import {paintwork} from './paint.js'
 
 import {path,turnById} from './turnoffs.js'
 import {garageLink} from './garage.js'
-import {mobile} from './picture.js'
+import {mobile,compactGraphics} from './picture.js'
 import {parkedNotice,startingDrive,watchParkedDrive} from './mobile-tabs.js'
 
 export async function game(canvas,params,loading,{realtime,dimensions}){
@@ -82,6 +82,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   window.addEventListener('pagehide',save)
   const dims=dimensions(quality)
   const adaptive=new Adaptive(dims.scale)
+  // Native Desktop High has no fallback to reduced sampling under load.
+  const nativeHigh=()=>!compactGraphics&&app.quality==='high'
   let controls,ticker,timer,resizeTimer,stopped=false,repeat,pickup
   function halt(){
     v.hands.release()
@@ -480,7 +482,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     if(v.speed>0&&!ui.active)follow.drive(dt)
     const now=performance.now()
     const age=queue.age(now,profile.gpu)
-    if(age&&!app.paused){
+    if(age&&!app.paused&&!nativeHigh()){
       const change=adaptive.relieve(age,now<openingUntil)
       if(change){
         // Completions still pending at the previous scale must retire
@@ -525,7 +527,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       if(presented?.())presented=null
       const load=gpu===null?ms:Math.max(gpu,cpu)
       rt.budget?.sample(load)
-      const change=adaptive.sample(load)
+      const change=!nativeHigh()&&adaptive.sample(load)
       if(change)rt.scale?.(change)
       if(profile.frame%6===0)ui.diagnostics(profile,cadence)
     }).catch(fail)
@@ -580,7 +582,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       // Same driver pose and parked car. Retain temporal history, probe,
       // stream and scale across this cut so the first pulse can roll out.
       adaptive.reset(scale)
-      adaptive.scale=profile.scale
+      if(nativeHigh())rt.scale(scale)
+      else adaptive.scale=profile.scale
       director.reset()
       director.frame(v,0,width/height)
       v.cockpit=true
@@ -588,7 +591,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       dirty=false
     }
     const opening=gl?rt.opening:take
-    return opening(rt,{size,restore:!first,arrive:restore,start:first?start:null,origin:v.s})
+    return opening(rt,{size,nativeHigh,restore:!first,arrive:restore,start:first?start:null,origin:v.s})
   }
   async function replay(){
     if(!app.started||busy||repeat||stopped)return

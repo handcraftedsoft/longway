@@ -2,6 +2,7 @@ import {chromium} from 'playwright'
 import {watchGPU} from './browser-checks.mjs'
 import fs from 'node:fs'
 import {TILE} from '../src/route.js'
+import {desktopCadence} from './check-high-cadence.mjs'
 const {W=1920,N=12,NAME='cadence',URL_BASE='http://localhost:4178/',ARGS='',QUERY='',VISIBLE='',AUDIO='',PIPELINES=''}=process.env
 const width=+W,height=Math.round(width*9/16)
 const browser=await chromium.launch({channel:'chrome',headless:!VISIBLE,args:ARGS?ARGS.split(' '):[]})
@@ -100,7 +101,10 @@ try{
      const repeated=calls>initial&&image===used
      if(repeated)overwrites++
      else if(calls>initial)acquired++
-     const row={s,t,repeated,dt:args[2],frame:rt.profile.frame,cpu:rt.profile.cpu,draws:rt.profile.draws,width:rt.profile.w,
+     const row={s,t,repeated,dt:args[2],frame:rt.profile.frame,cpu:rt.profile.cpu,draws:rt.profile.draws,
+       width:rt.profile.w,height:rt.profile.h,scale:rt.profile.scale,quality:longway.quality,
+       branch:drive.state.branch,u:drive.state.u,mode:longway.director.mode,fov:rt.world.camera.fov,
+       cube:rt.world.cube.width,probe:rt.profile.probe,deferSun:rt.profile.deferSun,water:rt.profile.water,surface:rt.profile.surface,
        pending:args[6]||0,work:rt.profile.work,views:rt.profile.views,shot:longway.director.previous,
        cut:args[3],driver:!!args[1].cockpit,rear,wing,pages:rt.world.pavementCache.perf.pages,bake:rt.profile.paving}
      promise.then(res=>{row.finish=elapsed();row.ms=res.ms;row.gpu=res.gpu})
@@ -139,6 +143,7 @@ try{
    console.log(k,[0,.05,.5,.95,.99,1].map(q=>a[Math.round(q*(a.length-1))]?.toFixed(1)).join(' / '))
  }
  fs.writeFileSync('.cache/bench/'+NAME+'.json',JSON.stringify({...rec,unix:start}))
+ if(rec.width===1920&&rec.height===1080&&rec.quality==='high')console.log('Desktop High',JSON.stringify(desktopCadence(rec)))
  if(PIPELINES){
    const sync=rec.pipelines.filter(c=>!c.method.endsWith('Async'))
    console.log('Pipelines during drive',rec.pipelines.length,'synchronous',sync.length,'long tasks',rec.longTasks.length)

@@ -55,6 +55,7 @@ test('Wooded Porto Lario bypass (s=5460..6440) suppresses dry golden NZ alpine t
 
 test('Overarching promenade platanus crowns keep >2.85 m carriageway clearance across promenadeTrees',()=>{
   const line=path('harbour',berths.s)
+  let checked=0
   for(const u of promenadeTrees){
     const m=masonry({start:Math.floor(line.at(u).s/TILE)*TILE})
     platanus(m,besideLane(line.at(u),setback(u),0,0),u*101)
@@ -66,11 +67,13 @@ test('Overarching promenade platanus crowns keep >2.85 m carriageway clearance a
         const dx=p[i]-site.x,dy=p[i+1]-site.h,dz=p[i+2]-(m.start-site.s)
         const lx=dx*c-dz*s
         if(lx<-4.35&&lx>-10.5){
+          checked++
           assert.ok(dy>2.85,`platanus at u=${u} dropped to ${dy.toFixed(2)} m over road at lx=${lx.toFixed(2)}`)
         }
       }
     }
   }
+  assert.ok(checked>0,'no tree sample was projected onto the road')
 })
 
 test('Quay foreground lot 6 (u≈482.6) renders FORNO shopfront (P.shop) and northern bend widens Lake Como vista',()=>{

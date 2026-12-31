@@ -2,6 +2,7 @@
 // its instances into a small number of indexed, tile-relative batches
 // (including the shadow draw). A single batch never promotes indices.
 import {normals} from '../normals.js'
+import {stripIndex} from './strips.js'
 import {extent} from '../extent.js'
 import {TILE} from '../route.js'
 import {lanePosition} from '../turnoffs.js'
@@ -45,6 +46,10 @@ export function masonry(works,compact=false){
       ink:new Uint8Array(b.ink),idx:new Uint16Array(b.idx)}
     data.n=packedNormals(data)
     data.bounds=extent(data.p)
+    if(!compact){
+      const strips=stripIndex(data)
+      if(strips)data.strips=strips
+    }
     results.push({layer:name,data})
     batches[name]=batch()
   }
@@ -195,7 +200,7 @@ export function masonry(works,compact=false){
       return [x+r*cos(a),y+h,z+r*sin(a),c??col]
     })
   }
-  return {compact,winter:works.pass&&!compact,origin,face,front,box,beam,frustum,poly,coords,rings,pipe,lathe,grid,
+  return {start,compact,winter:works.pass&&!compact,origin,face,front,box,beam,frustum,poly,coords,rings,pipe,lathe,grid,
     owns:s=>s>=start&&s<start+TILE,
     set layer(name){layer=name},get layer(){return layer},
     finish(){for(const name of Object.keys(batches))save(name);return results}}

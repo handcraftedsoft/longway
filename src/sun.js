@@ -1,3 +1,4 @@
+import {stripRange} from './strip-range.js'
 import {ridgeShadow,extent} from './ridge-shadow.js'
 import {compactGraphics,picture} from './picture.js'
 import {lightRange} from './relief.js'
@@ -370,6 +371,7 @@ export function sunMaps(renderer,light,quality='film'){
   const sphere=new T.Sphere(),local=new T.Matrix4(),clip=new T.Matrix4()
   const inverse=new T.Matrix4(),bounds=new T.Box3(),tile=new T.Box3()
   const unit=new T.Box3(new T.Vector3(-1,-1,0),new T.Vector3(1,1,1))
+  const stripSpan={start:0,count:0}
   let visitorShadow=false
   function render(scene,vehicle,force=false,populations,meadow,peaks,deferCascades=false){
     if(quality!=='film')passengers=vehicle.coachwork
@@ -434,6 +436,13 @@ export function sunMaps(renderer,light,quality='film'){
           if(i>0&&!geo.userData.lod&&sphere.radius>100&&geo.boundingBox){
             tile.copy(geo.boundingBox).applyMatrix4(o.matrixWorld)
             if(!bounds.intersectsBox(tile)||!l.frustum.intersectsBox(tile))return
+          }
+          // A reflection or a mirror might have been the last lens.
+          // Always clip caster strips against the sun's own frustum.
+          if(geo.userData.strips){
+            const matrix=o.matrixWorld.elements
+            range=stripRange(geo.userData.strips,l.frustum,matrix[13],matrix[14],stripSpan)
+            if(!range.count)return
           }
           clip.multiplyMatrices(proj,o.matrixWorld).toArray(data,16*used++)
         }

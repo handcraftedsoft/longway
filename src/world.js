@@ -312,7 +312,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   // Lake Como impostor atlases (0 bytes added to initial startup download).
   const towns=sharedLoad(async()=>{
     const [{district},base,port]=await Promise.all([import('./italy/district.js'),fittings(),
-      compact?null:library.load(['fronde','botteghe','ormeggi','lario-impostor-albedo','lario-impostor-surface'])])
+      compact?null:library.load(['fronde','fronde-n','botteghe','ormeggi','lario-impostor-albedo','lario-impostor-surface'])])
     signal.throwIfAborted()
     if(port){
       reflection.moor(port.ormeggi)

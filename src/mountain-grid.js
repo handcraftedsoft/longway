@@ -112,19 +112,42 @@ export function deltaRanges(heights,boxes){
 // cells when the eye falls outside. The marine layer changes only
 // the light, so the coast can use the same volumes as the valley.
 export function sightlines(data,clusters) {
+  const rebuild='Rebuild the sightline table for this survey.'
+  if(data.byteLength<20)throw new Error(rebuild)
   const [tag,count,rows,size]=new Uint32Array(data,0,4)
-  if(tag!==0x4c574f33||count!==clusters||size!==6||!rows||data.byteLength!==16+4*rows*(size+clusters)){
-    throw new Error('Rebuild the sightline table for this survey.')
+  const original=tag===0x4c574f33
+  const header=original?16:20
+  const roadRows=original?rows:new Uint32Array(data,16,1)[0]
+  if((!original&&tag!==0x4c574f34)||count!==clusters||size!==6||!roadRows||roadRows>rows||
+     data.byteLength!==header+4*rows*(size+clusters)){
+    throw new Error(rebuild)
   }
-  const bounds=new Float32Array(data,16,size*rows)
-  const mask=new Uint32Array(data,16+4*size*rows)
+  const bounds=new Float32Array(data,header,size*rows)
+  const mask=new Uint32Array(data,header+4*size*rows)
+  // Index the overlapping secondary volumes by their station spans.
+  // A station on a hairpin may refer to several unrelated camera boxes.
+  const extras=new Array(roadRows)
+  const section=d=>Math.floor(d*roadRows/LENGTH)
+  for(let row=roadRows;row<rows;row++){
+    const start=bounds[row*size+4],end=bounds[row*size+5]
+    if(!(0<=start&&start<=end&&end<=LENGTH))throw new Error(rebuild)
+    const first=section(start),last=Math.min(roadRows-1,section(end))
+    for(let i=first;i<=last;i++)(extras[i]??=[]).push(row)
+  }
+  function contains(row,x,y,d){
+    const j=row*size
+    return x>=bounds[j]&&x<=bounds[j+1]&&y>=bounds[j+2]&&y<=bounds[j+3]&&
+      d>=bounds[j+4]&&d<=bounds[j+5]
+  }
   function offset(x,y,station){
     const d=station-LENGTH*Math.floor(station/LENGTH)
-    const row=Math.floor(d*rows/LENGTH)
-    const j=row*size
-    if(x<bounds[j]||x>bounds[j+1]||y<bounds[j+2]||y>bounds[j+3]||
-       d<bounds[j+4]||d>bounds[j+5])return -1
-    return row*clusters
+    const row=section(d)
+    // A cached pre-lake table did not account for the lowered ridges.
+    if(original&&d>=5390&&d<=6650)return -1
+    if(contains(row,x,y,d))return row*clusters
+    const list=extras[row]
+    if(list)for(const next of list)if(contains(next,x,y,d))return next*clusters
+    return -1
   }
   return {mask,offset}
 }

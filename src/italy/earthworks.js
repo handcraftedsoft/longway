@@ -374,7 +374,10 @@ function row(p,line,buffer,base){
   const pass=line.turn.id==='pass',bay=pass?layby(p.u):0
   const thaw=pass?smooth(37,98,end):0
   const runoff=.16+.65*noise(p.u*.036,5.72)+.25*noise(p.u*.236,4.52)
-  const village=line.turn.id==='harbour'?band(350,378,773,808,p.u):0
+  const village=pass?0:band(350,378,773,808,p.u)
+  // The finer village surface ends at the last garden. Centre paint
+  // resumes a little later, beyond the narrow tree-lined pier.
+  const pier=pass?0:band(773,786,824,854,p.u)
   for(const off of lanes){
     const x=max(off,boundary),extra=off>=3.25?bay:0,at=lanePosition(p,x+extra)
     let y=p.h+(extra&&x<=3.65?sealHeight(x+extra):height(x)-min(.09,extra*.021))
@@ -387,7 +390,7 @@ function row(p,line,buffer,base){
     buffer.uv.push(x+extra,p.u)
     // The first unit retires the road markings. The second blends in
     // the finer binder once the kerbs have closed around the road.
-    const fork=max(village*2,smooth(x<0?12:6.4,x<0?6:2.2,separation))
+    const fork=max(village*2,pier,smooth(x<0?12:6.4,x<0?6:2.2,separation))
     // Ploughed snow melts at the edge and runs downhill in short
     // ribbons across the seal. Preserve an independent, signed width.
     const distance=abs(x)-extra

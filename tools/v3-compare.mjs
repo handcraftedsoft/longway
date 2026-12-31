@@ -1,9 +1,10 @@
-import {chromium} from 'playwright'
+import {captureSet} from './v3-witness.mjs'
 import sharp from 'sharp'
 import {mkdirSync,existsSync} from 'node:fs'
 
 const URL_BASE=process.env.URL_BASE||'http://127.0.0.1:4196/'
-const TAG=process.env.TAG||'03-iter3'
+const TAG=process.env.TAG||'00-baseline'
+const PREVIOUS=process.env.PREVIOUS
 const OUT='.cache/v3/views/'+TAG
 const COMP='.cache/v3/comparison'
 const REF='/Users/digital_den_agent/src/endless_ride_v3/references/v3'
@@ -28,79 +29,27 @@ const ALL_SHOTS=[
   // Sheet 3: Cabins, Gloves & Wood UV Close-ups (4 views)
   {id:'spyder-cabin',  query:'car=spyder&branch=harbour&u=525&view=2', ref:REF+'/spyder/22.jpg', label:'Spyder Cabin / Driver View', refLabel:'Photo / 1969 Italian Spyder Cabin'},
   {id:'targa-cabin',   query:'car=targa&s=5400&view=2',                ref:REF2+'/cockpit/driver-912-1969.webp', label:'Targa Cabin / Driver View', refLabel:'Photo / 1969 912 Driver Cockpit'},
-  {id:'glove-closeup', from:'spyder-cabin', crop:{left:430,top:620,width:720,height:405}, ref:REF+'/spyder/28.jpg', label:'Glove-on-Wheel Close-up (1:1 Crop)', refLabel:'Photo / Wheel Rim & Gauges Close-up'},
-  {id:'wood-closeup',  from:'spyder-cabin', crop:{left:800,top:580,width:720,height:405}, ref:REF+'/spyder/94.jpg', label:'Wood Rim & Leather Close-up (1:1 Crop)', refLabel:'Photo / Walnut Rim & Saddle Leather'},
-  // Sheet 4: Denis Official Porto Lario Target Pairs (3 views)
-  {id:'porto-lario-chase', color:1, query:'car=targa&color=1&branch=harbour&u=758&view=1', ref:DENIS_REF+'/2026-12-30-porto-lario-chase-TARGET.png', label:'Porto Lario / 0.8 km Chase', refLabel:'Denis Target / 0.8 km Chase'},
-  {id:'quay-street-chase', color:1, query:'car=targa&color=1&branch=harbour&u=475&view=1', ref:DENIS_REF+'/2026-12-30-quay-street-chase-TARGET.png', label:'Porto Lario / Quay Street Chase', refLabel:'Denis Target / Quay Street Chase'},
+  {id:'glove-closeup', query:'car=spyder&branch=harbour&u=525&view=2', override:{cockpit:true,side:-.322,height:1.087,back:.253,tilt:-.545,turn:.238,fov:29}, ref:REF+'/spyder/28.jpg', label:'Glove-on-Wheel Close-up', refLabel:'Photo / Wheel Rim & Gauges Close-up'},
+  {id:'wood-closeup',  query:'car=spyder&branch=harbour&u=525&view=2', override:{cockpit:true,side:-.322,height:1.087,back:.253,tilt:-.492,turn:-.277,fov:29}, ref:REF+'/spyder/94.jpg', label:'Wood Rim & Leather Close-up', refLabel:'Photo / Walnut Rim & Saddle Leather'},
+  // Open-roof Targa carries the cream case on the rear deck. The drone
+  // target shows the closed car with both cases on the roof.
+  {id:'porto-lario-chase', color:1, open:true, query:'car=targa&color=1&branch=harbour&u=758&view=1', ref:DENIS_REF+'/2026-12-30-porto-lario-chase-TARGET.png', label:'Porto Lario / 0.8 km Chase', refLabel:'Denis Target / 0.8 km Chase'},
+  {id:'quay-street-chase', color:1, open:true, query:'car=targa&color=1&branch=harbour&u=475&view=1', ref:DENIS_REF+'/2026-12-30-quay-street-chase-TARGET.png', label:'Porto Lario / Quay Street Chase', refLabel:'Denis Target / Quay Street Chase'},
   {id:'quay-drone-target', color:1, query:'car=targa&color=1&branch=harbour&u=466&view=6', override:{side:18,height:19.5,back:28,target:[-4.5,5.6,-32],fov:47}, ref:DENIS_REF+'/2026-12-30-quay-drone-TARGET.png', label:'Porto Lario / Quay Drone (Target Angle)', refLabel:'Denis Target / Quay Drone'},
   {id:'dolomites-pass-target', color:1, query:'car=spyder&color=1&branch=pass&u=1332&view=6', override:{side:-4.6,height:1.70,back:5.8,target:[6.2,1.8,-10.0],fov:38}, ref:DENIS_REF+'/2026-12-30-dolomites-pass-TARGET.png', label:'Passo delle Torri / Summit Refuge (Target Angle)', refLabel:'Denis Target / Dolomites Pass Summit'},
-  {id:'dolomites-road-chase-target', color:1, query:'car=targa&color=1&branch=pass&u=1150&view=1', ref:DENIS_REF+'/2026-12-30-dolomites-road-chase-TARGET.png', label:'Passo delle Torri / Road Chase (Target)', refLabel:'Denis Target / Dolomites Road Chase'},
+  {id:'dolomites-road-chase-target', color:1, open:true, query:'car=targa&color=1&branch=pass&u=1150&view=1', ref:DENIS_REF+'/2026-12-30-dolomites-road-chase-TARGET.png', label:'Passo delle Torri / Road Chase (Target)', refLabel:'Denis Target / Dolomites Road Chase'},
   {id:'kea-rack-target', color:1, open:true, kea:2.15, query:'car=targa&color=1&branch=pass&u=1150&view=0', ref:DENIS_REF+'/2026-12-30-kea-rack-TARGET.png', label:'Passo delle Torri / Kea on Luggage Rack', refLabel:'Denis Target / Kea on Luggage Rack'},
 ]
 
 const filter=process.env.ONLY?new Set(process.env.ONLY.split(',')):null
 const shots=filter?ALL_SHOTS.filter(s=>filter.has(s.id)):ALL_SHOTS
 
-if(!process.env.SKIP_CAPTURE){
-  const browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']})
-  try{
-    const context=await browser.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1})
-    for(const shot of shots){
-      if(shot.from)continue
-      const page=await context.newPage()
-      page.setDefaultTimeout(120000)
-      if(shot.color!==undefined||shot.open){
-        const prefs={}
-        if(shot.color!==undefined)prefs.color=shot.color
-        if(shot.open)prefs.open=true
-        await page.addInitScript(p=>localStorage.setItem('longway.prefs',JSON.stringify(p)),prefs)
-      }
-      const errors=[]
-      page.on('pageerror',e=>errors.push(e.message))
-      page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-      const url=URL_BASE+'?'+shot.query+'&quality=high&intro=0&paused&clean&rolling'
-      await page.goto(url,{waitUntil:'domcontentloaded'})
-      await page.waitForFunction(()=>window.endlessRoad?.started&&!document.querySelector('#loader')&&window.endlessRoad.settled,null,{timeout:180000})
-      if(shot.kea){
-        await page.evaluate(()=>{window.endlessRoad.drive.state.visits.ready('kea')})
-        await page.waitForFunction(()=>window.endlessRoad.drive.state.visits.ready('kea')===true,null,{timeout:60000})
-        await page.evaluate(age=>{
-          const v=window.endlessRoad.drive.state
-          v.open=true;v.speed=0
-          v.visits.kea={age,leaving:null}
-          v.visits.look=1
-          window.endlessRoad.redraw()
-        },shot.kea)
-        await page.waitForTimeout(450)
-      }
-      if(shot.override){
-        await page.evaluate(ov=>{window.endlessRoad.director.override=ov;window.endlessRoad.redraw()},shot.override)
-        await page.waitForTimeout(450)
-      }
-      await page.waitForTimeout(250)
-      const outPath=OUT+'/'+shot.id+'.jpg'
-      await page.screenshot({path:outPath,type:'jpeg',quality:95})
-      console.log('captured',shot.id,errors.length?'ERRORS: '+errors.join('; '):'ok')
-      await page.close()
-    }
-    await context.close()
-  }finally{await browser.close()}
-}
-
-// Generate 1:1 close-up crops from native 1920x1080 cabin captures
-for(const shot of shots){
-  if(!shot.from)continue
-  const src=OUT+'/'+shot.from+'.jpg'
-  if(existsSync(src)){
-    await sharp(src).extract(shot.crop).resize(960,540,{kernel:'lanczos3'}).jpeg({quality:94}).toFile(OUT+'/'+shot.id+'.jpg')
-    console.log('cropped',shot.id)
-  }
-}
+if(!shots.length)throw Error('No matching cameras')
+if(!process.env.SKIP_CAPTURE)await captureSet(shots,URL_BASE,OUT)
 
 const W=960,H=540,PAD=20,HEAD=36
 async function tile(file,label){
-  const img=await sharp(file).resize(W,H,{fit:'cover'}).jpeg({quality:92}).toBuffer()
+  const img=await sharp(file).resize(W,H,{fit:'contain',background:'#141416'}).jpeg({quality:92}).toBuffer()
   const safe=label.replace(/&/g,'&amp;').replace(/</g,'&lt;')
   const svg=Buffer.from(`<svg width="${W}" height="${HEAD}"><rect width="${W}" height="${HEAD}" fill="#141416"/><text x="12" y="24" fill="#e8e6e0" font-family="system-ui,sans-serif" font-size="16" font-weight="600">${safe}</text></svg>`)
   return sharp({create:{width:W,height:H+HEAD,channels:3,background:'#141416'}})
@@ -112,15 +61,20 @@ async function sheet(name,ids){
   const rows=ids.filter(id=>existsSync(OUT+'/'+id+'.jpg'))
   if(!rows.length)return
   const composites=[]
+  const columns=PREVIOUS?3:2
   for(let i=0;i<rows.length;i++){
     const s=ALL_SHOTS.find(x=>x.id===rows[i])
-    const left=await tile(OUT+'/'+s.id+'.jpg',s.label)
-    const right=existsSync(s.ref)?await tile(s.ref,s.refLabel):left
     const top=PAD+i*(H+HEAD+PAD)
-    composites.push({input:left,top,left:PAD},{input:right,top,left:PAD*2+W})
+    const files=[[s.ref,s.refLabel]]
+    if(PREVIOUS)files.push(['.cache/v3/views/'+PREVIOUS+'/'+s.id+'.jpg',PREVIOUS+'  /  '+s.label])
+    files.push([OUT+'/'+s.id+'.jpg',TAG+'  /  '+s.label])
+    for(let j=0;j<files.length;j++){
+      const [path,label]=files[j]
+      composites.push({input:await tile(path,label),top,left:PAD+j*(W+PAD)})
+    }
   }
   const outFile=COMP+'/'+TAG+'-'+name+'.jpg'
-  await sharp({create:{width:W*2+PAD*3,height:rows.length*(H+HEAD+PAD)+PAD,channels:3,background:'#141416'}})
+  await sharp({create:{width:W*columns+PAD*(columns+1),height:rows.length*(H+HEAD+PAD)+PAD,channels:3,background:'#141416'}})
     .composite(composites).jpeg({quality:92}).toFile(outFile)
   console.log('sheet',outFile)
 }

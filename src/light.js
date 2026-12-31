@@ -93,7 +93,10 @@ fn aerial(surface:vec3f,p:vec3f,eye:vec3f,light:vec3f,gold:f32) -> vec3f {
   // (1 - t^3) / (1 - t) = 1 + t + t^2
   let dust=column*below*below*(1.+transmission*(1.+transmission))/3.;
   let alpine=.0000081+(.00002*column+.000028*dust+.000011*glow*column)*(1.-.662*clear);
-  let extinction=mix(marine,alpine,dry*(1.-smoothstep(.028,.64,gold)));
+  // Below the lake inversion, warm light scatters from the thin humid
+  // layer between ridges. The column falls off quickly above the bay.
+  let mist=smoothstep(.02,.28,gold)*smoothstep(.2,.43,light.x)*dust;
+  let extinction=mix(marine,alpine,dry*(1.-smoothstep(.028,.64,gold)))+.000154*mist;
   let opacity=1.-exp(-max(d-36.,0.)*extinction);
   let haze=mix(vec3f(.121,.205,.403),vec3f(.71,.53,.48),gold)*(.624+mix(.417,.601,gold)*glow);
   return mix(surface,haze,opacity);
@@ -276,16 +279,19 @@ export function lighting(scene,a,renderer,quality){
     const g=smooth(15900,26900,r.d)*smooth(32400,28400,r.d)
     // Localized warm late-afternoon Mediterranean light strictly inside Porto Lario
     // (0 outside r.d in 5200..6680, leaving Passo delle Torri, Forest & coast unchanged).
-    const larioGold=band(5200,5480,6380,6680,r.d)*.52
+    const lario=band(5200,5480,6380,6680,r.d)
+    const larioGold=lario*.76
     const warm=Math.min(1,g+larioGold*.88)
     // Follow the shoulder of the cirque into low sunlight. Hold
     // the direction across both switchbacks (station can run backwards).
     const high=smooth(10200,13320,r.d)*smooth(17560,14505,r.d)
     const late=mix(daylight.azimuth,-2.12,smooth(16400,25200,r.d)*smooth(32400,28600,r.d))
     l.highland.value=high
-    const angle=mix(late,daylight.passAzimuth,high)
+    // Look down the harbour street obliquely. The sun passes between
+    // the boathouses and the hill instead of hiding behind the villas.
+    const angle=mix(mix(late,daylight.passAzimuth,high),-.985,lario)
     const shelf=smooth(11800,13360,r.d)*smooth(15820,14505,r.d)
-    const elevation=mix(mix(daylight.elevation,daylight.passElevation,shelf)-larioGold*.375,.063,g)+jitter[1]
+    const elevation=mix(mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g),.43,lario)+jitter[1]
     l.snowReturn=r.snow*(1.-r.tunnel)
     l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
     if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work,high)

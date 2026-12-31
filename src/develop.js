@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {texture,uv,uniform,vec2,vec4,sRGBTransferOETF,agxToneMapping,wgslFn,sampler} from 'three/tsl'
+import {texture,textureLoad,varying,exp2,uv,uniform,ivec2,vec4,sRGBTransferOETF,agxToneMapping,wgslFn,sampler} from 'three/tsl'
 import {stock} from './stock.js'
 
 export function screen(outputNode){
@@ -45,6 +45,10 @@ export function secondaryViews(renderer,compact){
 // central 55%), strictly DC-exact post-tonemap FidelityFX CAS reusing the exact
 // same 5 taps (0 extra texture reads, 0 sqrt calls!), single-fetch bloom + warm
 // halation (packed in glow.a), cos^4 optical vignetting, and highlight shoulder.
+// A faster response in the first few stops separates underexposed
+// textures before AgX. The shoulder, EV adaptation and dye curve remain
+// independent. The lens veil follows the measured scene light.
+export const negative=Object.freeze({speed:4.85,rate:348,scatter:.0049})
 // Returns vec4f(compressedLinearRGB, casDelta).
 const expose=wgslFn(`
 fn optics(image:texture_2d<f32>, samp:sampler, glowTex:texture_2d<f32>, glowSamp:sampler,
@@ -125,7 +129,11 @@ fn optics(image:texture_2d<f32>, samp:sampler, glowTex:texture_2d<f32>, glowSamp
   let bloom=vec3f(.038,.036,.035)*g4.rgb;
   let halation=vec3f(1.,.30,.09)*(filmFX.x*g4.a);
   let vig=1./((1.+lensFX.w*r2)*(1.+lensFX.w*r2));
-  let lit=max(vec3f(0.),(rgb+bloom+halation)*vig)*gain;
+  let veil=meter.g*${negative.scatter};
+  let sensor=max(vec3f(0.),(rgb+bloom+halation+veil)*vig)*gain;
+  let density=dot(sensor,vec3f(.213,.715,.072));
+  let toe=1.+${negative.rate}*density;
+  let lit=sensor*(1.+${negative.speed}/(toe*toe));
   // Retain the black level and mid-grey chosen by the reflected-light meter while
   // easing wide sunlit highlights cleanly before tonemapping.
   let luma=dot(lit,vec3f(.213,.715,.072));
@@ -214,7 +222,10 @@ export function develop(image,w,h){
   // tonemapMode: 0 = AgX (default), 1 = ACES RRT+ODT (compiled lazily on demand)
   const tonemapMode=uniform(0)
   const glowNode=texture(meter.glow)
-  const meterVal=texture(meter.light,vec2(.5))
+  // One and the same exposure for the whole frame. Resolve the 1×1
+  // reading once per screen-triangle vertex and keep the value flat.
+  const state=textureLoad(meter.light,ivec2(0)).toVar()
+  const meterVal=varying(vec4(state.x,exp2(state.y),state.zw)).setInterpolation('flat')
   function buildPass(useAces){
     const opt=expose(source,sampler(source),glowNode,sampler(glowNode),uv(),pitch,lensFX,filmFX,aspectRatio,meterVal,ev).toVar()
     const graded=useAces?aces(opt.rgb):agxToneMapping(opt.rgb,1)

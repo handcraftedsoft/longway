@@ -1,3 +1,4 @@
+import {cipressi,cornerGarden} from './cipressi.js'
 import {pavement} from './berths.js'
 import {riva,supported} from './riva.js'
 import {lampione,panchina} from './lungolago.js'
@@ -5,7 +6,7 @@ import {gutter} from './gutter.js'
 import {mercato,sagrato} from './mercato.js'
 import {terrace} from './terrace.js'
 import {menu} from './botteghe.js'
-import {puff,spray} from './boughs.js'
+import {puff,spray,hydrangea} from './boughs.js'
 import {band,rng} from '../route.js'
 import {pattern as P,pocket as Q} from './patterns.js'
 import {besideLane,dim} from './kit.js'
@@ -15,6 +16,43 @@ export const quayWidth=u=>5.2+(6.81+1.37*Math.sin(.036*u))*band(364,409,742,785,
 const front=(m,p,off,y)=>{
   m.origin(p)
   return m.coords(off,y,0)
+}
+// Both sides of a joint share the very same surveyed cross-section.
+// Building a row of level boxes makes a visible staircase on the descent.
+export function parapet(m,line,u,v,off){
+  const a=line.at(u),b=line.at(v)
+  if(!m.owns((a.s+b.s)*.5))return
+  const garden=off<0
+  function course(low,high,width,color,slot=0,repeat=1.8,shade=.82,bottom=false){
+    const x=off-width*.5,y=off+width*.5
+    const length=(v-u)/repeat
+    const edge=(p,q)=>[front(m,p,x,q),front(m,p,y,q)]
+    const [al,ar]=edge(a,low),[bl,br]=edge(b,low)
+    const [A,B]=edge(a,high),[C,D]=edge(b,high)
+    const h=(high-low)/repeat
+    m.poly(bl,al,A,C,color,slot,length,h,shade,0,-v/repeat)
+    m.poly(ar,br,D,B,color,slot,length,h,shade,0,u/repeat)
+    m.poly(B,D,C,A,color,slot,length,width/repeat,1,0,u/repeat)
+    if(bottom)m.poly(al,bl,br,ar,dim(color,.68),slot,length,width/repeat)
+  }
+  const iron=0x262d2a
+  const top=garden?1.08:.48
+  course(-.87,top-.077,garden?.38:.36,0xa49988,P.wall,1.64,.75)
+  course(top-.077,top,garden?.46:.44,0xbdb3a0,P.paving,1.83)
+  course(top+.58,top+.625,.055,iron,0,1,.74,true)
+  course(top+.18,top+.212,.038,iron,0,1,.74,true)
+  course(top-.005,top+.024,.034,iron,0,1,.74,true)
+  const count=Math.ceil((v-u)/.49)
+  for(let j=0;j<count;j++){
+    const t=j/count
+    const p=besideLane(line.at(u+(v-u)*t),off)
+    // Set the feet on the interpolated coping, including on a crest.
+    p.h=a.h+(b.h-a.h)*t
+    m.origin(p)
+    const d=j?.023:.052
+    m.box(0,top+.31,0,d,.636,d,iron,0,0,.78,'u')
+  }
+  return true
 }
 // The kerb, promenade, parapet and its iron rail all use the same
 // sections. V always starts at the previous boundary, including after
@@ -227,31 +265,28 @@ function waterfrontMasonry(m,line){
   // 3. Compact wooded northern lakeside villa headland (u=758..780) — Villa Cipressi /
   //    Villa Monastero style tiered stone promontory rising +3.2 m above quay level,
   //    ending cleanly at u=780 so a wide Lake Como bay opens around the bend.
-  const north=line.at(769)
+  const north=cipressi(line)
   if(m.owns(north.s)){
-    m.origin(besideLane(north,14.8,0,half-.12))
+    m.origin(north)
     // Lower massive battered dark mossy Lombardy rubble-stone retaining cliff + tidal footing
-    m.box(0,-1.05,.6,22.0,3.6,16.8,0x7c7362,P.wall,2.6,.78,'u')
+    m.box(0,-1.05,.6,22.0,3.6,16.8,0xb9ab93,P.tidal,3.85,.74,'u')
     m.box(0,-2.65,.8,22.8,1.90,17.6,tidalStone,P.tidal,2.6,.64,'u')
     // Raised upper villa garden bastion (+3.15 m above quay) + mossy retaining wall
-    m.box(0,1.65,-.6,18.6,3.1,13.6,0x847a68,P.wall,2.5,.80,'u')
-    m.box(0,3.22,-.6,19.0,.26,13.8,stone,P.paving,3.0,.82,'u')
+    m.box(0,1.65,-.6,18.6,3.1,13.6,0xc1b296,P.tidal,3.48,.79,'u')
+    m.box(0,3.22,-.6,19.0,.26,13.8,0x9a8e7e,P.tidal,3.24,.7,'u')
+    m.box(-6.55,3.37,-.68,5.45,.12,12.86,0x665a42,P.wall,2.4,.77,'u')
+    m.box(2.30,3.37,-6.17,12.89,.12,2.24,0x736044,P.wall,2.4,.76,'u')
     m.box(0,3.72,6.05,19.2,.84,.48,0xb8a68a,P.plaster,2.4,.82,'u')
     m.box(0,4.18,6.05,19.6,.12,.58,coping,P.plaster,2.4,.86,'u')
     // Grounded stepped mossy stone bench & plinth flush against the road-facing bastion corner
     // (u≈759..766), sunken storm drain grate at kerb, plus climbing blush-pink roses on corner.
-    m.box(-6.4,.42,-7.55,5.4,.58,.95,0x7e7565,P.wall,2.2,.78,'u')
-    m.box(-6.4,.75,-7.55,5.6,.12,1.06,0x988f7e,P.paving,2.4,.84,'u')
-    m.box(-8.2,.04,-9.65,.62,.05,.46,0x28292b,0,0,.62,'u')
-    const nr=rng(77814)
-    puff(m,nr,2,-9.5,1.65,-7.65,1.45,1.35,0x7e9472,11)
-    puff(m,nr,2,-9.1,2.45,-7.70,1.30,1.15,0x748a68,9)
-    for(let k=0;k<14;k++){
-      const a=k*2.399
-      const yBase=k<8?1.75:2.55
-      spray(m,7,-9.45+Math.cos(a)*.34,yBase+(nr()-.4)*.38,-7.80-Math.abs(Math.sin(a))*.26,
-        .46+nr()*.18,.42+nr()*.16,Math.PI+(nr()-.5)*1.4,.36+nr()*.55,(nr()-.5)*.9,k%3===0?0xf8f6e8:0xf5c8d2,.94)
+    m.box(-6.4,.42,-7.55,5.4,.58,.95,0xb0a38d,P.tidal,2.99,.72,'u')
+    for(let i=0;i<7;i++){
+      const cap=dim(0xab9d89,.86+.084*Math.sin(1.3+2.41*i))
+      m.box(-8.8+i*.8,.758,-7.553,.794,.126,1.065,cap,P.tidal,2.48+i*.09,.76,'u')
     }
+    m.box(-8.2,.04,-9.65,.62,.05,.46,0x28292b,0,0,.62,'u')
+    cornerGarden(m)
     // Stone garden pilasters along the raised lakefront balustrade
     for(let sx=-8;sx<=8;sx+=4){
       m.box(sx,3.82,6.05,.54,1.14,.62,coping,P.plaster,1.5,.88,'u')
@@ -277,48 +312,15 @@ function waterfrontMasonry(m,line){
   //     u=782..910) replacing motorway W-beams along both scenic bends, plus
   //     grounded left stone garden wall & ringhiera (u=786..816) with hydrangeas.
   if(!m.compact){
-    const ironRail=0x262d2a
-    for(const [uFrom,uTo] of [[224,343],[782,910]]){
-      for(let u=uFrom;u<uTo;u+=2.4){
-        const a=line.at(u),b=line.at(Math.min(uTo,u+2.4))
-        if(!m.owns((a.s+b.s)*.5))continue
-        const span=Math.hypot(b.x-a.x,b.s-a.s)+.04
-        m.origin(besideLane(a,4.45,0,0))
-        m.box(0,-.19,-span*.5,.36,1.22,span,0xa59b8a,P.wall,1.8,.78,'bu')
-        m.box(0,.44,-span*.5,.44,.08,span+.02,0xbcb3a1,P.paving,1.8,.86,'bu')
-        m.box(0,1.08,-span*.5,.055,.045,span,ironRail,0,0,.78,'u')
-        m.box(0,.68,-span*.5,.038,.032,span,ironRail,0,0,.78,'u')
-        m.box(0,.48,-span*.5,.034,.028,span,ironRail,0,0,.78,'u')
-        m.box(0,.78,0,.048,.66,.048,ironRail,0,0,.78,'u')
-        for(let pk=.48;pk<span-.1;pk+=.48){
-          m.box(0,.78,-pk,.022,.60,.022,ironRail,0,0,.78,'u')
-        }
-      }
+    for(const [from,to] of [[224,343],[782,910]]){
+      for(let u=from;u<to;u+=2.4)parapet(m,line,u,Math.min(to,u+2.4),4.45)
     }
     const leftRng=rng(786816)
     for(let u=786;u<816;u+=2.5){
-      const a=line.at(u),b=line.at(Math.min(816,u+2.5))
-      if(!m.owns((a.s+b.s)*.5))continue
-      const span=Math.hypot(b.x-a.x,b.s-a.s)+.04
-      m.origin(besideLane(a,-4.55,0,0))
-      m.box(0,.10,-span*.5,.38,1.84,span,0xa49988,P.wall,1.9,.78,'bu')
-      m.box(0,1.05,-span*.5,.46,.10,span+.02,0xbdb3a0,P.paving,1.9,.88,'bu')
-      m.box(0,1.64,-span*.5,.048,.042,span,ironRail,0,0,.78,'u')
-      m.box(0,1.24,-span*.5,.034,.030,span,ironRail,0,0,.78,'u')
-      m.box(0,1.38,0,.048,.62,.048,ironRail,0,0,.78,'u')
-      for(let pk=.45;pk<span-.1;pk+=.45){
-        m.box(0,1.44,-pk,.022,.42,.022,ironRail,0,0,.78,'u')
-      }
-      if(leftRng()<.92){
-        puff(m,leftRng,2,-.42,1.05,-span*.48,1.52,1.32,dim(0x7c9270,.82+leftRng()*.22),11)
-      }
-      if(leftRng()<.82){
-        const fc=leftRng()<.42?0xf5c8d2:0xf8f6e8
-        for(let k=0;k<9;k++){
-          spray(m,7,-.08+(leftRng()-.5)*.28,1.12+leftRng()*.46,-span*.45+(leftRng()-.5)*.85,
-            .46+leftRng()*.18,.42+leftRng()*.16,leftRng()*6,.28+leftRng()*.55,(leftRng()-.5)*1.0,fc,.94)
-        }
-      }
+      if(!parapet(m,line,u,u+2.5,-4.55))continue
+      m.origin(besideLane(line.at(u+1.25),-4.55))
+      puff(m,leftRng,2,-.64,.74,0,1.21,1.19,dim(0x879b72,.82+leftRng()*.22),14)
+      if(leftRng()<.66)hydrangea(m,leftRng,-.14,1.17,0,.76,leftRng()<.42?0xf5a1ae:0xffefcb,6,Math.PI*.5)
     }
   }
   // 4. Southern cypress rocky headland terrace (u=342..374) framing the bay entry.

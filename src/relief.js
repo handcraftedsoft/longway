@@ -1,3 +1,4 @@
+import {stripRange} from './strip-range.js'
 // All ground strips use one of three regular grids. Preserve exact tile
 // perimeter vertices at every resolution. On the first and final rows a
 // fan stitches the dense edge to the decimated interior.
@@ -102,8 +103,20 @@ export function groundView(corridor){
     frustum.setFromProjectionMatrix(vp,T.WebGPUCoordinateSystem,true)
     camera.getWorldPosition(eye)
     const secondary=target?.isCubeRenderTarget||target?.isPlanar
-    for(const {ground,group} of corridor.values()){
+    for(const {ground,group,district} of corridor.values()){
       if(!group.visible)continue
+      if(district)for(const mesh of district){
+        const {geometry,position}=mesh
+        const strips=geometry.userData.strips
+        if(mesh.visible&&strips){
+          const range=stripRange(strips,frustum,position.y,group.position.z,geometry.drawRange)
+          // These meshes all use the world layer. Exclude empty ranges
+          // from this lens only. The next lens recomputes the mask and
+          // the raw shadow pass still sees the original visibility.
+          if(range.count)mesh.layers.set(0)
+          else mesh.layers.disableAll()
+        }
+      }
       const geo=ground.geometry
       box.copy(geo.boundingBox).translate(group.position)
       ground.visible=frustum.intersectsBox(box)
