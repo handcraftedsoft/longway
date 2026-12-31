@@ -27,10 +27,10 @@ import {pinnacles} from './limestone.js'
 import { massif } from './massif.js'
 import { outcrops,simplifierReady } from './outcrops.js'
 import { nature,woodland } from './nature.js'
-import {roadFrame,turnById} from './turnoffs.js'
+import {roadFrame,turnById,turnForTile} from './turnoffs.js'
 import { automobile } from './automobile.js'
 import { probeHeight } from './finish.js'
-import { surface,surfaceMaterials,groundVariant } from './materials.js'
+import { surface,surfaceMaterials,groundVariant,groundSamples } from './materials.js'
 import { water } from './water.js'
 import { roadside } from './highway.js'
 import { TILE,originAt,mod,LENGTH } from './route.js'
@@ -339,6 +339,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     group.visible=false
     const material=mats[groundVariant(buf)]
     const ground=terrainLayer(surface(buf.ground,material),buf.ground)
+    ground.userData.groundSamples=groundSamples(buf.id)
     staticVertices(ground.geometry,true)
     const road=surface(buf.road,mats.road)
     staticVertices(road.geometry,road.castShadow)
@@ -348,6 +349,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     const slip=buf.slip&&surface(buf.slip,mats.road)
     if(slip){
       staticVertices(slip.geometry,slip.castShadow)
+      slip.userData.surveyWear=turnForTile(buf.id)?.id==='harbour'
       slip.userData.damp=buf.slip.state.some((v,i)=>i%4===0&&v>0)
       if(slip.userData.damp)slip.material=mats.damp
       group.add(slip)

@@ -373,6 +373,7 @@ export function sunMaps(renderer,light,quality='film'){
   const unit=new T.Box3(new T.Vector3(-1,-1,0),new T.Vector3(1,1,1))
   const stripSpan={start:0,count:0}
   let visitorShadow=false
+  const cutouts=[]
   function render(scene,vehicle,force=false,populations,meadow,peaks,deferCascades=false,encoder){
     if(quality!=='film')passengers=vehicle.coachwork
     const enc=encoder??device.createCommandEncoder({label:'Sun / scene'})
@@ -396,10 +397,15 @@ export function sunMaps(renderer,light,quality='film'){
       const pass=enc.beginRenderPass({label:'Sun / '+l.r+' m',colorAttachments:[],
         depthStencilAttachment:{view:l.view,depthLoadOp:'clear',depthClearValue:0,depthStoreOp:'store'}})
       pass.setBindGroup(0,stream)
-      let pipeline
+      let pipeline,opaquePhase=i>0
+      cutouts.length=0
       function draw(o){
         if(!o.isMesh||!o.castShadow||o.isSkinnedMesh)return
         if(i===2&&o.userData.layer==='detail')return
+        if(opaquePhase&&o.material.alphaTest>.1&&o.material.map){
+          cutouts.push(o)
+          return
+        }
         const geo=o.geometry
         // A 3.86 km wide ground strip will almost always pass a sphere
         // test. Intersect all eight corners of the light volume first.
@@ -490,8 +496,21 @@ export function sunMaps(renderer,light,quality='film'){
         if(group===vehicle.visitors?.roadside&&(i!==1||!vehicle.visitors.shadow))continue
         group.traverseVisible(draw)
       }
-      if(i)draws+=populations.draw(pass,ctx)
-      if(i)draws+=meadow.shadow(pass,l,i)
+      if(i){
+        // An opaque blocker can reject leaf fragments before their
+        // texture lookup. Keep all cutouts after the last solid draw,
+        // including the indirect rocks in the instance stream.
+        draws+=populations.draw(pass,ctx,false)
+        if(cutouts.length){
+          opaquePhase=false
+          pipeline=null
+          pass.setBindGroup(0,stream)
+          for(const o of cutouts)draw(o)
+          cutouts.length=0
+        }
+        draws+=populations.draw(pass,ctx,true)
+        draws+=meadow.shadow(pass,l,i)
+      }
       pass.end()
     }
     visitorShadow=!!vehicle.visitors?.shadow

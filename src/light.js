@@ -62,6 +62,7 @@ export const air=wgslFn(`
 fn aerial(surface:vec3f,p:vec3f,eye:vec3f,light:vec3f,gold:f32) -> vec3f {
   let ray=p-eye;
   let d=length(ray);
+  if(d<=36.){return surface;}
   let broad=pow(max(dot(normalize(ray),light),0.),5.);
   // Keep the veil of scattered sunlight in the same angular range as
   // the dry sky. At sea level the aerosols have a much broader lobe.
@@ -113,11 +114,13 @@ fn foothillVeil(p:vec3f,eye:vec3f,basin:f32)->vec3f{
   let d=distance(eye,p);
   let shoal=basin*east*smoothstep(380.,820.,d)*(1.-smoothstep(2510.,4410.,d));
   let low=shoal*(1.-smoothstep(140.,280.,eye.y));
-  return mix(vec3f(1.),vec3f(.169,.253,.357),low);
+  return mix(vec3f(1.),vec3f(.169,.253,.328),low);
 }`)
 export const shoreAir=wgslFn(`
 fn shoreAir(c:vec3f,p:vec3f,eye:vec3f,sun:vec3f,gold:f32,basin:f32)->vec3f{
-  return mix(c,aerial(c,p,eye,sun,gold),foothillVeil(p,eye,basin));
+  let lit=aerial(c,p,eye,sun,gold);
+  if(basin==0.||p.x<=715.){return lit;}
+  return mix(c,lit,foothillVeil(p,eye,basin));
 }`,[air,foothillVeil])
 
 const cloudRay=wgslFn(`
@@ -311,9 +314,9 @@ export function lighting(scene,a,renderer,quality){
     l.lario.value=larioBasin(r.d)
     // Look down the harbour street obliquely. The sun passes between
     // the boathouses and the hill instead of hiding behind the villas.
-    const angle=mix(mix(late,daylight.passAzimuth,high),-.985+.291*fork,lario)
+    const angle=mix(mix(late,daylight.passAzimuth,high),-1.05+.26*fork,lario)
     const shelf=smooth(11800,13360,r.d)*smooth(15820,14505,r.d)
-    const elevation=mix(mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g),.43-.138*fork,lario)+jitter[1]
+    const elevation=mix(mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g),.43-.143*fork,lario)+jitter[1]
     l.snowReturn=r.snow*(1.-r.tunnel)
     l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
     if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work,high)

@@ -1,7 +1,16 @@
 import * as T from 'three/webgpu'
-import {texture,vec2,uv,positionWorld} from 'three/tsl'
+import {texture,sampler,wgslFn,vec2,uv,positionWorld} from 'three/tsl'
 import {PAGES,soilLayout,SPAN,passSoil} from './sod.js'
 import {TILE,mod} from './route.js'
+
+// The contact sheet has one bilinear level. Using its explicit LOD
+// lets the far field return before both taps, also on the split page.
+const contacts=wgslFn(`
+fn contacts(sheet:texture_2d<f32>,sm:sampler,at:vec2f,shift:vec2f,w:f32)->vec2f{
+  if(w==0.){return vec2f(0.);}
+  return vec2f(textureSampleLevel(sheet,sm,at,0.).r,
+    textureSampleLevel(sheet,sm,at+shift,0.).g)*w;
+}`)
 
 // Each row maps to a fixed position in road space, independent of camera
 // direction, lens cuts and world recentering.
@@ -38,7 +47,7 @@ export function shade(renderer,light,compact=false){
     u=split.and(hill).select(v.x.sub(left).div(span),u)
   }
   const st=vec2(u,y.div(PAGES))
-  light.imprint=vec2(texture(map,st).r,texture(map,st.add(shadow)).g).mul(depth.mul(side))
+  light.imprint=contacts(texture(map),sampler(map),st,shadow,depth.mul(side))
   return (s,corridor)=>{
     const tile=Math.floor(s/TILE)
     for(let i=tile-1;i<=tile+2;i++){

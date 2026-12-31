@@ -329,7 +329,10 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   // Dust kicked up from the road broadens the reflected footprint on
   // the lower panels. Preserve a clear reflection above the beltline.
   const coatMip=varnish.y.negate().smoothstep(.023,.261).mul(low.smoothstep(.27,.69).oneMinus()).mul(1.58).add(dirt.mul(1.2)).add(.134)
-  const returnLight=uniform(.079)
+  // The broad reflected sky contributes .019 on top of the sharp
+  // return. Hold a dielectric coat near six percent at normal incidence.
+  const enamel=coach?.079:.041
+  const returnLight=uniform(enamel)
   shell.emissiveNode=reflection(coatMip,varnish).mul(fresnel.mul(.83).add(returnLight)).add(reflection(3.5).mul(.019)).mul(shellAO).mul(dirt.oneMinus())
   shell.clearcoatNode=light.specular.mul(.98)
   shell.clearcoatRoughnessNode=grain.r.mul(.055).add(.079).add(dirt.mul(.68))
@@ -607,7 +610,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     const paint=(spec?.palette??swatches)[available(color,wishes)?color:0]
     ivory.value.set(paint.rgb)
     shell.metalness=paint.wishes?0:(paint.metal??.018)
-    returnLight.value=paint.wishes?.041:paint.metal?.066:.079
+    returnLight.value=paint.wishes?.041:paint.metal?.066:enamel
     shell.receiverNode.value=paint.ink??.75
     lowered.value=wishes?1:0
   }

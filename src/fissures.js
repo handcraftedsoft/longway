@@ -6,6 +6,7 @@ import {period,bend} from './strata.js'
 // channels displace the edge and break it up into flaked and intact rock.
 export const fissures=wgslFn(`
 fn weathering(p:vec3f,vein:vec3f,rough:vec3f,fold:vec3f,range:f32)->vec3f{
+  if(range==0.){return vec3f(1.);}
   // An integral cell count across a texture rebase keeps the fracture
   // phase and the seed for each neighbour identical on either side.
   let axis=vec2f(p.z+.591*p.x-.462*p.y,p.y+(778./3519.)*p.z+.167*p.x);

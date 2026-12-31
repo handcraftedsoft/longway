@@ -120,3 +120,39 @@ test('unit wall quads survive a 16-bit rollover and preserve floating repeats an
   }
   assert.deepEqual([squares,tiles,triangles],[16392,109,1])
 })
+
+test('Dress hems cover the cut ends of each calf through the walking stride',()=>{
+  const outfits=[]
+  for(let id=31;id<=34;id++){
+    const m=masonry({start:id*TILE,line}),{origin,rings}=m
+    let visitor
+    m.origin=p=>{
+      origin(p)
+      const index=pedestrians.findIndex(q=>distance(p,q)<.00001)
+      visitor=walkers[index]?.[6]===2?{legs:[],scale:walkers[index][7]}:null
+      if(visitor)outfits.push(visitor)
+    }
+    m.rings=(steps,n,slot,span,point)=>{
+      if(visitor){
+        if(n===7&&point(0,0)[1]/visitor.scale<.07){
+          const top=Array.from({length:n},(_,i)=>point(1,2*Math.PI*i/n))
+          visitor.legs.push(top)
+        }
+        if(n===16)visitor.hem=point(0,0)[1]
+      }
+      rings(steps,n,slot,span,point)
+    }
+    strollers(m,line,[],pavementHeight)
+  }
+  assert.ok(outfits.length>=4)
+  const lengths=new Set()
+  for(const {legs,scale,hem} of outfits){
+    assert.equal(legs.length,2)
+    lengths.add(Math.round(100*hem/scale))
+    for(const leg of legs)for(const [x,y,z] of leg){
+      assert.ok(y>hem+.02*scale&&y<hem+.105*scale,'leg ends inside the lower pleats')
+      assert.ok(Math.hypot(x/(scale*.207),z/(scale*.158))<1,'clearance inside the hem')
+    }
+  }
+  assert.ok(lengths.size>=3)
+})

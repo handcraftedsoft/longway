@@ -1,7 +1,7 @@
 // Surface samples in the first strip of pasture. Each carries a tangent
 // plane, stem height, water availability and rotation in one packed word.
+import {apronWidth} from './italy/turnoff.js'
 import {footing} from './footing.js'
-import {lanePosition} from './turnoffs.js'
 import {TILE,LENGTH,rng,noise,smooth,mod,clamp,route} from './route.js'
 
 const step=.4
@@ -71,27 +71,45 @@ export function swardData(id,ground,line){
   // The outside verge belongs to the spur, which diverges from the
   // constant-Z pasture grid. Seat each patch on the final triangles,
   // following the crossfall past the sign and the mature lakeside oak.
-  if(line?.turn.id==='harbour'&&line.from>=start&&line.from<start+TILE){
+  const mouth=s=>s>=start&&s<start+TILE
+  if(line?.turn.id==='harbour'&&(mouth(line.from)||mouth(line.to))){
+    const north=mouth(line.to)
     const seat=footing(ground,id)
+    // The same bank returns each lap. Keep its scatter independent of
+    // how many clumps were accepted on the main-road section above.
+    const tuft=rng(mod(id,LENGTH/TILE)*7317541+45602)
     for(let j=0;j<204;j++){
-      const point=line.at(7+j*step)
       for(let k=0;k<12;k++){
-        const q=lanePosition(point,4.162+step*(k+random()))
-        const s=q.s+.34*(random()-.5),centre=route(s).x
+        // Stratify twelve longitudinal samples across each row. Rotate
+        // the strata with each step along the road to avoid a comb of
+        // highlights at grazing angles. Keep the two axes independent.
+        const phase=((5*k+tuft())/12+j*.754877666)%1
+        const d=(j+phase-.5)*step
+        const point=line.at(north?line.length-3-d:7+d)
+        // Plant on the true verge normal. The skewed cross-sections
+        // used to join the two seals would drag neighbouring samples
+        // to the same projected station just before the sign.
+        // The graded platform ends at 7.5 m. Keep full blade patches
+        // on its crown. Clumps and shrubs carry on down the scarp.
+        const radius=3.88+apronWidth(point.u)+.257*(k+tuft())+.312*noise(point.u*.88,19.71)
+        const q={x:point.x+Math.cos(point.yaw)*radius,s:point.s+Math.sin(point.yaw)*radius}
+        const growth=tuft(),moisture=tuft(),azimuth=tuft()
+        const s=q.s,centre=route(s).x
         const off=q.x-centre
+        if(north&&off<4.08)continue
         const {x,y}=seat(s,off)
         const grade=(seat(s,off+.08).y-y)/.08
         const slope=(seat(s-.08,x-route(s-.08).x).y-y)/.08
         if(Math.abs(grade)>.72||Math.abs(slope)>.72)continue
         const cover=noise(.72*x,(s-line.from)*.43)
-        const height=clamp(.14+.48*cover+.3*random())
-        const tint=clamp(.76+.19*cover+.14*random())
+        const height=clamp((.139+.51*cover+.41*growth)*(.72+.41*smooth(0,1,k)))
+        const tint=clamp(.46+.39*cover+.29*moisture)
         const i=4*count++
         values[i]=x
         values[i+1]=y
         values[i+2]=start-s
         words[i+3]=tilt(grade)|(tilt(slope)<<6)|(Math.round(height*63)<<12)|
-          (Math.round(tint*31)<<18)|(Math.floor(random()*512)<<23)
+          (Math.round(tint*31)<<18)|(Math.floor(azimuth*512)<<23)
       }
     }
   }

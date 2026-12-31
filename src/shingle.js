@@ -26,6 +26,7 @@ fn outwashPlain(color:vec3f,station:f32,east:f32,height:f32,normal:vec3f,
   let end=smoothstep(9100.,9880.,station)*(1.-smoothstep(10860.,11400.,station));
   let fan=smoothstep(3780.,4870.,station)*(1.-smoothstep(10040.,10640.,station));
   let site=max(fan*smoothstep(492.,947.,x),end*smoothstep(25.,120.,x));
+  if(site==0.){return color;}
   let ripples=detail.a-.5;
   let drift=channels-.5;
   let warp=cloud.r-.5;
@@ -36,6 +37,7 @@ fn outwashPlain(color:vec3f,station:f32,east:f32,height:f32,normal:vec3f,
   let relief=mix(.516+.19*warp,.473+.29*(braid.b-.5),bar);
   let skirt=smoothstep(.51,.889,normal.y)*(1.-smoothstep(39.,173.,bed));
   let flat=site*skirt*(.985-.599*smoothstep(37.,153.,height));
+  if(flat==0.){return color;}
   let line=height-4.1;
   let stream=1.-smoothstep(.156,1.94,line+.688*ripples+.571*drift+relief-.49);
   let dry=smoothstep(.667,7.6,line+3.7*ripples+4.53*drift+1.1*(detail.g-.41));

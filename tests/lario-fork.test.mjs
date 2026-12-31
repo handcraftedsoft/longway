@@ -186,3 +186,23 @@ test('The approach edge flares continuously into the slip, then resets inside th
     assert.ok(closing[0]>closing[1]&&closing[1]>closing[2]&&Math.abs(closing[2])<1e-5)
   }
 })
+
+test('Both sign sockets sit on the sampled bank on every lap',()=>{
+  for(const lap of [-1,0,2]){
+    const {grade,tile,seat}=build(lap)
+    const m=masonry(grade)
+    let bases=0
+    const frustum=m.frustum
+    m.frustum=(x,y,z,rx,rz,h,...tail)=>{
+      if(rx>.05){
+        const [X,Y,Z]=m.coords(x,y,z),s=m.start-Z
+        const plane=seat(s,X-route(s).x).y
+        assert.ok(Y<plane-.074&&Y+h>plane+.047&&Y+h<plane+.078)
+        bases++
+      }
+      return frustum(x,y,z,rx,rz,h,...tail)
+    }
+    portSign(m,grade.line,seat)
+    assert.equal(bases,2)
+  }
+})

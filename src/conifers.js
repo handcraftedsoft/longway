@@ -90,7 +90,7 @@ export function firMaterial(a,l){
   const sun=l.foliage(point,up)
   const local=normalGeometry.add(attribute('tipNormal','vec4').xyz.mul(pose[0].w.mul(2)))
   const normal=varying(transformNormal(local,pose)).normalize().mul(faceDirection)
-  const color=backlit(high,twig,point,varying(positionGeometry.add(slide.xyz)),normal,cameraPosition,l.dir,l.sunColor,l.local(up),sun,l.gold,l.highland)
+  const color=backlit(high,twig,point,varying(positionGeometry.add(slide.xyz)),normal,cameraPosition,l.dir,l.sunColor,l.local(),sun,l.gold,l.highland)
   m.colorNode=color.rgb
   m.opacityNode=color.a
   return m

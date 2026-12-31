@@ -29,12 +29,12 @@ function panel(m,p,off,bottom,w,h,cell,rotation=0,posts=2){
   if(m.winter)signBack(m,bottom,w,h,posts)
 }
 
-function wayfinding(m,{line,pass}){
+function wayfinding(m,{line,pass},ground){
   // A paired advance and gore sign; the latter sits on the outside
   // of the chosen lane where both roads are easy to distinguish.
   panel(m,frame(line.from-150),5.95,1.35,3.16,1.35,pass?P.torri:P.porto,-.19)
   if(pass)panel(m,line.at(20),5.46,1.32,2.87,1.16,P.passExit,-.29)
-  else portSign(m,line)
+  else portSign(m,line,ground)
   if(!pass){
     panel(m,line.at(351),5.97,1.41,2.83,.74,P.arrival,-.18)
     panel(m,line.at(817),-5.3,1.45,2.8,.72,P.arrival,Math.PI+.18)
@@ -131,7 +131,8 @@ function guard(m,line,pass){
 }
 export function scene(grade,compact,tile){
   const m=masonry(grade,compact)
-  wayfinding(m,grade)
+  const ground=grade.pass?null:footing(tile.ground,tile.id)
+  wayfinding(m,grade,ground)
   guard(m,grade.line,grade.pass)
   if(grade.pass){
     windrows(m,grade.line,tile)
@@ -142,7 +143,6 @@ export function scene(grade,compact,tile){
     refuge(m,grade.line,tile)
   }
   else{
-    const ground=footing(tile.ground,tile.id)
     if(m.owns(grade.line.from))forkPaint(grade,tile)
     palazzi(m,grade.line,ground)
     gardens(m,grade.line,ground,tile)

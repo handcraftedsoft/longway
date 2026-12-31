@@ -234,7 +234,7 @@ export function grass(renderer,scene,l,a){
   const root=attribute('site','vec4'),form=attribute('form','vec4')
   mat.positionNode=sway(positionLocal,attribute('edge','vec2'),root,form,uv(),l.t,l.reeds)
   const shadow=l.foliage(positionWorld,vec3(0,1,0))
-  mat.colorNode=bladeColor(positionWorld,cameraPosition,varying(form),uv(),l.dir,l.sunColor,shadow,l.local(vec3(0,1,0)))
+  mat.colorNode=bladeColor(positionWorld,cameraPosition,varying(form),uv(),l.dir,l.sunColor,shadow,l.local())
   const strands=new T.Mesh(geo,mat)
   strands.frustumCulled=false
   strands.renderOrder=6
@@ -242,10 +242,10 @@ export function grass(renderer,scene,l,a){
   strands.onAfterRender=distant.onAfterRender=countIndirect
   scene.add(strands)
   const pages=plantPages(device,rootData,verge,max)
-  let size=0,meadow=0,trees=0,layers=0
+  let size=0,meadow=0,trees=0,layers=0,spans
   function roots(s,corridor,prefetch){
     const plants=pages(s,corridor,prefetch)
-    size=plants.size;meadow=plants.meadow;trees=plants.trees;layers=plants.layers
+    size=plants.size;meadow=plants.meadow;trees=plants.trees;layers=plants.layers;spans=plants.spans
   }
   const frame=new Float32Array(32),treeFrame=new Float32Array(32),vp=new T.Matrix4(),frustum=new T.Frustum()
   function cull(camera,target,encoder) {
@@ -286,5 +286,5 @@ export function grass(renderer,scene,l,a){
   }
   const eye=new T.Vector3()
   const cast=tuftShadow(renderer,a.flora,rootData)
-  return {roots,cull,installLario,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size)}
+  return {roots,cull,installLario,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans)}
 }

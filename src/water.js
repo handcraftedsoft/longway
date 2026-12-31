@@ -409,9 +409,13 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     // The ripple spectrum has less slope variance across the wind.
     let along=dot(hDir,vec2f(.971,.238));
     let rms=sqrt(.000345+.000924*along*along);
-    let cap=smoothstep(.85,2.48,(dot(wind.xy,hDir)+.2*wind.w)/rms);
-    let wing=visible*(1.-viewUp)*pow(max(0.,bisector.y),18.);
-    specOut+=vec3f(.977,.872,.673)*cap*cap*wing*aaGlint;
+    // Break the wide glint path on the cross-wind chop. The gradient
+    // and the sampled capillary pattern vary continuously with the water.
+    let cap=smoothstep(.904,2.527,(dot(wind.xy,hDir)+.2*wind.w)/rms);
+    let filament=smoothstep(.386,.654,detail.g*.54+raft.r*.31+fineWave*.32);
+    let lobe=pow(max(0.,bisector.y),18.);
+    let wing=visible*(1.-viewUp)*lobe*lobe*lobe*3.23;
+    specOut+=vec3f(1.,.772,.528)*cap*cap*wing*aaGlint*(.288+.712*filament);
     if(droneView>.001){
       let waveTilt=dot(n.xz,hDir);
       let facetUp=smoothstep(.012,.085,waveTilt);
@@ -426,7 +430,7 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
         let broadSheen=visible*droneView*aaGlint*facetUp*(g4*.09*windBand+g8*.13*(.45+.55*windBand)+g16*.14);
         let capGlint=visible*droneView*aaGlint*facetUp*(smoothstep(.52,.88,glintNl)*pinCrest*(1.15+1.65*g8)+smoothstep(.44,.84,glintNl)*microSpark*.88);
         let droneSun=visible*sky*glintMask*(p140*.16*droneView*facetUp+p560*.52*droneView*facetUp+p2800*2.2*droneView);
-        let rawSpec=specOut+.62*broadSheen*vec3f(.92,.95,1.00)+(droneSun+.39*capGlint)*vec3f(1.,.98,.94);
+        let rawSpec=specOut+.62*broadSheen*vec3f(.92,.95,1.00)+(droneSun+(.049+.246*filament)*capGlint)*vec3f(1.,.98,.94);
         specOut=mix(rawSpec,rawSpec/(vec3f(1.)+.68*rawSpec),droneView);
       }
     }

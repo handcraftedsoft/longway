@@ -4,6 +4,7 @@
 import {TILE,route,smooth,band,noise,mix,clamp} from '../route.js'
 import {turnForTile,path,lanePosition,layby} from '../turnoffs.js'
 import {treeLine} from './tree-line.js'
+import {apronWidth} from './turnoff.js'
 import {scree} from './scree.js'
 import {sealHeight} from '../road-profile.js'
 import {normals} from '../normals.js'
@@ -99,7 +100,7 @@ function shore(main,off,bank,q){
   const waterfront=band(318,394,715,788,bank.u)
   const grade=smooth(max(8,width-Math.min(32,(width-6)*.45)),6,off)
   const regular=mix(bank.h-.31,main.h-.29,grade)
-  const rock=(noise(main.s*.041,off*.053)-.56)*5.3+(noise(main.s*.217,off*.13)-.49)*1.69
+  const rock=(noise(main.d*.041,off*.053)-.56)*5.3+(noise(main.d*.217,off*.13)-.49)*1.69
   const raw=regular+rock*band(4,34,width-21,width+4,off)
   // Steep Varenna residential slope climbing ~46 m directly behind the quay,
   // backed by an immediate forested brow before tapering to the highway, and
@@ -110,9 +111,9 @@ function shore(main,off,bank,q){
     14.0*smooth(68,81,-side)+rock*.32
   // Gentle wooded crest behind the stacked 3-6 storey roofs, kept low enough
   // that Monte di Vezio sweeps up continuously behind it with no dark trench step.
-  const grove=(11.5+7.2*noise(main.s*.029,off*.026)+3.4*Math.sin(main.s*.071))*
+  const grove=(11.5+7.2*noise(main.d*.029,off*.026)+3.4*Math.sin(main.d*.071))*
     band(26,64,92,130,-side)*band(220,340,780,900,bank.u)*smooth(9,28,off)
-  const comb=14.5+5.0*Math.sin(bank.u*.038+1.42)+8.2*noise(main.s*.015,off*.034)
+  const comb=14.5+5.0*Math.sin(bank.u*.038+1.42)+8.2*noise(main.d*.015,off*.034)
   const spur=comb*band(52,88,108,142,-side)*band(240,365,765,885,bank.u)*smooth(14,44,off)
   // Projecting wooded rocky headlands: compact Villa Cipressi promontory at the
   // northern point (u=742..796, clearing Lake Como vista past u=796) + cypress bluff
@@ -125,7 +126,7 @@ function shore(main,off,bank,q){
   const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-88,-64,side))+grove+spur
   const outer=5+waterfront*3.15+northPoint*16.0+southPoint*8.5
   const bed=mix(bank.h-.37,-5,smooth(outer,outer+max(8,(bank.h-4.1)*1.68),side))
-  const headlandH=bank.h+1.15+northPoint*(4.8+1.8*noise(main.s*.055,off*.055))+southPoint*(1.6+1.0*noise(main.s*.08,off*.08))
+  const headlandH=bank.h+1.15+northPoint*(4.8+1.8*noise(main.d*.055,off*.055))+southPoint*(1.6+1.0*noise(main.d*.08,off*.08))
   const baseH=max(mix(fill,bed,smooth(-5,4,side)),mix(-5,headlandH,headlandCover))
   const h=mix(baseH,-5,vistaDrop)
   const wet=smooth(5.47,2.5,h)
@@ -268,9 +269,11 @@ export function earthworks(id,compact=false){
     let y=pass?saddle(r,off,q,profile):shore(r,off,bank,q)
     const near=closest(r.x+off,r.s)
     if(near){
-      const e=near.dist-(pass&&near.side>0?layby(near.u):0)
+      const e=near.dist-(near.side>0?(pass?layby(near.u):apronWidth(near.u)):0)
       const t=smooth(pass?44:21,compact?10.5:8.4,e)
-      const pad=near.h-.236+(noise(off*.48,r.s*.48)-.61)*.116
+      // The shore and street furniture share the fixed village survey.
+      // Its soil cannot drift with the unwrapped highway odometer.
+      const pad=near.h-.236+(noise(off*.48,(pass?r.s:r.d)*.48)-.61)*.116
       const rise=max(0,e-(compact?9.5:7.5))
       // Break up the top of a road cut. A constant 45 degree batter
       // would leave a perfectly straight join with the windblown snow.
@@ -282,8 +285,14 @@ export function earthworks(id,compact=false){
       if(!pass&&near.side>0){
         // The turf abuts the outside of the gravel lip. Keep the
         // existing grade under both lanes so neither seal can flicker.
-        const verge=band(1,14,77,117,near.u)*band(2.9,4.01,7.2,10,e)
-        y+=verge*(.153+.084*(noise(r.s*1.4,off*.71)-.5))
+        const lip=max(band(1,14,77,117,near.u),band(1,11,71,99,line.length-near.u))
+        const verge=lip*band(2.9,4.01,7.2,10,e)
+        const tuft=noise(r.d*1.4,off*.71)-.5
+        y+=verge*(.153+.084*tuft)
+        // The sign sits on compacted dirt almost flush with the
+        // outside shoulder. Avoid a trench across the two post shadows.
+        const path=band(8,15,42,54,near.u)*band(2.63,3.26,3.96,4.86,e)
+        if(off>4.3)y=mix(y,near.h-.077+.047*tuft,path)
         const port=band(370,398,900,935,near.u)
         y=mix(y,min(y,near.h-.32-smooth(5.8,10.43,e)*5.31),port)
         q.wet=max(q.wet,smooth(5.53,3.7,y)*port)
@@ -375,7 +384,7 @@ function row(p,line,buffer,base){
     }
   }
   const start=buffer.p.length/3
-  const pass=line.turn.id==='pass',bay=pass?layby(p.u):0
+  const pass=line.turn.id==='pass',bay=pass?layby(p.u):apronWidth(p.u)
   const thaw=pass?smooth(37,98,end):0
   const runoff=.16+.65*noise(p.u*.036,5.72)+.25*noise(p.u*.236,4.52)
   const village=pass?0:band(350,378,773,808,p.u)
@@ -384,10 +393,14 @@ function row(p,line,buffer,base){
   const pier=pass?0:band(773,786,824,854,p.u)
   for(const off of lanes){
     const x=max(off,boundary),extra=off>=3.25?bay:0,at=lanePosition(p,x+extra)
-    let y=p.h+(extra&&x<=3.65?sealHeight(x+extra):height(x)-min(.09,extra*.021))
+    let y=p.h+(pass&&extra&&x<=3.65?sealHeight(x+extra):height(x)-min(.09,extra*(pass?.021:.012)))
     // Blend the gravel lip into the grass outside the Porto Lario Y.
     // Leave the running surface and its seam with the main road fixed.
-    if(!pass&&p.u<103&&x>3.65)y-=(.188+.176*noise(p.u*.92,.1))*band(0,12,75,103,p.u)*smooth(3.65,4.21,x)
+    if(!pass&&end<103&&x>3.65){
+      const grain=noise(p.u*.92,.1)
+      const drop=mix(.188+.176*grain,.052+.056*grain,band(8,15,42,54,p.u))
+      y-=drop*band(0,12,75,103,end)*smooth(3.65,4.21,x)
+    }
     if(separation<14){
       const r=route(at.s)
       const d=at.x-r.x

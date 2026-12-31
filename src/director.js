@@ -293,11 +293,12 @@ export class Director {
         // Rise before the lane choice so both exit lines stay visible
         // over the roof cases. Follow the same arc on both roads.
         const fork=band(-104,-21,46,147,r.d-harbourRange.from)
-        shot.height+=1.03*fork
-        shot.tilt+=.148*fork
-        shot.side-=.32*fork
-        shot.aim-=.296*fork
-        shot.back+=.30*fork
+        shot.height+=1.189*fork
+        shot.tilt+=.138*fork
+        shot.side-=.554*fork
+        shot.aim-=.323*fork
+        shot.back+=2.47*fork
+        shot.fov-=3.17*fork
       }
       if(forward&&v.branch==='pass'&&!shot.tracking){
         // The top of the spire reaches the high windscreen well before

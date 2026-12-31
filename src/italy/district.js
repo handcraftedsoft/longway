@@ -81,7 +81,13 @@ export function district(maps,l,cube){
       const id=arch.select(stone.sub(P.tidal-5),stone.sub(1)).clamp(0,7)
       const delta=vec2(4,2),index=vec2(id.mod(4),id.div(4).floor())
       const x=positionLocal.x.mul(normalLocal.z).sub(positionLocal.z.mul(normalLocal.x))
+      // Randomize only the repeat of the mineral finish. Use the padded
+      // lightmap address so a split panel gets one phase on both triangles.
+      const shelf=uv().y.greaterThanEqual(.75).select(32,uv().y.greaterThanEqual(.5).select(16,8))
+      const plot=uv().mul(shelf).floor()
+      const phase=plot.x.mul(.38197).add(plot.y.mul(.17423)).fract()
       const coat=vec2(x,positionLocal.y.negate()).mul(vec2(.294,.283))
+        .mul(phase.mul(.16).add(.92)).add(plot.mul(vec2(.337,.783)))
       const grainUV=maps.botteghe?lime.select(coat,range):range
       const at=index.add(grainUV.fract().mul(31/32).add(1/64)).div(delta)
       const scale=grainUV.mul(31/32).div(delta)
@@ -355,8 +361,11 @@ export function district(maps,l,cube){
     const face=normalWorldGeometry.dot(cameraPosition.sub(positionWorld).normalize()).abs()
     // A grazing slice tends to integrate all of its leaves into one
     // thin line. Let the perpendicular samples carry the crown here.
-    const faceFade=face.smoothstep(volume.select(.16,.02),volume.select(.52,.24))
-    const alpha=faceFade.mul(volume.select(.863,.70)).add(volume.select(.137,.30))
+    const laurel=slot.equal(2).or(slot.equal(3))
+    const fadeLo=volume.select(.16,laurel.select(.083,.02))
+    const fadeHi=volume.select(.52,laurel.select(.32,.24))
+    const faceFade=face.smoothstep(fadeLo,fadeHi)
+    const alpha=mix(volume.select(.137,laurel.select(.126,.30)),float(1),faceFade)
     const finalAlpha=pigment.a.mul(alpha)
     canopy.maskNode=finalAlpha.greaterThan(mix(.16,.66,leafDither(screenCoordinate.xy,l.frame??float(0))))
     const crownVar=garden.x.mul(.13).add(garden.z.mul(.09)).sin()
@@ -402,10 +411,12 @@ export function district(maps,l,cube){
     }
     canopy.normalNode=blade
     // Waxy Mediterranean leaf cuticle sheen (flowers remain soft matte petals).
-    canopy.roughnessNode=isFlower.select(float(.72),mix(.64,.42,pigLum.smoothstep(.04,.22)))
+    const plane=slot.lessThan(2)
+    const cuticle=plane.select(mix(.63,.36,pigLum.smoothstep(.19,.36)),mix(.64,.42,pigLum.smoothstep(.04,.22)))
+    canopy.roughnessNode=isFlower.select(float(.72),cuticle)
     // Subtle deterministic tip-weighted breeze flutter on near twigs/flowers (paused t=0).
     canopy.positionNode=leafSway(positionLocal,garden,l.t??float(0),slot)
-    lightCanopy(canopy,l,isFlower,volume,hiHill)
+    lightCanopy(canopy,l,isFlower,volume,hiHill,plane.select(pigLum,-1))
   }
   return function place({layer,data}){
     const geo=new T.BufferGeometry()

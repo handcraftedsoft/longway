@@ -109,7 +109,7 @@ export function thicket(a,l){
   // The distance fade can only reduce the original coverage.
   mat.maskNode=sample.a.greaterThan(.35)
   const color=shader(sample,habit,l.mapPoint(positionWorld),
-    l.mapPoint(cameraPosition),l.dir,l.sunColor,l.local(up),l.foliage(positionWorld,up),l.gold)
+    l.mapPoint(cameraPosition),l.dir,l.sunColor,l.local(),l.foliage(positionWorld,up),l.gold)
   mat.colorNode=color.rgb
   mat.opacityNode=color.a
   return {geo,mat,proxy}

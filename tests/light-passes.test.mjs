@@ -134,3 +134,85 @@ test('The sun finishes the depth passes before the grid reads the new shadows',a
   volume.update(0,new Map(),false)
   assert.equal(submitted.length,4)
 })
+
+test('Opaque blockers precede both kinds of leaf cutouts in each sun map',async t=>{
+  const {renderer,device,light,scene}=recorder(t)
+  const {sunMaps}=await import('../src/sun.js')
+  const sun=sunMaps(renderer,light,'high')
+  renderer._geometries={has:()=>true}
+  renderer._attributes={disposeVersion:0,update(a){renderer.backend.get(a).buffer??={}}}
+  const leaf=new T.MeshBasicMaterial({map:new T.Texture(),alphaTest:.3})
+  const rock=new T.MeshBasicMaterial()
+  const meshes=[]
+  for(const [material,layer] of [[leaf,'detail'],[rock,'stone'],[leaf,'canopy'],[rock,'wall']]){
+    const mesh=new T.Mesh(new T.BoxGeometry(1,3,2),material)
+    mesh.userData.layer=layer
+    mesh.castShadow=true
+    meshes.push(mesh)
+    scene.add(mesh)
+  }
+  const events=[]
+  const enc=device.createCommandEncoder()
+  const begin=enc.beginRenderPass
+  let pipeline,group,level
+  const indirect={}
+  enc.beginRenderPass=desc=>{
+    const pass=begin(desc)
+    if(level===undefined)return pass
+    pass.setPipeline=next=>{pipeline=next}
+    pass.setBindGroup=(k,v)=>{if(k===0)group=v}
+    pass.setVertexBuffer=pass.setIndexBuffer=()=>{}
+    pass.drawIndexed=(_,n)=>{
+      assert.notEqual(group,indirect,'direct draws must rebind their own transforms')
+      assert.equal(n,1)
+      events.push([level,pipeline.label])
+    }
+    return pass
+  }
+  const populations={
+    light(_,i){level=i},
+    draw(pass,ctx,leaves){
+      pass.setPipeline(leaves?ctx.leaves:ctx.opaque)
+      pass.setBindGroup(0,indirect)
+      events.push([level,leaves?'trees':'rocks'])
+      return 1
+    }
+  }
+  const vehicle={car:new T.Group(),coachwork:new Set()}
+  const meadow={shadow(){events.push([level,'grass']);return 1}}
+  const expected=detail=>[1,2].flatMap(i=>['Sun / opaque','Sun / opaque','rocks',
+    ...Array(i===1&&detail?2:1).fill('Sun / foliage'),'trees','grass'].map(label=>[i,label]))
+  for(const detail of [true,false,true]){
+    events.length=0
+    level=undefined
+    meshes[0].visible=detail
+    sun.render(scene,vehicle,true,populations,meadow,{cull(){},parts:[]},false,enc)
+    assert.deepEqual(events,expected(detail))
+  }
+})
+
+
+test('Horizontal foliage gathers only the three nonzero SH terms from both lighting grids',async t=>{
+  const {renderer,light,scene,allocate}=recorder(t)
+  const cube={texture:new T.Texture(),depthTexture:new T.Texture()}
+  renderer.initTexture(cube.depthTexture)
+  renderer.backend.get(cube.texture).texture=allocate({width:512,height:512,mipLevelCount:10,format:'rgba16float'})
+  radiance(renderer,scene,light,cube)
+  const {sunMaps}=await import('../src/sun.js')
+  probes(renderer,light,sunMaps(renderer,light,'high'))
+  const p=vec3(-2,1,4),n=vec3(.6,.8,0)
+  const leaf=light.local(undefined,p),slope=light.local(n,p)
+  for(const [node,normal,slots] of [[leaf,undefined,[0,2,8]],[slope,n,[0,1,2,3,4,5,6,7,8]]]){
+    const args=node.parameters,far=args.at(-1)
+    assert.equal(args[2],p)
+    assert.equal(args[3],light.axle)
+    if(normal)assert.equal(args[4],normal)
+    assert.equal(far.functionNode,light.indirect(normal).functionNode)
+    assert.equal(far.parameters[1],normal)
+    const texels=Array.from(far.functionNode.code.matchAll(/textureLoad\(sh,vec2i\((\d+),/g),m=>Number(m[1]))
+    assert.deepEqual(texels,slots)
+    const taps=Array.from(node.functionNode.code.matchAll(/textureSampleLevel\(tex,linear,uv([^,]*),/g),
+      m=>m[1]?parseInt(m[1])||1:0)
+    assert.deepEqual(taps,slots)
+  }
+})

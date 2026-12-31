@@ -76,20 +76,31 @@ function plan(centre,corridor,max,rootSize,swardSize){
   const last=offset-rootSize/4
   const groups=Math.ceil(last/group)
   if(groups*group*4>swardSize)throw new Error('Fescue buffer capacity')
-  return {tasks,meadow,trees,size,layers,groups,padding:groups*group-last}
+  return {tasks,meadow,trees,size,layers,groups,padding:groups*group-last,spans:[]}
 }
 
 export function plantPages(device,roots,verge,max){
   const stage=device.createBuffer({label:'Pasture / next tile',size:roots.size+verge.source.size,
     usage:GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST})
   const scratch=new Uint32Array(chunk),coords=new Float32Array(scratch.buffer)
-  function* fill({tasks,padding}){
+  function* fill({tasks,padding,spans}){
     let budget=chunk
     for(const {words,offset,stride,dz} of tasks){
       for(let start=0;start<words.length;){
         const n=Math.min(budget,words.length-start)
         scratch.set(words.subarray(start,start+n))
-        for(let j=2;j<n;j+=stride)coords[j]+=dz
+        if(stride===8){
+          // Measure in the exact floating origin and float precision
+          // of the active GPU page. The seed table is already in L1.
+          let lo=Infinity,hi=-Infinity
+          for(let j=2;j<n;j+=8){
+            coords[j]+=dz
+            const pad=1.15*Math.max(coords[j+1],coords[j+2])+.1
+            lo=Math.min(lo,coords[j]-pad)
+            hi=Math.max(hi,coords[j]+pad)
+          }
+          spans.push({lo,hi,first:(offset+start)/8,last:(offset+start+n)/8})
+        }else for(let j=2;j<n;j+=stride)coords[j]+=dz
         device.queue.writeBuffer(stage,(offset+start)*4,scratch,0,n)
         start+=n
         budget-=n
