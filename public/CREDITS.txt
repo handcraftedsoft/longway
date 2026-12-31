@@ -192,3 +192,11 @@ and smoke are generated in the game from the rear wheel contacts.
 
 Three.js and meshoptimizer are distributed under the MIT license.
 See THIRD-PARTY.txt beside this file for the copyright and license texts.
+
+## Drop Zone - HUD
+
+Original visor overlay, telemetry graphics, capsule still, landing-ring
+marker and globe-screen controls created for this chapter.
+
+Fallback mission-control callouts were synthesized locally for offline
+playback. They contain no manufacturer names or logos.

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Drop Zone HUD demo</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <style>
+    html, body { margin: 0; height: 100%; background: #02040a; overflow: hidden; }
+    #stage { position: relative; width: 100%; height: 100%; }
+    #view { display: block; width: 100%; height: 100%; }
+    #boot {
+      position: absolute; inset: 0; z-index: 20;
+      background: #05070c;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="boot" aria-hidden="true"></div>
+    <canvas id="view" aria-label="Drop Zone HUD standalone demo"></canvas>
+  </div>
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>
