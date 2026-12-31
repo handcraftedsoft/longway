@@ -36,14 +36,14 @@ export function createGlobeUi(root, {onSelect} = {}) {
         }
       }
     },
-    project(globeScreen, camera, width, height) {
-      if (!globeScreen?.projectDestination || !camera) return
+    project() {
+      // Keep the destination row in layout. CORE's projectDestination returns
+      // a mesh-local Vector3, and the capsule camera is still being tuned, so
+      // pinning buttons to that projection would hide the pick targets.
       for (const button of buttons) {
-        const projected = globeScreen.projectDestination(button.dataset.destination)
-        if (!projected) continue
-        button.style.position = 'absolute'
-        button.style.left = `${projected.x ?? width / 2}px`
-        button.style.top = `${projected.y ?? height / 2}px`
+        button.style.position = ''
+        button.style.left = ''
+        button.style.top = ''
       }
     },
     dispose() {

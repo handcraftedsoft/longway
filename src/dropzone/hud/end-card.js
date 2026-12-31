@@ -3,6 +3,10 @@ import {formatLandingError} from './format.js'
 import {challengeSummary} from './challenge.js'
 import {buildShareUrl} from './share.js'
 
+export function endCardShouldShow(state, driveAway = false) {
+  return !!driveAway || state?.phase === 'driving'
+}
+
 export function createEndCard(root, {onReplay, onExport, challengeDate} = {}) {
   const card = document.createElement('aside')
   card.className = 'dz-hud-end'

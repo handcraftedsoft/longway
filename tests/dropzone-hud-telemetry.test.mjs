@@ -5,8 +5,9 @@ import {createHistory, graphPath, graphY} from '../src/dropzone/hud/history.js'
 import {calloutForEvent, createCalloutDirector, CALLOUTS} from '../src/dropzone/hud/callouts.js'
 import {cameraLookDirection, machFlashActive, visorEffects} from '../src/dropzone/hud/visor-state.js'
 import {exportFrameCount, exportFrameTimes, pickExportMime} from '../src/dropzone/hud/export-plan.js'
-import {projectWorldToScreen} from '../src/dropzone/hud/project.js'
-import {landingMarker} from '../src/dropzone/hud/marker.js'
+import {projectGlobeDestination, projectWorldToScreen} from '../src/dropzone/hud/project.js'
+import {landingMarker, ringIsProjectable} from '../src/dropzone/hud/marker.js'
+import {endCardShouldShow} from '../src/dropzone/hud/end-card.js'
 import {hudMediaUrl} from '../src/dropzone/hud/assets.js'
 import {requestLiveVoice} from '../src/dropzone/hud/voice.js'
 import {takeFixedSteps} from '../src/dropzone/hud/cadence.js'
@@ -53,6 +54,12 @@ test('Callouts cover destination, spin, Mach, chute and landing with fallback fi
   assert.equal(director.fromEvent('mach-peak'), null)
   const line = director.fromState({altitude: 29900, mach: 0.8}, {altitude: 30100, mach: 0.7})
   assert.equal(line.id, 'alt')
+  const aglDirector = createCalloutDirector()
+  const aglLine = aglDirector.fromState(
+    {altitude: 30618, altitudeAGL: 29900, mach: 0.8},
+    {altitude: 30718, altitudeAGL: 30100, mach: 0.7}
+  )
+  assert.equal(aglLine.id, 'alt')
   for (const call of CALLOUTS) assert.match(call.file, /^sound\/dz-hud-voice-/)
 })
 
@@ -165,6 +172,42 @@ test('Landing marker hides when the chapter has no primary ring', () => {
   assert.equal(landingMarker({landingRing: null, carRings: [{car: 'targa', position: [0, 0, 0], reachable: true}]}, {
     getCamera: () => ({})
   }, 1920, 1080), null)
+  assert.equal(ringIsProjectable([0, 0, 0]), false)
+  assert.equal(landingMarker({landingRing: [0, 0, 0]}, {getCamera: () => ({})}, 1920, 1080), null)
+  assert.equal(ringIsProjectable([120, 640, -40]), true)
+})
+
+test('Globe destination projection maps a CORE local Vector3 through the camera', () => {
+  const camera = {
+    updateMatrixWorld() {},
+    matrixWorld: {elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    matrixWorldInverse: {
+      elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      copy() { return this },
+      invert() { return this }
+    },
+    projectionMatrix: {elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0]}
+  }
+  const globeScreen = {
+    mesh: {
+      updateMatrixWorld() {},
+      matrixWorld: {elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]}
+    },
+    projectDestination() { return {x: 0, y: 0, z: -10} }
+  }
+  const hit = projectGlobeDestination(globeScreen, camera, 'nz', 1920, 1080)
+  assert.equal(hit.behind, false)
+  assert.ok(Math.abs(hit.x - 960) < 1)
+  assert.ok(Math.abs(hit.y - 540) < 1)
+  assert.deepEqual(projectGlobeDestination({
+    projectDestination() { return {x: 400, y: 220} }
+  }, camera, 'nz', 1920, 1080), {x: 400, y: 220, visible: true})
+})
+
+test('End card waits for drive-away or the driving phase', () => {
+  assert.equal(endCardShouldShow({phase: 'canopy', time: 95}, false), false)
+  assert.equal(endCardShouldShow({phase: 'driving', time: 110}, false), true)
+  assert.equal(endCardShouldShow({phase: 'handoff', time: 108}, true), true)
 })
 
 test('HUD asset URLs stay on the fingerprinted media path in production', () => {

@@ -1,6 +1,6 @@
 // HUD overlay styles, injected so Node tests can import createHud without a CSS loader.
 export const HUD_CSS = `.dz-hud-root {
-  position: absolute;
+  position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 8;
@@ -162,4 +162,9 @@ export const HUD_CSS = `.dz-hud-root {
   z-index: 11;
 }
 .dz-hud-hint[hidden] { display: none; }
+.dz-hud-root.is-driving .dz-hud-visor,
+.dz-hud-root.is-driving .dz-hud-touch,
+.dz-hud-root.is-driving .dz-hud-hint,
+.dz-hud-root.is-driving .dz-hud-still,
+.dz-hud-root.is-driving .dz-hud-globe { display: none; }
 `

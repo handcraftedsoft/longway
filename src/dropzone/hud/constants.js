@@ -28,6 +28,6 @@ export const LIVE_VOICE_ENDPOINT = '/api/dropzone/voice'
 export const LIVE_VOICE_TIMEOUT_MS = 400
 
 export const MACH_FLASH = 1.25
-export const GRAPH_WINDOW_S = 90
+export const GRAPH_WINDOW_S = 130
 export const LOOK_SENSITIVITY = 0.0022
 export const STEER_TOUCH_RADIUS = 0.18

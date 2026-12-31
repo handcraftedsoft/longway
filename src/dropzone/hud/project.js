@@ -22,8 +22,42 @@ export function projectWorldToScreen(world, viewProj, width, height) {
   const ndcZ = clip.z / clip.w
   const x = (ndcX * 0.5 + 0.5) * width
   const y = (-ndcY * 0.5 + 0.5) * height
-  const onScreen = ndcX >= -1.05 && ndcX <= 1.05 && ndcY >= -1.05 && ndcY <= 1.05 && ndcZ >= -1 && ndcZ <= 1
+  // Reversed-Z WebGPU cameras map depth outside the OpenGL [-1, 1] clip.
+  // A point in front of the camera is on screen when its NDC xy is inside.
+  const onScreen = ndcX >= -1.05 && ndcX <= 1.05 && ndcY >= -1.05 && ndcY <= 1.05
   return {visible: onScreen, x, y, behind: false, ndcX, ndcY, ndcZ}
+}
+
+function applyMatrix4(elements, x, y, z) {
+  return {
+    x: elements[0] * x + elements[4] * y + elements[8] * z + elements[12],
+    y: elements[1] * x + elements[5] * y + elements[9] * z + elements[13],
+    z: elements[2] * x + elements[6] * y + elements[10] * z + elements[14]
+  }
+}
+
+// CORE's globeScreen.projectDestination returns a mesh-local Vector3.
+// Pixel {x,y} pairs from older mocks still pass through unchanged.
+export function projectGlobeDestination(globeScreen, camera, id, width, height) {
+  const projected = globeScreen?.projectDestination?.(id)
+  if (!projected) return null
+  const hasDepth = Number.isFinite(projected.z)
+  if (!hasDepth && Number.isFinite(projected.x) && Number.isFinite(projected.y)) {
+    return {x: projected.x, y: projected.y, visible: true}
+  }
+  if (!camera || !Number.isFinite(projected.x) || !Number.isFinite(projected.y) || !hasDepth) return null
+  let x = projected.x, y = projected.y, z = projected.z
+  const mesh = globeScreen.mesh
+  if (mesh?.matrixWorld?.elements) {
+    mesh.updateMatrixWorld?.()
+    const world = applyMatrix4(mesh.matrixWorld.elements, x, y, z)
+    x = world.x
+    y = world.y
+    z = world.z
+  }
+  const viewProj = viewProjFromCamera(camera)
+  if (!viewProj) return null
+  return projectWorldToScreen([x, y, z], viewProj, width, height)
 }
 
 export function clampMarkerToEdge(projected, width, height, margin = 36) {

@@ -15,8 +15,10 @@ export function createControls(container, {input, getPhase} = {}) {
 
   const sendSteer = (x, y) => input?.({type: 'steer', x, y})
   const sendLook = (dx, dy) => input?.({type: 'look', dx, dy})
+  const chapterLive = () => getPhase?.() !== 'driving'
 
   on(window, 'keydown', event => {
+    if (!chapterLive()) return
     if (event.repeat) return
     down.add(event.code)
     const dest = destinationFromKey(event.code)
@@ -33,6 +35,7 @@ export function createControls(container, {input, getPhase} = {}) {
   })
   on(window, 'keyup', event => {
     down.delete(event.code)
+    if (!chapterLive()) return
     const [x, y] = steerFromKeys(down)
     sendSteer(x, y)
   })
@@ -42,6 +45,7 @@ export function createControls(container, {input, getPhase} = {}) {
   })
 
   on(container, 'pointerdown', event => {
+    if (!chapterLive()) return
     if (isHudUiTarget(event.target)) return
     container.setPointerCapture?.(event.pointerId)
     const rect = container.getBoundingClientRect()
@@ -73,6 +77,7 @@ export function createControls(container, {input, getPhase} = {}) {
   on(container, 'pointercancel', release)
 
   on(document, 'visibilitychange', () => {
+    if (!chapterLive()) return
     if (document.hidden) {
       paused = true
       hiddenPause = true
@@ -86,6 +91,7 @@ export function createControls(container, {input, getPhase} = {}) {
 
   return {
     pollGamepad() {
+      if (!chapterLive()) return
       const pad = navigator.getGamepads?.()?.[0]
       if (!pad) return
       const axes = gamepadAxes(pad)

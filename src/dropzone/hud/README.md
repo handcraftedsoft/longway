@@ -2,13 +2,13 @@
 
 Standalone demo (Vite): `/src/dropzone/hud/demo.html`
 
-CORE is not merged on this branch. The HUD talks to the documented mock in
-`mock-contract.js`, which implements `createDropZoneBus` with the shared
-`getState` / `subscribe` / `on` / `emit` surface plus a compressed chapter
-simulation.
+Live chapter: `/?chapter=dropzone&quality=high`. CORE loads `createHud` from
+`src/dropzone/hud/index.js`, hides the fallback overlay, and feeds real
+simulation state. The mock in `mock-contract.js` stays for the standalone
+demo and Node tests.
 
-`createHud(context)` is the integration entry. CORE should call it after the
-bus exists and disable its fallback controls once the module loads.
+`createHud(context)` is the integration entry. CORE calls it after the bus
+and `globeScreen` exist, then disables its fallback controls.
 
 Share parameters: `dzSpot`, `dzCar`, `dzTime`, `dzWeather`, optional
 `dzChallenge=YYYY-MM-DD`.

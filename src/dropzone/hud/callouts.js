@@ -43,7 +43,9 @@ export function createCalloutDirector() {
       return line
     },
     fromState(state, previous) {
-      if (!altitudeCalled && previous && previous.altitude >= 30000 && state.altitude < 30000) {
+      const previousAlt = previous?.altitudeAGL ?? previous?.altitude
+      const currentAlt = state.altitudeAGL ?? state.altitude
+      if (!altitudeCalled && previous && previousAlt >= 30000 && currentAlt < 30000) {
         altitudeCalled = true
         const line = BY_ID.get('alt')
         if (!spoken.has(line.id)) {

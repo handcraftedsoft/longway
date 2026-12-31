@@ -1,7 +1,7 @@
 import {HUD_CSS} from './styles.js'
 import {createCalloutDirector} from './callouts.js'
 import {createControls} from './controls.js'
-import {createEndCard} from './end-card.js'
+import {createEndCard, endCardShouldShow} from './end-card.js'
 import {createGlobeUi} from './globe-ui.js'
 import {createHistory} from './history.js'
 import {landingMarker} from './marker.js'
@@ -36,9 +36,6 @@ function ensureRoot(container) {
 
 export async function createHud(context = {}) {
   const container = context.container || document.body
-  if (typeof getComputedStyle === 'function' && getComputedStyle(container).position === 'static') {
-    container.style.position = 'relative'
-  }
   if (typeof document !== 'undefined' && !document.getElementById?.('dz-hud-style')) {
     const style = document.createElement('style')
     style.id = 'dz-hud-style'
@@ -67,7 +64,9 @@ export async function createHud(context = {}) {
   let peakTime = -1
   let peakSeen = false
   let driveAway = false
-  let stillUntil = performance.now() + 700
+  const liveCore = !!context.globeScreen
+  let stillUntil = liveCore ? 0 : performance.now() + 700
+  if (liveCore) still.crossfade()
   let speaking = Promise.resolve()
   const reduced = () => !!bus?.getState?.().reducedMotion
     || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -87,15 +86,15 @@ export async function createHud(context = {}) {
           peakSeen = false
           peakTime = -1
           driveAway = false
-          stillUntil = eventName === 'retry' ? performance.now() + 700 : 0
-          if (eventName === 'retry') still.show()
+          stillUntil = eventName === 'retry' && !liveCore ? performance.now() + 700 : 0
+          if (eventName === 'retry' && !liveCore) still.show()
         }
         if (eventName === 'mach-peak') {
           peakSeen = true
           peakTime = payload?.time ?? bus.getState?.().time ?? 0
         }
         if (eventName === 'drive-away') driveAway = true
-        if (eventName === 'phase' && payload?.to && payload.to !== 'loading') still.crossfade()
+        if (!liveCore && eventName === 'phase' && payload?.to && payload.to !== 'loading') still.crossfade()
         speak(director.fromEvent(eventName, payload))
       }))
     }
@@ -149,11 +148,12 @@ export async function createHud(context = {}) {
   window.addEventListener('keydown', unlock, {once: true})
 
   let previous = bus?.getState?.() || {}
+  let painted = false
   speak(director.fromEvent('phase', {to: previous.phase || 'capsule'}))
 
   function paint(state, dt) {
-    const width = container.clientWidth || 1920
-    const height = container.clientHeight || 1080
+    const width = container.clientWidth || globalThis.innerWidth || 1920
+    const height = container.clientHeight || globalThis.innerHeight || 1080
     globe.update(state)
     globe.project(context.globeScreen, context.getCamera?.(), width, height)
     hint.hidden = !state.spin?.recoveryHint
@@ -174,7 +174,8 @@ export async function createHud(context = {}) {
       lookDir: cameraLookDirection(context.getCamera?.()),
       dt: dt || 1 / 24
     })
-    endCard.update(state, driveAway || state.time >= 90)
+    root.classList.toggle('is-driving', state.phase === 'driving')
+    endCard.update(state, endCardShouldShow(state, driveAway))
   }
 
   return {
@@ -183,12 +184,17 @@ export async function createHud(context = {}) {
       history.push(current)
       speak(director.fromState(current, previous))
       previous = current
-      controls.pollGamepad()
-      if (current.phase === 'loading' || performance.now() < stillUntil) still.show()
+      if (current.phase !== 'driving') controls.pollGamepad()
+      if (!liveCore && (current.phase === 'loading' || performance.now() < stillUntil)) still.show()
       else still.crossfade()
       paint(current, dt)
+      painted = true
     },
     render() {
+      if (painted) {
+        painted = false
+        return
+      }
       paint(bus.getState(), 0)
     },
     seek(time, state) {

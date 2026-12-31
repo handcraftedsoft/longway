@@ -40,8 +40,10 @@ function drawGraph(ctx, samples, key, x, y, w, h, min, max, label) {
   ctx.save()
   ctx.strokeStyle = 'rgba(160, 210, 255, 0.25)'
   ctx.strokeRect(x, y, w, h)
-  ctx.fillStyle = 'rgba(180, 220, 255, 0.7)'
-  ctx.font = '10px ui-sans-serif, system-ui'
+  ctx.fillStyle = 'rgba(4, 10, 18, 0.55)'
+  ctx.fillRect(x, y, w, 16)
+  ctx.fillStyle = 'rgba(220, 240, 255, 0.95)'
+  ctx.font = '600 12px ui-sans-serif, system-ui'
   ctx.fillText(label, x + 6, y + 12)
   ctx.translate(x, y)
   ctx.strokeStyle = '#9be7ff'
@@ -93,8 +95,8 @@ export function createVisor(container) {
   return {
     canvas,
     draw({state, history, marker, subtitle, flash, lookDir, dt}) {
-      const width = container.clientWidth || 1920
-      const height = container.clientHeight || 1080
+      const width = container.clientWidth || globalThis.innerWidth || 1920
+      const height = container.clientHeight || globalThis.innerHeight || 1080
       const dpr = Math.min(2, globalThis.devicePixelRatio || 1)
       resizeCanvas(canvas, width, height, dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

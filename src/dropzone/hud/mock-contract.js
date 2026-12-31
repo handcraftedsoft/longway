@@ -1,10 +1,10 @@
 /**
  * Documented HUD mock of CORE's `src/dropzone/contract.js`.
  *
- * CORE owns the real bus. This file exists so the HUD stream can run end to
- * end before the three branches merge. Do not create `src/dropzone/contract.js`
- * from this stream. After CORE lands, `createHud` keeps consuming the same
- * `getState` / `subscribe` / `on` / `emit` surface.
+ * CORE owns the real bus in `src/dropzone/contract.js`. This mock remains for
+ * the standalone HUD demo and Node tests. Live `?chapter=dropzone` uses CORE
+ * state. `createHud` consumes the same `getState` / `subscribe` / `on` / `emit`
+ * surface on both buses.
  *
  * Mock-only extensions, all additive:
  * - `createDropZoneBus` matches the shared contract.
