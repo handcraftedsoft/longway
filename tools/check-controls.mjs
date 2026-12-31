@@ -1,3 +1,4 @@
+import {liveCharts,requireDesktopHigh} from './high-textures.mjs'
 // Exercise the game and actual presentation loop. This intentionally
 // uses the page controls, including jumps during a still exposure.
 import {chromium} from 'playwright'
@@ -20,10 +21,10 @@ try{
   const start=LENGTH+1815
   const state=()=>page.evaluate(()=>{
     const {drive,director,rt,paused,quality,settled}=longway
-    const {s,speed,offset,wheel,cruise,assistance,open,color}=drive.state
+    const {s,speed,offset,wheel,rack,cruise,assistance,open,color}=drive.state
     const {frame,scale}=rt.profile
     const tyres=rt.world.auto.wheels.map(({steering,front})=>[front,steering.position.x,steering.rotation.y])
-    return {s,speed,offset,wheel,cruise,assistance,open,color,frame,scale,view:director.mode,paused,quality,settled,tyres}
+    return {s,speed,offset,wheel,rack,cruise,assistance,open,color,frame,scale,view:director.mode,paused,quality,settled,tyres}
   })
   const shot=name=>page.screenshot({path:OUT+'/'+name+'.png',animations:'disabled'})
   const press=key=>page.keyboard.press(key)
@@ -44,14 +45,22 @@ try{
     return after
   }
   try{
-    await page.goto(URL_BASE+'?view=1&quality=high&paused&s='+start)
+    // Start with a rolling manual exposure. Scenic links deliberately
+    // park on the next chapter jump after a player takes control.
+    await page.goto(URL_BASE+'?rolling&view=1&quality=high&paused&s='+start)
     await page.waitForFunction(()=>window.ready!==undefined)
     await page.evaluate(()=>window.ready)
+    const manualStart=await state()
+    assert.ok(manualStart.paused&&!manualStart.assistance&&manualStart.speed>0)
+    await press('r')
+    assert.ok((await state()).cruise)
     assert.equal((await settle('chase')).s,start)
+    requireDesktopHigh(await page.evaluate(liveCharts))
     await press('c')
     const cockpit=await settle('driver')
     assert.equal(cockpit.view,2)
     assert.equal(cockpit.s,start)
+    assert.equal(cockpit.speed,manualStart.speed)
     await press('r')
     await press('g')
     await page.locator('#settings').click()
@@ -61,6 +70,7 @@ try{
     const tinted=await settle('open')
     assert.ok(tinted.open&&tinted.color===1&&!tinted.assistance)
     assert.equal(tinted.quality,'low')
+    assert.equal((await page.evaluate(liveCharts)).sun[0],2048)
     await page.locator('[data-chapter="1"]').click()
     await page.waitForFunction(s=>longway.drive.state.s===s,LENGTH+chapters[1].start)
     const lake=await settle('lake')
@@ -90,11 +100,15 @@ try{
     const stop=await settle('turn')
     for(const [front,x,yaw] of stop.tyres){
       // Node and the browser can round trigonometric functions differently.
-      assert.ok(Math.abs(yaw-(front?wheelAngle(stop.wheel,x):0))<1e-12)
+      assert.ok(Math.abs(yaw-(front?wheelAngle(stop.rack,x):0))<1e-12)
     }
     // Start a fresh exposure, then interrupt it after its first sample.
     await press('c')
+    await expectView(5,'Portrait')
+    await press('c')
     await expectView(6,'Drone')
+    await press('c')
+    await expectView(0,'Cinema')
     await press('c')
     await expectView(1,'Chase')
     await press('c')
@@ -103,8 +117,8 @@ try{
     await shot('manual-views')
     const manual=await state()
     await page.locator('[data-view="5"]').click()
-    await expectView(1,'Chase')
-    assert.equal(await page.locator('[data-view="5"] small').textContent(),'Next cruise')
+    await expectView(5,'Portrait')
+    assert.ok(await page.locator('[data-view="5"] small').isHidden())
     await page.waitForFunction(previous=>longway.rt.profile.frame>previous,manual.frame)
     await press('Space')
     await page.waitForFunction(s=>!longway.paused&&longway.drive.state.s>s+2,stop.s)
@@ -114,6 +128,14 @@ try{
     await shot('moving')
     await press('r')
     await expectView(5,'Portrait')
+    // A nudge during the explicit cruise still returns to Chase.
+    await page.keyboard.down('w')
+    await page.waitForFunction(()=>longway.drive.state.assistance&&!longway.drive.state.cruise)
+    await expectView(1,'Chase')
+    assert.equal(await page.locator('[data-view="5"] small').textContent(),'Next cruise')
+    await page.keyboard.up('w')
+    await page.waitForFunction(()=>longway.drive.state.cruise)
+    await expectView(5,'Portrait')
     await press('p')
     const portrait=await settle('portrait')
     assert.ok(portrait.cruise&&portrait.assistance)
@@ -121,6 +143,12 @@ try{
     await page.waitForFunction(()=>longway.rt.profile.width===1080&&longway.rt.profile.height===760)
     const resize=await settle('resized')
     assert.equal(resize.s,portrait.s)
+    await page.locator('#settings').click()
+    await page.locator('[data-quality="high"]').click()
+    await press('Escape')
+    await page.waitForFunction(()=>longway.quality==='high'&&longway.rt.world.cube.width===512)
+    assert.equal((await settle('high-again')).s,portrait.s)
+    requireDesktopHigh(await page.evaluate(liveCharts))
     assert.equal(errors.length,0,errors[0])
   }catch(e){
     if(errors.length)console.error(errors[0])

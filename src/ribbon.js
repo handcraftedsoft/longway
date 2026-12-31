@@ -105,6 +105,7 @@ export function ribbon(app,bar,e,{wake,open,close}){
   const lap=()=>Math.floor(v.s/LENGTH)*LENGTH
   function actionText(){
     const near=!v.branch&&junction(v.s)?.id===notice?.id
+    if(near&&!v.assistance)return v.choice?'Cancel signal':'Signal right'
     return near?(v.choice?'Stay on the main road':'Take the next right'):'Drive from the junction'
   }
   function release(){
@@ -171,7 +172,7 @@ export function ribbon(app,bar,e,{wake,open,close}){
     if(prompt.hidden===!!active)prompt.hidden=!active
     if(active){
       const turn=!!v.choice
-      const label=turn?'Turning to '+active.name:active.name
+      const label=turn?(v.assistance?'Turning to ':'Steer right · ')+active.name:active.name
       if(destination.textContent!==label){
         destination.textContent=label
         prompt.setAttribute('aria-pressed',turn)

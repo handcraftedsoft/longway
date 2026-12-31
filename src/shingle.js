@@ -4,7 +4,7 @@ import {wgslFn,texture,vec2,positionWorld} from 'three/tsl'
 // Use one metre-scale coordinate system on both. The alpha channel is
 // a Canterbury aerial footprint. At long range it supplies sub-grid
 // detail where the elevation survey only has a post every seven metres.
-export function riverbed(a,l,p){
+export function riverbed(a,l,p,flats=false){
   const broad=texture(a.clouds,p.xz.mul(12/9000)).rgb
   const bend=vec2(p.x.mul(.0041).add(p.z.mul(9/9000)),p.z.mul(24/9000).sub(p.x.mul(.002)))
   const channels=texture(a.meadow,bend.add(broad.rg.mul(.18))).bias(l.sampleBias.sub(.57)).a
@@ -13,7 +13,17 @@ export function riverbed(a,l,p){
   const station=l.chart.sub(positionWorld.z).div(32400).fract().mul(32400)
   const off=p.x.sub(station.smoothstep(4600,13800).mul(3150))
   const uv=vec2(off.add(53).div(800),station.sub(10760).negate().div(1200))
-  const braid=texture(a.bars,uv.clamp(.001,.999)).bias(l.sampleBias.sub(.73)).rgb
+  // Reuse the same sediment survey in the two upstream fans, aligned
+  // with their current. Its original projection covers the delta.
+  let footprint=uv
+  if(flats){
+    const inlet=station.greaterThan(6000)
+    const z=station.sub(inlet.select(8240,2808))
+    const x=p.x.sub(inlet.select(1089,0))
+    const bar=vec2(z.sub(x.mul(.21)).mul(.0023).add(.51),x.mul(.00114).add(.46))
+    footprint=station.lessThan(8610).select(bar,uv)
+  }
+  const braid=texture(a.bars,footprint.clamp(.001,.999)).bias(l.sampleBias.sub(.73)).rgb
   return {bars,channels,broad,station,braid}
 }
 

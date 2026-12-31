@@ -1,5 +1,18 @@
 import {Object3D} from 'three/webgpu'
 
+// A visible river rock already has an opaque pipeline. The first planar
+// reflection also needs the cut-face material, even for a visible mesh.
+// Warm just one instance layout per material, without drawing the river.
+export function prepareRiverbanks(pools,enqueue){
+  const known=new Set()
+  for(const {shape,levels} of pools){
+    const material=shape.sliced
+    if(!material||known.has(material))continue
+    known.add(material)
+    enqueue(levels[0].mesh,false,true,material)
+  }
+}
+
 // An eviction is immediate for visibility, but Three may still be
 // reading a render list in slices. Never compile a freed mesh or
 // re-register disposed geometry on the second camera pass.

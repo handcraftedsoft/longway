@@ -299,6 +299,11 @@ async function cold(mode){
       document.querySelector('#problem')?.textContent)
     assert.equal(await page.locator('#problem').textContent(),'')
     assert.ok(await page.evaluate(()=>window.endlessRoad?.started))
+    if(mode==='lens'){
+      assert.equal(await page.evaluate(()=>endlessRoad.drive.state.assistance),false)
+      await page.keyboard.press('r')
+      await page.waitForFunction(()=>endlessRoad.drive.state.assistance)
+    }
     // The cold engine spends most of its first six seconds stationary.
     // Follow the late Skip through acceleration and moving scenery too.
     await page.waitForFunction(ms=>performance.now()-handoff.started>=ms,mode==='lens'?18000:6000)

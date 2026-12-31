@@ -96,7 +96,11 @@ const committed=phase=>phase==='skip'||phase==='running'
 export function lowRetryURL(href,station,preference,phase){
   const url=new URL(href)
   if(station===undefined&&url.searchParams.has('gpuRetry'))return null
-  if(station!==undefined)url.searchParams.set('s',Math.round(station))
+  if(station!==undefined){
+    const p=url.searchParams
+    const returning=p.has('park')||p.has('rolling')&&p.get('cruise')==='1'
+    p.set('s',returning?station:Math.round(station))
+  }
   url.searchParams.set('quality','low')
   url.searchParams.set('gpuRetry',preference==='low-power'||preference==='default'?preference:'1')
   // replace() creates a new history entry and pagehide clears tab state.
@@ -243,11 +247,11 @@ export function watchGraphics(renderer,recover,device=renderer.backend.device,lo
   }
 }
 
-export function offerRestart(station,detail,preference){
+export function offerRestart(station,detail,preference,href=location.href){
   const dialog=document.querySelector('#recover')
   dialog.oncancel=e=>e.preventDefault()
   if(detail)dialog.querySelector('p').textContent=detail+' Restart here with reduced graphics memory use.'
-  dialog.querySelector('button').onclick=()=>restartGraphics(lowRetryURL(location.href,station,preference),detail)
+  dialog.querySelector('button').onclick=()=>restartGraphics(lowRetryURL(href,station,preference),detail)
   if(dialog.showModal)dialog.showModal()
   else dialog.setAttribute('open','')
 }

@@ -92,7 +92,8 @@ function createView(world,width,height,initialQuality='high'){
     // stop presentation for ~400 ms. Prime it under cover before Skip.
     // The travelling queue cannot run until resume(), so use the same
     // detached camera pass directly, with no concurrent scene draws.
-    if(profile.cold)await stageTraces(prepareVisitor)
+    // The handbrake and the shoulder can need tyre marks immediately.
+    if(profile.cold||!compactGraphics&&currentQuality==='high')await stageTraces(prepareVisitor)
     return count
   }
   // Compact views share the driving lens's velocity layout. Desktop
@@ -163,7 +164,7 @@ function createView(world,width,height,initialQuality='high'){
     renderer.info.reset()
     v.cockpit=!!shot.cockpit
     if(!stagingTraces&&!preflight&&!v.intro&&travelling&&
-      (presented>=86||v.brake>.18||v.screen?.snow||v.offset>2.43)){
+      (presented>=86||!v.gear||v.handbrake>.1||v.brake>.18||v.screen?.snow||v.offset>2.43)){
       stageTraces(preparation.visitor).catch(e=>{fault=e})
     }
     if(!v.intro){
@@ -269,7 +270,9 @@ function createView(world,width,height,initialQuality='high'){
       fx.tonemap=tonemapMode
       fx.pinEv=pinEv
       const focus=liveOptics(shot,camera.aspect,fx.dofScale)
-      temporalPass.draw(scene,camera,dt,cut,shutter,v.speed,v.origin,focus,still,v.retro,fx)
+      const manual=v.player&&!v.assistance
+      temporalPass.draw(scene,camera,dt,cut,shutter,manual?Math.abs(v.longitudinal):v.speed,
+        v.origin,focus,still,v.retro,fx,manual?Math.abs(v.rearSpeed):v.speed)
     }finally{
       if(cropped)shell.restore()
       world.light.sampleBias.value=0

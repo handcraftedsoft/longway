@@ -62,6 +62,7 @@ export const air=wgslFn(`
 fn aerial(surface:vec3f,p:vec3f,eye:vec3f,light:vec3f,gold:f32) -> vec3f {
   let ray=p-eye;
   let d=length(ray);
+  if(d<=36.){return surface;}
   let broad=pow(max(dot(normalize(ray),light),0.),5.);
   // Keep the veil of scattered sunlight in the same angular range as
   // the dry sky. At sea level the aerosols have a much broader lobe.
@@ -257,6 +258,7 @@ export function lighting(scene,a,renderer,quality){
   l.lining=uniform(new T.Vector4())
   l.direct=p=>shadeClouds(p,l.dir,l.wind,l.highland,clouds,sampler(clouds))
   const cloud=cumulus(renderer,a.clouds,quality)
+  l.skyChart=cloud.samples
   l.preset=cloud.preset
   sky.colorNode=skyColor(positionWorld,cameraPosition,l.dir,l.gold,l.highland,l.t,l.wind,l.cirrus,lut,sampler(lut),clouds,sampler(clouds),high,sampler(high),
     cloud.samples,sampler(cloud.samples),cloud.state,cloud.a,cloud.b,l.ocean)

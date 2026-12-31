@@ -2,15 +2,14 @@ import {checkAbort,listeners} from './platform.js'
 import {screening} from './intro/screening.js'
 import {wantsIntro,resumeOpening} from './intro/timeline.js'
 import {Sound} from './audio.js'
-import {chapters,chapterAt,clamp,LENGTH} from './route.js'
+import {chapters,chapterAt,clamp} from './route.js'
 import {routeNotes} from './route-notes.js'
 import {loadingRadio} from './loading-radio.js'
 import {Estimate,downloadProgress,viewProgress} from './load-progress.js'
 import {mobile} from './picture.js'
 import {GraphicsError,graphicsDetail,guardOpening,highTrial,lowRetryURL,previousGraphicsFailure,restartGraphics} from './graphics.js'
 
-import {path} from './turnoffs.js'
-import {chooseCar} from './garage.js'
+import {chooseCar,startingPoint} from './garage.js'
 
 const stages={
   webgl:[1,'Initializing WebGL 2'],
@@ -75,10 +74,7 @@ export function loader(params,context){
     estimate.setPrior(previous())
     try{localStorage.setItem('longway.prefs',JSON.stringify({...prefs,quality}))}catch{}
   })
-  let start=clamp(+params.get('s')||0,0,LENGTH*10)
-  const turn=path(params.get('branch'),start)
-  const point=turn?.at(+params.get('u')||0)
-  if(point)start=point.s
+  const {start,point,parked}=startingPoint(params)
   const sound=new Sound()
   sound.car=car.id
   for(const k of ['gain','nature','level'])if(typeof prefs[k]==='number')sound[k]=clamp(prefs[k])
@@ -258,5 +254,5 @@ export function loader(params,context){
     if(error instanceof GraphicsError)fail('Graphics unavailable',reason)
     else fail('Graphics interrupted','Graphics setup stopped in Low quality. '+reason)
   }
-  return {start,point,sound,car,prefs,trial,signal,intro,context,stop,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
+  return {start,point,parked,sound,car,prefs,trial,signal,intro,context,stop,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
 }

@@ -120,6 +120,13 @@ export class ExposureQueue{
     return age
   }
   full(now){return this.length>=(now<this.until?2:3)}
+  // A ticket can retire a few milliseconds after the exposure is due.
+  // Keep that deadline on the original clock. A completion wakes it
+  // immediately, with a timeout before the next exposure if still full.
+  retry(now,deadline){
+    const timeout=deadline+1000*DT*.8
+    return now>=deadline-.8&&now<timeout&&this.full(now)?timeout:0
+  }
   submit(now){
     const ticket={time:now}
     this.entries.push(ticket)

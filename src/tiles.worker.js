@@ -1,3 +1,4 @@
+import {bridges} from './bridge.js'
 import {quads} from './quads.js'
 import {normals} from './normals.js'
 import {extent} from './extent.js'
@@ -56,6 +57,7 @@ function produce(data,grade,italy,backdrop=false){
     tile.italy=italy.scene(grade,compact,tile)
   }
   const {scrub,pine,boulders,posts,fences,rails,debris,fallen,blocks,...output}=tile
+  output.bridges=bridges(data,compact)
   output.backdrop=backdrop
   output.placements=placements(tile,grade)
   output.highCrowns=highCrowns(output.shrubs)
@@ -71,5 +73,6 @@ function produce(data,grade,italy,backdrop=false){
   const buffers=[...Object.values(output.road),...Object.values(output.ground),...Object.values(output.placements),output.sod,output.points,output.grass,output.shrubs,output.conifers]
   if(output.slip)buffers.push(...Object.values(output.slip))
   for(const part of output.italy||[])buffers.push(...Object.values(part.data))
+  for(const part of output.bridges)buffers.push(...Object.values(part.data))
   self.postMessage(output,[...buffers,output.sward,output.highCrowns].map(x=>x.buffer))
 }

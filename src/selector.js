@@ -17,10 +17,12 @@ export function knobPosition(v,point){
   // Leave the selected slot, traverse ONLY at neutral, then seat the
   // synchroniser. Straight-through changes need no pause across the gate.
   const rails=v.chassis?.rail??rail,slots=v.chassis?.slot??slot
-  const same=rails[from]===rails[to]
-  const x=.038*mix(rails[from],rails[to],smooth(gate.out,gate.across,p))
-  const travel=same?mix(slots[from],slots[to],smooth(gate.grip,gate.in,p)):
-    slots[from]*smooth(gate.out,gate.grip,p)+slots[to]*smooth(gate.across,gate.in,p)
+  const railAt=n=>n===-1?(v.chassis?1:-1):rails[n]
+  const slotAt=n=>n===-1?(v.chassis?1:-1):slots[n]
+  const same=railAt(from)===railAt(to)
+  const x=.038*mix(railAt(from),railAt(to),smooth(gate.out,gate.across,p))
+  const travel=same?mix(slotAt(from),slotAt(to),smooth(gate.grip,gate.in,p)):
+    slotAt(from)*smooth(gate.out,gate.grip,p)+slotAt(to)*smooth(gate.across,gate.in,p)
   const z=-.014+.044*travel
   return point.set(x,Math.sqrt(length*length-x*x-z*z),z).add(pivot)
 }

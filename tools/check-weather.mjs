@@ -20,7 +20,7 @@ try{
   const shot=name=>p.screenshot({path:OUT+'/'+name+'.jpg',scale:'css',quality:94})
   p.setDefaultTimeout(25000)
   try{
-    await p.goto(URL_BASE+'?s=6730&quality=low&view=2&car='+CAR)
+    await p.goto(URL_BASE+'?cruise=1&s=6730&quality=low&view=2&car='+CAR)
     await p.waitForFunction(()=>window.endlessRoad?.started,null,{timeout:120000})
     await use('#sound')
     await p.waitForFunction(()=>endlessRoad.sound.live)

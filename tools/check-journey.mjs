@@ -47,7 +47,7 @@ try{
       retro:v.retro,tune:sound.title,muted:!sound.enabled,paused:g.paused}
   })
   try{
-    const home=await p.goto(URL_BASE,{waitUntil:'domcontentloaded'})
+    const home=await p.goto(URL_BASE+'?cruise=1',{waitUntil:'domcontentloaded'})
     assert.equal(home.status(),200)
     await until(()=>window.roadIntro)
     const button=p.locator('#intro-audio')

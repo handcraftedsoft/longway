@@ -24,6 +24,10 @@ export function cirqueVisible(s,lead=0){
 export const waterfallReach=1120
 export const waterReach=1840
 export const terrainReach=1900
+// The travelling stream immediately requests this much road ahead.
+// Include its regional models in the desktop departure download so
+// installing a mountain cannot stall the first steering inputs.
+export const streamLead=1550
 // Allow three seconds at full speed. When Metal compiled slowly, include
 // one more tile of landmarks. Otherwise the first riverbank can block
 // the GPU just after Skip. Terrain uploads keep the shorter window.

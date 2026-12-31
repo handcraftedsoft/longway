@@ -4,8 +4,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {pressSurfaces,surfaceMaps} from './press.js'
 import {media,mediaSize,compactPath,previewPath} from './media.js'
-import {regional,regionsAt,surveyMaps} from './route-assets.js'
-import {uploadSurvey} from './survey-upload.js'
+import {regional,regionsAt,surveyMaps,streamLead} from './route-assets.js'
+import {uploadSurvey,surveyDecoder} from './survey-upload.js'
 import {unpackPosts} from './elevation.js'
 
 export function openingModels(spyder){
@@ -42,6 +42,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
   const loader=new T.TextureLoader(manager),gltf=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
   const streaming=start!==undefined
   let strips=typeof OffscreenCanvas!=='undefined'
+  const decoder=strips&&surveyDecoder(lifetime)
   async function texture(blob,bitmap){
     if(bitmap){
       const t=new T.Texture(await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'}))
@@ -58,7 +59,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
     map.wrapS=map.wrapT=T.RepeatWrapping
     map.flipY=false
     try{
-      await uploadSurvey(renderer,map,blob,signal)
+      await uploadSurvey(renderer,map,blob,signal,decoder)
       return map
     }catch(error){
       signal.throwIfAborted()
@@ -154,7 +155,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
       throw error
     }
   }
-  const early=streaming?regionsAt(start):Object.keys(regional)
+  const early=streaming?regionsAt(start,compact?0:streamLead):Object.keys(regional)
   // The occlusion table is valid only at the full survey pitch.
   const opening=['massif',...models,...textures,...coachTextures(spyder),...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
   if(!compact)opening.push('sight',...desktopTextures)

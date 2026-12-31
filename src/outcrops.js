@@ -1,11 +1,12 @@
 import {stack} from './limestone-stack.js'
+import {stoneShadowIndices} from './stone-shadows.js'
 import {phaseRate,crossings,LENGTH,snowCover,waterfallMist,coastal,lakeside,forestCover} from './route.js'
 import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js'
 import {fissures,stratumSamples,rockFace} from './fissures.js'
 import {blockStone} from './scarp.js'
 import {greywacke,shard} from './greywacke.js'
 import {spur} from './spur.js'
-import {uniform,uv,normalWorld,positionWorld,positionLocal,cameraPosition,texture,positionGeometry,varying,vec3,vec4,mix,output,wgslFn,materialColor,instanceColor} from 'three/tsl'
+import {Fn,If,uniform,uv,normalWorld,positionWorld,positionLocal,cameraPosition,texture,positionGeometry,varying,vec3,vec4,mix,output,wgslFn,materialColor,instanceColor} from 'three/tsl'
 import {planes} from './materials.js'
 import {air} from './light.js'
 
@@ -86,16 +87,33 @@ fn stratum(p:vec3f,n:vec3f,eye:vec3f,sun:vec3f,light:vec3f,gold:f32,visible:f32,
 // Evaluate wetting and snow at the rock, even when looking back at the
 // last slope or approaching the next one from a kilometre away.
 const envelope=(a,b,c,d,t)=>t.smoothstep(a,b).mul(t.smoothstep(c,d).oneMinus())
-function climate(l){
-  const d=l.chart.sub(positionWorld.z).div(LENGTH).fract().mul(LENGTH)
-  const snow=snowCover(d,envelope)
-  const wet=waterfallMist(d,envelope,(a,b,c)=>a.max(b).max(c))
-  let level=lakeside(d,envelope).greaterThan(.43).select(4.1,
-    coastal(d,envelope).greaterThan(.39).select(-.6,-400.))
-  for(const {from,to,water} of crossings){
+// Up to the first climate transition all these fields are identically
+// zero. Only nearby river levels can wet the broad valley's scree.
+const start=a=>a
+const valleyEnd=Math.min(snowCover(0,start),waterfallMist(0,start,Math.min),
+  lakeside(0,start),coastal(0,start),forestCover(0,start))
+const valleyRivers=crossings.filter(c=>c.from-228<valleyEnd)
+function channelLevel(d,level,rivers){
+  for(const {from,to,water} of rivers){
     level=d.greaterThanEqual(from-228).and(d.lessThanEqual(to+228)).select(water,level)
   }
-  return varying(vec4(snow,wet,level,forestCover(d,envelope)))
+  return level
+}
+function climate(l){
+  return varying(Fn(()=>{
+    const d=l.chart.sub(positionWorld.z).div(LENGTH).fract().mul(LENGTH).toVar()
+    const value=vec4(0).toVar()
+    If(d.lessThan(valleyEnd),()=>{
+      value.z.assign(channelLevel(d,-400,valleyRivers))
+    }).Else(()=>{
+      const snow=snowCover(d,envelope)
+      const wet=waterfallMist(d,envelope,(a,b,c)=>a.max(b).max(c))
+      const level=lakeside(d,envelope).greaterThan(.43).select(4.1,
+        coastal(d,envelope).greaterThan(.39).select(-.6,-400.))
+      value.assign(vec4(snow,wet,channelLevel(d,level,crossings),forestCover(d,envelope)))
+    })
+    return value
+  })())
 }
 function crag(a,l,original,fractured=false,shared=false){
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
@@ -225,6 +243,10 @@ export function outcrops(assets,light,compact=false){
   for(let i=0;i<3;i++){
     const geometry=greywacke(i)
     fields['stone'+(15+i)]={geometry,material:cracked,tint:true,range:'woods',shadow:true}
+  }
+  if(!compact)for(const {shadow,geometry,proxy,material} of Object.values(fields)){
+    if(!shadow||material.alphaTest>0)continue
+    for(const shape of [geometry,proxy])if(shape)shape.userData.shadowIndices=stoneShadowIndices(shape)
   }
   return fields
 }

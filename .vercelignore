@@ -22,6 +22,7 @@ tests/
 tools/*
 !tools/compact-model.mjs
 !tools/brand-assets.mjs
+!tools/italian-pocket.mjs
 test-results/
 playwright-report/
 *.log

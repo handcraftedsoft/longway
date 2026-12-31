@@ -1,3 +1,4 @@
+import {jointHeight,bridgeCentre} from './bridge-profile.js'
 // The road is parametrised by station towards -Z, not arc length. The four
 // tyres travel further across a traverse. Keep the odometer and gauges in
 // metres along the actual driven path, independently of the chapter clock.
@@ -21,7 +22,7 @@ export function initial(s=0,chassis) {
     open:!!chassis,color:0,wishes:false,wishTime:0,straightTime:0,cockpit:false}
 }
 
-function damp(spring,target,freq,decay,dt) {
+export function damp(spring,target,freq,decay,dt) {
   spring.v+=(freq*freq*(target-spring.x)-2*freq*decay*spring.v)*dt
   spring.x+=spring.v*dt
   return spring.x
@@ -115,6 +116,18 @@ export class Drive {
     }
     return this.state
   }
+  advanceClock(dt,throttle){
+    const v=this.state,road=this.road
+    v.time+=dt
+    if(v.wishes&&!v.boarding){
+      v.wishTime+=dt
+      const quiet=v.speed>6&&abs(v.wheel)<.087&&abs(v.accel)<1.48&&!v.branch
+      v.straightTime=quiet?v.straightTime+dt:max(0,min(29,v.straightTime)-dt*14)
+    }else v.straightTime=0
+    // Read the actual pedals first. Yielding must not disengage cruise
+    // or hide a throttle blip from a bird sitting on the rack.
+    return v.visits?.advance(v,road,throttle,dt)??Infinity
+  }
   step({steering=0,brake=0,throttle=0,clutch=0}){
     const dt=STEP,v=this.state,road=this.road
     const base=v.chassis?.wheelbase??wheelbase,ratio=v.chassis?.steeringRatio??steeringRatio
@@ -127,23 +140,21 @@ export class Drive {
       if(v.assistance&&v.handsFree>=IDLE_RETURN)v.cruise=true
     }
     this.inputsHeld=held
-    v.time+=dt
-    if(v.wishes&&!v.boarding){
-      v.wishTime+=dt
-      const quiet=v.speed>6&&abs(v.wheel)<.087&&abs(v.accel)<1.48&&!v.branch
-      v.straightTime=quiet?v.straightTime+dt:max(0,min(29,v.straightTime)-dt*14)
-    }else v.straightTime=0
-    // Read the actual pedals first. Yielding must not disengage cruise
-    // or hide a throttle blip from a bird sitting on the rack.
-    const limit=v.visits?.advance(v,road,throttle,dt)??Infinity
+    const limit=this.advanceClock(dt,throttle)
     if(limit<2.18){
       throttle=0
       if(!v.cruise)brake=max(brake,-limit/5.7)
     }
     const branch=v.branch&&path(v.branch,v.s)
     const width=branch?1:cos(road.yaw),wheels=clamp(v.speed/5)
+    // The touring driver slows and lines up before the priority board.
+    // This controller is never run while the player is driving manually.
+    const crossing=v.player&&!branch&&road.crossing
+    const distance=crossing?max(crossing.from-road.d,road.d-crossing.to):Infinity
+    const approach=clamp((135-distance)/108)
+    const passage=approach*approach*(3-2*approach)
     const cruiseSpeed=branch?road.limit:v.choice?min(CRUISE/width,
-      sqrt(13.5**2+2.5*max(0,path(v.choice,v.s).from-v.s))):CRUISE/width
+      sqrt(13.5**2+2.5*max(0,path(v.choice,v.s).from-v.s))):mix(CRUISE/width,11.25,passage)
     const steeringLock=2.28
     v.steering=relax(v.steering,clamp(steering,-1,1),10,dt)
     v.throttle=relax(v.throttle,clamp(throttle),8,dt)
@@ -159,7 +170,7 @@ export class Drive {
 
     // Low-speed bicycle response. Blend to a bounded lateral velocity above
     // walking pace. The verge gently pushes back before a tyre leaves the road.
-    const lane=LANE+.059*sin(v.s*.0137)+.046*cos(v.s*.0263)
+    const lane=mix(LANE+.059*sin(v.s*.0137)+.046*cos(v.s*.0263),bridgeCentre,passage)
     const laneRate=clamp((lane-v.offset)*1.14,-1.53,1.53)
     const bay=v.branch==='pass'?layby(v.u):0
     const terrace=v.branch?0:gravelBay(road.d)
@@ -253,9 +264,11 @@ export class Drive {
     mounts(v,dt)
     const pitch=clamp(v.accel*.004,-.023,.014)
     const undulation=(then.pitch-road.pitch)/dt
-    v.nod=damp(this.dive,pitch-undulation*.047,9.8,.64,dt)+v.kick*.005+v.tremor*.00043
+    const axle=(v.chassis?.wheelbase??wheelbase)*.5*cos(then.yaw+v.steer)
+    const front=jointHeight(then.crossing,then.d+axle),rear=jointHeight(then.crossing,then.d-axle)
+    v.nod=damp(this.dive,pitch+(front-rear)*.37-undulation*.047,9.8,.64,dt)+v.kick*.005+v.tremor*.00043
     const ripple=noise(v.s*.264,10.14)-.5+.311*(noise(v.s*1.43,25.67)-.5)
-    const bump=ripple*(.011+.036*shoulder)-.008*undulation*v.speed
+    const bump=(front+rear)*.5+ripple*(.011+.036*shoulder)-.008*undulation*v.speed
     v.bob=damp(this.heave,bump,13.8,.63,dt)+v.tremor*.00067
   }
 }

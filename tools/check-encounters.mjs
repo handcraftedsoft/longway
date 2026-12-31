@@ -140,7 +140,7 @@ try{
   }
 
   try{
-    await page.goto(URL_BASE+'?intro=0&view=2&paused&s=6340&quality='+(PHONE?'low':'medium'))
+    await page.goto(URL_BASE+'?cruise=1&intro=0&view=2&paused&s=6340&quality='+(PHONE?'low':'medium'))
     await until(()=>window.endlessRoad?.started,undefined,120000)
     await settled()
     assert.ok(!Array.from(requests).some(url=>/\/(flock|traveller|kea)(-|\.)|\/1984\.mp3/.test(url)))

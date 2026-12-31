@@ -1,13 +1,14 @@
 import {focusSelector,listeners} from './platform.js'
 import {clamp} from './route.js'
 import {mobile} from './picture.js'
-const driving=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyX'])
+const driving=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyX','KeyZ'])
 const dead=(v,d=.109)=>Math.sign(v)*clamp((Math.abs(v)-d)/(1-d))
 
 export function input(canvas,action,gesture,look){
   const down=new Set(),subs=new AbortController()
   const on=listeners(subs.signal)
   const pointer={id:null,start:0,y:0,x:0,speed:0}
+  const wheel=document.getElementById?.('steer-pad')
   const gaze={id:null,x:0,y:0}
   const centre=()=>{
     if(gaze.id===null)return
@@ -20,20 +21,93 @@ export function input(canvas,action,gesture,look){
     pointer.id=null
     pointer.x=pointer.speed=0
   }
-  const clear=()=>{down.clear();release();centre()}
+  // Keep each captured pedal separate from the steering drag. Pressure
+  // follows vertical travel on glass, so a thumb can ease off mid-corner.
+  const pedals=[]
+  for(const element of document.querySelectorAll?.('[data-pedal]')??[]){
+    const axis=element.dataset.pedal
+    const pedal={axis,id:null,value:0}
+    pedals.push(pedal)
+    function set(value){
+      pedal.value=value
+      element.style.setProperty('--pressure',100*value+'%')
+      element.classList.toggle('pressed',value>0)
+      element.setAttribute('aria-pressed',value>0)
+    }
+    pedal.release=()=>{pedal.id=null;set(0)}
+    element.setAttribute('aria-pressed','false')
+    // Focused buttons use the same press / release semantics as a
+    // pointer. Assistive click actions without a hold toggle the pedal.
+    const isPress=e=>e.code==='Space'||e.code==='Enter'||e.code==='NumpadEnter'
+    on(element,'keydown',e=>{
+      if(!isPress(e))return
+      e.preventDefault()
+      e.stopPropagation()
+      if(e.repeat||pedal.id!==null)return
+      action('driving')
+      pedal.id=e.code
+      set(1)
+    })
+    on(element,'keyup',e=>{
+      if(e.code===pedal.id)pedal.release()
+    })
+    on(element,'blur',()=>{
+      if(typeof pedal.id==='string')pedal.release()
+    })
+    on(element,'click',e=>{
+      if(e.detail||e.pointerType||pedal.id!==null&&pedal.id!=='toggle')return
+      if(pedal.id==='toggle')return pedal.release()
+      action('driving')
+      pedal.id='toggle'
+      set(axis==='handbrake'?1:.75)
+    })
+    on(element,'pointerdown',e=>{
+      if(e.button!==0||pedal.id!==null)return
+      e.preventDefault()
+      action('driving')
+      element.setPointerCapture(e.pointerId)
+      pedal.id=e.pointerId
+      pedal.y=e.clientY
+      // Once the second thumb takes a pedal, the first thumb only
+      // steers for the rest of this drag, even between pedals.
+      if(axis!=='handbrake'&&pointer.id!==null){
+        pointer.steerOnly=true
+        pointer.speed=0
+      }
+      set(axis==='handbrake'?1:.75)
+    })
+    on(element,'pointermove',e=>{
+      if(e.pointerId===pedal.id&&axis!=='handbrake')set(clamp(.75+(pedal.y-e.clientY)/80))
+    })
+    for(const event of ['pointerup','pointercancel','lostpointercapture'])on(element,event,e=>{
+      if(e.pointerId===pedal.id)pedal.release()
+    })
+  }
+  let revision=0
+  const clear=()=>{
+    revision++
+    down.clear();release();centre()
+    for(const pedal of pedals)pedal.release()
+  }
   on(window,'blur',clear)
   on(document,'visibilitychange',clear)
   on(window,'keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey)return
-    if(e.target.matches('input,select,textarea')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))return
+    if(e.target.matches('input,select,textarea')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Backspace'].includes(e.code))return
     if(e.code==='Space'&&e.target.matches('button,summary')&&e.target.matches(focusSelector))return
     if(driving.has(e.code)){
       e.preventDefault()
-      if(!e.repeat)action('driving')
+      if(e.repeat)return
+      action('driving')
       down.add(e.code)
     }else if(!e.repeat&&action(e.code.replace(/^Numpad([0-5])$/,'Digit$1'),e))e.preventDefault()
   })
-  on(window,'keyup',e=>down.delete(e.code))
+  on(window,'keyup',e=>{
+    down.delete(e.code)
+    // Resuming from pause can move focus during keydown. The matching
+    // release then goes to the page instead of the pedal button.
+    for(const pedal of pedals)if(pedal.id===e.code)pedal.release()
+  })
   on(canvas,'pointerdown',e=>{
     if(e.button!==0)return
     // Assign the role once. Two thumbs can steer and look independently
@@ -50,7 +124,14 @@ export function input(canvas,action,gesture,look){
     if(viewing){
       gaze.x=e.clientX
       look.begin()
-    }else pointer.touch=e.pointerType==='touch'
+    }else{
+      pointer.touch=touch
+      const rect=touch&&wheel?.getBoundingClientRect()
+      // The labelled steering control owns one axis only. Keep the
+      // one-finger diagonal gesture on the rest of the lower canvas.
+      pointer.pad=!!rect&&rect.width>0&&e.clientX>=rect.left&&e.clientX<rect.right&&e.clientY>=rect.top&&e.clientY<rect.bottom
+      pointer.steerOnly=pointer.pad||pedals.some(p=>p.id!==null&&p.axis!=='handbrake')
+    }
   })
   on(canvas,'pointermove',e=>{
     if(e.pointerId===gaze.id){
@@ -63,10 +144,10 @@ export function input(canvas,action,gesture,look){
     }
     if(e.pointerId!==pointer.id)return
     if(Math.hypot(e.clientX-pointer.start,e.clientY-pointer.y)>7)pointer.tapped=-Infinity
-    const w=Math.min(156,window.innerWidth*.19)
+    const w=pointer.pad?Math.min(72,window.innerWidth*.19):Math.min(156,window.innerWidth*.19)
     const h=Math.min(135,window.innerHeight*.23)
     pointer.x=dead((e.clientX-pointer.start)/w,.045)
-    pointer.speed=dead((pointer.y-e.clientY)/h,.17)
+    pointer.speed=pointer.steerOnly?0:dead((pointer.y-e.clientY)/h,.17)
     if(pointer.touch)gesture?.(pointer)
   })
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])on(canvas,ev,e=>{
@@ -79,27 +160,35 @@ export function input(canvas,action,gesture,look){
     if(tap)action('tap',e)
   })
   const has=(a,b)=>+(down.has(a)||down.has(b))
-  const buttons={0:'Space',2:'KeyC',3:'KeyR',4:'BracketLeft',5:'BracketRight',9:'KeyP',12:'KeyE',13:'KeyQ'}
+  const buttons={2:'KeyC',3:'KeyR',4:'Comma',5:'Period',8:'Backspace',9:'KeyP',
+    10:'KeyL',11:'KeyB',12:'KeyE',13:'KeyQ',14:'KeyV',15:'KeyT'}
   const sample={steering:0,brake:0,throttle:0,clutch:0}
   const last=[]
-  const mapping=Object.entries({...buttons,10:'KeyL',11:'KeyB'})
+  const mapping=Object.entries(buttons)
   let gamepads=!!navigator.getGamepads
-  function read(){
-    let pad
+  function controller(){
     // A host app can deny Gamepad access even when touch is allowed.
     if(gamepads)try{
-      for(const p of navigator.getGamepads())if(p?.connected){pad=p;break}
+      for(const p of navigator.getGamepads())if(p?.connected)return p
     }catch{gamepads=false}
-    let horizontal=0,accel=0,brake=0,clutch=0
+  }
+  const throttle=pad=>dead(pad?.buttons[7]?.value||0,.035)
+  function read(){
+    const pad=controller()
+    let horizontal=0,accel=0,brake=0,clutch=0,handbrake=+down.has('KeyZ')
     if(pad){
       const button=i=>pad.buttons[i]?.value||0
+      const poll=revision
       for(const [i,code] of mapping){
         const pressed=button(i)>.43
-        if(pressed&&!last[i])action(code)
+        // Reset/blur can clear the controls inside action(). Consume
+        // simultaneous button edges without shifting the reset car.
+        if(pressed&&!last[i]&&poll===revision)action(code)
         last[i]=pressed
       }
-      horizontal=dead(pad.axes[0]||0)+button(15)-button(14)
-      accel=dead(button(7),.035)
+      horizontal=dead(pad.axes[0]||0)
+      handbrake=Math.max(handbrake,button(0))
+      accel=throttle(pad)
       brake=dead(button(6),.035)
       clutch=button(1)
     }else last.length=0
@@ -107,7 +196,28 @@ export function input(canvas,action,gesture,look){
     sample.throttle=Math.max(has('ArrowUp','KeyW'),pointer.speed,accel)
     sample.brake=Math.max(has('ArrowDown','KeyS'),-pointer.speed,brake)
     sample.clutch=Math.max(+down.has('KeyX'),clutch)
+    for(const pedal of pedals){
+      if(pedal.axis==='handbrake')handbrake=Math.max(handbrake,pedal.value)
+      else sample[pedal.axis]=Math.max(sample[pedal.axis],pedal.value)
+    }
+    if(handbrake)sample.handbrake=handbrake
+    else if(sample.handbrake)delete sample.handbrake
     return sample
   }
-  return {clear,read,dispose(){subs.abort()}}
+  // After a document or controller handoff a held button belongs to
+  // the previous session. Only a fresh edge can issue another command.
+  function resume(){
+    const pad=controller()
+    if(!pad)return false
+    for(const [i] of mapping)last[i]=pad.buttons[i]?.value>.43
+    return throttle(pad)>0
+  }
+  return {clear,read,resume,
+    get accelerating(){
+      // Resets can arrive between frames via a different device.
+      // Poll the physical trigger without generating more actions.
+      return !!(has('ArrowUp','KeyW')||pointer.speed>0||pedals.some(p=>p.axis==='throttle'&&p.value)||throttle(controller()))
+    },
+    dispose(){clear();subs.abort()}
+  }
 }

@@ -112,7 +112,7 @@ export function targa(scene,a,{sun,layers},coach){
   const spec=coach?.spec??dimensions
   const palette=spec.palette??swatches
   const original=coach?a.valdora:a.targa
-  const {body,car,position}=chassis(scene,original,spec)
+  const {body,car,position,wheels}=chassis(scene,original,spec)
   const ivory=uniform(color(palette[0].rgb)),lamps=uniform(new T.Vector4())
   const baked=varying(attribute('color','vec4')).rgb
   function coating(name,ao){
@@ -193,7 +193,7 @@ export function targa(scene,a,{sun,layers},coach){
   const turn=gripPose(jacket)
   jacket.material.positionNode=sleeves(positionGeometry,attribute('_arm','vec4'),...pose.map(m=>uniform(m)))
   const align=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.atan(.46)-columnTilt)
-  return {car,body,cell,dash,bags,deck,update(v,r){
+  return {car,body,wheels,cell,dash,bags,deck,update(v,r){
     position(v,r)
     const flash=v.visits?.beam||0
     const level=v.lamps??r.lamps??0

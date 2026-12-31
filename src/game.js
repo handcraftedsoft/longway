@@ -1,6 +1,6 @@
 import {deferred,checkAbort} from './platform.js'
 import {allocationFailure} from './gpu-allocation.js'
-import {Drive} from './drive.js'
+import {PlayerDrive} from './player-drive.js'
 import {Director,lenses} from './director.js'
 import {parseCameraFXParams} from './camera-pipeline.js'
 import {Cadence,Adaptive,ExposureQueue} from './cadence.js'
@@ -24,7 +24,7 @@ import {paintwork} from './paint.js'
 
 import {path,turnById} from './turnoffs.js'
 import {garageLink} from './garage.js'
-import {mobile} from './picture.js'
+import {mobile,compactGraphics} from './picture.js'
 import {parkedNotice,startingDrive,watchParkedDrive} from './mobile-tabs.js'
 
 export async function game(canvas,params,loading,{realtime,dimensions}){
@@ -33,14 +33,17 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   const gl=!!loading.context
   if(mobile&&!gl)startingDrive(window)
   let presented=loading.presented
+  const parked=loading.parked
   const resumeCabin=loading.resume==='key'||loading.resume==='running'
-  const view=resumeCabin?2:clamp(Math.floor(+params.get('view')||0),0,lenses.length-1)
+  const cruise=params.get('cruise')==='1'
+  const view=resumeCabin?2:params.has('view')?clamp(Math.floor(+params.get('view')||0),0,lenses.length-1):cruise?0:1
   if(loading.car.id==='spyder')loading.coach=await import('./spyder.js')
-  const drive=new Drive(loading.start,loading.coach?.spec)
+  const drive=new PlayerDrive(loading.start,loading.coach?.spec,{
+    cruise,rolling:params.has('rolling'),automatic:params.has('auto')?params.get('auto')==='1':!!prefs.automatic
+  })
   if(loading.point)drive.place(loading.point.branch,loading.point.u)
   const v=drive.state
-  // Single entry point for a stationary start. Cuts into the route and
-  // chapter seeks are already moving and must never replay the starter.
+  // Only the original departure and the title sequence need the starter.
   if(loading.resume==='running')atRest(drive,filmLength)
   else if(!loading.start&&!params.has('rolling')&&!(loading.resume&&params.has('s')))drive.ignite()
   v.shake=typeof prefs.shake==='number'?clamp(prefs.shake):+!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -77,11 +80,13 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       open:v.chassis?!!prefs.open:(app.requestedRoof??v.open),quality:gl?prefs.quality:loading?.quality??app.quality,
       encounters:gl?prefs.encounters:v.visits?.enabled??prefs.encounters,
       ...(gl&&prefs.wishes?{wishes:true,color:prefs.color}:{}),
-      gain:sound.gain,nature:sound.nature,level:sound.level,shake:v.shake,muted:sound.ctx?!sound.enabled:prefs.muted}))}catch{}
+      automatic:v.automatic,gain:sound.gain,nature:sound.nature,level:sound.level,shake:v.shake,muted:sound.ctx?!sound.enabled:prefs.muted}))}catch{}
   }
   window.addEventListener('pagehide',save)
   const dims=dimensions(quality)
   const adaptive=new Adaptive(dims.scale)
+  // Native Desktop High has no fallback to reduced sampling under load.
+  const nativeHigh=()=>!compactGraphics&&app.quality==='high'
   let controls,ticker,timer,resizeTimer,stopped=false,repeat,pickup
   function halt(){
     v.hands.release()
@@ -107,7 +112,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     trial.clear()
     if(loading)return loading.retryGraphics(info,preference)
     save()
-    offerRestart(v.s,graphicsDetail(info),preference)
+    offerRestart(v.s,graphicsDetail(info),preference,returnToCar(carId))
   }
   loading.onDeviceLost=disconnect
   const rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
@@ -115,6 +120,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   rt.setTonemap?.(fxParams.tonemap)
   rt.setPinEv?.(fxParams.pinEv)
   const {world,profile}=rt
+  drive.terrain=world.floor
   const {auto}=world
   // A tab can leave Safari's shared GPU process alive for the next page.
   // Release our device on departure, preserving back/forward snapshots.
@@ -230,9 +236,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   }
   function camera(i=director.next(v)){
     director.set(i)
-    const active=director.active(v)
     const label=lenses[director.mode]
-    ui.notice(active===director.mode?label:label+' on cruise','camera')
+    ui.notice(label,'camera')
     // Director.set schedules a cut. A moving camera can stay on the
     // previous pose while shaders finish, without blocking the clock.
     if(app.paused)redraw()
@@ -299,7 +304,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   function seek(s,id,u){
     if(!app.started||!Number.isFinite(s))return
     const point=Number.isFinite(u)&&path(id,s)?.at(u)
-    wanted=point||{s:Math.max(0,s)}
+    wanted=point||{s}
     if(busy){
       redirect?.resolve()
       return jump
@@ -361,7 +366,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   function previousNext(step){
     const d=mod(v.s,LENGTH),idx=chapterAt(d)
     const next=mod(idx+step,chapters.length)
-    const lap=Math.max(0,Math.floor(v.s/LENGTH)+Math.floor((idx+step)/chapters.length))
+    const lap=Math.floor(v.s/LENGTH)+Math.floor((idx+step)/chapters.length)
     seek(lap*LENGTH+chapters[next].start)
   }
   function action(key,ev){
@@ -370,13 +375,26 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     switch(key){
       case 'Space':case 'KeyP':pause();break
       case 'KeyR':
-        drive.pilot()
-        ui.notice(v.cruise?'Scenic Cruise':'Manual driving','steering')
+        if(!drive.pilot())ui.notice('Slow down and face forward on the road for Scenic Cruise')
+        else ui.notice(v.cruise?'Scenic Cruise':'Manual driving','steering')
+        redraw();break
+      case 'Backspace':
+        if(busy)break
+        drive.recover(controls.accelerating)
+        controls.clear()
+        recoveryCut()
+        redraw();break
+      case 'KeyV':
+        if(busy)break
+        if(!drive.setAutomatic(!v.automatic)){ui.notice('Stop before changing direction');break}
+        ui.notice(v.automatic?'Automatic gearbox':'Manual gearbox','steering')
         redraw();break
       case 'KeyQ':case 'KeyE':
         if(app.paused||busy)break
-        if(!drive.shift(key==='KeyQ'?-1:1)&&v.shift===1&&key==='KeyQ'&&v.gear>1)
-          ui.notice('Slow down before downshifting')
+        if(!drive.shift(key==='KeyQ'?-1:1)&&v.shift===1){
+          if(v.gear<=0)ui.notice('Stop before changing direction')
+          else if(key==='KeyQ')ui.notice('Slow down before downshifting')
+        }
         break
       case 'Digit0':case 'Digit1':case 'Digit2':case 'Digit3':case 'Digit4':case 'Digit5':
         if(!app.paused&&!busy&&!drive.select(+key.slice(-1))&&v.shift===1)
@@ -388,7 +406,10 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       case 'KeyN':case 'tuneBack':sound.next(key==='tuneBack'||ev?.shiftKey?-1:1);break
       case 'KeyJ':sound.musicToggle();break
       case 'KeyT':
-        if(!busy&&!v.branch&&drive.choose())ui.update()
+        if(!busy&&!v.branch&&drive.choose()){
+          if(v.choice&&!v.assistance)ui.notice('Steer right at the fork','steering')
+          ui.update()
+        }
         return true
       case 'KeyU':
         if(!busy&&!app.paused)v.screen.wipe()
@@ -422,7 +443,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       case 'KeyH':ui.toggleLock();return true
       case 'garage':{
         if(stopped||busy||ev===carId)return
-        const href=garageLink(location.href,ev,v,director.mode,app.quality,app.paused)
+        const href=returnToCar(ev)
         if(!href)return
         carId=ev
         save()
@@ -472,15 +493,24 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   // device. Input continues on the simulation clock. The next exposure
   // covers the actual distance travelled since the previous submission.
   const queue=new ExposureQueue()
+  let retryAt=0
   let openingUntil=0
   let observingMix=false
+  let recoveries=0
+  function recoveryCut(){
+    recoveries=v.recoveries
+    director.reset()
+    dirty=true
+    ui.notice(v.awaitRelease?'Back on the road · Release the accelerator':'Back on the road · First gear','steering')
+  }
   function draw(dt){
+    if(recoveries!==v.recoveries)recoveryCut()
     // Only the live cadence calls draw. Count motion before skipped
     // exposures are carried into the next render, never a chapter seek.
     if(v.speed>0&&!ui.active)follow.drive(dt)
     const now=performance.now()
     const age=queue.age(now,profile.gpu)
-    if(age&&!app.paused){
+    if(age&&!app.paused&&!nativeHigh()){
       const change=adaptive.relieve(age,now<openingUntil)
       if(change){
         // Completions still pending at the previous scale must retire
@@ -521,11 +551,12 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     }
     rendering.then(({ms,gpu,cpu})=>{
       done()
+      if(retryAt&&!stopped&&!busy&&!document.hidden&&!app.paused&&version===epoch)pulse()
       if(stopped||reset||busy||document.hidden||app.paused||version!==epoch)return
       if(presented?.())presented=null
       const load=gpu===null?ms:Math.max(gpu,cpu)
       rt.budget?.sample(load)
-      const change=adaptive.sample(load)
+      const change=!nativeHigh()&&adaptive.sample(load)
       if(change)rt.scale?.(change)
       if(profile.frame%6===0)ui.diagnostics(profile,cadence)
     }).catch(fail)
@@ -580,7 +611,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       // Same driver pose and parked car. Retain temporal history, probe,
       // stream and scale across this cut so the first pulse can roll out.
       adaptive.reset(scale)
-      adaptive.scale=profile.scale
+      if(nativeHigh())rt.scale(scale)
+      else adaptive.scale=profile.scale
       director.reset()
       director.frame(v,0,width/height)
       v.cockpit=true
@@ -588,7 +620,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       dirty=false
     }
     const opening=gl?rt.opening:take
-    return opening(rt,{size,restore:!first,arrive:restore,start:first?start:null,origin:v.s})
+    return opening(rt,{size,nativeHigh,restore:!first,arrive:restore,start:first?start:null,origin:v.s})
   }
   async function replay(){
     if(!app.started||busy||repeat||stopped)return
@@ -620,6 +652,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       }
       if(stopped)return
       controls=input(canvas,action,ui.gesture,director.look)
+      if(!v.assistance)v.awaitRelease=controls.resume()
       cadence.reset()
       unseen=0
       app.started=true
@@ -656,6 +689,10 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     applyPicture()
     const first=director.frame(v,0,profile.width/profile.height).shot
     await rt.preflight({...v},first,loading.view(v.s,first))
+    if(parked){
+      drive.parkHere(parked)
+      director.reset()
+    }
     // A stored opt-in is the only case where mobile needs to prepare
     // the passengers before driving. Do it after the core view is ready.
     // Four cold Metal programs can otherwise freeze the first 3 seconds.
@@ -701,6 +738,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   rt.resume(v.s)
   v.visits=gl?new Visits(v.s,false):new Visits(v.s,prefs.encounters!==false,cast(world,rt.prepareVisitor))
   controls=input(canvas,action,ui.gesture,director.look)
+  if(parked)v.awaitRelease=controls.resume()
   function tune(){
     v.station=sound.index
     v.retro=sound.retro
@@ -720,9 +758,12 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   }
   if(sound.ctx)sound.open()
   app.started=true
+  function returnToCar(id){
+    return garageLink(location.href,id,v,director.mode,app.quality,app.paused,drive.lastPavement)
+  }
   if(mobile)watchParkedDrive(window,world.signal,()=>{
     if(stopped||busy||app.disconnected)return
-    const href=garageLink(location.href,carId,v,director.mode,app.quality,app.paused)
+    const href=returnToCar(carId)
     if(!href)return
     // The foreground tab now owns saved preferences. Don't overwrite
     // them when the suspended tab is eventually closed.
@@ -737,12 +778,13 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   openingUntil=performance.now()+1800
   const clearView=watched&&!app.paused&&!params.has('clean')&&!trial.interrupted?2400:0
   ui.enable(clearView)
-  ui.update()
   if(params.has('clean'))ui.toggleLock()
   else{
     if(!clearView)ui.wake(5400)
     if(trial.interrupted&&app.quality==='low')ui.notice('Resumed in Low quality','settings')
   }
+  // Populate the visible speed and gear before the first timed tick.
+  ui.update()
   if(app.paused)sound.pause(true)
   // On a busy desktop the compositor and OS timers can stall
   // independently. Both wake a *single* monotonic film clock. A late
@@ -757,9 +799,10 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   const pulse=()=>{
     if(stopped)return
     const now=performance.now()
-    if(pendingPicture||cadence.last===null||now-cadence.last>=1.25||app.paused||now>=cadence.deadline-.8)frame(now)
+    retryAt=!pendingPicture&&!app.paused&&nativeHigh()?queue.retry(now,cadence.deadline):0
+    if(!retryAt&&(pendingPicture||cadence.last===null||now-cadence.last>=1.25||app.paused||now>=cadence.deadline-.8))frame(now)
     if(pendingPicture||app.paused||document.hidden||busy||cadence.last===null)return
-    const due=cadence.deadline
+    const due=retryAt||cadence.deadline
     if(Math.abs(due-wakeAt)<.1)return
     clearTimeout(timer)
     wakeAt=due

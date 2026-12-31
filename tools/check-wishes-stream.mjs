@@ -59,7 +59,7 @@ try{
   const toggle=()=>read(()=>endlessRoad.action('wishes'))
   const shot=name=>page.screenshot({path:OUT+'/'+name+'.jpg',scale:'css',quality:91})
   try{
-    await page.goto(new URL('?intro=1&quality=low&s=210',URL_BASE).href,{waitUntil:'domcontentloaded'})
+    await page.goto(new URL('?cruise=1&intro=1&quality=low&s=210',URL_BASE).href,{waitUntil:'domcontentloaded'})
     await wait(()=>window.roadIntro?.ready||document.querySelector('#problem').textContent)
     assert.equal(await page.locator('#percent').textContent(),'100%')
     assert.deepEqual(requests,[],'The intro pulled optional models, code or audio')

@@ -5,6 +5,7 @@ import {texture,positionWorld,cameraPosition,uv,wgslFn,vec2,mix} from 'three/tsl
 import {planes} from './materials.js'
 import {fissures} from './fissures.js'
 import {air} from './light.js'
+import {setBounds} from './relief.js'
 
 const cliff=wgslFn(`
 fn dolomite(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,marble:vec3f,granite:vec3f,face:vec3f,rib:vec3f,
@@ -68,6 +69,7 @@ export function limestone(a,l){
 
 export function pinnacles(data,material){
   const geo=new T.BufferGeometry()
+  setBounds(geo,data.bounds)
   for(const [key,k,count] of [['position','p',3],['normal','n',3],['uv','uv',2]])
     geo.setAttribute(key,new T.BufferAttribute(data[k],count))
   if(data.stone)geo.setAttribute('stone',new T.BufferAttribute(data.stone,4,true))

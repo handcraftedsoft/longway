@@ -24,7 +24,7 @@ try{
     if(!await page.evaluate(()=>!!window.endlessRoad?.started))
       throw Error(await page.evaluate(()=>document.body.innerText)+' '+errors.join(' '))
   }
-  await page.goto(URL_BASE+'?s=1715&view=2&quality=low&car=targa')
+  await page.goto(URL_BASE+'?cruise=1&s=1715&view=2&quality=low&car=targa')
   for(const id of ['targa','spyder']){
     await ready()
     const open=id==='spyder'
@@ -59,6 +59,10 @@ try{
     await page.screenshot({path:OUT+'/settings-'+id+'.jpg',quality:90})
     assert.equal(await page.getAttribute('[data-car='+id+']','aria-pressed'),'true')
     if(!open){
+      // The downshift gave control to the driver. Put the second car
+      // back in the same rolling fourth-gear setup before testing it.
+      await page.evaluate(()=>window.endlessRoad.action('KeyR'))
+      await page.waitForFunction(()=>window.endlessRoad.drive.state.assistance)
       traffic.length=0
       await Promise.all([page.waitForURL(/car=spyder/),use('[data-car=spyder]')])
     }

@@ -10,6 +10,7 @@ const rpmPerMetre=60*29/(6*2*Math.PI*rollingRadius)
 // The roadster's tooth counts, final drive and wheel radius travel with
 // the selected vehicle. No second drivetrain or audio graph at startup.
 export function shaftRPM(gear,speed,spec){
+  if(gear===-1)gear=1
   if(!spec)return speed*ratios[gear]*rpmPerMetre
   const [crown,pinion]=spec.finalDrive
   return speed*spec.ratios[gear]*60*crown/(pinion*2*Math.PI*spec.rollingRadius)
@@ -34,9 +35,13 @@ export function ignition(v){
     ignition:0,speed:0,rpm:0,load:0,accel:0})
 }
 
+function wrongDirection(v,to){
+  return to===-1&&v.speed>.45||to>0&&v.longitudinal<-.45
+}
 export function select(v,to){
-  if(v.shift<1||!Number.isInteger(to)||to<0||to>5)return false
+  if(v.shift<1||!Number.isInteger(to)||to<(v.player?-1:0)||to>5)return false
   if(to===v.gear)return true
+  if(wrongDirection(v,to))return false
   // Leave room for acceleration during the reach and for a downhill
   // coast across neutral. A safe ratio now can overspeed at the bite.
   const reserve=to<v.gear?.72+.31*Math.max(0,v.accel):.3
@@ -61,6 +66,7 @@ export function nextGear(v,step){
   return v.gear+step
 }
 
+const catchTime=1.32
 const upshift=[0,3150,3260,3110,2810,Infinity],downshift=[0,0,1350,1670,1820,2110]
 function assisted(v,grade,power){
   const n=v.gear,rpm=shaftRPM(n,v.speed,v.chassis)
@@ -84,22 +90,33 @@ function coldRPM(t){
 }
 
 const pull=[0,4.22,3.43,2.8,2.43,1.99]
-export function transmission(v,dt,demand,resistance,grade,clutch){
-  const {speed,throttle,chassis}=v
+export function transmission(v,dt,demand,resistance,grade,clutch,axle=false){
+  const {throttle,chassis}=v
+  // The tachometer follows the driven axle. On a slipping tyre its
+  // circumferential speed can be much higher than road speed.
+  const spin=axle?v.wheelspin||0:0
+  const speed=axle?Math.abs(v.longitudinal+spin):v.speed
   const idleRPM=chassis?.idle??idle,limit=chassis?.redline??redline
   v.ignition=Math.min(warm,v.ignition+dt)
   v.pedal=relax(v.pedal,clamp(clutch),28,dt)
+  // A driver can open the throttle as soon as the engine catches,
+  // even while the unhurried starter recording is still playing.
+  if(axle&&throttle>.035&&v.ignition>=catchTime)v.ignition=warm
   const running=v.ignition>=warm
-  if(running&&v.assistance&&v.shift===1&&v.pedal<.1)assisted(v,grade,throttle)
+  if(running&&(v.assistance||v.automatic&&v.gear>=0)&&v.shift===1&&v.pedal<.1)assisted(v,grade,throttle)
 
   const shifting=v.shift<1
   const p=v.shift=Math.min(1,v.shift+dt/v.shiftDuration)
-  if(shifting&&p>=gate.out)v.gear=p<gate.in?0:v.shiftTo
-  const n=v.gear,shaft=shaftRPM(n,speed,chassis)
+  if(shifting&&p>=gate.out){
+    // The car can roll on a grade during the neutral traverse.
+    if(axle&&p>=gate.in&&!v.gear&&wrongDirection(v,v.shiftTo))v.shiftTo=0
+    v.gear=p<gate.in?0:v.shiftTo
+  }
+  const n=Math.abs(v.gear),shaft=shaftRPM(n,speed,chassis)
   const torque=chassis?chassis.pull[n]*(.78+.22*smooth(680,3500,shaft)-.15*smooth(4400,limit,shaft)):
     pull[n]*(.7+.3*smooth(700,2950,shaft)-.18*smooth(3900,redline,shaft))
   const sustain=n?clamp(resistance/torque):0
-  const driver=mix(throttle,Math.min(sustain,throttle),smooth(speedLimit-1,speedLimit,speed))
+  const driver=axle?throttle:mix(throttle,Math.min(sustain,throttle),smooth(speedLimit-1,speedLimit,speed))
   const gas=v.cruise?(n?clamp((demand+resistance)/torque):0):driver
   const cut=band(gate.release,gate.grip,gate.in,gate.coupled,p)
   const was=v.throwout
@@ -113,7 +130,8 @@ export function transmission(v,dt,demand,resistance,grade,clutch){
   if(n&&running)v.recoilRate+=(was-v.throwout)*(was<v.throwout?25:52)*
     (.42+.58*smooth(750,3600,shaft))*(.61+.39*gas)
   const limiter=1-smooth(limit-225,limit,shaft)
-  const opening=gas*(1-cut)*limiter
+  const launchShift=axle&&shifting&&v.shiftFrom===0&&v.shiftTo===1
+  const opening=gas*(launchShift?1:1-cut)*limiter
   const target=shaftRPM(v.shiftTo,speed,chassis)
   const down=v.shiftTo&&(v.shiftTo<v.shiftFrom||!v.shiftFrom&&target>v.shiftRPM+90)
   const match=down?clamp((target-v.shiftRPM+220)/1700):0
@@ -122,7 +140,11 @@ export function transmission(v,dt,demand,resistance,grade,clutch){
   const launch=idleRPM+drift+gas*(chassis?590:725)
   const free=v.assistance&&!n?launch:idleRPM+drift+throttle*(limit-idleRPM)
   let rpm=mix(free,Math.max(launch,shaft),n?1-v.pedal:0)
-  if(shifting){
+  if(launchShift){
+    // In neutral a held throttle keeps the flywheel at speed until
+    // the pressure plate bites. Do not rev-match down to a stopped axle.
+    rpm=mix(free,rpm,smooth(gate.in,gate.coupled,p))
+  }else if(shifting){
     const fall=smooth(.226,.65,p)
     const drop=mix(v.shiftRPM,Math.max(idleRPM,target-65),fall)
     const blip=mix(v.shiftRPM,Math.max(idleRPM,target+match*260),smooth(.336,.55,p))
@@ -140,6 +162,17 @@ export function transmission(v,dt,demand,resistance,grade,clutch){
   const drive=running?gas*limiter*torque*v.clutch:0
   const coast=v.cruise?Math.min(0,demand+resistance):
     -lift*(.22+.24*(chassis?.ratios??ratios)[n])-smooth(limit-100,limit,shaft)*v.clutch
+  if(launchShift&&running&&n===1){
+    // Angular momentum released during engagement, referred to the
+    // contact patch. Limit transmitted torque and stop feeding the axle
+    // when it catches the engine, the pedal opens or the driver lifts.
+    const reserve=smooth(.56,.95,v.shiftRPM/limit)*smooth(.42,.9,gas)
+    const bite=band(gate.in,.724,.766,gate.coupled,p)
+    const mismatch=Math.max(0,(v.shiftRPM-shaft)/shaftRPM(1,1,chassis))
+    const dump=Math.min(chassis?14:17,mismatch*(chassis?.75:2.7))
+    return drive+coast+dump*bite*reserve*(1-v.pedal)
+  }
+  if(axle)return drive+coast
   return drive+coast-resistance-(v.cruise?0:5.7*v.brake)
 }
 

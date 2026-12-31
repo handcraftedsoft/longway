@@ -26,7 +26,7 @@ export function atRest(drive,time){
   }
   return Object.assign(v,{time,speed:0,rpm:starter(poseTime(time-pullback)).rpm})
 }
-export function take(rt,{size,restore,start,arrive,origin=0}){
+export function take(rt,{size,nativeHigh=()=>false,restore,start,arrive,origin=0}){
   const {world,profile}=rt
   let moved=false,previous=0,inside=false,strip,cachedAspect,local=false,ignition
   const {handset}=world.auto.dash
@@ -98,7 +98,7 @@ export function take(rt,{size,restore,start,arrive,origin=0}){
   }
   async function paint(t,delta,cut,pending=0,fixed=false){
     const changed=resize()
-    if(!fixed){
+    if(!fixed&&!nativeHigh()){
       // React to confirmed pressure as soon as the drive does. A slow
       // browser callback alone is not evidence for lowering resolution.
       const age=queue.age(performance.now(),profile.gpu)
@@ -135,7 +135,7 @@ export function take(rt,{size,restore,start,arrive,origin=0}){
       // the next sample size after a resize or a change in density.
       if(!fixed&&!reset&&scale===profile.scale){
         const ms=frame.gpu==null?frame.ms:Math.max(frame.cpu,frame.gpu)
-        quality.sample(ms)
+        if(!nativeHigh())quality.sample(ms)
         rt.budget.sample(ms)
       }
       return {...frame,scale}

@@ -1,6 +1,8 @@
 import {pavement} from './berths.js'
-import {riva,supported} from './riva.js'
+import {riva} from './riva.js'
 import {lampione,panchina} from './lungolago.js'
+import {quayWidth,walkEdge,balustrade} from './berths.js'
+import {portKerb} from '../turnoffs.js'
 import {gutter} from './gutter.js'
 import {mercato,sagrato} from './mercato.js'
 import {terrace} from './terrace.js'
@@ -11,7 +13,7 @@ import {pattern as P,pocket as Q} from './patterns.js'
 import {besideLane,dim} from './kit.js'
 
 const stone=0xcfc5b6,marble=0xeee2ce,iron=0x28302d,oxide=0xa62f26
-export const quayWidth=u=>5.2+(6.81+1.37*Math.sin(.036*u))*band(364,409,742,785,u)
+export {quayWidth}
 const front=(m,p,off,y)=>{
   m.origin(p)
   return m.coords(off,y,0)
@@ -32,9 +34,9 @@ function waterside(m,line){
         step/span,Math.hypot(x-r,y-t)/span,shade,0,u/span)
     }
     for(const side of [-1,1]){
-      const edge=3.527*side,cap=edge+.245*side
-      const verge=side>0?quayWidth(u):-6.21-5.1*band(380,412,739,771,u)
-      const far=side>0?quayWidth(u+step):-6.21-5.1*band(380,412,739,771,u+step)
+      const edge=portKerb*side,cap=edge+.245*side
+      const verge=walkEdge(u,side)
+      const far=walkEdge(u+step,side)
       ribbon(edge,-.451,edge,top,stone,P.wall,2.417,-.451,edge,after,edge,.59)
       ribbon(edge,top,cap,top,marble,P.plaster,1.68,after,edge,after,cap)
       const rock=side>0?0xc9beb0:0xd8cbbd
@@ -77,9 +79,7 @@ function waterside(m,line){
       ribbon(verge+.038,-1.69,verge+.18,-3.428,0x61604a,P.tidal,2.005,
         -1.69,far+.038,-3.428,far+.18,.72)
       ribbon(verge-.436,top+.011,verge+.041,top+.011,marble,P.plaster,2.381,after+.011,far-.436,after+.011,far+.041)
-      if(u<380||u>=767||u>=500&&u<520||u>=569&&u<583||u>=658&&u<674)continue
-      if(!m.compact&&(u>=490&&u<502||u>=519&&u<535||u>=586&&u<606||u>=677&&u<693))continue
-      if(!m.compact&&(supported(u)||[433,476,552,643,732].some(j=>u>=j-3&&u<j+3)))continue
+      if(!balustrade(u,m.compact))continue
       // Oxide-red balustrade modelled after a lakeside passerella.
       m.layer='trim'
       const x=verge-.237,r=far-.237

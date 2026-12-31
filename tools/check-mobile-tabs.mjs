@@ -35,7 +35,7 @@ try{
     return p
   }
   const ready=p=>p.waitForFunction(()=>window.endlessRoad?.started&&endlessRoad.settled)
-  const first=await open('?view=2&s=13540&branch=pass&u=650&quality=low&car=spyder&paused')
+  const first=await open('?cruise=1&view=2&s=13540&branch=pass&u=650&quality=low&car=spyder&paused')
   await ready(first)
   const state=()=>first.evaluate(()=>{
     const {drive,director,quality,paused}=endlessRoad
@@ -64,6 +64,19 @@ try{
   assert.equal(await first.evaluate(()=>!!window.roadIntro||destroyed!==0),false)
   await first.locator('#loader').waitFor({state:'detached'})
   await first.screenshot({path:OUT+'/resumed.jpg'})
+  // Hand the GPU back the other way. The second tab was a manual
+  // drive, so Continue must preserve its parking place and controls.
+  await first.evaluate(()=>showTab(false))
+  await next.evaluate(()=>showTab(true))
+  await next.getByRole('button',{name:'Continue here'}).tap()
+  await next.waitForURL(/park=/)
+  await ready(next)
+  await first.waitForFunction(()=>destroyed===1)
+  assert.deepEqual(await next.evaluate(()=>{
+    const {drive,director,paused}=endlessRoad
+    const {s,speed,assistance,recoveries}=drive.state
+    return [s,speed,assistance,recoveries,director.mode,paused]
+  }),[305,0,false,0,1,true])
   assert.deepEqual(errors,[])
   console.log('Restored',before,'after both device releases, without replaying the film')
 }finally{await browser.close()}

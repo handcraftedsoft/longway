@@ -1,6 +1,7 @@
 import {pattern as P} from './patterns.js'
 import {dim} from './kit.js'
 import {noise} from '../math.js'
+import {terminalDrop} from '../turnoffs.js'
 
 // One fold profile, in metres. Both upper and lower returns of a W
 // section roll back on themselves to expose the dark underside.
@@ -16,7 +17,7 @@ export function guardrail(m,a,b,side,i,n){
   // Terminals sweep away from the live lane and bury into the bank.
   function section(p,j){
     m.origin(p)
-    const tip=Math.max(0,1-Math.min(j,n-j)/2)**1.27
+    const tip=terminalDrop(j,n)
     const y=-.997*tip+.013*(noise(p.u*.12,side)-.5)
     return steel.map(([x,h])=>m.coords(side*(4.18+x+.376*tip),y+h,0))
   }

@@ -1,13 +1,67 @@
+import {parapet,bridgeCentre} from './bridge-profile.js'
+import {route} from './route.js'
 import * as T from 'three/webgpu'
-import {roadFrame,lanePosition} from './turnoffs.js'
+import {vehicleFrame,lanePosition} from './turnoffs.js'
 import {stance} from './stance.js'
 import {optics} from './optics.js'
+import {mix,smooth} from './math.js'
 const axis=new T.Vector3(0,1,0)
 const focus=new T.Vector3(),relative=new T.Quaternion()
 const perch=new T.Vector3(),grade=new T.Euler()
 const arm=new T.Vector3()
+const rigs=new WeakMap()
+
+// At the verge the navigation frame changes from a surveyed tangent to
+// a freely rotating chassis. Ease the eye around the car in world space.
+// Interpolating the arm as a chord can send Drone right through the car.
+function followAcrossVerge(camera,state,shot,x,z,field){
+  const now=state.time
+  const last=rigs.get(camera)
+  let transition,elapsed=0
+  if(last&&last.view===shot.view&&last.reset===state.recoveries&&now>=last.time&&now-last.time<.4){
+    if(last.field!==field){
+      transition={from:last.pose,start:now,span:shot.drone?1.58:.51}
+    }else transition=last.transition
+  }
+  const p=camera.position
+  if(transition){
+    const {from,start,span}=transition
+    elapsed=now-start
+    if(elapsed<span){
+      const t=smooth(0,span,elapsed)
+      const next=Math.atan2(p.x-x,p.z-z),delta=next-from.angle
+      const angle=from.angle+t*Math.atan2(Math.sin(delta),Math.cos(delta))
+      const length=mix(from.length,Math.hypot(p.x-x,p.z-z),t)
+      p.set(x+length*Math.sin(angle),mix(from.y,p.y,t),z+length*Math.cos(angle))
+      focus.set(mix(from.fx+x,focus.x,t),mix(from.fy,focus.y,t),mix(from.fz+z,focus.z,t))
+      camera.fov=mix(from.fov,camera.fov,t)
+    }else transition=null
+  }
+  const pose={angle:Math.atan2(p.x-x,p.z-z),length:Math.hypot(p.x-x,p.z-z),y:p.y,
+    fx:focus.x-x,fy:focus.y,fz:focus.z-z,fov:camera.fov}
+  rigs.set(camera,{time:now,view:shot.view,reset:state.recoveries,field,pose,transition})
+  return pose
+}
+// Keep a ray from the final eye to the belt line clear of the coping.
+// Blend before reaching the abutment, so individual posts never pump the
+// lens vertically. The eye can still orbit on either side of the bridge.
+function overParapet(p,r,offset,origin){
+  const c=r.crossing
+  if(!c||r.branch||r.ground)return
+  const distance=Math.max(c.from-r.d,r.d-c.to)
+  const weight=smooth(62,14,distance)
+  if(!weight||p.y-r.h>7)return
+  const drift=p.x-route(origin-p.z).x-offset
+  const room=Math.max(.66,parapet-.083-(offset-bridgeCentre)*Math.sign(drift))
+  const rise=c.arches?.411:.18
+  const floor=r.h+.84+rise*Math.max(1.7,(Math.abs(drift)+.16)/room)
+  p.y+=Math.max(0,floor-p.y)*weight
+}
+
 export function frameCar(camera,state,shot={}){
-  const {offset=0}=state,r=roadFrame(state),{x,s}=lanePosition(r,offset)
+  const {offset=0}=state,r=vehicleFrame(state),{x,s}=lanePosition(r,offset)
+  const follow=state.player&&!state.assistance&&!shot.override&&!shot.rack&&!state.cockpit&&!shot.forward
+  if(!follow)rigs.delete(camera)
   camera.near=state.cockpit?.026:.059
   if(shot.forward){
     camera.fov=shot.fov
@@ -78,14 +132,29 @@ export function frameCar(camera,state,shot={}){
     camera.fov+=(close-camera.fov)*shot.rack
     shot.depth=optics({fov:camera.fov,focus:camera.position.distanceTo(focus),aperture:5.6/shot.rack},camera.aspect)
   }
-  camera.position.applyAxisAngle(axis,r.yaw)
+  const yaw=r.yaw+(!r.ground&&state.player&&!state.assistance&&!shot.override&&!shot.drone&&!shot.rack?state.steer:0)
+  camera.position.applyAxisAngle(axis,yaw)
   camera.position.x+=x
   camera.position.y+=r.h
   camera.position.z+=(state.origin||0)-s
-  focus.applyAxisAngle(axis,r.yaw)
+  focus.applyAxisAngle(axis,yaw)
   focus.x+=x
   focus.y+=r.h
   focus.z+=(state.origin||0)-s
+  if(r.ground&&!shot.target)focus.y=Math.max(r.h+.51,Math.min(r.h+2.07,focus.y))
+  if(state.player&&!shot.override&&!shot.rack)overParapet(camera.position,r,offset,state.origin||0)
+  const pose=follow&&followAcrossVerge(camera,state,shot,x,(state.origin||0)-s,!!r.ground)
+  if(r.ground?.terrain){
+    // Follow the terrain along the arm too, so reversing below a ridge
+    // or looking back across it never puts the lens below the surface.
+    const dx=camera.position.x-x,dz=camera.position.z-((state.origin||0)-s)
+    const n=shot.drone?14:6
+    for(let j=1;j<=n;j++){
+      const t=j/n,h=r.ground.terrain(x+t*dx,s-t*dz)
+      camera.position.y=Math.max(camera.position.y,r.h+.84+(h-r.h-.47)/t)
+    }
+    if(pose)pose.y=camera.position.y
+  }
   camera.lookAt(focus)
   if(shot.roll)camera.rotateZ(shot.roll)
   camera.updateProjectionMatrix()

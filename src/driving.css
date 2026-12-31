@@ -1,0 +1,191 @@
+/* Instruments stay legible while driving. Keep the bottom strip free
+   for route scrubbing and put touch pedals above the shift buttons. */
+#gearbox{min-width:47px;gap:3px;padding:0 6px!important;font-variant-numeric:tabular-nums}
+#gearType{font-size:10px;color:var(--muted)}
+#gearbox #gear{width:22px;height:27px;background:none;border:0;font-size:18px}
+#gearbox:disabled{opacity:1}
+#gears:has(#lower[hidden]){background:none;backdrop-filter:none;box-shadow:none}
+#gears:has(#lower[hidden]) #gearbox{min-width:32px}
+#revs{
+  position:absolute;bottom:-6px;right:0;width:98px;height:3px;
+  background:linear-gradient(90deg,var(--light) var(--rev),#fff4 var(--rev));border-radius:2px
+}
+#revs.shift{background:linear-gradient(90deg,#ff8a64 var(--rev),#fff4 var(--rev))}
+#handbrake.engaged,#rescue.offroad{color:#ffb596;background:#6b2c1696}
+#lesson{
+  position:absolute;bottom:calc(100% + 15px);left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:15px;padding:10px 16px;
+  background:#11191399;backdrop-filter:blur(14px);border-radius:25px;font-size:12px
+}
+#lesson span{display:flex;gap:4px;white-space:nowrap;align-items:center}
+#lesson kbd{padding:3px;min-width:21px}
+#pedals{position:absolute;display:flex;gap:9px;align-items:flex-end;right:0;bottom:calc(100% + 61px)}
+#ui.visible #pedals{pointer-events:auto}
+#pedals button,#stalks #handbrake{touch-action:none}
+#pedals button{
+  --shade:#dbac8a77;--pressure:0%;
+  height:60px;min-width:54px;padding:0 9px;border-radius:17px;align-items:flex-end;
+  background:linear-gradient(0deg,var(--shade) var(--pressure),transparent var(--pressure)),#16191673;
+  box-shadow:inset 0 0 0 1px #fff8eb50;backdrop-filter:blur(8px);
+  padding-bottom:10px;font-size:10px;letter-spacing:.09em;text-transform:uppercase
+}
+#pedals button:last-child{--shade:#a5d5b683;height:77px}
+#pedals button:before{
+  position:absolute;top:12px;content:'';width:16px;height:11px;
+  background:repeating-linear-gradient(0deg,#fff8eb99 0 1.5px,transparent 1.5px 4px)
+}
+#ui:has(.glass:not([hidden])) :is(#lesson,#pedals){visibility:hidden}
+@media(max-width:1120px){#lesson{bottom:calc(100% + 64px)}}
+@media(max-width:680px){#lesson{display:none}}
+@media(max-width:540px) and (min-height:491px){
+  #pedals{bottom:calc(100% + 12px)}
+  .touch #stalks{max-width:144px;flex-wrap:wrap;border-radius:20px}
+  #stalks button{min-width:41px}
+  #revs{bottom:-5px;width:80px}
+  #signal{bottom:calc(var(--base) + 267px)}
+}
+@media(max-height:490px){
+  #pedals{bottom:calc(100% + 49px)}
+  #pedals button{height:50px}
+  #pedals button:last-child{height:61px}
+  #signal{right:calc(var(--edge) + 133px)}
+  .touch #touch-hint{top:41%;right:50%;transform:translate(50%,-50%)}
+}
+@media(max-height:425px) and (orientation:landscape){
+  #stalks{bottom:calc(100% + 2px)}
+  #stalks button{min-width:39px;height:40px}
+  #pedals{bottom:calc(100% + 56px)}
+  #pedals button{min-width:46px}
+  #speed{margin-bottom:2px}
+  #signal{bottom:calc(var(--base) + 112px);right:calc(var(--edge) + 133px)}
+}
+
+/* On a phone the centre of the image is the braking reference. Keep
+   the chase car visible even on the 320-point-wide viewport. */
+@media(max-width:540px) and (min-height:491px){
+  .touch #controls:has(#higher:not([hidden])){bottom:calc(var(--base) + 118px)}
+  .touch #controls:has(#higher:not([hidden])) #middle{top:calc(100% + 13px)}
+  .touch #controls #gears:has(#higher:not([hidden])){top:calc(100% + 17px)}
+}
+@media(max-width:375px) and (min-height:491px){
+  .touch #stalks:has(#rescue:not([hidden])){max-width:82px}
+  .touch #stalks button{height:40px}
+  .touch #pedals{flex-direction:column-reverse;gap:6px}
+  .touch #pedals button{width:56px;height:54px}
+  .touch #pedals button:last-child{height:62px}
+  .touch #controls #place h2{font-size:22px}
+  .touch #controls #middle button:not(#playing){padding:0 6px;min-width:34px}
+}
+@media(max-height:490px) and (orientation:landscape){
+  .touch #controls:has(#higher:not([hidden])) #middle{
+    position:fixed;top:var(--top);left:50%;padding:4px;gap:1px
+  }
+  .touch #controls #middle span,.touch #controls #lens svg:last-child,.touch #music span{display:none}
+  .touch #controls #middle button{min-width:39px;padding:0 6px}
+  .touch #stalks:has(#rescue:not([hidden])){max-width:126px;flex-wrap:wrap;border-radius:20px}
+  .touch #controls #stalks button{min-width:42px}
+  .touch #touch-hint{top:39%;padding:10px 8px}
+}
+@media(max-width:680px) and (orientation:landscape){
+  .touch header h1.signature{font-size:24px}
+  .touch nav #skip,.touch #now:after{display:none}
+}
+
+/* Manual instruments are always present. Avoid filtering the moving
+   canvas through several overlapping full-resolution backdrop passes. */
+#ui:has(#higher:not([hidden])) :is(#stalks,#middle,#gears,#pedals button){
+  backdrop-filter:none;-webkit-backdrop-filter:none;background-color:#101714aa
+}
+@media(min-width:681px){
+  #controls #lesson{position:fixed;top:var(--top);bottom:auto;height:43px}
+}
+@media(max-width:1120px){
+  #controls #lesson{top:calc(var(--top) + 56px)}
+}
+
+/* Touch starts above the centre line own the camera. These transparent
+   guides let the canvas keep pointer capture across that boundary. */
+.touch #zones{
+  position:absolute;inset:50% 0 0;pointer-events:none;
+  --span:clamp(100px,31vw,138px);--pad-base:calc(var(--base) + 174px)
+}
+.touch #zones:before{
+  content:'';position:absolute;inset:0 0 auto;height:1px;
+  background:linear-gradient(90deg,#fff5dbbb,transparent 42% 58%,#fff5dbbb);
+  filter:drop-shadow(0 1px 1px #1119)
+}
+.touch #zones span,.touch #pedals button{
+  font:650 11px/1 var(--type);letter-spacing:.095em;text-transform:uppercase;
+  border:1px solid #fff8eb50;background-color:#101714ab
+}
+.touch #look-zone{
+  position:absolute;display:flex;align-items:center;gap:7px;right:var(--edge);bottom:calc(100% + 8px);
+  border-radius:18px;padding:6px 11px
+}
+#look-zone svg{width:17px;height:17px;color:var(--light)}
+#steer-pad{
+  position:absolute;left:var(--edge);bottom:var(--pad-base);border-radius:22px;
+  display:grid;grid-template-columns:1fr 1.3fr 1fr;justify-items:center;align-items:center;
+  width:var(--span);height:74px;max-height:calc(100% - var(--pad-base) - 7px);padding:6px 0 9px;
+  text-align:center
+}
+#steer-pad b{grid-column:1/-1;font:inherit}
+#steer-pad>svg{height:21px;width:21px}
+#steer-pad>svg:first-child{transform:scaleX(-1)}
+#steer-pad i{display:flex;transform:rotate(var(--angle,0deg));color:var(--light)}
+#steer-pad i svg{width:35px;height:35px}
+#zones #steer-pad.held,.touch #pedals button.pressed{border-color:var(--light)}
+#steer-pad.held i{color:#fff}
+.touch #touch-hint{
+  top:calc(var(--top) + 58px);right:auto;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:96vw;border-radius:18px;padding:10px 17px;
+  display:grid;gap:6px;font:550 13px/1.23 var(--type)
+}
+#touch-hint span{display:flex;gap:9px;align-items:center}
+#touch-hint span svg{flex:none;width:19px;height:19px;color:var(--light)}
+#ui:has(.glass:not([hidden])) :is(#zones,#touch-hint){visibility:hidden}
+.touch #pedals button{min-width:59px;height:67px;box-shadow:none}
+.touch #pedals button:last-child{height:77px}
+.touch #pedals button:before{height:15px;width:20px;top:15px}
+.touch #pedals [data-pedal=brake]:before{background-image:repeating-linear-gradient(0deg,#ffb091 0 1.5px,transparent 1.5px 4px)}
+.touch #pedals [data-pedal=throttle]:before{background-image:repeating-linear-gradient(0deg,#b9efc0 0 1.5px,transparent 1.5px 4px)}
+@media(max-width:540px) and (min-height:491px){
+  .touch #stalks:has(#rescue:not([hidden])){
+    position:fixed;top:calc(var(--top) + 57px);bottom:auto;left:50%;transform:translateX(-50%);
+    max-width:none;flex-wrap:nowrap;border-radius:24px
+  }
+  .touch #controls #stalks button{height:42px}
+  .touch:has(#rescue:not([hidden]))+#notice{top:calc(var(--top) + 112px)}
+  .touch #touch-hint{top:calc(var(--top) + 112px)}
+  .touch #pedals{position:fixed;bottom:calc(var(--base) + 174px);right:var(--edge);flex-direction:row;gap:7px}
+}
+@media(max-width:375px) and (min-height:491px){
+  .touch #pedals button{min-width:48px;width:51px;height:57px;font-size:10px;padding:0 2px 9px}
+  .touch #pedals button:last-child{height:66px}
+  .touch #zones{--span:92px}
+  .touch #touch-hint{font-size:12px}
+}
+@media(max-height:490px) and (orientation:landscape){
+  .touch #stalks:has(#rescue:not([hidden])){
+    position:fixed;top:calc(var(--top) + 51px);bottom:auto;left:var(--edge);max-width:126px
+  }
+  .touch #zones{--pad-base:calc(var(--base) + 94px);--span:122px}
+  .touch #pedals{position:fixed;bottom:calc(var(--base) + 94px);right:var(--edge);gap:7px}
+  .touch #pedals button{min-width:51px;height:min(53px,50vh - var(--base) - 110px);padding:0 5px 8px;font-size:10px}
+  .touch #pedals button:last-child{height:min(64px,50vh - var(--base) - 101px)}
+  .touch #pedals button:before{height:11px;top:9px}
+  .touch #steer-pad{height:62px;padding:4px 0 8px}
+  .touch #steer-pad i svg{width:30px;height:30px}
+  .touch #gears:has(#higher:not([hidden])){position:fixed;right:var(--edge);bottom:calc(var(--base) + 45px)}
+  .touch #controls:has(#higher:not([hidden])) #speed{position:fixed;top:calc(var(--top) + 52px);right:var(--edge)}
+  .touch #controls:has(#higher:not([hidden])) #place{gap:5px}
+  .touch #touch-hint{top:calc(var(--top) + 50px);font-size:12px;padding:8px 11px}
+}
+@media(max-height:358px) and (orientation:landscape){
+  .touch #steer-pad{display:flex;justify-content:space-evenly;align-items:center;padding:0 3px;height:43px}
+  .touch #steer-pad>svg{display:none}
+  .touch #pedals button,.touch #pedals button:last-child{height:43px;align-items:center;padding:0 7px}
+  .touch #pedals button:before{display:none}
+  .touch #zones span,.touch #pedals button{font-size:10px}
+  .touch #touch-hint{font-size:11px}
+}

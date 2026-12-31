@@ -1,19 +1,12 @@
 import {quads} from './quads.js'
+import {lakeCells} from './water-visibility.js'
 import {reefs,reefDistance} from './reefs.js'
 import {shoreline} from './tide.js'
 import {riverFlow} from './current.js'
-import {LENGTH,route,crossings,section,bend,smooth} from './route.js'
+import {LENGTH,route,crossings,section,bend} from './route.js'
 
-// An inflow belongs to its receiving water. Its delta and lake shelf must
-// share vertices so that small waves never expose a second, flat surface.
-const basins=[
-  [3560,11000,1,3530,4.1,-1],
-  [18800,34100,-1,22200,-.6,1]
-]
-export const lakes=[
-  ...basins,
-  ...crossings.filter(c=>!basins.some(b=>c.water===b[4])).map(c=>[c.from-7,c.to+7,0,c.span,c.water,c.flow])
-]
+import {lakes,deltaBounds,deltaCurrent} from './water-bounds.js'
+export {lakes}
 function channel(span,side=131){
   return Array.from({length:2*side+1},(_,i)=>{
     const t=i/side-1
@@ -45,9 +38,7 @@ export function basinData(id,lap,compact=false) {
         if(delta){
           // Side channels slow as they leave the bar. Extend the tongue
           // of silty water along the deeper arm and lose it into the lake.
-          const distance=course+12*Math.sin(station*.083+course*.045)
-          const field=smooth(.012,.761,q.river)*smooth(231,16,distance)
-          pool=1-field
+          pool=1-deltaCurrent(delta,station-base,course,q.river)
         }
         positions.push(landform.x+off,h,base-station)
         coords.push(course,mode*pool)
@@ -87,10 +78,10 @@ export function basinData(id,lap,compact=false) {
     }
     for(const c of crossings){
       if(c.water!==h)continue
-      const join=c.from-151,exit=c.to+164
+      const [join,exit]=deltaBounds(c)
       const delta=[...new Set([...channel(c.span,samples),...widths])].sort((a,b)=>a-b).map(v=>sign*v)
       ribbon(start,join,usual,compact?10:6,false)
-      ribbon(join,exit,delta,compact?2.2:1.24,true)
+      ribbon(join,exit,delta,compact?2.2:1.24,c)
       start=exit
     }
     ribbon(start,to,usual,compact?10:6,false)
@@ -101,6 +92,8 @@ export function basinData(id,lap,compact=false) {
   if(sign<0)for(let k=0;k<depth.length;k++){
     tide[k*2]=shore[k];tide[k*2+1]=distances[k]
   }
-  return {id,lap,cells:new Float32Array(cells),current,shore:tide,p:new Float32Array(positions),uv:new Float32Array(coords),
+  const mesh={id,lap,cells:new Float32Array(cells),current,shore:tide,p:new Float32Array(positions),uv:new Float32Array(coords),
     depth:new Float32Array(depth),index:compact&&depth.length<=65535?new Uint16Array(index):new Uint32Array(index)}
+  if(sign>0)lakeCells(mesh.cells,mesh.uv,mesh.depth,current)
+  return mesh
 }

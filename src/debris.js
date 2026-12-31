@@ -251,7 +251,9 @@ export function drift(id,ground,marks){
     // Shelves exposed by erosion shed dark angular faces and a tail
     // of small rounded stones. Follow the bank, including the dry edge.
     const wall=rng(Math.imul(id,45638)+119)
-    for(let i=0;i<1694;i++){
+    // Sediment on the broad flats sorts into long low gravel trains.
+    // Keep the heavy rockfall patches on the steep gorge banks.
+    for(let i=0;i<(c.braided?185:1694);i++){
       const s=start+wall()*TILE,r=route(s)
       const off=(wall()<.5?-1:1)*(6.31+150*wall()**1.06)
       const q=section(r,off)
@@ -263,7 +265,7 @@ export function drift(id,ground,marks){
       const h=(.29+wall()**1.71*(1.596+1.69*shelf))*(.58+.562*smooth(-.39,5.47,above))
       patch(s,off,h,3+Math.floor(wall()*9),1)
     }
-    for(let i=0;i<705;i++){
+    for(let i=0;i<(c.braided?75:705);i++){
       const s=start+random()*TILE
       const off=(random()<.5?-1:1)*(6.94+random()**1.28*131)
       const q=section(route(s),off)

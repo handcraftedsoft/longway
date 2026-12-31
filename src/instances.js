@@ -8,12 +8,15 @@ import {route,TILE} from './route.js'
 import {crownFade} from './scrub.js'
 import {pineReach} from './conifers.js'
 import {retireMesh} from './warmup.js'
+import {sightWords,sightLines,sightWGSL} from './terrain-sight.js'
 
 const scatter=(lod,trees)=>`
+${sightWGSL}
 struct View {
   planes:array<vec4f,6>,
   project:mat4x4f,
-  scale:vec4f
+  scale:vec4f,
+  sight:Sight
 }
 struct Instance {world:mat4x4f, tint:vec4f}
 struct Pool {shape:vec4f, size:vec4u, instances:array<Instance>}
@@ -56,6 +59,7 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   for(var i=0u;i<6u;i++){
     if(dot(centre,view.planes[i]) < -radius){return;}
   }
+  if(detail&&!sun&&!helper&&view.sight.eye.w>0.&&hiddenByLand(centre.xyz,radius+.04,depth)){return;}
   ${trees?`
   // In reflections an entire tree can be smaller than a hubcap.
   // Reuse the canopy atlas baked from these meshes for those crowns.
@@ -123,6 +127,7 @@ function output(renderer,scene,o,capacity,original,sunLayout){
   const geometry=new T.BufferGeometry()
   geometry.index=original.index
   geometry.attributes={...original.attributes}
+  if(original.userData.shadowIndices)geometry.userData.shadowIndices=original.userData.shadowIndices
   geometry.boundingSphere=original.boundingSphere
   const mesh=new T.InstancedMesh(geometry,o.material,0)
   mesh.name=(o.name??o.material.type)+(original===o.proxy?"/small":"")
@@ -231,7 +236,7 @@ export function bankBlocks(rows,minSpan=1.1){
 
 export function populations(renderer,scene,sun,registry,cards){
   const {device}=renderer.backend
-  const views=Array.from({length:3},()=>makeBuffer(device,176,GPUBufferUsage.UNIFORM))
+  const views=Array.from({length:3},()=>makeBuffer(device,176+4*sightWords,GPUBufferUsage.UNIFORM))
   const pipelines=[0,1,2].map(lod=>device.createComputePipeline({label:'Pass / cull objects',layout:'auto',
     compute:{module:device.createShaderModule({code:scatter(lod>0,lod===2)}),entryPoint:'main'}}))
   const groups=new Map(),active=[],shadow=[]
@@ -292,7 +297,9 @@ export function populations(renderer,scene,sun,registry,cards){
     }
     return records
   }
+  let live,base
   function update(corridor,origin,s){
+    live=corridor;base=origin
     if(submitted===3){
       for(const pool of replaced)pool.dispose()
       replaced.length=0
@@ -333,7 +340,7 @@ export function populations(renderer,scene,sun,registry,cards){
     }
     return active.length
   }
-  const params=new Float32Array(44),projection=new T.Matrix4(),frustum=new T.Frustum()
+  const params=new Float32Array(44+sightWords),sight=params.subarray(44),projection=new T.Matrix4(),frustum=new T.Frustum()
   function cull(enc,slot,mat,planes,threshold,proxy,list,lens=0){
     if(!list.length)return
     for(let i=0;i<6;i++){
@@ -342,7 +349,7 @@ export function populations(renderer,scene,sun,registry,cards){
     }
     mat.toArray(params,24)
     params[40]=threshold;params[41]=proxy;params[42]=slot;params[43]=lens
-    device.queue.writeBuffer(views[slot],0,params)
+    device.queue.writeBuffer(views[slot],0,params,0,slot||!sight[3]?48:params.length)
     for(const g of list)for(const l of g.levels)enc.clearBuffer(l.args,4,4)
     const pass=enc.beginComputePass({label:'Pass / compact instances'})
     let pipeline
@@ -353,7 +360,9 @@ export function populations(renderer,scene,sun,registry,cards){
     }
     pass.end()
   }
-  function camera(view,target,enc,work){
+  function camera(view,target,enc,work,primary){
+    if(primary&&live)sightLines(sight,view,live,base,TILE)
+    else sight[3]=0
     projection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
     frustum.setFromProjectionMatrix(projection,T.WebGPUCoordinateSystem,true)
     const reflected=target?.isCubeRenderTarget||target?.isPlanar

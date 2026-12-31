@@ -16,13 +16,30 @@ export const waterfallMist=(d,envelope=band,maximum=Math.max)=>maximum(
 export const coastal=(d,envelope=band)=>envelope(19600,22200,29800,32350,d)
 export const forestCover=(d,envelope=band)=>envelope(14300,16900,19800,22700,d)
 export const lakeside=(d,envelope=band)=>envelope(3650,5150,9370,10870,d)
-// Stations of the bridge abutments, channel waterline and flow direction.
+// Stations of the abutments, channel waterline and flow direction. The
+// vertical curves are surveyed independently of the river's wet width.
+// grade = deck datum, approach lengths and the two terrace heights.
 export const crossings = [
-  {from:2744,to:2872,water:2.2,span:480,flow:1,outwash:true},
-  {from:8176,to:8304,water:4.1,span:380,flow:1},
-  {from:17684,to:17828,water:87,span:428,flow:-1,gorge:true},
-  {from:25208,to:25368,water:-.6,span:435,flow:-1,estuary:true}
+  {from:2744,to:2872,water:2.2,span:480,flow:1,outwash:true,braided:true,grade:[5.67,242,202,2.34,.37]},
+  {from:8176,to:8304,water:4.1,span:380,flow:1,braided:true,grade:[7.68,195,196,.56,1.55]},
+  {from:17684,to:17828,water:87,span:428,flow:-1,gorge:true,grade:[97.6,262,224,0,3.1]},
+  {from:25208,to:25368,water:-.6,span:435,flow:-1,estuary:true,grade:[8.6,400,410,0,0]},
+  {from:2072,to:2144,water:3.1,span:346,flow:1,arches:[20,32,20],pier:1.19,grade:[10.9,223,165,4,2.2]},
+  {from:11560,to:11664,water:57,span:316,flow:-1,arches:[24,28,28,24],pier:1.38,walk:true,grade:[69.9,224,376,4.3,0]},
+  {from:16840,to:17056,water:99,span:398,flow:-1,gorge:true,arches:[24,32,32,40,32,32,24],pier:1.87,grade:[118.7,415,230,0,5.2]}
 ]
+
+// The deck is level. A shallow vertical curve over each shingle terrace
+// falls into it with zero slope and joins the previous road tangentially.
+function alongRiver(c,d,h){
+  const [deck,before,after,inlet,outlet]=c.grade
+  const distance=Math.max(c.from-d,d-c.to)
+  if(distance<=0)return deck
+  const incoming=d<c.from,t=distance/(incoming?before:after)
+  if(t>=1)return h
+  const hump=4*t*(1-t)
+  return mix(deck,h,t*t*(3-2*t))+(incoming?inlet:outlet)*hump*hump
+}
 export const cataracts=[
   {s:6970,height:85,width:8.34,bend:-1.26},
   {s:13054,height:104,width:6.83,bend:2.63},
@@ -45,7 +62,7 @@ function freedom(d) {
   let weight=1
   for(const [a,b] of fixed){
     if(d<a-876||d>b+876)continue
-    weight=Math.min(weight,smooth(163,864,Math.max(a-d,d-b)))
+    weight*=smooth(163,864,Math.max(a-d,d-b))
   }
   return weight
 }
@@ -67,6 +84,20 @@ export const phaseRate=k=>TAU*Math.round(k*UV_SPAN/TAU)/UV_SPAN
 const {sin,cos,abs,floor}=Math
 // Long bends and fine steering corrections are different scales. The envelope
 // goes to zero at the join, so a new traverse has a continuous tangent.
+// A traverse carries its lateral excursion, turning rate and rise.
+// Leave the civil works and scanned harbour on their surveyed tangents.
+// The first and second derivatives ease to zero at both tie-ins.
+const traverses=[
+  [432,1910,12.5,.023,2.4], [2225,2630,12,.0223,1.8], [2972,5265,12.3,.0224,2],
+  [7194,8040,12,.023,1.15], [8408,11425,4.1,.026,1.85], [12382,12892,12,.0226,1.85],
+  [15930,16760,9,.021,1.45], [17182,17585,10,.021,1.6], [19087,20990,4.1,.0241,1.95],
+  [22264,25000,13,.024,.75], [25535,28030,10.4,.0221,.95], [28491,32220,12.7,.0219,1.3]
+]
+const reach=new Array(LENGTH/TILE)
+for(const [start,end,width,rate,rise] of traverses){
+  const span={start,end,width,rate,rise,phase:width<5?0:TAU*hash(start)}
+  for(let id=floor(start/TILE);id<=floor(end/TILE);id++)reach[id]=span
+}
 export function route(s) {
   const d=mod(s,LENGTH), lap=floor(s/LENGTH), p=d/LENGTH*TAU
   const coast=coastal(d)
@@ -79,7 +110,7 @@ export function route(s) {
   const turns=.12+.52*lake+alpine+wood*.79+coast*(.62-.28*beach)
   const free=v?freedom(d):0
   const line=angle=>28*sin(36*p-.48+angle)+11*cos(61*p+.33*angle)+2.2*sin(113*p+angle)
-  const x=3150*band(4600,13800,15200,23400,d)+6*sin(p*11-.82)+5*cos(p*16)+turns*mix(line(0),line(v),free)+(cape?.x||0)
+  let x=3150*band(4600,13800,15200,23400,d)+6*sin(p*11-.82)+5*cos(p*16)+turns*mix(line(0),line(v),free)+(cape?.x||0)
   // A pair of moraine terraces, then the lower ribbon of alluvial land
   // near the inflow. Keep the abutments and the waterfall at water level.
   const terrace=lake>0?band(4040,5410,5860,6800,d)*26+
@@ -87,9 +118,18 @@ export function route(s) {
   const hill=10+terrace+band(8930,14300,15700,20700,d)*144+coast*13+
     (1-lake*.76)*(1.8*sin(p*33)+1.1*cos(p*44)+.27*sin(p*94)+.085*sin(p*142))+
     (alpine+wood+coast)*4.8*mix(cos(p*18),cos(p*18+.33*v),free)
-  const h=cape?mix(hill+cape.crest,6.95+.221*(hill-23.),cape.low):hill
+  let h=cape?mix(hill+cape.crest,6.95+.221*(hill-23.),cape.low):hill
+  const section=reach[floor(d/TILE)]
+  if(section&&d>section.start&&d<section.end){
+    const {start,end,width,rate,rise,phase}=section
+    const u=d-start,k=Math.min(1,u/180,(end-d)/180)
+    const w=k*k*k*(10+k*(-15+k*6)),t=u*rate
+    x+=width*w*(sin(t+.39*sin(t*.31+phase)+phase)+.193*cos(t*.614-phase))
+    h+=rise*w*(sin(t*.707-1.5+phase)+.23*sin(t*.29-phase))
+  }
   let crossing=null,bridge=0
   for(const c of crossings){
+    if(d>=c.from-c.grade[1]&&d<=c.to+c.grade[2])h=alongRiver(c,d,h)
     if(d<c.from-228||d>c.to+228)continue
     crossing=c
     bridge=band(c.from,c.from+13,c.to-13,c.to,d)
@@ -133,6 +173,14 @@ export function frame(s) {
 export function bend(distance,seed) {
   const original=.242*distance+Math.sin(distance*.019+seed)*smooth(0,142,abs(distance))*36+
     6.22*sin(distance*.083)+2.09*sin(distance*.131)
+  // The broad fans wander on a gentler gradient than the bedrock
+  // channels. Turn their distributaries through several deck lengths.
+  if(seed===crossings[0].from||seed===crossings[1].from){
+    const side=seed===crossings[0].from?1:-1
+    const x=distance
+    return .205*x+side*(7.3*sin(.018*x)+2.11*sin(.047*x))+
+      smooth(54,280,abs(x))*24*sin(.0127*x+seed)
+  }
   // Below the forest bridge the reach turns back on itself behind a
   // granite spur. Water, standing waves and both banks follow this bend.
   if(seed===crossings[3].from&&distance<0){
@@ -414,6 +462,15 @@ export function section(r,off){
     const axis=(tidal.from+tidal.to)*.5+bend(-a,tidal.from)
     if(abs(r.d-axis)<359.)bank=inlet(r,a,axis,bank,n1,n2)
   }
+  // A medial moraine closes the head of the tributary. Without it the
+  // regional valley floor drops below the stream outside the catchment.
+  if(a>90&&(r.crossing?.arches||r.crossing?.outwash)){
+    const c=r.crossing
+    const crest=c.water-r.h+2.6+2.3*plate+2.1*n1+2*n3
+    const ridge=band(90,185,c.span+18,c.span+166,a)*
+      band(c.from-208,c.from-148,c.to+148,c.to+208,r.d)
+    bank+=Math.max(0,crest-bank)*ridge
+  }
   let lower=bank, gravel=0, river=0,bankRock=0
   if(r.crossing&&a<r.crossing.span) {
     const c=r.crossing,reach=(c.to-c.from)*.5
@@ -484,6 +541,90 @@ export function section(r,off){
       lower=mix(lower,Math.min(lower+4.31,channel),patch)
       bankRock=mix(bankRock,Math.max(.036,.52*(1.-field)+.23*crease),patch)
     }
+    if(c.arches){
+      // Preserve a continuous thalweg between the exposed shingle bars.
+      // The bed can still emerge on both sides of the main thread.
+      const line=.127*sin(.042*course)+.035*cos(.119*course)
+      const depth=.45+1.12*shelf+.26*bar
+      const weight=taper*smooth(.38,.113,abs(u-line))*river
+      lower-=Math.max(0,lower+r.h-c.water+depth)*weight
+      // Leave a dry, sloping gravel shelf under the outlying bays. The
+      // barrel should span the floodplain, not disappear into the bank.
+      const edgeDistance=Math.min(r.d-c.from,c.to-r.d)
+      const portal=smooth(34,11,a)*smooth(1.5,c.gorge?17:12,edgeDistance)
+      const shelfLevel=1.17+1.53*shelf+.66*n3
+      lower-=Math.max(0,lower+r.h-c.water-shelfLevel)*portal
+      river=Math.max(river,portal*.665)
+    }
+    // Long, low shingle eyots divide a deeper run from two smaller
+    // threads. The side channels wander back into the main one. Their
+    // banks are actual ground shared by water depth, the tyres and the
+    // scatterer, so a bar can be driven on or submerged by the swell.
+    const across=(r.d-centre)/reach
+    const plain=taper*(1-salt)*smooth(.928,.674,abs(across))*mix(r.bridge,1,smooth(5,28,a))
+    if(plain>0){
+      let v=across+.036*(n1-.5)+.041*(n2-.5)+.019*(shelf-.5)
+      const wide=c.braided
+      const split=.5+.5*sin(.019*course+c.from*.031)
+      const scale=wide?.54:1
+      const w=course*scale
+      let line=.105*sin(.042*w)+.045*cos(.119*w)+.118*(split-.5)
+      let l=.44+.17*sin(.019*w+.0003*c.from)+.098*cos(.045*w)
+      let t=.49+.183*cos(.029*w-.0005*c.from)+.115*sin(.051*w)
+      let core=wide?.174+.052*split:.3
+      const shingle=wide?.68:1
+      let left=.166*shingle,right=.186*shingle
+      let barTop=(wide?.331:.236)+.37*bar+.245*(shelf-.45)+.091*(n3-.48)
+      if(wide){
+        // At a confluence the trunk sweeps outwards across the bar.
+        // Streams divide at different stations on opposite banks.
+        const d=course+(c.outwash?8:-31)
+        const front=.5+.5*sin(d*.043+.77)
+        const back=.5+.5*sin(d*.037-1.27)
+        const spread=smooth(153,73,a)
+        const seam=noise(.013*course,(r.d-centre)*.13+.21*bar)
+        const grain=bar+.39*seam+.17*(n3-.5)-.63
+        v+=spread*(.028*(n1-.5)+.016*(n2-.5)+.029*(shelf-.5)+.039*(seam-.5))
+        line+=spread*(.117*sin(d*.038-.62)+.037*sin(d*.073+1.24))
+        l+=spread*(.08*back-.223*smooth(.56,.96,front))
+        t+=spread*(.094*front-.267*smooth(.42,1,back))
+        core+=spread*(.031*split+.074*grain-.035)
+        left+=spread*(.039*front+.043*grain-.021)
+        right+=spread*(.057*back+.054*grain-.028)
+        if(!c.outwash){
+          // At the inlet the trunk emerges from a single notch. Split
+          // one thread just below the headwall, the other on the fan.
+          l=mix(l,.06-line,smooth(-194,-272,course))
+          t-=.21*smooth(.31,.72,t)*smooth(-88,-168,course)
+        }
+        const fork=.5+.5*sin(.028*course+.0014*c.from+spread*(.009*course+.33*split))
+        const tail=mix(line,t,smooth(.01,.96,fork))
+        // As a secondary channel reaches the bridge, aim it
+        // towards the open transport channel beside the bar.
+        const toe=smooth(21,3,a)
+        const spur=mix(-l,line,smooth(.03,.99,split)*(1.-.9*toe))
+        const rill=Math.max(smooth(.089,.024,abs(v-tail)),smooth(.071,.021,abs(v-spur)))
+        barTop+=.55*(seam-.5)+.157*(erode-.5)-rill*(.528+.54*bar)
+      }
+      const run=smooth(core,wide?.079:.129,abs(v-line))
+      const chutes=Math.max(smooth(left,.065*shingle,abs(v+l)),smooth(right,.070*shingle,abs(v-t)))
+      const height=barTop-run*(2.14+.81*shelf)-chutes*(1.13+.85*bar)
+      lower=mix(lower,c.water-r.h+(wide?height:Math.min(height,Math.max(.361,lower+r.h-c.water))),plain*.978)
+      river=Math.max(river,plain*.91)
+    }
+    // Widen the exposed fan beyond the first braids. On the lakeshore,
+    // feather it before the gravel gives way to the receiving basin.
+    if(c.braided){
+      const side=smooth(6,34,a)*smooth(.76,1.05,abs(across))
+      const shingle=taper*side*smooth(2.16+.24*n1,1.19,abs(across))
+      const shelf=1.76*(abs(across)-.932)+.061+.512*n3+.351*(bar-.56)
+      const fan=shingle*(c.outwash?1:smooth(165,25,course))
+      lower=mix(lower,c.water-r.h+shelf,fan)
+      river=Math.max(river,fan)
+      bankRock*=1.-.79*fan
+    }
+    const under=smooth(11,4.35,a)*smooth(0,5,Math.min(r.d-c.from,c.to-r.d))
+    lower=Math.min(lower,mix(lower,-1.93,under))
     gravel=river*smooth(3.28,.6,lower+r.h-c.water)
   }
   let chute=0

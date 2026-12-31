@@ -340,7 +340,7 @@ export function sunMaps(renderer,light,quality='film'){
   // The Targa, including rack and suspension movement, fits a 2.26 m
   // sphere. Crop the prior 4.35 m projection to its central 75% on both
   // axes. Texel pitch and the 128 m low-sun depth range stay unchanged.
-  const levels=[layer(renderer,size*.75,3.2625,0),layer(renderer,Math.min(3072,size),49,1.7),layer(renderer,far,325,12)]
+  const levels=[layer(renderer,size*.75,3.2625,0),layer(renderer,size,49,1.7),layer(renderer,far,325,12)]
   const nodes=levels.map(l=>l.node),maps=levels.map(l=>l.projected)
   const sampling=sunSampling(renderer)
   const {cascades,chase,foliage,coachShadow}=sunShaders(sampling)
@@ -488,7 +488,7 @@ export function sunMaps(renderer,light,quality='film'){
   }
   function preset(q){
     levels[0].resize(resolution(q)*.75)
-    levels[1].resize(Math.min(3072,resolution(q)))
+    levels[1].resize(resolution(q))
   }
   return {render,levels,preset,travel:travel.value,layout:ctx.transformLayout}
 }

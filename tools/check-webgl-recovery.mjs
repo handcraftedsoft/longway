@@ -37,7 +37,7 @@ try{
       }
     }
   })
-  const visit=args=>p.goto(new URL('?intro=0&rolling&s=240&'+args,URL_BASE).href,{waitUntil:'domcontentloaded'})
+  const visit=args=>p.goto(new URL('?cruise=1&intro=0&rolling&s=240&'+args,URL_BASE).href,{waitUntil:'domcontentloaded'})
   const started=async()=>{
     await p.waitForFunction(()=>window.endlessRoad?.started&&endlessRoad.drive.state.s>245||document.querySelector('#problem')?.textContent)
     assert.equal(await p.locator('#problem').textContent(),'')
