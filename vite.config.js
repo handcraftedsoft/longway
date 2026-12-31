@@ -167,9 +167,17 @@ export default defineConfig(async({command,isPreview})=>{
           return hostType==='js'?deps.filter(file=>!/^assets\/index-.*\.js$/.test(file)):deps
         }
       },
-      rolldownOptions:{output:{
-        codeSplitting:{groups:[{name:'three',test:/[\\/]node_modules[\\/]three[\\/]/}]}
-      }}
+      rolldownOptions:{
+        // Drop Zone integration stub: fx
+        // Standalone FX demo entry; CORE still owns the main index.html input.
+        input:{
+          index:'index.html',
+          'dz-fx-demo':'src/dropzone/fx/demo.html'
+        },
+        output:{
+          codeSplitting:{groups:[{name:'three',test:/[\\/]node_modules[\\/]three[\\/]/}]}
+        }
+      }
     }
   }
 })

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drop Zone FX demo</title>
+<style>
+  html,body{margin:0;height:100%;background:#05070c;color:#d7dee8;font:14px/1.4 ui-sans-serif,system-ui}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;left:16px;top:16px;z-index:2;background:#0008;padding:10px 12px;border-radius:8px;min-width:240px;max-width:min(520px,92vw)}
+  #hud b{display:block;margin-bottom:6px}
+  button{margin-top:8px;margin-right:6px}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <b>Drop Zone FX standalone demo</b>
+  <div id="stats">starting…</div>
+  <button id="play">Pause</button>
+  <button id="restart">Restart</button>
+  <button id="look">Look up / chute</button>
+  <div>
+    <button data-seek="14">Rockets</button>
+    <button data-seek="28">Strat balloon</button>
+    <button data-seek="33">Supersonic</button>
+    <button data-seek="42">Mach</button>
+    <button data-seek="46">Airliners</button>
+    <button data-seek="53">Fighters</button>
+    <button data-seek="62">Helicopter</button>
+    <button data-seek="67">Balloon</button>
+    <button data-seek="72">Eagles</button>
+    <button data-seek="80">Canopy</button>
+    <button data-seek="88">Cutaway</button>
+  </div>
+</div>
+<script type="module" src="./demo.js"></script>
+</body>
+</html>

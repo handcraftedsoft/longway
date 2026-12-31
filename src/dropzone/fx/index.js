@@ -1,0 +1,158 @@
+import {createFxAudio} from './audio.js'
+import {createParticlePool,chooseParticleBackend,plumeRadius} from './particles.js'
+import {createParachute} from './parachute.js'
+import {createSuitFlap,makeDemoSuit} from './suit-flap.js'
+import {createTrafficDirector,trafficActive} from './traffic.js'
+
+function defaultToRender(position){
+  return {x:position[0],y:position[1],z:position[2]}
+}
+
+export async function createFx(context){
+  const bus=context.bus
+  const toRender=context.toRender||defaultToRender
+  const scene=context.getScene?.()||context.scene
+  const camera=context.getCamera?.()||context.camera
+  const director=createTrafficDirector({seed:bus.getState().seed||1,bus})
+  const pool=createParticlePool({capacity:context.renderer?2048:256,seed:bus.getState().seed||1})
+  const chute=createParachute({cols:8,rows:6,seed:bus.getState().seed||1})
+  const audio=createFxAudio(context.audio||{})
+  const compute=!!(context.renderer?.backend?.device?.createComputePipeline||context.renderer?.compute)
+  const webgpu=!!context.renderer?.isWebGPURenderer
+  const backend=chooseParticleBackend({compute,webgpu})
+  let gpu=null
+  if(backend==='compute'){
+    const {createGpuParticleDriver}=await import('./gpu-particles.js')
+    gpu=createGpuParticleDriver(context.renderer,pool.capacity)
+  }
+  let view=null
+  if(context.renderer&&scene){
+    const {createFxView}=await import('./render.js')
+    view=await createFxView({scene,camera,toRender,capacity:pool.capacity})
+  }
+  const suitObject=context.suit||view?.suit||makeDemoSuit()
+  const flaps=createSuitFlap(suitObject)
+  let clock=0
+  const offs=[]
+  if(bus?.on){
+    offs.push(bus.on('voice',payload=>audio.onEvent('voice',payload)))
+    offs.push(bus.on('mach-peak',payload=>audio.onEvent('mach-peak',payload)))
+    offs.push(bus.on('chute',payload=>audio.onEvent('chute',payload)))
+    offs.push(bus.on('audio-ready',payload=>{
+      if(payload?.audio){
+        context.audio=payload.audio
+        audio.onEvent('audio-ready',payload)
+      }
+    }))
+  }
+  await audio.start()
+
+  function emitPlumes(actors,state){
+    for(const actor of actors){
+      if(actor.plume){
+        const radius=plumeRadius(actor.position[1],state.dynamicPressure)
+        pool.burst('plume',
+          [actor.position[0],actor.position[1]-10,actor.position[2]],
+          [actor.velocity[0],actor.velocity[1]-36,actor.velocity[2]],
+          {count:10,altitude:actor.position[1],pressure:Math.max(80,101325*Math.exp(-actor.position[1]/8500)),life:1.35,size:radius*2.4})
+      }
+      if(actor.contrail){
+        pool.burst('contrail',actor.position,[-actor.velocity[0],0,-actor.velocity[2]],
+          {count:4,altitude:actor.position[1],pressure:22000,life:5.5,size:7})
+      }
+      if(actor.vapor&&state.mach>0.4){
+        pool.burst('vapor',actor.position,actor.velocity,{count:3,altitude:actor.position[1],pressure:35000,life:0.7,size:4.2})
+      }
+    }
+    if(state.phase==='freefall'&&state.airDensity>0.25){
+      pool.burst('smoke',state.playerPosition,[0,0.4,0],{count:1,altitude:state.altitude,pressure:70000,life:0.8,size:0.7})
+    }
+    if(state.chute.state==='landed'||state.phase==='driving'){
+      pool.burst('dust',state.playerPosition,[0,1,0],{count:2,altitude:state.altitude,pressure:90000,life:1.2})
+    }
+  }
+
+  function integrate(step,state){
+    const env={airDensity:state.airDensity,wind:[2,0,0]}
+    if(gpu?.ready())pool.writeBack(gpu.snapshot(pool))
+    emitPlumes(director.actors(),state)
+    if(gpu){
+      gpu.step(pool,step,env)
+      if(!gpu.ready())pool.step(step,env)
+    }else pool.step(step,env)
+  }
+
+  function update(dt,state){
+    const step=state.paused?0:dt
+    clock=state.time??clock+step
+    director.update(step,state)
+    const actors=director.actors()
+    if(step>0)integrate(step,state)
+    chute.update(step||1/24,state,{anchor:state.playerPosition})
+    flaps.update(step,state)
+    audio.update(step,state,actors)
+    if(view){
+      view.syncTraffic(actors,clock,state)
+      view.syncParticles(pool,camera)
+      view.syncChute(chute,state,state.playerPosition)
+      view.syncSuit(state)
+    }
+  }
+
+  function render(){
+    if(!view)return
+    const state=bus.getState()
+    view.syncParticles(pool,context.getCamera?.()||camera)
+    view.syncChute(chute,state,state.playerPosition)
+  }
+
+  function seek(time,state){
+    clock=time
+    pool.reset()
+    const sample=context.sampleState
+    if(typeof sample==='function'){
+      director.reset()
+      const dt=1/24
+      const particleFrom=Math.max(0,time-1.8)
+      for(let t=0;t<time-1e-9;t+=dt){
+        const snap=sample(t)
+        director.update(dt,snap)
+        if(t>=particleFrom){
+          emitPlumes(director.actors(),snap)
+          pool.step(dt,{airDensity:snap.airDensity,wind:[2,0,0]})
+        }
+      }
+      director.update(0,state)
+    }else{
+      director.seek(time,state)
+      emitPlumes(director.actors(),state)
+      for(let i=0;i<18;i++)pool.step(1/24,{airDensity:state.airDensity,wind:[2,0,0]})
+    }
+    chute.seek(time,state,{anchor:state.playerPosition})
+    flaps.seek(time,state)
+    update(0,state)
+  }
+
+  function snapshot(){
+    return {
+      trafficIds:director.actors().map(actor=>actor.id),
+      trafficHistory:director.history(),
+      particles:pool.liveCount(),
+      backend:gpu?'compute':backend==='compute'?'cpu':backend,
+      chuteSpan:chute.span(),
+      trafficActive:trafficActive(bus.getState())
+    }
+  }
+
+  function dispose(){
+    offs.forEach(off=>off?.())
+    audio.dispose()
+    flaps.dispose()
+    gpu?.dispose()
+    view?.dispose()
+  }
+
+  return {update,render,seek,dispose,snapshot,director,pool,chute,audio,backend:gpu?'compute':(backend==='compute'?'cpu':backend)}
+}
+
+export {createFx as default}
