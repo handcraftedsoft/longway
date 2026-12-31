@@ -1,15 +1,15 @@
 // Civil structures are built with the terrain tile. All dimensions in
 // metres. An arch, a pier or a coping stone belongs to exactly one tile,
 // including where a skew bridge crosses a floating origin.
-import {TILE,LENGTH,crossings,route,hash,mix,smooth} from './route.js'
+import {TILE,LENGTH,crossings,hash,mix,smooth} from './route.js'
 import {masonry,dim} from './italy/kit.js'
 import {sealHeight} from './road-profile.js'
 import {approaches} from './bridge-hardware.js'
 import {shadowPositions} from './stone-shadows.js'
-import {columnOffset,columnRadius,columnSeat,padAcross,padAlong,pierOutline,bridgeCentre,deckEdge,channelEdge,wingLength,throatLength,guide,bridgeKerb,kerbTop,footwayTop,parapet,bridgePlan,jointProfile} from './bridge-profile.js'
+import {girder,deckStation,columnOffset,columnRadius,columnSeat,padAcross,padAlong,pierOutline,bridgeCentre,deckEdge,channelEdge,wingLength,throatLength,guide,bridgeKerb,kerbTop,footwayTop,parapet,bridgePlan,jointProfile} from './bridge-profile.js'
 
-const {abs,ceil,floor,min,max,hypot,sin,cos,asin}=Math
-const WALL=0,DRESS=1,METAL=2,RUBBER=3,GLASS=4
+const {abs,ceil,floor,min,max,hypot,sin,cos}=Math
+const WALL=0,DRESS=1,METAL=2,RUBBER=3,GLASS=4,CAST=6
 const stones=[0xb4a692,0xa89b88,0xc4b9a5,0xaaa89e,0xb4aa9c]
 const ashlar=s=>stones[floor(hash(s)*stones.length)]
 
@@ -42,9 +42,7 @@ export function bridges(id,compact=false){
   const cache=new Map()
   function centre(s){
     if(cache.has(s))return cache.get(s)
-    const a=2*floor(s*.5)
-    const f=(s-a)*.5,p=route(base+a),q=route(base+a+2)
-    const r={x:mix(p.x,q.x,f),h:mix(p.h,q.h,f)}
+    const r=deckStation(s)
     cache.set(s,r)
     return r
   }
@@ -60,7 +58,15 @@ export function bridges(id,compact=false){
     const run=hypot(b-a,centre(b).x-centre(a).x),h=top-bottom
     // Keep beds and drip marks continuous through the two-metre
     // deck chords and across the boundary of the owning tile.
-    if(slot===WALL){
+    if(slot===CAST){
+      // Map all faces in metres from the abutment. Use signed runs
+      // on the return face so the aggregate meets on both sides.
+      const start=a-c.from,len=b-a
+      m.poly(r,R,Q,q,tint,slot,len,h,shade,bottom,start)
+      m.poly(L,l,p,P,tint,slot,-len,h,shade,bottom,start+len)
+      m.poly(p,q,Q,P,tint,slot,hi-lo,len,1,start,lo)
+      m.poly(l,L,R,r,dim(tint,.66),slot,len,hi-lo,1,lo,start)
+    }else if(slot===WALL){
       for(const side of [-1,1])m.grid(1,1,slot,(i,j)=>{
         const s=(side>0?j:1-j)?b:a
         const y=i?top:bottom
@@ -70,8 +76,10 @@ export function bridges(id,compact=false){
       face(r,R,Q,q,tint,slot,run,h,shade)
       face(L,l,p,P,tint,slot,run,h,shade)
     }
-    face(p,q,Q,P,tint,slot,hi-lo,run)
-    face(l,L,R,r,dim(tint,.66),slot,run,hi-lo)
+    if(slot!==CAST){
+      face(p,q,Q,P,tint,slot,hi-lo,run)
+      face(l,L,R,r,dim(tint,.66),slot,run,hi-lo)
+    }
     if(caps){
       face(l,r,q,p,tint,slot,hi-lo,h,shade)
       face(R,L,P,Q,tint,slot,hi-lo,h,shade)
@@ -162,12 +170,12 @@ export function bridges(id,compact=false){
     }
     if(!on)continue
     const end=a===c.from||b===c.to
-    course(a,b,-deckEdge,deckEdge,-.434,-.031,concrete,DRESS,.79,end)
+    course(a,b,-deckEdge,deckEdge,girder.slab,-.031,concrete,CAST,.79,end)
     for(const k of [-1,1]){
-      course(a,b,k<0?-deckEdge:bridgeKerb,k<0?-bridgeKerb:deckEdge,-.17,kerbTop,0xcac8bd,DRESS,.73,end)
-      const x=k*1.229
-      course(a,b,x-.22,x+.22,-1.168,-.409,0x817f78,DRESS,.73,end)
-      course(a,b,x-.366,x+.366,-1.197,-1.061,0x9d9b94,DRESS,.82,end)
+      course(a,b,k<0?-deckEdge:bridgeKerb,k<0?-bridgeKerb:deckEdge,-.17,kerbTop,0xcac8bd,CAST,.73,end)
+      const x=k*girder.axis
+      course(a,b,x-.22,x+.22,-1.168,-.409,0x817f78,CAST,.73,end)
+      course(a,b,x-girder.flange,x+girder.flange,girder.bottom,-1.061,0x9d9b94,CAST,.82,end)
     }
   }
   if(!c.arches){
@@ -177,26 +185,35 @@ export function bridges(id,compact=false){
       if(!owns(s))continue
       const level=c.water-centre(s).h
       if(s===c.from||s===c.to){
-        course(s-.74,s+.74,-deckEdge,deckEdge,level-1.17,-.265,concrete)
+        course(s-.74,s+.74,-deckEdge,deckEdge,level-1.17,-.265,concrete,CAST)
       }else{
-        course(s-.774,s+.774,-deckEdge,deckEdge,-1.786,-1.197,0xa09d95)
+        course(s-.774,s+.774,-deckEdge,deckEdge,girder.cap,girder.bottom,0xa09d95,CAST)
         for(const k of [-1,1]){
           const [x,y,z]=at(s,k*columnOffset,level-4)
           const seat=columnSeat(c,s,k)
           if(seat!==null){
             const d=k*columnOffset
             course(s-padAlong,s+padAlong,d-padAcross,d+padAcross,
-              level-4,seat-centre(s).h,0x928c80,DRESS,.58)
+              level-4,seat-centre(s).h,0x928c80,CAST,.58)
           }
           // Smooth the column round its circumference, but keep the
           // concrete collar and the wet foundation as separate courses.
-          const shaft=(base,w,d,h,scale,tint)=>m.rings(1,compact?8:14,DRESS,3,(j,a)=>{
-            const r=mix(1,scale,j)
-            return [x-w*r*sin(a),base+h*j,z+d*r*cos(a),j?tint:dim(tint,.75)]
-          })
-          shaft(y,.551,columnRadius,-level+2.23,1,0x9c9789)
-          shaft(y,.594,.651,4.31,1,0x595c4f)
-          shaft(y+4.28,.593,.651,.236,.937,0x77746b)
+          // Glacial silt dries above a dark algae line. Follow low water
+          // around the column, with a little extra splash on the upstream
+          // side and mineral streaks bleeding out of the concrete above.
+          function shaft(w,d,levels){
+            const last=levels.length-1
+            m.rings(last,compact?8:14,CAST,3,(j,a)=>{
+              const [height,tint,scale=1,stain=0]=levels[Math.round(j*last)]
+              const trail=sin(4*a+s)*cos(3*a+k)
+              const wet=.046*sin(a)+.028*trail
+              return [x-w*scale*sin(a),y+4+height+wet*stain,z+d*scale*cos(a),
+                dim(tint,1+.053*trail+.024*cos(3*a+s))]
+            })
+          }
+          shaft(.551,columnRadius,[[-4,0x57584b],[.51,0x777264],[.85,0x968f82,1,1],[-level-1.77,0x9c9789]])
+          shaft(.594,.651,[[-4,0x464b44],[.13,0x4b5248,1,1],[.214,0x928e7c,1,1],[.31,0x797769]])
+          shaft(.593,.651,[[.28,0x615f53],[.516,0x898477,.937]])
         }
       }
     }
@@ -251,14 +268,8 @@ export function bridges(id,compact=false){
   // and the tapered blocks are separated by real recessed mortar beds.
   const pier=c.pier
   for(let i=1;i<bearings.length;i++){
-    const a=bearings[i-1]+pier,b=bearings[i]-pier
-    const mid=(a+b)*.5,half=(b-a)*.5
+    const {a,mid,scale,run,cap,radius,sweep}=bridgePlan(c).arches[i-1]
     if(!owns(mid))continue
-    const scale=hypot(1,(centre(b).x-centre(a).x)/(b-a))
-    const run=half*scale,cap=-1.32
-    const rise=min(run*.846,(min(centre(a).h,centre(b).h)-c.water+cap)*.805)
-    const radius=(run*run+rise*rise)/(2*rise)
-    const sweep=asin(run/radius)
     const block=min(.86,.41+.026*run)
     const count=compact?18:2*ceil(sweep*radius/.961)+1
     const arch=(t,extra=0)=>{
@@ -307,10 +318,11 @@ export function bridges(id,compact=false){
     // A triangular upstream cutwater parts the current. Its cap slopes
     // into the pier below the spring of the vault.
     const outlines=(h,d,f)=>pierOutline(c,s,d,f).map(([off,ds])=>at(s+ds,off,h))
+    const taper=bridgePlan(c).tips[j]/2.93
     const shelves=[[level-5,.39,1,.42],[level-.68,.31,1,.39],[level,.15,1,.29],
-      [level+.53,.092,1,.42],[level+.76,.06,1,.74],[level+1.29,.042,1,.87],
-      [level+1.34,.148,1,.58],[level+1.53,.148,1,1.09],[level+1.58,0,1,.93],
-      [level+2.93,0,.02,.81],[-.616,0,.02,.86]]
+      [level+.53*taper,.092,1,.42],[level+.76*taper,.06,1,.74],[level+1.29*taper,.042,1,.87],
+      [level+1.34*taper,.148,1,.58],[level+1.53*taper,.148,1,1.09],[level+1.58*taper,0,1,.93],
+      [level+2.93*taper,0,.02,.81],[-.616,0,.02,.86]]
     for(let i=1;i<shelves.length;i++){
       const prev=shelves[i-1],next=shelves[i]
       const a=outlines(...prev),b=outlines(...next)

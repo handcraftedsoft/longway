@@ -4,11 +4,11 @@ import {bridgeCentre,bridgeKerb,kerbTop,throat,wingLength,jointHeight} from './b
 // A position is physical (world X, station towards -Z). Main-road offsets
 // are measured along X. The two side roads turn their cross sections into
 // the normal over the first 62 m, then unwind them at the returning taper.
-import {beside,lanePosition,path,roadFrame,layby,windrow,mouth,forkSeam,portKerb} from './turnoffs.js'
+import {beside,lanePosition,path,roadFrame,extraSeal,windrow,mouth,forkSeam,portKerb} from './turnoffs.js'
 import {surveyField} from './road-survey.js'
 import {frame,route,section,gravelBay,LENGTH} from './route.js'
 import {band,clamp,mix,smooth,mod} from './math.js'
-import {sealHeight} from './road-profile.js'
+import {sealHeight,apronSurface} from './road-profile.js'
 import {pavement,walkEdge,supported} from './italy/berths.js'
 import dimensions from './coachwork.json' with {type:'json'}
 
@@ -65,7 +65,7 @@ export function advanceRoad(v,road,dx,ds,heading){
   if(line){
     const {u,off}=localPoint(line,x,s,guess)
     const wide=line.turn.id==='harbour'&&u>pavement.from-3&&u<pavement.to+3
-    const limit=wide&&(v.branch||rejoin)?17:v.branch?10:rejoin?9.74:4.08
+    const limit=wide&&(v.branch||rejoin)?17:v.branch?10:rejoin?9.74:4.08+extraSeal(line.turn.id,u,off)
     if(u>=0&&u<=line.length&&abs(off)<limit&&(!v.ground||abs(line.at(u).h-v.ground.base)<2.8)){
       v.u=u
       v.offset=off
@@ -107,8 +107,7 @@ export function roadLip(r,off,compact=false,along=0){
     const boards=off>0&&!compact&&supported(pavement.from+3*Math.floor((u-pavement.from)/3))
     return mix(4.2,abs(walkEdge(u,sign(off)))+(boards?1.29:0),pavingTransition(r,along))
   }
-  if(r.branch==='pass'&&off>0)return 4.2+layby(u)
-  if(r.branch)return 4.2
+  if(r.branch)return 4.2+extraSeal(r.branch,u,off)
   if(r.crossing){
     const {centre,edge}=throat(r.crossing,r.d)
     return edge+(off<0?-centre:centre)+.133
@@ -118,7 +117,8 @@ export function roadLip(r,off,compact=false,along=0){
 
 export function surface(r,off,along=0){
   const a=abs(off),u=r.u+along
-  const bay=off>0?(r.branch==='pass'?layby(u):r.branch?0:gravelBay(r.d+along)):0
+  const bay=r.branch?extraSeal(r.branch,u,off):off>0?gravelBay(r.d+along):0
+  if(bay&&r.branch==='harbour')return max(-.24,apronSurface(off,bay))
   const edge=a-bay
   const onSeal=sealHeight(a)+(r.branch?0:jointHeight(r.crossing,r.d+along))
   if(onBridge(r,r.d+along))return mix(onSeal,kerbTop,smooth(bridgeKerb-.026,bridgeKerb+.064,abs(off-bridgeCentre)))
@@ -180,10 +180,12 @@ function forkHeight(line,x,s){
   if(d<=forkSeam)return d>=-3.5?main.h+sealHeight(d):null
   const guess=s-line.from<line.to-s?s-line.from:line.length-(line.to-s)
   const {u,off}=localPoint(line,x,s,guess)
-  if(u<0||u>line.length||abs(off)>3.52)return null
+  const width=extraSeal(line.turn.id,u,off)
+  if(u<0||u>line.length||abs(off)>3.52+width)return null
   const slip=line.at(u)
-  if(slip.x-route(slip.s).x>14)return slip.h+sealHeight(off)
-  return mix(main.h+sealHeight(forkSeam)+.007,slip.h+sealHeight(off),smooth(3.43,6.93,d))
+  const h=slip.h+(width&&line.turn.id==='harbour'?apronSurface(off,width):sealHeight(off))
+  if(slip.x-route(slip.s).x>14)return h
+  return mix(main.h+sealHeight(forkSeam)+.007,h,smooth(3.43,6.93,d))
 }
 
 // Four tyres see their own transition onto the shoulder, kerb or snow.
@@ -217,7 +219,7 @@ export function readContacts(v,r){
     const onKerb=onBridge(r,r.d+along)||promenade(r,r.u+along)>.1
     const bend=!r.branch&&r.crossing&&throat(r.crossing,r.d+along)
     const edge=onKerb?(r.branch?portKerb:bridgeKerb):bend?bend.edge-.127:3.5
-    const margin=abs(off-(bend?.centre||0))-edge-(off>0&&r.branch==='pass'?layby(r.u+along):0)
+    const margin=abs(off-(bend?.centre||0))-edge-extraSeal(r.branch,r.u+along,off)
     const outside=smooth(-.076,.116,margin)
     const snow=r.branch==='pass'?1:r.snow
     tyre.grip=mix(dry,onKerb?.66:.53-.21*snow,outside)

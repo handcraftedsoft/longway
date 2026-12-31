@@ -523,10 +523,10 @@ function waterfrontMasonry(m,line){
   for(const u of [457,463.5,471,482,487,566,584.5,597.5,610,622,648,696]){
     dockBollard(u)
   }
-  // Keep foreground quay-street sightline (u=458..489) open to moored boats
-  // below the red railing (only low iron bollards + coiled rope along this stretch).
+  // A single green parasol sits between the pollards at the oven.
+  // Keep the gap beyond the menu clear for a view of the marina.
   for(const [u,off,kind] of [
-    [448.9,9.1,'bistro-mini'],
+    [474.2,8.10,'bistro-mini'],
     [585.5,9.4,'urns-rope'],[595.0,9.8,'crates-oars'],[601.5,9.4,'urns-rope'],
     [609.5,9.2,'crates-oars']
   ]){
@@ -552,7 +552,7 @@ function waterfrontMasonry(m,line){
       }
       ropeCoil(.76,0,-.20,.12,2.2,0xb4a07e)
     }else if(kind==='bistro-mini'){
-      terrace(m,0x21594b,Math.round(u),false)
+      terrace(m,0x21594b,449,false)
       m.layer='detail'
       menu(m,-1.18,0,.22)
     }

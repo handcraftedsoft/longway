@@ -1,5 +1,5 @@
 import {pierPressure,bridgePlan,bridgeCentre} from './bridge-profile.js'
-import {route,section,rng,TILE,bend,clamp,smooth,crossings,noise} from './route.js'
+import {route,section,rng,TILE,bend,clamp,smooth,crossings,noise,benchEnd} from './route.js'
 
 // Both the obstacle field and the visible outcrops come from this survey.
 // The water worker and instance pass can request the same absolute
@@ -27,14 +27,18 @@ function survey(id){
     if(!c)continue
     const sign=tumble()<.5?-1:1
     const off=sign*(6.47+158*tumble()**1.31)
-    const q=section(r,off)
+    // Lay down the natural field before the end supports are graded.
+    // Excavating a dry terrace must not change the distribution of
+    // wet obstacles or shift a whole tile's standing waves downstream.
+    const q=section(r,off,false)
     const level=q.y-c.water
     if(q.river<.061||level< -1.53)continue
     const bluff=level>2.61
     if(bluff&&q.rock<.25||!bluff&&tumble()<.22)continue
     const size=(bluff?1.24+6.1*tumble()**1.82:.295+2.25*tumble()**2.01)
     if(level+size*.61<-.38)continue
-    const piece=[r.x+off,q.y-size*(bluff?.58:.426),-s,size*(1.15+tumble()*.91),size,size*(.966+.74*tumble()),tumble()*6.28,.42+.462*tumble()]
+    const ground=c.braided&&Math.abs(off)<benchEnd?section(r,off).y:q.y
+    const piece=[r.x+off,ground-size*(bluff?.58:.426),-s,size*(1.15+tumble()*.91),size,size*(.966+.74*tumble()),tumble()*6.28,.42+.462*tumble()]
     if(!c.braided||keep()<(level>0?.08:.24))boulders.push(piece)
   }
   const r=route((id+.5)*TILE)

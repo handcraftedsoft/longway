@@ -58,6 +58,15 @@ fn bounce(sh:texture_2d<f32>,n:vec3f)->vec3f{
   let diag=textureLoad(sh,vec2i(7,0),0).rgb*(n.x*n.x-n.z*n.z)+textureLoad(sh,vec2i(8,0),0).rgb*(3.*n.y*n.y-1.);
   return max(dc*.56,dc+linear*.917+off*.72+diag*.73);
 }`)
+// For a horizontal receiver Y is one and X and Z are zero. Sample
+// only Y00, Y10 and Y20. Keep the same convolution and radiance floor.
+const zenith=wgslFn(`
+fn bounceUp(sh:texture_2d<f32>)->vec3f{
+  let dc=textureLoad(sh,vec2i(0,0),0).rgb;
+  let linear=textureLoad(sh,vec2i(2,0),0).rgb;
+  let diag=textureLoad(sh,vec2i(8,0),0).rgb*2.;
+  return max(dc*.56,dc+linear*.917+diag*.73);
+}`)
 // The car spans only a few pixels on a phone. Keep the first four SH
 // coefficients and the warm return from the cabin instead of repeating
 // the full window, courtesy-light and nine-coefficient evaluation in
@@ -140,7 +149,7 @@ export function radiance(renderer,scene,light,cube){
   field.name='Passing light / SH'
   renderer.initTexture(field)
   const table=texture(field)
-  light.indirect=n=>sh(table,n)
+  light.indirect=n=>n===undefined?zenith(table):sh(table,n)
   const sky=new T.AmbientLight()
   sky.name='LGT_Fill_Valley'
   const direct=overhead(positionWorld,normalWorld,light.axle,light.axes,light.grade,light.shade,light.fixture,light.lining)

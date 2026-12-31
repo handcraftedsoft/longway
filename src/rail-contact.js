@@ -155,7 +155,7 @@ export function streetContact(v,r,half,compact){
 }
 
 export function contactRail(v,r,half,compact=false){
-  if(v.ground&&(v.ground.base<r.h-1.33||v.ground.base>r.h+1.05))return
+  if(v.ground&&(v.ground.below||v.ground.base<r.h-1.33||v.ground.base>r.h+1.05))return
   const c=r.crossing
   let rows,index
   if(r.branch){

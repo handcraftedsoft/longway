@@ -112,7 +112,7 @@ export function sward(renderer,scene,light,view){
   const spec=attribute('form','vec4')
   mat.positionNode=frond(positionLocal,uv(),attribute('site','vec4'),spec)
   const up=vec3(0,1,0)
-  mat.colorNode=groundlight(uv(),varying(spec),light.local(up),light.sunColor,light.foliage(positionWorld,up),positionWorld,light.dir)
+  mat.colorNode=groundlight(uv(),varying(spec),light.local(),light.sunColor,light.foliage(positionWorld,up),positionWorld,light.dir)
   const mesh=new T.Mesh(geo,mat)
   mesh.userData.noSun=mesh.userData.bakedOrigin=true
   mesh.renderOrder=7

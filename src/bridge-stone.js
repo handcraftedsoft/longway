@@ -9,6 +9,12 @@ import {setBounds} from './relief.js'
 const stone=wgslFn(`
 fn archStone(st:vec2f,chip:vec3f,grain:vec3f,ink:vec3f,kind:f32)->vec3f{
   let pixel=length(fwidth(st));
+  // Poured concrete takes shallow aggregate and formwork streaks.
+  // Keep joints in the stone arches out of the column faces.
+  if(kind==6.){
+    let wash=smoothstep(.51,.82,chip.g*.78+grain.g*.22);
+    return ink*(.82+.217*chip.r+.11*grain.b)*mix(vec3f(1.),vec3f(.85,.867,.825),wash);
+  }
   // Painted metal and rubber do not use the cut-stone courses.
   if(kind>=2.){return ink;}
   let q=st+.049*(chip.rg-.52)+.015*(grain.gb-.48);
@@ -43,7 +49,7 @@ export function stonework(maps,l){
   material.colorNode=stone(uv(),texture(maps.rock,broad).rgb,texture(maps.rock,fine).rgb,tint,kind)
   const ridge=texture(maps['rock-n'],broad).rg
   const z=ridge.mul(2).sub(1).lengthSq().oneMinus().max(.031).sqrt().mul(.5).add(.5)
-  material.normalNode=normalMap(vec3(ridge,z),vec2(kind.lessThan(2).select(.936,0)))
+  material.normalNode=normalMap(vec3(ridge,z),vec2(kind.lessThan(2).select(.936,kind.equal(6).select(.211,0))))
   material.roughnessNode=kind.equal(2).select(.42,.857)
   material.metalnessNode=kind.equal(2).select(.61,0)
   material.emissiveNode=kind.equal(4).select(tint.mul(.3),vec3(0))

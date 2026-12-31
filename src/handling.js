@@ -85,12 +85,15 @@ export function integrate(v,r,dt,clutch){
   const fxR=mix(driveR,ux*locked,v.handbrake)
   const fyR=mix(corner*scale,rearSide*locked,v.handbrake)
   const steerForce=fyF*c+fxF*s
-  const crossSlope=plane?g*sin(plane.bank)*plane.tread:0
+  const crossSlope=plane?g*cos(plane.pitch)*sin(plane.bank)*plane.tread:0
   const side=steerForce+fyR+crossSlope
   v.lateralG=relax(v.lateralG,side/g,13,dt)
   const tread=plane?.tread??1
   const drag=.00067*ux*ux+(plane?plane.immersed*(2.8+abs(ux)*2.31):0)
-  const resist=drag+tread*(.134+v.loose*(.62+.093*abs(ux))+.34*v.kerb)
+  // Crawling over loose fill compacts a shallow track. At speed the
+  // tyre has to throw material out to either side of that track.
+  const plough=.25+.37*smooth(.75,4.2,abs(ux))+.093*abs(ux)
+  const resist=drag+tread*(.134+v.loose*plough+.34*v.kerb)
   const gravity=-grade*g
   const force=fxF*c+fxR-fyF*s+gravity
   let forward=ux+dt*force
@@ -110,7 +113,10 @@ export function integrate(v,r,dt,clutch){
   }
   // The rolling constraint only holds with tyre contact and sufficient
   // static friction. No steering in flight or parking across a scree face.
-  const slidingDown=abs(crossSlope)>front*muF+rear*muR
+  // A planted tyre on dry soil holds a little longer than one
+  // already moving across the slope. Never add driving torque.
+  const rest=1+.09*v.loose*(1-smooth(.5,1.2,hypot(ux,uy)))*tread*(1-.6*v.screen.wet)
+  const slidingDown=abs(crossSlope)>rest*(front*muF+rear*muR)
   const dynamic=slidingDown?1:max(1-tread,smooth(1.1,4.8,hypot(ux,uy)))
   // Below walking pace slip angles are ill-conditioned. Roll about
   // the rear axle there and blend into the force solution on launch.

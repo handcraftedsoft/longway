@@ -236,7 +236,8 @@ export function graniteFoot(s){
   return 6.47+1.74*noise(.037*s,3.62)+.4*noise(.119*s,1.)
 }
 // Water surface and land are cut from the very same cross-section.
-export function section(r,off){
+export const benchEnd=19
+export function section(r,off,graded=true){
   const a=abs(off), s=r.s
   const rim=smooth(3.58,5.28,a)
   const x=off+r.x
@@ -649,7 +650,10 @@ export function section(r,off){
       lower=mix(lower,c.water-r.h+(wide?height:Math.min(height,Math.max(.361,lower+r.h-c.water))),plain*.978)
       river=Math.max(river,plain*.91)
     }
-    const under=smooth(11,4.35,a)*smooth(0,5,Math.min(r.d-c.from,c.to-r.d))
+    // Outwash leaves a broad, nearly level bench under the low deck.
+    // Ease it back into the bank beyond the rail and a car's length.
+    const bench=graded&&c.braided?smooth(benchEnd,7.7,a):smooth(11,4.35,a)
+    const under=bench*smooth(0,5,Math.min(r.d-c.from,c.to-r.d))
     lower=Math.min(lower,mix(lower,-1.93,under))
     gravel=river*smooth(3.28,.6,lower+r.h-c.water)
   }

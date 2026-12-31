@@ -23,7 +23,21 @@ export function placements(buf,grade,stream){
     let wash=0,granite=0
     if(key.startsWith('stone')&&h>.06){
       if(w<=0||d<=0)return
-      const station=buf.base-z,r=route(station),offset=Math.abs(x-r.x)
+      const station=buf.base-z,r=route(station)
+      let offset=Math.abs(x-r.x)
+      // The low bridge has a graded strip on either side of the end
+      // supports. Leave the shingle and wet stones in the current, but
+      // carry the larger dry blocks beyond this maintenance bench.
+      const span=r.crossing
+      if(span?.braided&&r.bridge&&h>.32&&y>span.water+.88&&offset<11.8){
+        const old=x-r.x
+        const to=Math.sign(old)*(2*11.8-offset)
+        const ground=seat(station,to)
+        if(ground.y<span.water+.88)return
+        y+=ground.y-seat(station,old).y
+        x=ground.x
+        offset=Math.abs(x-r.x)
+      }
       // The boulders under the chestnuts have the same moss and
       // iron stains as forest granite farther up the climb.
       const chestnuts=r.d>5486&&r.d<5530&&x<r.x-4&&offset<11
@@ -325,7 +339,7 @@ export function placements(buf,grade,stream){
       faults[Math.floor(4*bench())].push([base.x,base.y-h*.389,-s,w,h,w*1.054,bench()*.41-.2,.67+.31*bench()])
     }
   }
-  canyonStone(buf.id,seat,(key,x,y,z,...args)=>place(key,x,y,z+buf.base,...args))
+  canyonStone(buf.id,buf.ground,seat,(key,x,y,z,...args)=>place(key,x,y,z+buf.base,...args))
   const split=rng(Math.imul(buf.id+397,7448587))
   const large=[]
   for(const point of boulders){

@@ -408,6 +408,7 @@ export function automobile(scene,a,cube,light,views,coach) {
     const {s,offset=0,nod=0}=state
     const plane=position(state,r)
     light.axle.value.copy(car.position)
+    light.groundShade?.update(car,state)
     light.axes.value.set(Math.cos(car.rotation.y),Math.sin(car.rotation.y))
     light.grade.value.set(Math.cos(plane.pitch+nod),Math.sin(plane.pitch+nod))
     // Transform a reflection's intersection with the local road plane

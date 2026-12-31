@@ -10,14 +10,14 @@ export const walkers=[
   // Station, signed offset, facing, shirt, bottoms, head, pose, stature, hat
   [478.7,6.40,PI+.066,0xf2e8d2,0xe6dbc6,0x422c21,2,.947,0xd9bd8d],
   [479.1,7.34,PI-.082,0xc6bfb7,0x243144,0x37271e,3,1.064,0],
-  [482.2,-4.65,PI+.194,0xefe2d4,0xe5d7c1,0x291b15,2,.979,0],
-  [490.8,5.32,PI+.34,0xd6ccba,0xd6ccba,0x523824,2,.93,0xcfb990],
+  [482.2,-4.65,PI+.194,0xece1cd,0x8f9b7b,0x291b15,2,.979,0],
+  [490.8,5.32,PI+.34,0xefe3d5,0xad674e,0x523824,2,.93,0xcfb990],
   [496.3,4.82,PI+.16,0xb6c4ce,0x3d4a56,0x34261e,0,1.00,0],
   [494.5,-4.9,.24,0xd4c4ae,0x6e523e,0x442d1e,0,.94,0],
   [502.4,-4.8,2.92,0xc4b8a4,0x3a4754,0x35281e,0,.98,0],
   [505.5,5.9,.28,0xd2c0a4,0x384a58,0x36281e,0,1.00,0],
-  [516.5,7.0,.18,0xcabaa0,0x344658,0x3b2c22,0,1.00,0],
-  [516.3,7.96,-.22,0xd8d0c0,0xc6baa6,0x523624,2,.94,0xcfb990],
+  [464.8,6.95,.17,0xcabaa0,0x344658,0x3b2c22,0,1.00,0],
+  [464.4,7.91,-.22,0xc89c69,0x5f7481,0x523624,2,.94,0xcfb990],
   [529.0,8.2,1.28,0x466070,0xb4a58c,0x2d241e,1,.98,0],
   [544.5,6.8,3.04,0x486250,0x36383c,0x442e20,0,1.01,0],
   [546.2,6.0,3.18,0xc49852,0x3a4858,0x2a201b,2,.94,0xcab68e],
@@ -68,24 +68,28 @@ function head(m,s,x,y,z,tone,cap,straw,bun){
 function walk(m,shirt,pants,cap,pose,s,straw,basket,phase){
   const dress=pose===2,shorts=pose===3,standing=pose===1
   const skin=dress?calf:tan
-  const stride=standing?0:phase*.218
+  const stride=standing?0:phase*.203
+  const hem=basket?.305:!straw?.469:s<.94?.384:.343
   const shoe=dress?0x835133:0x463126
   for(const side of [-1,1]){
     const step=-side*stride,x=side*.092
     loafer(m,s,x,step,shoe,dress)
     const c=dress||shorts?skin:pants
-    form(m,c,s,x,0,[
-      [.046,.034,.038,step],[.121,.035,.04,.88*step],
-      [.256,.052,.062,.62*step-.007],[.36,.047,.057,.51*step+.018],
-      [.44,.052,.061,.43*step+.042],[.55,.064,.068,.36*step+.021],
-      [.745,.078,.091,.12*step],[.827,.074,.095]
-    ],7)
+    // Keep the hidden end of the calf inside the skirt. Extending a
+    // full thigh through the moving folds used to pierce the fabric.
+    const leg=[[.046,.034,.038,step],[.121,.035,.04,.88*step],
+      [.256,.052,.062,.62*step-.007]]
+    if(!dress||hem>.36)leg.push([.36,.047,.057,.51*step+.018])
+    if(dress)leg.push([hem+.067,.038,.041,.331*step])
+    else leg.push([.44,.052,.061,.43*step+.042],[.55,.064,.068,.36*step+.021],
+      [.745,.078,.091,.12*step],[.827,.074,.095])
+    form(m,c,s,x,0,leg,7)
     if(shorts)form(m,pants,s,x,0,[[.466,.083,.085,.38*step+.03],
       [.482,.086,.087,.38*step+.028],[.71,.09,.106,step*.21],[.849,.089,.105]],8,P.plaster,.032)
   }
   if(dress){
     form(m,pants,s,0,0,[
-      [.305,.263,.224,-.014],[.344,.261,.216,-.006],[.548,.213,.161],
+      [hem,.263,.224,-.014],[hem+.038,.261,.216,-.006],[.55,.213,.161],
       [.769,.174,.123],[.891,.144,.103],[1.012,.117,.082]
     ],16,P.plaster,.069)
     form(m,shirt,s,0,0,[
@@ -107,7 +111,7 @@ function walk(m,shirt,pants,cap,pose,s,straw,basket,phase){
     const point=(x,y,z,r)=>[x*side*s,y*s,z*s,r*s]
     const swing=standing?.105:side*stride
     const upper=point(dress?.159:.194,1.305,0,dress?.041:.064)
-    const elbow=point(dress?.188:.214,1.063,swing*.57,.037)
+    const elbow=point(dress?.188:.214,1.065+.023*phase,swing*.57-.038*phase,.037)
     const wrist=point(basket&&side===-1?.235:.189,standing?1.003:.831,
       standing?.267:basket&&side===-1?.05:swing+.047,.023)
     if(!dress)m.pipe([upper,point(.22,1.196,.22*swing,.061),point(.217,1.13,.39*swing,.063),
@@ -172,7 +176,7 @@ export function strollers(m,line,chairs,pavementHeight){
     if(!m.owns(p.s))continue
     const y=pavementHeight(u,off)
     m.origin(besideLane(p,off,y,yaw))
-    walk(m,...wardrobe,i===0,i%2===0?1:-.74)
+    walk(m,...wardrobe,i===0,(i%2?-.86:1)*(.83+.176*cos(u*1.62)))
   }
   for(const [frame,id] of chairs)guest(m,frame,id)
   m.layer=original

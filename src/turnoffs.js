@@ -1,3 +1,4 @@
+import {apronWidth} from './road-profile.js'
 import {LENGTH,TILE,noise,harbourRange,frame,route,clamp,mix,band,smooth,mod} from './route.js'
 
 export const turns=[
@@ -26,6 +27,11 @@ export function railRuns(pass,length){
 // Part of the pass surface, so a stopped driver can actually pull
 // clear of the lane in front of the refuge. Distances are metres.
 export const layby=u=>4.56*band(1290,1332,1398,1455,u)
+// Both widened strips are on the outside of the positive shoulder.
+export function extraSeal(branch,u,off){
+  return off>0?(branch==='harbour'?apronWidth(u):branch==='pass'?layby(u):0):0
+}
+
 // The blade leaves a fairly regular kerb on the lane side. Behind it
 // powder is thrown in pulses, then slumps in the thaw. Seed everything
 // by distance, including the two end sections of each streamed strip.

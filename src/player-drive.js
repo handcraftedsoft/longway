@@ -8,6 +8,7 @@ import {drivetrain,mounts,speedLimit} from './gearbox.js'
 import {controls,integrate} from './handling.js'
 import {advanceRoad,collide,readContacts,roadLip} from './road-contact.js'
 import {contactLimit,groundContact} from './offroad.js'
+import {headStrike} from './obstacle-contact.js'
 import {stance} from './stance.js'
 
 const {abs,sin,cos,hypot,min}=Math
@@ -62,6 +63,17 @@ export class PlayerDrive extends Drive {
     const fitted=groundContact(v,this.road,STEP,this.terrain,undefined,pose)
     if(v.ground||!fitted)this.lastPavement=home
     else readContacts(v,this.road)
+  }
+  // A car change preserves the actual parking spot. Check the replacement
+  // roof and luggage against the arch using its own tyre contact plane.
+  roomFor(chassis){
+    const {s,offset,steer,ground}=this.state
+    if(!ground?.below)return true
+    const {base:level,pitch,bank}=ground
+    const next=new PlayerDrive(s,chassis)
+    next.terrain=this.terrain
+    next.parkHere({offset,steer,level,pitch,bank})
+    return !!next.state.ground&&!headStrike(next.state,next.road,next.state.ground)
   }
   ignite(){
     super.ignite()

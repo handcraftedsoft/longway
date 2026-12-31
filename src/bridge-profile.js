@@ -47,6 +47,37 @@ export function channelEdge(c,side){
   return c.walk?(side<0?-5.39:2.63):side*deckEdge
 }
 
+// The wearing course is laid on two-metre chords. The soffit,
+// collision survey and rendered pier seats must agree at fractional
+// stations on curved spans and on either side of a lap boundary.
+export function deckStation(s){
+  const start=2*Math.floor(s*.5),t=(s-start)*.5
+  const a=route(start),b=route(start+2)
+  return {x:mix(a.x,b.x,t),h:mix(a.h,b.h,t)}
+}
+
+export const girder={axis:1.229,flange:.366,bottom:-1.197,slab:-.434,cap:-1.786}
+
+function vault(c,from,to){
+  const a=from+c.pier,b=to-c.pier
+  const mid=(a+b)*.5,half=(b-a)*.5
+  const scale=Math.hypot(1,(deckStation(b).x-deckStation(a).x)/(b-a))
+  const run=half*scale,cap=-1.32
+  const rise=Math.min(run*.846,(c.grade[0]-c.water+cap)*.805)
+  const radius=(run*run+rise*rise)/(2*rise)
+  const sweep=Math.asin(run/radius)
+  return {a,b,mid,scale,run,cap,rise,radius,sweep}
+}
+
+// Invert the circular intrados at a given clearance. Return the free
+// half-span measured along the station axis, including bridge skew.
+export function opening(v,y){
+  if(y>=v.cap)return 0
+  if(y<=v.cap-v.rise)return (v.b-v.a)*.5
+  const depth=v.cap-y
+  return Math.sqrt(depth*(2*v.radius-depth))/v.scale
+}
+
 const plans=new Map(crossings.map(c=>{
   const bearings=[c.from]
   if(c.arches){
@@ -57,7 +88,14 @@ const plans=new Map(crossings.map(c=>{
   }
   // Expansion seals between deck units, including both abutments.
   const joints=bearings.filter((s,i)=>!i||s===c.to||i%2===0&&c.to-s>=12)
-  return [c,{bearings,joints}]
+  const arches=c.arches?bearings.slice(1).map((b,i)=>vault(c,bearings[i],b)):[]
+  // Bring the cutwater back flush before the lower of the two
+  // adjacent arches springs out over it. Keep the buried footing.
+  const tips=arches.length?bearings.map((s,i)=>{
+    const free=arch=>arch?c.grade[0]-c.water+arch.cap-arch.rise:Infinity
+    return Math.min(2.93,free(arches[i-1])-.083,free(arches[i])-.083)
+  }):[]
+  return [c,{bearings,joints,arches,tips}]
 }))
 export const bridgePlan=c=>plans.get(c)
 // One recessed elastomer strip between two short steel lips. Heights

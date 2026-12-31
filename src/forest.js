@@ -1,3 +1,4 @@
+import {groundMesh} from './terrain-contact.js'
 import {TILE,LENGTH,mod,noise,route,rng,section,smooth,band,graniteCut,graniteFoot} from './route.js'
 import {timberline} from './clearance.js'
 
@@ -157,10 +158,11 @@ export function riverside(id,base,contact,conifers,shrubs,scrub,plant){
 
 // Ribs jointed along the wall continue below the splash line. Only the
 // crowns and projecting edges of these deeply seated slabs are exposed.
-export function canyonStone(id,seat,place){
+export function canyonStone(id,ground,seat,place){
   const start=id*TILE
   const c=route(start+.5*TILE).crossing
   if(!c?.gorge&&!c?.estuary)return
+  const floor=groundMesh(id,ground)
   const salt=c.estuary
   const chip=rng(Math.imul(id,622171)+19421)
   for(let k=0;k<(salt?1782:956);k++){
@@ -187,7 +189,32 @@ export function canyonStone(id,seat,place){
     const hue=.604+.338*chip()
     const base=pt.y-(salt?.611:.784)*tall*size
     const pitch=chip()*.207-.216
-    place('stone'+(4+Math.floor(chip()*4)),pt.x,base,-s,wide*size,tall*size,depth*size,heading,pitch,hue)
+    const key='stone'+(4+Math.floor(chip()*4))
+    const w=wide*size,h=tall*size,d=depth*size
+    // A centre sunk into a steep face can still leave metres of daylight
+    // under the downslope lip. Project eight points on the rotated block
+    // onto the same triangles used by the car, including displaced cliffs.
+    const co=Math.cos(heading),si=Math.sin(heading),a=Math.sin(pitch),b=Math.cos(pitch)
+    let gap=0,across=0,along=0
+    for(let j=0;j<8;j++){
+      const u=.43*Math.cos(j*Math.PI/4),v=.43*Math.sin(j*Math.PI/4)
+      const f=.4*h*a+v*d*b
+      const bed=floor(pt.x+u*w*co+f*si,s+u*w*si-f*co)
+      if(!Number.isFinite(bed))continue
+      gap=Math.max(gap,base+.4*h*b-v*d*a-bed)
+      across+=u*(bed-pt.y)
+      along+=v*(bed-pt.y)
+    }
+    if(gap<1.6){
+      place(key,pt.x,base,-s,w,h,d,heading,pitch,hue)
+    }else{
+      // Form a narrower upright rib. Turn the depth into the slope
+      // and pin its outer end where the slab originally met the wall.
+      const yaw=heading+Math.atan2(across/w,along/d)
+      const reach=.2*d
+      const at=Math.max(start,Math.min(start+TILE-.001,s-reach*Math.cos(yaw)))
+      place(key,pt.x+reach*Math.sin(yaw),base,-at,.5*w,h,.4*d,yaw,.43*pitch,hue)
+    }
   }
 }
 

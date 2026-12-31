@@ -5,30 +5,40 @@ import {dim} from './kit.js'
 import {pattern as P} from './patterns.js'
 
 const {PI,cos,sin,hypot}=Math
-export function spray(m,id,x,y,z,w,h,yaw,lift,roll,col,shade=.68,twist=0){
+export function spray(m,id,x,y,z,w,h,yaw,lift,roll,col,shade=.68,twist=0,limit){
   const layer=m.layer
   m.layer='canopy'
   const a=cos(yaw),b=sin(yaw),c=cos(lift),d=sin(lift)
-  // A plane shoot rolls around its petiole. Banking in the old X/Y
-  // plane left the whole spray edge-on when looking up the avenue.
-  const plane=id===0||id===1
-  const bank=plane?1.42*roll:roll,k=sin(bank),l=cos(bank)
-  const point=(u,v)=>{
-    if(plane){
-      // Root of the two photographed stems in the trimmed plates.
-      u-=id===0?.029:.05
-      v-=id===0?.036:.072
-    }
-    const side=w*u*l-(plane?0:h*v*k)
-    const up=plane?h*v:h*v*l+w*u*k
-    // Twist the two triangles about their diagonal. A twig seen
-    // from below has depth even at the crown's horizontal fringe.
-    const bend=twist*u*v+(plane?w*u*k:0)
+  // Plane and laurel shoots roll about the axis of the petiole.
+  // The four photographed stems start inside their trimmed plates.
+  const branch=id<4
+  const rootU=id===0?.029:id===1?.05:id===2?.014:id===3?-.032:0
+  const rootV=id===0?.036:id===1?.072:branch?.068:0
+  const bank=roll*(id<2?1.42:branch?1.68:1),k=sin(bank),l=cos(bank)
+  const point=(x0,y0)=>{
+    const u=x0-rootU,v=y0-rootV
+    const side=w*u*l-(branch?0:h*v*k)
+    const up=branch?h*v:h*v*l+w*u*k
+    // The cut end lies inside ABC. Only C carries twist there, with
+    // barycentric weight rootV, so compensate its displacement.
+    const bend=twist*(x0*y0-.5*rootV)+(branch?w*u*k:0)
     const reach=up*c+bend*d
     return [x+side*a+reach*b,y+up*d-bend*c,z-side*b+reach*a]
   }
   const cols=id<8?4:8,row=id<8?id>>2:4+((id-8)>>3)
-  m.face(point(-.5,0),point(.5,0),point(.5,1),point(-.5,1),col,id,1/cols,-1/cols,shade,(row+1)/cols,(id%cols)/cols)
+  const A=point(-.5,0),B=point(.5,0),C=point(.5,1),D=point(-.5,1)
+  // Train broad-leaved shrubs behind a garden rail. Keep the full
+  // outline of each spray, even on an oblique face of the hedge.
+  if(limit!==undefined){
+    const excess=Math.max(A[2],B[2],C[2],D[2])-limit
+    if(excess>0){
+      A[2]-=excess
+      B[2]-=excess
+      C[2]-=excess
+      D[2]-=excess
+    }
+  }
+  m.face(A,B,C,D,col,id,1/cols,-1/cols,shade,(row+1)/cols,(id%cols)/cols)
   m.layer=layer
 }
 
@@ -51,7 +61,7 @@ export function limb(m,p,q,r1,r2,col,n=6){
   }
 }
 
-export function puff(m,r,id,x,y,z,w,h,col,n,stems=false){
+export function puff(m,r,id,x,y,z,w,h,col,n,stems=false,scale=1,limit){
   // Tie the tips to a branching leader in the freestanding pots.
   // Plants in a hedge already have a closed volume beneath the sprays.
   if(stems)limb(m,[x,y-h*.043,z],[x,y+h*.573,z],.027,.009,0x5a4427,5)
@@ -60,7 +70,7 @@ export function puff(m,r,id,x,y,z,w,h,col,n,stems=false){
     const a=i*2.399963+r()*.711
     const v=(i+r())/n
     const reach=w*(.23+.207*r())*Math.sqrt(1-v*v)
-    const size=.68+r()*.534
+    const size=(.68+r()*.534)*scale
     const k=.796+v*.161+r()*.154
     const rise=r(),bank=r()-.5
     const tip=stems?.684*reach:reach
@@ -68,7 +78,7 @@ export function puff(m,r,id,x,y,z,w,h,col,n,stems=false){
     const lift=leaf?.267+.842*v+rise*.388:v*1.274-.099+rise*.316
     const yaw=PI*.5-a
     const length=h*size*(stems?.702:.764)
-    const twist=leaf?w*size*.292*sin(3.79*i+a):0
+    const twist=leaf?w*size*.394*sin(3.79*i+a):0
     if(stems){
       // The atlas has a narrow gutter under the first pair of leaves.
       // Continue the wood into the visible part of the textured twig.
@@ -77,7 +87,7 @@ export function puff(m,r,id,x,y,z,w,h,col,n,stems=false){
         .012,.005,0x594832,3)
     }
     spray(m,id,x+tip*cos(a),y+h*root,z+tip*sin(a),
-      (stems?.999:1.17)*w*size,length,yaw,lift,bank*(leaf?.98:.64),dim(col,k),.72,twist)
+      (stems?.999:1.17)*w*size,length,yaw,lift,bank*(leaf?.98:.64),dim(col,k),.72,twist,limit)
   }
 }
 

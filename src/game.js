@@ -23,6 +23,7 @@ import {foley} from './encounters/foley.js'
 import {paintwork} from './paint.js'
 
 import {path,turnById} from './turnoffs.js'
+import spyderSize from './valdora.json' with {type:'json'}
 import {garageLink} from './garage.js'
 import {mobile,compactGraphics} from './picture.js'
 import {parkedNotice,startingDrive,watchParkedDrive} from './mobile-tabs.js'
@@ -445,6 +446,10 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       case 'KeyH':ui.toggleLock();return true
       case 'garage':{
         if(stopped||busy||ev===carId)return
+        if(!drive.roomFor(ev==='spyder'?spyderSize:undefined)){
+          ui.notice('Move clear of the bridge before changing cars','garage')
+          return true
+        }
         const href=returnToCar(ev)
         if(!href)return
         carId=ev

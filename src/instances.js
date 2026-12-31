@@ -382,11 +382,10 @@ export function populations(renderer,scene,sun,registry,cards){
   function light(enc,i,layer,proj){
     cull(enc,i,proj,layer.frustum.planes,layer.r*.00165,layer.r*.009,shadow)
   }
-  function draw(pass,ctx){
+  function draw(pass,ctx,wantAlpha){
     let draws=0,pipeline=null
-    // Draw opaque shadow casters first, then alpha-tested foliage, so the
-    // shadow pass switches pipelines at most once instead of thrashing.
-    for(const wantAlpha of [false,true])for(const bucket of shadow)for(const pool of bucket.levels){
+    // The sun renderer schedules both phases around its district draws.
+    for(const bucket of shadow)for(const pool of bucket.levels){
       const {geometry,mesh}=pool
       const map=mesh.material.alphaTest>.1&&mesh.material.map
       if(!!map!==wantAlpha)continue

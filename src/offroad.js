@@ -1,9 +1,10 @@
-import {bridgeCentre,channelEdge,deckEdge,footwayTop,narrowing} from './bridge-profile.js'
+import {headStrike} from './obstacle-contact.js'
+import {girder,bridgeCentre,channelEdge,deckEdge,footwayTop,narrowing} from './bridge-profile.js'
 // A four-point ground plane in world coordinates. Navigation can still
 // track the nearest station, but exerts no force and imposes no boundary.
 import dimensions from './coachwork.json' with {type:'json'}
 import {route,section,frame} from './route.js'
-import {lanePosition,portKerb,turnById,forkSeam} from './turnoffs.js'
+import {lanePosition,portKerb,turnById,extraSeal,forkSeam} from './turnoffs.js'
 import {surface,roadLip,tyreSurface,pavingTransition} from './road-contact.js'
 import {sealHeight,crossfall} from './road-profile.js'
 import {stance} from './stance.js'
@@ -49,7 +50,10 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint){
   const distance=abs(v.offset)
   const at=lanePosition(r,v.offset),yaw=r.yaw+v.steer
   const height=prior?.base??resume?.level
-  const separated=height<r.h-1.1||height>r.h+1.1&&!prior?.air
+  const span=!r.branch&&r.crossing
+  const below=!!(span&&r.d>=span.from-.74&&r.d<=span.to+.74&&distance<12&&
+    (prior?.below||height<r.h+girder.slab))
+  const separated=below||height<r.h-1.1||height>r.h+1.1&&!prior?.air
   const limit=contactLimit(v,r,terrain.compact)
   if(distance<limit&&!separated&&!prior?.air&&!prior?.rocking){
     v.ground=null
@@ -87,7 +91,7 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint){
   // At the two fork mouths the paved surveys overlap. Leave the
   // branch's crown by the outer edge of its approach strip.
   const taper=1-smooth(74,92,stem)
-  const branchWeight=1-taper*smooth(3.47,4.08,distance)
+  const branchWeight=1-taper*smooth(3.47,4.08,distance-extraSeal(r.branch,r.u,v.offset))
   const apron=r.branch==='pass'?branchWeight*(1-smooth(.18,.94,distance-roadLip(r,v.offset))):branchWeight
   let loose=0,kerb=0
   for(let i=0;i<4;i++){
@@ -104,9 +108,8 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint){
     const shoulder=roadLip(r,off,terrain.compact,alongRoad)
     const paving=pavingTransition(r,alongRoad)
     const verge=smooth(shoulder-.29,shoulder-.067,abs(off))
-    // Only the right edge of the summit lay-by widens. Its seal
-    // continues under the tyres all the way to the gravel margin.
-    const bay=r.branch==='pass'&&off>0?shoulder-4.2:0
+    // Sample the flared strip independently at each contact patch.
+    const bay=extraSeal(r.branch,r.u+alongRoad,off)
     const soil=separated?1:r.branch?mix(smooth(3.47,3.7,abs(off)-bay),verge,paving):verge
     const roadWt=separated?0:apron*(1-smooth(shoulder-.23,shoulder+.46,abs(off)))
     const rise=Math.tan(r.pitch)*alongRoad/(r.branch?1:cos(r.yaw))
@@ -236,6 +239,8 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint){
     vertical=base<surface?rise:0
     air=0
   }
+  const support={x:at.x,s:at.s,yaw,base,pitch:tilt,bank:roll}
+  if(below&&prior&&headStrike(v,r,support)&&!headStrike(v,r,prior))return false
   const tread=air?0:1-immersed
   for(let i=0;i<4;i++){
     const t=v.tyres[i]
@@ -257,7 +262,7 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint){
   }
   v.loose=loose
   v.kerb=kerb
-  v.ground={field:true,dx:0,x:at.x,s:at.s,yaw,base,pitch:tilt,bank:roll,air,vertical,landing,depth,
+  v.ground={field:true,dx:0,...support,below,air,vertical,landing,depth,
     immersed,tread,width,length,rocking}
   Object.defineProperty(v.ground,'terrain',{value:terrain})
   return true

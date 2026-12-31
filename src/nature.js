@@ -228,7 +228,7 @@ export function impostorMat(a,l,albedoKey='impostor-albedo',surfaceKey='impostor
   const color=octahedralImpostor(
     texture(a[albedoKey]),texture(a[surfaceKey]),sampler(a[albedoKey]),
     uv(),metaA.xy,metaA.zw,centerWorld,cameraPosition,
-    l.dir,l.sunColor,l.local(vec3(0,1,0)),lit,l.gold,metaB.xyz,metaB.w,helper,larioMode
+    l.dir,l.sunColor,l.local(),lit,l.gold,metaB.xyz,metaB.w,helper,larioMode
   )
   m.colorNode=color.rgb
   m.opacityNode=color.a

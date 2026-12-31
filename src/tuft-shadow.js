@@ -39,6 +39,22 @@ struct Vertex {@builtin(position) clip:vec4f, @location(0) uv:vec2f};
 @fragment fn cut(v:Vertex){
   if(textureSample(greys,leaves,v.uv).a<.355){discard;}
 }`
+// A shadow pass clips the same roots in the vertex shader. Drop only
+// entire padded intervals outside its z test. Keep the original instance
+// IDs and a single continuous draw per band, including holes in between.
+function emit(pass,spans,z,r,from,to){
+  let first=to,last=from
+  for(const span of spans){
+    if(span.first>=to)break
+    if(span.last<=from||span.hi<z-r||span.lo>z+r)continue
+    first=Math.min(first,span.first)
+    last=Math.max(last,span.last)
+  }
+  if(first>=last)return 0
+  pass.draw(4,last-first,0,first)
+  return 1
+}
+
 export function tuftShadow(renderer,map,roots){
   const {device}=renderer.backend
   const shader=device.createShaderModule({label:'Tussock / shadow',code})
@@ -58,7 +74,7 @@ export function tuftShadow(renderer,map,roots){
     layout:pipe.getBindGroupLayout(0),
     entries:[{buffer:sun},{buffer:roots},view,sampler].map((resource,binding)=>({binding,resource}))
   }))
-  return (pass,layer,cascade,meadow,trees,size)=>{
+  return (pass,layer,cascade,meadow,trees,size,spans)=>{
     if(!size)return 0
     layer.projected.value.toArray(data)
     const {x,z}=layer.axis,s=Math.hypot(x,z)
@@ -68,10 +84,7 @@ export function tuftShadow(renderer,map,roots){
     device.queue.writeBuffer(layers[cascade-1],0,data)
     pass.setPipeline(pipe)
     pass.setBindGroup(0,groups[cascade-1])
-    let draws=0
-    if(cascade===1&&meadow){pass.draw(4,meadow);draws++}
-    const first=cascade===1?trees:meadow
-    if(size>first){pass.draw(4,size-first,0,first);draws++}
-    return draws
+    if(cascade===2)return emit(pass,spans,data[21],data[22],meadow,size)
+    return emit(pass,spans,data[21],data[22],0,meadow)+emit(pass,spans,data[21],data[22],trees,size)
   }
 }

@@ -20,14 +20,14 @@ const glyphs={
 }
 function legend(m,y,z){
   const k=.0295
-  let origin=-.524
+  let origin=-.473
   for(const char of 'GIVE WAY'){
     let right=0
     for(const path of glyphs[char]||[]){
       for(let j=2;j<path.length;j+=2){
         const x=path[j-2],a=path[j-1],u=path[j],b=path[j+1]
         right=Math.max(right,x,u)
-        const f=.389/Math.hypot(u-x,b-a),dx=f*(u-x),dy=f*(b-a)
+        const f=.474/Math.hypot(u-x,b-a),dx=f*(u-x),dy=f*(b-a)
         const p=(x,y0)=>[origin+x*k,y+y0*k,z]
         m.face(p(x-dx+dy,a-dy-dx),p(u+dx+dy,b+dy-dx),
           p(u+dx-dy,b+dy+dx),p(x-dx-dy,a-dy+dx),red,paint)

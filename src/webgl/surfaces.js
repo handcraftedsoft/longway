@@ -1,5 +1,6 @@
+import {groundShade} from '../tyre-shadow.js'
 import * as T from 'three/webgpu'
-import {glslFn,uniform,texture,uv,attribute,varying,positionGeometry,positionWorld,
+import {glslFn,vec4,vec3,uniform,texture,uv,attribute,varying,positionGeometry,positionWorld,
   cameraPosition,normalGeometry,normalWorld,modelWorldMatrix} from 'three/tsl'
 import {smooth} from '../math.js'
 import {bridgeCentre,bridgeLine} from '../bridge-profile.js'
@@ -9,7 +10,9 @@ import {bridgeCentre,bridgeLine} from '../bridge-profile.js'
 export function daylight(){
   const sun=uniform(new T.Vector4()),clock=uniform(0),axle=uniform(new T.Vector3())
   const head=uniform(new T.Vector2()),layers=uniform(5)
-  return {sun,clock,axle,head,layers,update(r,auto,v){
+  const shade=groundShade(axle)
+  return {sun,clock,axle,head,layers,shade,update(r,auto,v){
+    shade.update(auto.car,v)
     const gold=smooth(15900,26900,r.d)*smooth(32400,28400,r.d)
     const az=-.795-1.325*gold,alt=.5-.437*gold
     sun.value.set(Math.cos(az)*Math.cos(alt),Math.sin(alt),Math.sin(az)*Math.cos(alt),gold)
@@ -100,7 +103,7 @@ vec4 alpsLand(vec3 p,vec3 eye,vec4 sun,vec3 n,vec2 st,vec4 site,sampler2D rock,s
   return vec4(alpsMist(c,distance(p,eye),sun),1.);
 }`,[mist])
 const asphalt=glslFn(`
-vec4 alpsRoad(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 site,vec3 axle,vec2 axis,sampler2D seal,sampler2D contact){
+vec4 alpsRoad(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 site,vec3 axle,vec2 axis,sampler2D seal,sampler2D contact,float heightMask){
   vec3 grit=texture(seal,st/5.).rgb;
   float x=abs(st.x);
   float aa=max(.009,fwidth(st.x)*.67);
@@ -118,7 +121,7 @@ vec4 alpsRoad(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 site,vec3 axle,vec2 axis,sam
   vec3 rel=p-axle;
   vec2 local=mat2(axis.x,axis.y,-axis.y,axis.x)*rel.xz;
   vec2 uv=local/vec2(4.4,6.8)+.5;
-  float shadow=texture(contact,uv).r;
+  float shadow=texture(contact,uv).r*heightMask;
   float lights=exp(-abs(local.x)*.27-abs(local.y+5.)*.058);
   c*=mix(1.,.26+.552*lights,site.z);
   c*=1.-.81*shadow*(1.-smoothstep(2.1,3.1,length(rel)));
@@ -168,8 +171,8 @@ export function surfaces(a,light,soil){
   const materials={
     sky:surfaceMaterial(sky(p,e,sun,tex('clouds')),T.BackSide),
     mountain:surfaceMaterial(mountain(p,e,sun,uv(),tex('slopes'),tex('ice'),tex('horizon'),rock)),
-    ground:surfaceMaterial(hillside(p,e,sun,normalWorld,uv(),s,rock,tex('grass'),tex('meadow'),texture(soil),light.layers)),
-    road:surfaceMaterial(asphalt(p,e,sun,uv(),s,axle,head,tex('asphalt'),tex('contact'))),
+    ground:surfaceMaterial(hillside(p,e,sun,normalWorld,uv(),s,rock,tex('grass'),tex('meadow'),texture(soil),light.layers).mul(vec4(vec3(light.shade.terrain()),1))),
+    road:surfaceMaterial(asphalt(p,e,sun,uv(),s,axle,head,tex('asphalt'),tex('contact'),light.shade.seal())),
     lake:surfaceMaterial(lake(p,e,sun,clock,rock,light.layers,varying(attribute('flow','vec4')))),
     lining:surfaceMaterial(tunnel(p,e,uv(),varying(attribute('details','vec4')),rock))
   }
@@ -240,6 +243,7 @@ vec4 alpsBridge(vec3 p,vec3 eye,vec3 n,vec4 sun,vec4 ink,vec2 st,sampler2D rock)
   float mortar=(1.-smoothstep(.002,.021,min(bed.x*.6,bed.y*.318)))*(1.-smoothstep(.02,.09,length(fwidth(st))));
   float light=.66+.42*max(0.,dot(n,sun.xyz))+.121*n.y;
   vec3 c=ink.rgb*(kind>1.5?1.:.68+.64*relief);
+  if(kind==6.)c*=.889+.203*relief;
   if(kind<.5)c*=(.87+.23*fract(dot(floor(q),vec2(.319,.171))))*(1.-mortar*.33);
   return vec4(alpsMist(c*light,distance(p,eye),sun),1.);
 }`,[mist])

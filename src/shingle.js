@@ -1,5 +1,13 @@
 import {wgslFn,texture,vec2,positionWorld} from 'three/tsl'
 
+const fanAddress=wgslFn(`
+fn fanAddress(x:f32,station:f32,delta:vec2f)->vec2f{
+  let east=x-select(0.,1089.,station>6000.);
+  let z=station-select(2808.,8240.,station>6000.);
+  let bar=vec2f((z-east*.21)*.0023+.51,east*.00114+.46);
+  return select(bar,delta,station>=8610.);
+}`)
+
 // The road grid and the mountain survey intersect in the upper delta.
 // Use one metre-scale coordinate system on both. The alpha channel is
 // a Canterbury aerial footprint. At long range it supplies sub-grid
@@ -17,11 +25,9 @@ export function riverbed(a,l,p,flats=false){
   // with their current. Its original projection covers the delta.
   let footprint=uv
   if(flats){
-    const inlet=station.greaterThan(6000)
-    const z=station.sub(inlet.select(8240,2808))
-    const x=p.x.sub(inlet.select(1089,0))
-    const bar=vec2(z.sub(x.mul(.21)).mul(.0023).add(.51),x.mul(.00114).add(.46))
-    footprint=station.lessThan(8610).select(bar,uv)
+    // Compute the address without a divergent branch inside the
+    // draw-uniform gravel pass. The sample needs its UV derivatives.
+    footprint=fanAddress(p.x,station,uv)
   }
   const braid=texture(a.bars,footprint.clamp(.001,.999)).bias(l.sampleBias.sub(.73)).rgb
   return {bars,channels,broad,station,braid}
@@ -36,6 +42,7 @@ fn outwashPlain(color:vec3f,station:f32,east:f32,height:f32,normal:vec3f,
   let end=smoothstep(9100.,9880.,station)*(1.-smoothstep(10860.,11400.,station));
   let fan=smoothstep(3780.,4870.,station)*(1.-smoothstep(10040.,10640.,station));
   let site=max(fan*smoothstep(492.,947.,x),end*smoothstep(25.,120.,x));
+  if(site==0.){return color;}
   let ripples=detail.a-.5;
   let drift=channels-.5;
   let warp=cloud.r-.5;
@@ -46,6 +53,7 @@ fn outwashPlain(color:vec3f,station:f32,east:f32,height:f32,normal:vec3f,
   let relief=mix(.516+.19*warp,.473+.29*(braid.b-.5),bar);
   let skirt=smoothstep(.51,.889,normal.y)*(1.-smoothstep(39.,173.,bed));
   let flat=site*skirt*(.985-.599*smoothstep(37.,153.,height));
+  if(flat==0.){return color;}
   let line=height-4.1;
   let stream=1.-smoothstep(.156,1.94,line+.688*ripples+.571*drift+relief-.49);
   let dry=smoothstep(.667,7.6,line+3.7*ripples+4.53*drift+1.1*(detail.g-.41));

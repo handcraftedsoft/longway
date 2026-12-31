@@ -1,10 +1,10 @@
 // Indices are stored in longway.prefs. Keep the original two paints first.
 // These are estimates of the base coats under the Targa's gloss varnish,
 // before the sky reflection, dust, exposure and film response. The
-// two darker pigments have daylight chips for the unlit HUD.
+// unlit HUD keeps separate approximate daylight samples.
 export const swatches=[
-  {name:'Light Ivory',code:'6804',rgb:0xe5dfd3},
-  {name:'Sand Beige',code:'6807',rgb:0xb78e63},
+  {name:'Light Ivory',code:'6804',rgb:0xd7cdb7,chip:0xe5dfd3},
+  {name:'Sand Beige',code:'6807',rgb:0x9c6d47,chip:0xb78e63},
   {name:'Rubystone Red (Ruby Star)',code:'82N',rgb:0x830266,chip:0xd12681,wishes:true,ink:.8125},
   {name:'Ultraviolet',code:'M4A',rgb:0x4c2277,chip:0x804bb8,wishes:true,ink:.875}
 ]
