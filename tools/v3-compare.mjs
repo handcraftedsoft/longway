@@ -12,7 +12,7 @@ const DENIS_REF='/Users/digital_den_agent/bb_prompts/denis_feedback'
 mkdirSync(OUT,{recursive:true})
 mkdirSync(COMP,{recursive:true})
 
-// Fixed 17-camera 1920x1080 High suite paired like-for-like against real photographs + Denis targets.
+// Fixed 19-camera 1920x1080 High suite paired like-for-like against real photographs + Denis targets.
 const ALL_SHOTS=[
   // Sheet 1: Porto Lario (5 views, lake-vista + drone views first)
   {id:'lake-vista',    query:'car=spyder&branch=harbour&u=565&view=6', override:{side:350,height:15,back:24,target:[-55,82,0],fov:48}, ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Town & Mountain from Lake', refLabel:'Photo / Varenna from Lake Como'},
@@ -35,6 +35,8 @@ const ALL_SHOTS=[
   {id:'quay-street-chase', color:1, query:'car=targa&color=1&branch=harbour&u=475&view=1', ref:DENIS_REF+'/2026-12-30-quay-street-chase-TARGET.png', label:'Porto Lario / Quay Street Chase', refLabel:'Denis Target / Quay Street Chase'},
   {id:'quay-drone-target', query:'car=spyder&branch=harbour&u=488&view=6', override:{side:46,height:22,back:16,target:[-6,8,-56],fov:42}, ref:DENIS_REF+'/2026-12-30-quay-drone-TARGET.png', label:'Porto Lario / Quay Drone (Target Angle)', refLabel:'Denis Target / Quay Drone'},
   {id:'dolomites-pass-target', color:1, query:'car=spyder&color=1&branch=pass&u=1332&view=6', override:{side:-4.6,height:1.70,back:5.8,target:[6.2,1.8,-10.0],fov:38}, ref:DENIS_REF+'/2026-12-30-dolomites-pass-TARGET.png', label:'Passo delle Torri / Summit Refuge (Target Angle)', refLabel:'Denis Target / Dolomites Pass Summit'},
+  {id:'dolomites-road-chase-target', color:1, query:'car=targa&color=1&branch=pass&u=1150&view=1', ref:DENIS_REF+'/2026-12-30-dolomites-road-chase-TARGET.png', label:'Passo delle Torri / Road Chase (Target)', refLabel:'Denis Target / Dolomites Road Chase'},
+  {id:'kea-rack-target', color:1, open:true, kea:2.15, query:'car=targa&color=1&branch=pass&u=1150&view=0', ref:DENIS_REF+'/2026-12-30-kea-rack-TARGET.png', label:'Passo delle Torri / Kea on Luggage Rack', refLabel:'Denis Target / Kea on Luggage Rack'},
 ]
 
 const filter=process.env.ONLY?new Set(process.env.ONLY.split(',')):null
@@ -48,13 +50,30 @@ if(!process.env.SKIP_CAPTURE){
       if(shot.from)continue
       const page=await context.newPage()
       page.setDefaultTimeout(120000)
-      if(shot.color!==undefined)await page.addInitScript(c=>localStorage.setItem('longway.prefs',JSON.stringify({color:c})),shot.color)
+      if(shot.color!==undefined||shot.open){
+        const prefs={}
+        if(shot.color!==undefined)prefs.color=shot.color
+        if(shot.open)prefs.open=true
+        await page.addInitScript(p=>localStorage.setItem('longway.prefs',JSON.stringify(p)),prefs)
+      }
       const errors=[]
       page.on('pageerror',e=>errors.push(e.message))
       page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
       const url=URL_BASE+'?'+shot.query+'&quality=high&intro=0&paused&clean&rolling'
       await page.goto(url,{waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>window.endlessRoad?.started&&!document.querySelector('#loader')&&window.endlessRoad.settled,null,{timeout:180000})
+      if(shot.kea){
+        await page.evaluate(()=>{window.endlessRoad.drive.state.visits.ready('kea')})
+        await page.waitForFunction(()=>window.endlessRoad.drive.state.visits.ready('kea')===true,null,{timeout:60000})
+        await page.evaluate(age=>{
+          const v=window.endlessRoad.drive.state
+          v.open=true;v.speed=0
+          v.visits.kea={age,leaving:null}
+          v.visits.look=1
+          window.endlessRoad.redraw()
+        },shot.kea)
+        await page.waitForTimeout(450)
+      }
       if(shot.override){
         await page.evaluate(ov=>{window.endlessRoad.director.override=ov;window.endlessRoad.redraw()},shot.override)
         await page.waitForTimeout(450)
@@ -109,4 +128,4 @@ async function sheet(name,ids){
 await sheet('village',['lake-vista','quay-drone','hillside','quay-street','harbour-water'])
 await sheet('pass-forest',['hairpin','summit-refuge','tower-closeup','forest'])
 await sheet('cabins',['spyder-cabin','targa-cabin','glove-closeup','wood-closeup'])
-await sheet('targets',['porto-lario-chase','quay-street-chase','quay-drone-target','dolomites-pass-target'])
+await sheet('targets',['porto-lario-chase','quay-street-chase','quay-drone-target','dolomites-pass-target','dolomites-road-chase-target','kea-rack-target'])
