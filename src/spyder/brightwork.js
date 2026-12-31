@@ -58,11 +58,11 @@ export function lacquer({shell,paint,occlusion,reflection,varnish,coatMip,return
   // Flakes beneath the clear layer return a broad, tinted image of the
   // actual valley. Wrap a little of the soft return around the lower
   // pressing without putting a flat grey fill back into the clear coat.
-  const weight=paint.mul(.751).add(.063).mul(materialMetalness)
-  const cone=reflection(4.95).mul(weight.add(.018))
+  const weight=paint.mul(.661).add(.007).mul(materialMetalness)
+  const cone=reflection(4.95).mul(weight)
   const base=cone.mul(speckle).mul(altitude.mul(.183).add(.855))
   const diffuse=light.indirect(normalWorld).mul(weight).mul(.103)
-  const response=daylight.mul(.293).add(.707).mul(occlusion).mul(dirt.oneMinus())
+  const response=daylight.mul(.427).add(.573).mul(occlusion).mul(dirt.oneMinus())
   shell.emissiveNode=clear.mul(strength).add(base).add(diffuse).mul(response)
   shell.clearcoatNode=light.specular.mul(.94).mul(daylight.mul(.23).add(.77))
   shell.clearcoatRoughnessNode=flake.mul(.036).add(.063).add(dirt.mul(.654))
@@ -114,15 +114,15 @@ fn localChrome(p:vec3f,ray:vec3f,m:mat4x4f,env:vec3f,grit:f32,ao:f32,raw:vec3f)-
   let plated=mix(reflection,vec3f(tone),.245);
   let curve=mix(.461,1.137,smoothstep(.013,.297,tone));
   let shine=mix(ao,mix(.61,1.,ao),spokes);
-  let normal=raw+plated*curve*shine*(.654+.589*spokes);
+  let normal=raw+plated*curve*shine*(.654+.32*spokes);
   // On the rear blade a large part of the image is the nearby road.
   // Its underside turns back towards the dark foot of the valance.
   let direct=mix(1.,.133,smoothstep(.01,.335,ground));
-  let near=plated*(.774+.189*ground)*mix(.49,1.,ao)+raw*direct;
+  let near=plated*(.738-.313*ground)*mix(.42,1.,ao)+raw*direct;
   // The heat-stained tips sit below the reflected shadow of the boot.
   let pipe=back*(1.-smoothstep(.278,.304,p.y));
   let blocked=smoothstep(-.41,.231,d.y)*(1.-smoothstep(2.265,2.459,p.z));
-  let tint=vec3f(.174,.14,.106)*(1.-.93*blocked);
+  let tint=vec3f(.246,.20,.157)*(1.-.93*blocked);
   let exhaust=tint*normal+(.0025+.003*aggregate)*ao;
   return mix(mix(normal,near,region),exhaust,pipe);
 }`)

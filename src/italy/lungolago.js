@@ -5,7 +5,7 @@ import {pattern as P} from './patterns.js'
 import {spray} from './boughs.js'
 import {dim,besideLane} from './kit.js'
 
-const iron=0x35413e,copper=0x746249,brass=0xcbb88c
+const iron=0x252e2a,copper=0x675233,brass=0xc1a976
 const {sin,cos,PI}=Math
 const backplate=0x5b5b4a
 
@@ -22,10 +22,14 @@ function basket(m,seed){
     const a=i*2.39996,b=.12+.16*r(),j=x+b*cos(a),k=b*sin(a)
     const hue=[0xd82828,0xe63a34,0xf05c60][(seed+i)%3]
     spray(m,2,j,2.19,k,.46,.40+r()*.18,PI*.5-a,1.18*r()+.05,.45*r()-.25,0x94b878)
-    const droop=i%5===3
-    spray(m,7,j,2.15+(r()-.3)*.12,k,.31+.03*sin(a),.31+r()*.12,
-      PI*.5-a+.33*cos(i),droop?-.25-r()*.57:.78+r()*.65,.90*r()-.45,hue,.92)
-    if(i%3===1)spray(m,5,j,2.14,k,.44,.42+.30*r(),PI*.5-a,-.92-r()*.45,.26*r(),0xa4b498,.84)
+    // Geraniums come out of the same little crown as the leaves.
+    // Some flower above it, the rest trail over the basket rim.
+    const high=i%3===0,trail=i%5===1
+    const height=high?.32:trail?.285:.222
+    spray(m,7,j,2.242+(r()-.55)*.116,k,.243+.051*sin(a),height+r()*.126,
+      PI*.5-a+.77*cos(i),trail?-.76-r()*.675:high?.95+r()*.42:.167+r()*.68,
+      .94*r()-.47,hue,.97)
+    if(i%3===1)spray(m,5,j,2.19,k,.398,.313+.259*r(),PI*.5-a,-.67-r()*.56,.41*r(),0x94a477,.84)
   }
 }
 export function lampione(m,p,off,seed){
@@ -40,8 +44,11 @@ export function lampione(m,p,off,seed){
     [-.377,3.605,0],[-.547,3.671,0],[-.721,3.713,0]],.024,iron,5)
   m.pipe([[-.246,3.516,0],[-.331,3.582,0],[-.325,3.641,0],[-.221,3.694,0],
     [-.123,3.669,0],[-.118,3.596,0],[-.164,3.572,0]],.017,iron,4)
+  // Recess the amber glass inside a dark sill and the cast cap.
+  // The top few centimetres sit in the eave's shadow.
   m.lathe(x,2.839,0,[[.025,0],[.067,.091,copper],[.211,.148],[.218,.191],
-    [.195,.211,0xafa687],[.251,.602,0xd4cfbb],[.269,.614],[.288,.652],[.211,.69],
+    [.182,.2,0x75644c],[.198,.265,0xb79e78],[.23,.474,0xd3bd97],
+    [.249,.579,0x988365],[.251,.602,0x605440],[.269,.614],[.288,.652],[.211,.69],
     [.078,.728],[.048,.829],[.042,.866,brass]],iron,6)
   for(let i=0;i<6;i++){
     const a=i*PI/3,v=cos(a),w=sin(a)

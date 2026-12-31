@@ -57,6 +57,7 @@ function plan(centre,corridor,max,rootSize,swardSize){
   collect('grass',-1,1,8)
   const meadow=offset/8
   collect('shrubs',-5,5,8)
+  const shrubEnd=offset/8
   // Give the full local vegetation priority on unusually dense laps.
   // Use only spare capacity for the additional distant foliage.
   let spare=Math.floor(rootSize/32)*8
@@ -76,7 +77,7 @@ function plan(centre,corridor,max,rootSize,swardSize){
   const last=offset-rootSize/4
   const groups=Math.ceil(last/group)
   if(groups*group*4>swardSize)throw new Error('Fescue buffer capacity')
-  return {tasks,meadow,trees,size,layers,groups,padding:groups*group-last,spans:[]}
+  return {tasks,meadow,shrubEnd,trees,size,layers,groups,padding:groups*group-last,spans:[]}
 }
 
 export function plantPages(device,roots,verge,max){

@@ -1,3 +1,4 @@
+import {overlapShader} from './shadow-overlap.js'
 import {stripRange} from './strip-range.js'
 import {ridgeShadow,extent} from './ridge-shadow.js'
 import {compactGraphics,picture} from './picture.js'
@@ -86,7 +87,7 @@ fn sunCompare(d:texture_depth_2d,uv:vec2f,z:f32,sm:sampler_comparison)->f32{
 
 function sunShaders({type,read,compare,parameter,argument}){
   const pcss=wgslFn(`
-fn lookupSun(depth:${type},projection:mat4x4f,point:vec3f,normal:vec3f,sun:vec3f,radius:f32,quality:f32)->f32{
+fn lookupSun(depth:${type},projection:mat4x4f,point:vec3f,normal:vec3f,sun:vec3f,radius:f32,quality:f32,disc:f32,omit:f32)->f32{
   let res=f32(textureDimensions(depth).x);
   let pitch=radius*2./res;
   let range=select(6.*radius,128.,radius<10.);
@@ -97,6 +98,9 @@ fn lookupSun(depth:${type},projection:mat4x4f,point:vec3f,normal:vec3f,sun:vec3f
   if(edge>.993 || projected.z<.005 || projected.z>.99){return 1.;}
   let xy=(projected.xy*vec2f(.5,-.5)+.5)*res;
   let plane=projected.z+(.27+1.5*(1.-nl))*pitch/range;
+  // Keep the coordinates and blocker distance in this map's own
+  // projection, even if the sun has moved since it was rendered.
+  let threshold=plane+omit;
   // Blocker search on the centre and two concentric rings. Estimate
   // penumbra in light space from the 0.27-degree apparent solar radius.
   var distance=0.;
@@ -111,12 +115,12 @@ fn lookupSun(depth:${type},projection:mat4x4f,point:vec3f,normal:vec3f,sun:vec3f
     let stepDir=unit*sqrt(f32(k)*.125);
     unit=golden*unit;
     let sample=sunDepth(depth,vec2i(xy+stepDir));
-    let height=clamp((sample-plane)*range,0.,217.);
+    let height=select(0.,clamp((sample-plane)*range,0.,217.),sample>threshold);
     distance+=height;
     count+=select(0.,1.,height>0.);
   }
   if(count==0.){return 1.;}
-  let soft=clamp(.00471*distance/(count*pitch),.92,18.);
+  let soft=clamp(disc*distance/(count*pitch),.92,18.);
   let samples=select(8,16,quality>.5);
   var visible=0.;
   // Preserve the pattern's phase when cropping the vehicle map.
@@ -128,27 +132,32 @@ fn lookupSun(depth:${type},projection:mat4x4f,point:vec3f,normal:vec3f,sun:vec3f
     unit=golden*unit;
     let occ=sunDepth(depth,vec2i(xy+offs));
     let bias=length(offs)*.54*(1.-nl)*pitch/range;
-    visible+=select(0.,1.,occ<plane+bias);
+    visible+=select(0.,1.,occ<threshold+bias);
   }
   return mix(1.,mix(visible/f32(samples),1.,smoothstep(.863,.993,edge)),smoothstep(.005,.075,projected.z));
 }`,[read])
+  // A coarse texel under low sun can occupy a metre of road. The
+  // close projection resolves holes in an overhanging tree that the
+  // mountain map cannot. Test only the rest of the ray on the latter,
+  // easing back to a full comparison before leaving the close field.
+  const wideBias=wgslFn(overlapShader)
   const cascades=wgslFn(`
 fn sunlight(p:vec3f,n:vec3f,l:vec3f,d0:${type},d1:${type},d2:${type},
-   a:mat4x4f,b:mat4x4f,c:mat4x4f)->vec2f{
-  let vehicle=lookupSun(d0,a,p,n,l,3.2625,1.);
-  var surroundings=lookupSun(d1,b,p,n,l,49.,0.);
-  if(surroundings>.01){surroundings=min(surroundings,lookupSun(d2,c,p,n,l,325.,0.));}
+   a:mat4x4f,b:mat4x4f,c:mat4x4f,disc:f32)->vec2f{
+  let vehicle=lookupSun(d0,a,p,n,l,3.2625,1.,disc,0.);
+  var surroundings=lookupSun(d1,b,p,n,l,49.,0.,disc,0.);
+  if(surroundings>.01){surroundings=min(surroundings,lookupSun(d2,c,p,n,l,325.,0.,disc,wideBias(p,b)));}
   let lit=min(surroundings,vehicle);
   return vec2f(lit,surroundings-lit);
-}`,[pcss])
+}`,[pcss,wideBias])
 
   // At chase distance a single forest-shadow texel can cover a hundred
   // pixels on the car. The branch shadow moves through the body frame
   // even when the projected velocity of the paint itself is zero.
   const chase=wgslFn(`
 fn chaseLight(p:vec3f,n:vec3f,l:vec3f,travel:vec3f${parameter},d0:${type},d1:${type},d2:${type},
-   a:mat4x4f,b:mat4x4f,c:mat4x4f)->f32{
-  let vehicle=lookupSun(d0,a,p,n,l,3.2625,1.);
+   a:mat4x4f,b:mat4x4f,c:mat4x4f,disc:f32)->f32{
+  let vehicle=lookupSun(d0,a,p,n,l,3.2625,1.,disc,0.);
   if(vehicle<.01){return vehicle;}
   let res=f32(textureDimensions(d1).x);
   let q=(b*vec4f(p,1.)).xyz;
@@ -171,7 +180,7 @@ fn chaseLight(p:vec3f,n:vec3f,l:vec3f,travel:vec3f${parameter},d0:${type},d1:${t
   }
   // Continuous bilinear comparisons, stratified over both the projected
   // 0.27 degree solar disc and the path during a 180 degree shutter.
-  let radius=clamp(.00471*3.*res*distance/max(1.,count),.78,16.);
+  let radius=clamp(disc*3.*res*distance/max(1.,count),.78,16.);
   var lit=0.;
   for(var i=0;i<16;i++){
     let t=(f32((i*5)%16)-7.5)*.0625;
@@ -179,16 +188,16 @@ fn chaseLight(p:vec3f,n:vec3f,l:vec3f,travel:vec3f${parameter},d0:${type},d1:${t
     arc=golden*arc;
     lit+=sunCompare(d1,(xy+.5)/res,z+t*trail.z${argument});
   }
-  // The finer map covers all casters up to 185 m along the solar ray.
-  // Beyond this point retain the mountains and spurs from the wide map.
-  return min(min(vehicle,lit*.0625),lookupSun(d2,c,p+146.*l,n,l,325.,0.));
-}`,[pcss,compare])
+  // Match the surrounding road even when tree roots are outside
+  // the light-space footprint but their shadows reach the car.
+  return min(min(vehicle,lit*.0625),lookupSun(d2,c,p,n,l,325.,0.,disc,wideBias(p,b)));
+}`,[pcss,compare,wideBias])
 
   // A blade or spray covers a few pixels and is itself stochastic in the
   // temporal filter. Use a bilinear depth comparison here. The car, ground,
   // rock and film path retain blocker search and variable penumbra.
   const leafFilter=wgslFn(`
-fn leafShade(depth:${type},projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r:f32)->f32{
+fn leafShade(depth:${type},projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r:f32,omit:f32)->f32{
   let res=f32(textureDimensions(depth).x);
   let nl=dot(n,l);
   let pitch=2.*r/res;
@@ -197,7 +206,7 @@ fn leafShade(depth:${type},projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r:f32)->f3
   if(edge>.993 || q.z<.005 || q.z>.99){return 1.;}
   let uv=(q.xy*vec2f(.5,-.5)+.5)*res-.5;
   let origin=vec2i(uv);
-  let z=q.z+(.27+1.5*(1.-abs(nl)))*pitch/select(6.*r,128.,r<10.);
+  let z=q.z+omit+(.27+1.5*(1.-abs(nl)))*pitch/select(6.*r,128.,r<10.);
   let d=vec4f(sunDepth(depth,origin),sunDepth(depth,origin+vec2i(1,0)),
               sunDepth(depth,origin+vec2i(0,1)),sunDepth(depth,origin+vec2i(1)));
   let w=fract(uv);
@@ -208,11 +217,11 @@ fn leafShade(depth:${type},projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r:f32)->f3
   const foliage=wgslFn(`
 fn foliageSun(p:vec3f,n:vec3f,l:vec3f,d0:${type},d1:${type},d2:${type},
    a:mat4x4f,b:mat4x4f,c:mat4x4f)->f32{
-  var lit=leafShade(d0,a,p,n,l,3.2625);
-  if(lit>.01){lit=min(lit,leafShade(d1,b,p,n,l,49.));}
-  if(lit>.01){lit=min(lit,leafShade(d2,c,p,n,l,325.));}
+  var lit=leafShade(d0,a,p,n,l,3.2625,0.);
+  if(lit>.01){lit=min(lit,leafShade(d1,b,p,n,l,49.,0.));}
+  if(lit>.01){lit=min(lit,leafShade(d2,c,p,n,l,325.,wideBias(p,b)));}
   return lit;
-}`,[leafFilter])
+}`,[leafFilter,wideBias])
 
   // All points on the Targa lie inside the nearest map. Use filtered
   // comparisons for the car and for its immediate surroundings.
@@ -348,7 +357,8 @@ export function sunMaps(renderer,light,quality='film'){
   const horizon=ridgeShadow(renderer,light,layer(renderer,far,extent,142),sampling)
   light.ridgeVisibility=horizon.factor
   const daylight=p=>light.direct(p).mul(horizon.factor(p))
-  const visibility=(p,n)=>cascades(p,n,light.dir,...nodes,...maps)
+  const solarDisc=uniform(.00471)
+  const visibility=(p,n)=>cascades(p,n,light.dir,...nodes,...maps,solarDisc)
   const primary=visibility(positionWorld,normalWorld).toVar()
   const filtered=v=>light.shadows.mix(1,v)
   const sample=(p,n)=>filtered(visibility(p,n).x.mul(daylight(p)))
@@ -361,7 +371,7 @@ export function sunMaps(renderer,light,quality='film'){
   light.foliage=quality==='film'?sample:(p,n)=>filtered(foliage(p,n,light.dir,...nodes,...maps).mul(daylight(p)))
   const travel=uniform(new T.Vector3())
   let passengers
-  const coach=chase(positionWorld,normalWorld,light.dir,travel,...sampling.samplers,...nodes,...maps)
+  const coach=chase(positionWorld,normalWorld,light.dir,travel,...sampling.samplers,...nodes,...maps,solarDisc)
   if(compactGraphics&&quality!=='film'){
     const nearby=coachShadow(positionWorld,normalWorld,light.dir,...sampling.samplers,nodes[0],nodes[1],maps[0],maps[1])
     light.coachSun=filtered(nearby.mul(light.direct(light.axle)).mul(horizon.atCar()))
@@ -372,9 +382,19 @@ export function sunMaps(renderer,light,quality='film'){
   const inverse=new T.Matrix4(),bounds=new T.Box3(),tile=new T.Box3()
   const unit=new T.Box3(new T.Vector3(-1,-1,0),new T.Vector3(1,1,1))
   const stripSpan={start:0,count:0}
-  let visitorShadow=false
+  let visitorShadow=false,chartOrigin,stale=true
   const cutouts=[]
-  function render(scene,vehicle,force=false,populations,meadow,peaks,deferCascades=false,encoder){
+  function render(scene,vehicle,force=false,populations,meadow,peaks,deferCascades=false,encoder,integrated=false){
+    // Each still sample already uses a different point on the disc.
+    // Only the texel footprint needs to be filtered within that sample.
+    solarDisc.value=integrated?0:.00471
+    // A floating-origin change invalidates the cached world matrices.
+    // Reproject both cascades even when this frame also updates water.
+    const originNow=light.origin?.value
+    force=force||stale||chartOrigin!==originNow
+    // Rebuild once at the unjittered sun after returning to play.
+    stale=integrated
+    chartOrigin=originNow
     if(quality!=='film')passengers=vehicle.coachwork
     const enc=encoder??device.createCommandEncoder({label:'Sun / scene'})
     const {stream,data,bind,transforms,leaves,opaque}=ctx
@@ -519,6 +539,7 @@ export function sunMaps(renderer,light,quality='film'){
     return {draws,triangles}
   }
   function preset(q){
+    stale=true
     levels[0].resize(resolution(q)*.75)
     levels[1].resize(resolution(q))
   }

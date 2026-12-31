@@ -4,7 +4,7 @@ import {bridgeCentre,bridgeKerb,kerbTop,throat,wingLength,jointHeight} from './b
 // A position is physical (world X, station towards -Z). Main-road offsets
 // are measured along X. The two side roads turn their cross sections into
 // the normal over the first 62 m, then unwind them at the returning taper.
-import {beside,lanePosition,path,roadFrame,extraSeal,windrow,mouth,forkSeam,portKerb} from './turnoffs.js'
+import {beside,lanePosition,path,roadFrame,extraSeal,windrow,layby,mouth,forkSeam,portKerb} from './turnoffs.js'
 import {surveyField} from './road-survey.js'
 import {frame,route,section,gravelBay,LENGTH} from './route.js'
 import {band,clamp,mix,smooth,mod} from './math.js'
@@ -188,6 +188,15 @@ function forkHeight(line,x,s){
   return mix(main.h+sealHeight(forkSeam)+.007,h,smooth(3.43,6.93,d))
 }
 
+// Airborne snow can fill the windscreen before it covers the seal.
+// The ploughed pull-in retains more grip than the untreated climb.
+// Wheel and terrain contacts use the same friction on this pavement.
+export function sealGrip(v,r){
+  const cleared=r.branch==='pass'?smooth(0,4.56,layby(r.u)):0
+  const {mist,wet,snow}=v.screen
+  return .923-.12*mist-.062*wet-(.095-.041*cleared)*snow
+}
+
 // Four tyres see their own transition onto the shoulder, kerb or snow.
 // Wheel numbering follows automobile.chassis: LF, LR, RF, RR.
 export function readContacts(v,r){
@@ -195,8 +204,7 @@ export function readContacts(v,r){
   const c=cos(v.steer),a=sin(v.steer)
   const width=r.branch?r.nx*cos(r.yaw)+r.ns*sin(r.yaw):cos(r.yaw)
   const camber=cos(r.yaw+v.steer),long=sin(r.yaw+v.steer)
-  const wear=.12*v.screen.mist+.062*v.screen.wet+.095*v.screen.snow
-  const dry=.923-wear
+  const dry=sealGrip(v,r)
   const turn=beside(r.s,3,3)
   const fork=turn&&mouth(turn,r.d)&&path(turn.id,r.s)
   const at=fork&&lanePosition(r,v.offset)
@@ -285,19 +293,31 @@ function resolve(v,r,half,contact,motion){
 // rubbing losses. There is no edge force where the shoulder is open.
 export function collide(v,r,terrain,motion){
   v.impact=0
+  const half=(v.chassis?.width??1.61)*.5
+  const hit=bodyContact(v,r,terrain,half,false)
+  if(hit)return resolve(v,r,half,hit,motion)
+}
+
+// A garage swap has no approach vector. Check the proposed footprint
+// against the same solids without moving either car to make it fit.
+export function obstructed(v,r,terrain){
+  const half=(v.chassis?.width??1.61)*.5
+  return (bodyContact(v,r,terrain,half,true)?.depth??0)>.002
+}
+
+function bodyContact(v,r,terrain,half,parked){
   const width=r.branch?1:cos(r.yaw)
   const a=sin(v.steer),c=cos(v.steer)
   const body=v.chassis
-  const half=(body?.width??1.61)*.5
   if(v.ground){
-    const hit=fieldContact(v,r,half,terrain)
-    if(hit)return resolve(v,r,half,hit,motion)
+    const hit=fieldContact(v,r,half,terrain,parked)
+    if(hit)return hit
   }
   const wing=!r.branch&&r.crossing&&r.d>=r.crossing.from-wingLength-2.8&&r.d<=r.crossing.to+wingLength+2.8
   if(!wing&&abs(v.offset)*width+half+abs(a)*2.53<3.58*width)return
   const compact=!!terrain?.compact
   const contact=contactRail(v,r,half,compact)||streetContact(v,r,half,compact)
-  if(contact)return resolve(v,r,half,contact,motion)
+  if(contact)return contact
   if(wing||r.branch==='harbour')return
   const wall=solid(r,sign(v.offset)||1)
   if(!wall)return
@@ -313,6 +333,6 @@ export function collide(v,r,terrain,motion){
   // Tunnels and high snow banks need the same swept response as
   // guardrails. A wider body can already touch a wall at rest.
   const lever=-clamp(side*a/.06,-1,1)*tip*c*side-half*a
-  return resolve(v,r,half,{nx:side*cos(r.yaw),ns:side*sin(r.yaw),
-    a:side*a,b:side*c,tip,depth,lever},motion)
+  return {nx:side*cos(r.yaw),ns:side*sin(r.yaw),
+    a:side*a,b:side*c,tip,depth,lever}
 }

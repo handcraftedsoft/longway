@@ -269,3 +269,26 @@ test('Each GIVE WAY bar joins the edge stripe and an unbroken centre line on its
     }
   }
 })
+
+test('Both broad glacial beds sit below their terraces with a smooth approach to either end',()=>{
+  const beds=crossings.filter(c=>c.braided)
+  assert.ok(beds.length>=2)
+  for(const c of beds)for(const lap of [-1,0,1,4])for(const side of [-1,1]){
+    const end=(side<0?c.from:c.to)+lap*LENGTH
+    const height=x=>route(end+x*side).h
+    assert.ok(height(90)-height(0)>3.6,'shallow approach at '+end)
+    const distance=c.grade[side<0?1:2]
+    let prev=height(-1),h=height(0)
+    for(let i=0;i<=distance;i++){
+      const next=height(i+1)
+      // A smooth run-in at 65 km/h, even at the abutments and the
+      // two joins between the terrace curves and the surrounding road.
+      assert.ok(abs(next-prev)/2<.08,'steep approach at '+(end+side*i))
+      assert.ok(abs(next-2*h+prev)*18**2<1.45,'vertical acceleration at '+(end+side*i))
+      if(i<90)assert.ok(next>=h,'reverse grade on the approach at '+end)
+      if(i%2===1)assert.ok(abs(h-(prev+next)*.5)<.002,'asphalt chord at '+end)
+      prev=h
+      h=next
+    }
+  }
+})

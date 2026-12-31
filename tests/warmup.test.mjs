@@ -333,6 +333,23 @@ test('An actor can finish its import during a seek but cannot start compilation 
   assert.deepEqual(seen,[a,b])
 })
 
+test('A still needing a queued flurry can promote it without resuming unrelated visitors',async t=>{
+  const snow=new Group(),other=new Group(),needed=Promise.withResolvers(),seen=[]
+  const {q}=queue(t,async group=>{seen.push(group)})
+  q.resume()
+  await q.suspend()
+  const a=q.visitor(snow,null,needed.promise),b=q.visitor(other)
+  await Promise.resolve()
+  assert.deepEqual(seen,[])
+  needed.resolve(true)
+  await a
+  assert.deepEqual(seen,[snow])
+  q.resume()
+  await b
+  assert.deepEqual(seen,[snow,other])
+  assert.equal(q.pending,0)
+})
+
 test('A cancelled passenger request leaves no shader work behind a chapter cut',async t=>{
   const request=new AbortController(),seen=[]
   const {q}=queue(t,async group=>{seen.push(group)})
@@ -356,4 +373,22 @@ test('A material evicted by a quality change warms only its former passes',async
   q.invalidate(root,new Set([a.material]))
   await drain()
   assert.deepEqual(seen,[[[a.id],1]])
+})
+
+test('A hidden district representative warms on layer zero and restores its mask immediately',async t=>{
+  const block=new Mesh(),other=new Mesh(),seen=[]
+  block.geometry.userData.strips=new Float32Array([0,0,0,1,1,1,0,3])
+  block.layers.disableAll()
+  other.layers.set(6)
+  const {q,drain,errors}=queue(t,root=>{
+    for(const m of root.children)seen.push([m===block,m.layers.mask])
+  })
+  q.enqueue(block,true,false)
+  q.enqueue(other,true,false)
+  q.resume()
+  await drain()
+  assert.deepEqual(seen,[[true,1],[false,64]])
+  assert.equal(block.layers.mask,0)
+  assert.equal(other.layers.mask,64)
+  assert.deepEqual(errors,[])
 })

@@ -18,12 +18,15 @@ export function sealHeight(offset){
 // extra shoulder by the sign. Keep both surveyed centrelines intact.
 // Skew the flare towards the entrance. A single peak avoids a
 // second bend in the painted margin as it rejoins the narrow lane.
-export const apron={start:4,span:44,width:2.14}
+// At the surveyed maximum u=18 2/3, t=7/18 and phase=.5.
+export const apron={start:0,span:48,width:2.14,skew:36/77}
 export function apronWidth(u){
   const t=(u-apron.start)/apron.span
   if(t<=0||t>=1)return 0
-  const bulb=6.75*t*(1-t)*(1-t)
-  return apron.width*bulb*Math.sqrt(bulb)
+  // A raised cosine leaves both ends tangent to the seal with
+  // finite curvature. The early peak follows the outside of the turn.
+  const phase=t*(1+apron.skew*(1-t))
+  return apron.width*Math.sin(Math.PI*phase)**2
 }
 
 // The opening fan holds the crown gradient out to the displaced

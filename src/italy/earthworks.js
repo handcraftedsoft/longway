@@ -336,6 +336,14 @@ function row(p,line,buffer,base){
       const r=route(at.s)
       const d=at.x-r.x
       y=mix(r.h+sealHeight(forkSeam)+.007,y,smooth(3.43,6.93,d))
+      // Bury the beginning of the loose gravel behind the main lip.
+      // Applying this after the level blend avoids a rectangular shelf
+      // at u=0. The shared running surface keeps its original height.
+      if(!pass&&p.u<17&&off>3.47){
+        const skirt=smooth(3.47,4.21,off)
+        const drop=.246+.149*noise(p.u*.91,.57)
+        y-=skirt*drop*smooth(17,1,p.u)
+      }
     }
     buffer.p.push(at.x,y,base-at.s)
     buffer.uv.push(x+extra,p.u)

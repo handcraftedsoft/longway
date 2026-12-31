@@ -132,9 +132,10 @@ export function scenery(job,delta,grade,italy){
   const out={id:job,bridges:bridges(job,true),sod:tile.sod,road:strip(tile.road),ground:strip(tile.ground),...props(tile,grade),
     grass:sample(tile.grass,1800),shrubs:sample(tile.shrubs,2700),conifers:sample(tile.conifers,3500)}
   if(grade&&italy){
-    const s=italy.slip(grade)
-    if(s)out.slip=strip(s)
+    // Scene construction paints the shared seam on both road meshes.
+    tile.slip=italy.slip(grade)
     out.italy=italy.scene(grade,true,tile)
+    if(tile.slip)out.slip=strip(tile.slip)
   }
   return out
 }

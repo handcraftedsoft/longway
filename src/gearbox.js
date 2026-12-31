@@ -25,7 +25,7 @@ export const idle=900,redline=5800,speedLimit=27.75
 
 export function drivetrain(speed,gear=4,spec){
   return {gear,rpm:Math.max(spec?.idle??idle,shaftRPM(gear,speed,spec)),ignition:warm,
-    shift:1,shiftId:0,shiftFrom:gear,shiftTo:gear,shiftDuration:1,shiftRPM:0,firstPending:false,
+    shift:1,shiftId:0,shiftFrom:gear,shiftTo:gear,shiftDuration:1,shiftRPM:0,firstPending:false,reversePending:false,
     clutch:+!!gear,pedal:0,throwout:0,load:.14,overrun:0,blip:0,delayedBite:0,
     shake:1,mount:0,tremor:0,kick:0,recoil:0,recoilRate:0,surge:0}
 }
@@ -38,21 +38,28 @@ export function ignition(v){
 function wrongDirection(v,to){
   return to===-1&&v.speed>.45||to>0&&v.longitudinal<-.45
 }
-// Neutral is visible while the hand returns to the rim. Accept one
-// request for first in that interval, never during a through-shift.
+// A second shift is valid once the lever is visibly in neutral.
+// Accept only one, and never turn a through-shift into a reversal.
+function neutralSlot(v){
+  return v.player&&!v.assistance&&!v.automatic&&!v.firstPending&&!v.reversePending&&
+    v.shift<1&&v.shift>=gate.out&&v.gear===0&&v.shiftTo===0
+}
 export function canPreselectFirst(v){
-  return v.player&&!v.assistance&&!v.automatic&&!v.firstPending&&v.shift<1&&
-    v.shift>=gate.out&&v.gear===0&&v.shiftTo===0&&!wrongDirection(v,1)&&
+  return neutralSlot(v)&&!wrongDirection(v,1)&&
     shaftRPM(1,v.speed+.3,v.chassis)<=(v.chassis?.redline??redline)-100
+}
+export function canPreselectReverse(v){
+  return neutralSlot(v)&&!wrongDirection(v,-1)
 }
 export function select(v,to){
   if(v.shift<1){
-    if(to!==1||!canPreselectFirst(v))return false
-    v.firstPending=true
+    if(to===1&&canPreselectFirst(v))v.firstPending=true
+    else if(to===-1&&canPreselectReverse(v))v.reversePending=true
+    else return false
     return true
   }
   if(!Number.isInteger(to)||to<(v.player?-1:0)||to>5)return false
-  v.firstPending=false
+  v.firstPending=v.reversePending=false
   if(to===v.gear)return true
   if(wrongDirection(v,to))return false
   // Leave room for acceleration during the reach and for a downhill
@@ -117,11 +124,12 @@ export function transmission(v,dt,demand,resistance,grade,clutch,axle=false){
   // even while the unhurried starter recording is still playing.
   if(axle&&throttle>.035&&v.ignition>=catchTime)v.ignition=warm
   const running=v.ignition>=warm
-  if(v.firstPending&&v.shift===1){
+  if((v.firstPending||v.reversePending)&&v.shift===1){
     // Recheck the sign of travel and safe input-shaft speed in select.
-    // The car may have rolled while the driver was reaching for first.
-    v.firstPending=false
-    if(axle&&!v.assistance&&!v.automatic&&!v.gear)select(v,1)
+    // The car may have rolled while the driver was reaching for the lever.
+    const to=v.reversePending?-1:1
+    v.firstPending=v.reversePending=false
+    if(axle&&!v.assistance&&!v.automatic&&!v.gear)select(v,to)
   }
   if(running&&(v.assistance||v.automatic&&v.gear>=0)&&v.shift===1&&v.pedal<.1)assisted(v,grade,throttle)
 

@@ -134,3 +134,21 @@ test('Restoring on a bank does not lose the original recovery leg when a tyre hi
   assert.equal(r.state.branch,'pass')
   assert.equal(r.state.u,1360)
 })
+
+test('The wider car must fit between the parapets before a parked swap',()=>{
+  for(const lap of [-1,0,3])for(const side of [-1,1]){
+    const d=new PlayerDrive(lap*LENGTH+2808)
+    const spot=gap=>d.parkHere({offset:bridgeCentre+side*gap,steer:0})
+    spot(2.5-bridgeCentre)
+    const before=structuredClone(d.state)
+    assert.equal(d.roomFor(undefined),true)
+    assert.equal(d.roomFor(spyder),false)
+    assert.deepEqual(structuredClone(d.state),before)
+    spot(2.35-bridgeCentre)
+    assert.equal(d.roomFor(spyder),true)
+    const p=replace(d)
+    for(let i=0;i<240;i++)p.step({throttle:.84})
+    assert.ok(p.state.speed>1)
+    assert.equal(p.state.impact,0)
+  }
+})

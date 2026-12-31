@@ -19,7 +19,9 @@ const glyphs={
   Y:[[0,5,1.71,2.71,3.42,5],[1.71,2.71,1.71,0]]
 }
 function legend(m,y,z){
-  const k=.0295
+  // Extend the downstrokes inside the existing enamel frame. At
+  // approach speed a thinner line can disappear between samples.
+  const k=.0295,cap=.0342
   let origin=-.473
   for(const char of 'GIVE WAY'){
     let right=0
@@ -27,8 +29,8 @@ function legend(m,y,z){
       for(let j=2;j<path.length;j+=2){
         const x=path[j-2],a=path[j-1],u=path[j],b=path[j+1]
         right=Math.max(right,x,u)
-        const f=.474/Math.hypot(u-x,b-a),dx=f*(u-x),dy=f*(b-a)
-        const p=(x,y0)=>[origin+x*k,y+y0*k,z]
+        const f=.556/Math.hypot(u-x,b-a),dx=f*(u-x),dy=f*(b-a)
+        const p=(x,y0)=>[origin+x*k,y+y0*cap,z]
         m.face(p(x-dx+dy,a-dy-dx),p(u+dx+dy,b+dy-dx),
           p(u+dx-dy,b+dy+dx),p(x-dx-dy,a-dy+dx),red,paint)
       }
@@ -41,8 +43,8 @@ function giveWayBoard(m){
   m.box(0,1.294,.053,1.234,.364,.04,zinc,metal)
   m.front(0,1.294,.075,1.225,.354,white,reflector)
   m.front(0,1.294,.078,1.175,.311,red,paint)
-  m.front(0,1.294,.081,1.136,.269,white,reflector)
-  legend(m,1.221,.085)
+  m.front(0,1.294,.081,1.136,.269,0xf7f6eb,reflector)
+  legend(m,1.209,.085)
   const n=m.compact?20:36,y=2.012
   // Pressed edge, galvanized back, red annulus and the white enamel face.
   for(let i=0;i<n;i++){

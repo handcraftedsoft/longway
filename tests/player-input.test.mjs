@@ -383,3 +383,118 @@ test('A reconnected or replacement controller cannot launch or enable cruise on 
     assert.ok(driver.read().throttle>.7)
   }
 })
+
+test('A keyboard reset consumes a pending cruise or shift edge on a held pad but keeps the camera button',t=>{
+  const {gamepads,look,canvas}=setup(t)
+  const pad={connected:true,axes:[],buttons:Array.from({length:16},()=>({value:0}))}
+  gamepads.push(pad)
+  const d=new PlayerDrive(40),actions=[]
+  const driver=input(canvas,key=>{
+    actions.push(key)
+    if(key==='KeyR')d.pilot()
+    if(key==='KeyQ')d.shift(-1)
+  },null,look)
+  t.after(()=>driver.dispose())
+  driver.read()
+  for(const i of [2,3,7,13])pad.buttons[i].value=1
+  d.recover(driver.accelerating)
+  driver.clear()
+  for(let i=0;i<48;i++)d.tick(1/24,driver.read())
+  assert.deepEqual(actions,['KeyC'])
+  assert.equal(d.state.s,40)
+  assert.equal(d.state.gear,1)
+  assert.equal(d.state.assistance,false)
+  assert.equal(d.state.awaitRelease,true)
+  for(const b of pad.buttons)b.value=0
+  d.tick(1/24,driver.read())
+  assert.equal(d.state.awaitRelease,false)
+  pad.buttons[3].value=1
+  d.tick(1/24,driver.read())
+  assert.equal(d.state.assistance,true)
+})
+
+test('After reset the held accelerator cannot engage Cruise or lock out steering and either brake',()=>{
+  const d=new PlayerDrive(40),v=d.state
+  const held=Object.freeze({throttle:1,steering:1,brake:1,handbrake:1})
+  d.recover(true)
+  const start=v.s
+  assert.equal(d.pilot(true),false)
+  for(let i=0;i<72;i++)d.tick(1/24,held)
+  assert.equal(v.assistance,false)
+  assert.equal(v.awaitRelease,true)
+  assert.equal(v.speed,0)
+  assert.equal(v.s,start)
+  assert.equal(v.throttle,0)
+  assert.ok(Math.min(v.steering,v.brake,v.handbrake)>.99)
+  d.tick(1/24,{throttle:0})
+  assert.ok(!v.awaitRelease)
+  assert.equal(d.pilot(true),true)
+})
+
+test('A thumb near either screen edge can meter the whole steering range before leaving the glass',t=>{
+  const {driver,canvas,look}=setup(t)
+  driver.dispose()
+  document.getElementById=id=>id==='steer-pad'?{
+    getBoundingClientRect:()=>({left:14,right:134,width:120,top:249,bottom:338})
+  }:null
+  const wheel=input(canvas,()=>{},null,look)
+  t.after(()=>wheel.dispose())
+  const point=(type,clientX)=>canvas.dispatchEvent(Object.assign(new Event(type),{
+    button:0,pointerType:'touch',pointerId:19,clientX,clientY:305
+  }))
+  for(const width of [320,375,844]){
+    window.innerWidth=width
+    for(const sign of [-1,1]){
+      const start=sign<0?34:width-38
+      point('pointerdown',start)
+      assert.equal(wheel.read().steering,0)
+      point('pointermove',start+sign*14)
+      const half=sign*wheel.read().steering
+      assert.ok(half>.2&&half<.75)
+      point('pointermove',sign<0?4:width-4)
+      const sample=wheel.read()
+      assert.equal(sample.steering,sign)
+      assert.equal(sample.throttle+sample.brake,0)
+      point('pointerup',start)
+      assert.equal(wheel.read().steering,0)
+    }
+  }
+})
+
+test('Rotating the glass releases old camera, wheel and pedal coordinates while preserving keys',t=>{
+  const {driver,canvas,pads,look}=setup(t)
+  const rotate=(innerWidth,innerHeight)=>{
+    Object.assign(window,{innerWidth,innerHeight})
+    window.dispatchEvent(new Event('resize'))
+  }
+  const touch=(el,type,pointerId,clientX,clientY)=>el.dispatchEvent(Object.assign(new Event(type),{
+    button:0,pointerType:'touch',pointerId,clientX,clientY
+  }))
+  rotate(390,844)
+  touch(canvas,'pointerdown',12,160,600)
+  touch(canvas,'pointermove',12,180,572)
+  touch(canvas,'pointerdown',13,172,260)
+  touch(canvas,'pointermove',13,208,249)
+  assert.ok(look.held&&driver.read().steering>.2&&driver.read().throttle>0)
+  rotate(390,820) // The address bar moving must not steal the drag.
+  assert.ok(look.held&&driver.read().steering>.2)
+  rotate(844,390)
+  touch(canvas,'pointermove',12,572,210)
+  touch(canvas,'pointermove',13,249,182)
+  assert.ok(!look.held)
+  assert.equal(driver.read().steering,0)
+  assert.equal(driver.read().throttle,0)
+
+  touch(pads[0],'pointerdown',14,785,352)
+  touch(pads[2],'pointerdown',15,569,354)
+  assert.ok(driver.read().throttle>0&&driver.read().handbrake)
+  window.matches=()=>false
+  window.dispatchEvent(Object.assign(new Event('keydown'),{code:'KeyD'}))
+  rotate(390,844)
+  touch(pads[0],'pointermove',14,38,785)
+  assert.equal(driver.read().steering,1)
+  assert.equal(driver.read().throttle,0)
+  assert.ok(!driver.read().handbrake)
+  touch(pads[1],'pointerdown',16,245,751)
+  assert.ok(driver.read().brake>.6)
+})

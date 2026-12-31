@@ -10,6 +10,33 @@ fn inside(st:vec2f, p:vec3f, eye:vec3f, n:vec3f, facing:vec4f,
     rooms:texture_2d<f32>, sm:sampler, reflection:vec3f, sun:vec3f, gold:f32)->vec3f {
   let v=normalize(eye-p);
   let room=round(facing.w*255.);
+  // A curved windscreen sees sky on its shoulders and dark seats
+  // within. The surrounding metal and door frames cast their own shadow.
+  if(st.x< -3.){
+    let q=vec2f(st.x+5.,st.y);
+    let side=room>1.5;
+    let border=min(q,1.-q)*vec2f(select(1.38,2.09,side),.53);
+    let d=min(border.x,border.y);
+    let angle=clamp(abs(dot(n,v)),.0,1.);
+    let fresnel=.041+.761*pow(1.-angle,4.);
+    // Seat backs sit well behind the first pane. The opposite pillar
+    // slides farther as the driver passes the parked cars.
+    let lateral=vec3f(n.z,0.,-n.x);
+    let ray=vec2f(dot(v,lateral)*select(-1.,1.,room==0.||room==3.),v.y)/max(angle,.28);
+    let depth=select(vec2f(.293,.678),vec2f(.166,.651),side);
+    let sample=q-depth*ray;
+    let seat=abs(abs(sample.x-.5)-select(.241,.209,side));
+    let back=(1.-smoothstep(.096,.122,seat))*(1.-smoothstep(.277,.331,sample.y+seat*seat*2.));
+    let distant=q.x-.527-1.91*depth.x*ray.x;
+    let pillar=1.-smoothstep(.023,.047,abs(distant));
+    let cabin=vec3f(.006,.008,.009)+vec3f(.024,.029,.032)*
+      smoothstep(.04,.34,q.y)*(1.-smoothstep(.71,1.,q.y));
+    let backing=cabin*(1.-.83*max(back,pillar));
+    let image=min(vec3f(3.15),reflection)*vec3f(.79,.912,1.);
+    let paneColor=mix(backing,image,fresnel)*(.74+.26*smoothstep(.0,.133,d));
+    let rim=vec3f(.015,.014,.012)+image*.39*(1.-smoothstep(.004,.011,d));
+    return aerial(mix(rim,paneColor,smoothstep(.012,.023,d)),p,eye,sun,gold);
+  }
   let lateral=vec3f(n.z,0.,-n.x);
   let incoming=vec3f(-dot(v,lateral),-v.y,max(.01,abs(dot(n,v))));
   let size=vec2f(facing.x*4.,facing.y*3.);

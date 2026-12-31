@@ -240,3 +240,29 @@ test('Chase leaves the paired launch prints above the controls as the car clears
     assert.ok(director.pullAway<.01)
   }
 })
+
+test('A hard reverse stop leaves tyre tracks on the seal in both cars',()=>{
+  for(const spec of [undefined,spyder])for(const dir of [-1,1]){
+    const d=new PlayerDrive(40,spec)
+    const v=Object.assign(d.state,{speed:10,longitudinal:10*dir,
+      gear:dir,shiftFrom:dir,shiftTo:dir,parked:false,origin:0})
+    const shell=new Group()
+    for(const name of ['wheel','upright'])for(const corner of ['LF','LB','RF','RB']){
+      const child=new Group()
+      child.name=name+corner
+      shell.add(child)
+    }
+    const car=chassis(new Group(),shell,spec),budget=weatherBudget('high',false)
+    const fx=new Tracks(budget),g=new Quads(budget)
+    for(let i=0;i<24;i++){
+      d.tick(1/24,{brake:1})
+      const r=vehicleFrame(v)
+      car.position(v,r)
+      g.begin(budget,v.origin)
+      fx.update(v,r,car,v.time,1/24,g)
+    }
+    assert.ok(v.accel*dir< -5)
+    assert.ok(fx.n>8,'Expected two rear tracks on a hard stop in gear '+dir)
+    g.geometry.dispose()
+  }
+})

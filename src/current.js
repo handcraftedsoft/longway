@@ -147,7 +147,11 @@ export function riverFlow(start,end,base,steps,rows,sign,mode,id,bed,level){
     for(const [x,y,z,w,h,d,yaw] of streamRocks(n)){
       const top=y+h-level
       if(top<-.69||y>level+.85)continue
-      const block=smooth(-.69,.49,top)
+      // A shallow tongue crossing a tall, just-submerged boulder
+      // still sheds a standing wave. Pressure depends on the depth
+      // above its lip relative to the rise from the gravel bed.
+      const sill=c.braided?smooth(.51,1.6,h)*smooth(-.69,-.24,top)*smooth(-.39,.007,top/h):0
+      const block=Math.max(smooth(-.69,.49,top),Math.min(.685,sill))
       const ox=x-route(-z).x,along=ox*direction
       // Work in the rock's own axes, like the instance transform.
       // Pressure rises steeply upstream, then releases into the lee.

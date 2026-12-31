@@ -21,7 +21,7 @@ import {band,clamp,smooth} from './math.js'
 
 export const spec={...chassis,tunerKnob,palette:[
   {name:'Ferro',code:'AG 42',rgb:0x5e5d59,chip:0x777672,metal:.494},
-  {name:'Blu notte',code:'BL 71',rgb:0x1c3653,chip:0x284965,metal:.383},
+  {name:'Blu notte',code:'BL 71',rgb:0x0d1829,chip:0x1a304a,metal:.33,clearReturn:.032},
   ...swatches.slice(2)
 ]}
 export const mirror={...rear,...chassis.rearMirror,eye:[0,1.062,.120],aim:[-.001,1.072,1.105]}

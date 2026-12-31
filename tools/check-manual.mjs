@@ -185,6 +185,21 @@ try{
       const {x,y,width,height}=await page.locator(selector).boundingBox()
       return {x:x+width*.5,y:y+height*.5,id}
     }
+    async function parkingLock(width){
+      // Start on the left chevron, not the centre of the pad. Verify
+      // that the bezel leaves enough room for the full steering rack.
+      const box=await page.locator('#steer-pad').boundingBox()
+      const thumb={id:23,x:box.x+15,y:box.y+box.height/2}
+      await dispatch('touchStart',thumb)
+      await dispatch('touchMove',{...thumb,x:4})
+      await advance(.62)
+      const left=await shot('lock-'+width)
+      assert.ok(left.steering<-.96&&left.speed===0&&left.throttle===0&&left.brake===0)
+      assert.equal(await page.evaluate(()=>longway.director.look.held),false)
+      await dispatch('touchEnd')
+      await advance(.44)
+      assert.ok(Math.abs((await reading()).steering)<.04)
+    }
     async function chooseWhileMoving(i){
       const gas=await middle('[data-pedal="throttle"]',17)
       const lens=await middle('#lens',18)
@@ -245,8 +260,32 @@ try{
     await advance(.22)
     assert.equal((await reading()).speed,0)
     for(const [width,height] of [[320,568],[844,390],[956,440],[568,320],[390,844]]){
+      if(width===844||width===390){
+        // Leave all three roles captured across a physical rotation.
+        // In particular the old pedal must not stay down while its
+        // replacement is shown at the other end of the display.
+        const wheel=await middle('#steer-pad',24)
+        const gas=await middle('[data-pedal="throttle"]',25)
+        const eye={id:26,x:159,y:123}
+        await dispatch('touchStart',wheel)
+        await dispatch('touchStart',gas)
+        await dispatch('touchStart',eye)
+        await dispatch('touchMove',{...wheel,x:wheel.x-37},gas,{...eye,x:188})
+        await advance(.4)
+        const held=await reading()
+        assert.ok(held.throttle>.5&&held.steering<-.27)
+        assert.ok(await page.evaluate(()=>longway.director.look.held))
+      }
       await page.setViewportSize({width,height})
       await advance(.75)
+      if(width===844||width===390){
+        const released=await shot('rotated-'+width)
+        assert.ok(released.throttle<.02&&Math.abs(released.steering)<.05)
+        assert.ok(!await page.evaluate(()=>longway.director.look.held))
+        await dispatch('touchEnd')
+        await page.locator('#rescue').tap()
+        await advance(.38)
+      }
       if(width===956){
         await page.locator('#rescue').tap()
         await page.locator('#notice.show').waitFor()
@@ -254,6 +293,7 @@ try{
       }
       await ui()
       await shot('layout-'+width)
+      await parkingLock(width)
       if(width===844)await chooseWhileMoving(2)
       if(width===390)await chooseWhileMoving(1)
     }

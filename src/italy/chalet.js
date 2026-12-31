@@ -133,9 +133,9 @@ export function chalet(m,line,tile){
   const centre=besideLane(p,22.11,-.199,-.133),rnd=rng(61599)
   m.origin(centre)
   m.box(0,-.379,0,W+1.31,1.224,D+1.58,0xb5a899,P.wall,2.65,.541,'u')
-  m.box(0,1.326,0,W,4.179,D,0xfff4df,P.plaster,4.897,.728,'ut')
+  m.box(0,1.326,0,W,4.179,D,0xe9c7a2,P.spruce,3.186,.681,'ut')
   m.box(0,.183,0,W+.114,1.286,D+.114,stone,P.wall,2.658,.642,'ut')
-  m.box(0,4.899,0,W,3.223,D,0xf8d9af,P.spruce,2.81,.965,'ut')
+  m.box(0,4.899,0,W,3.223,D,0xd3ac8a,P.spruce,2.81,.931,'ut')
   roof(m,W,D,eave,rise,rnd)
   for(let i=0;i<4;i++){
     m.origin({...centre,yaw:centre.yaw-i*PI*.5})

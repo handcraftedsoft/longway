@@ -2,7 +2,7 @@
 // stitching. The original survey offset is no longer a world X here.
 import {TILE,LENGTH,route,section} from './route.js'
 import {BLOCK,U,V,UNITS} from './mountain-grid.js'
-import {outerGround,rim} from './hinterland.js'
+import {outerGround,rim,overlap} from './hinterland.js'
 import {mod,mix,clamp} from './math.js'
 
 const {floor,max,min,abs}=Math
@@ -108,7 +108,8 @@ export function terrainContact(tiles,heights,pitch){
     // vertical face. A coarse valley floor can lie far below the latter.
     if(local===-Infinity&&field&&Number.isFinite(ceiling)&&field(x,s)>ceiling)return -Infinity
     const far=mountains(x,s)
-    const y=max(local,far<=ceiling?far:-Infinity)
+    const join=abs(x)>=overlap&&abs(x)<=rim?outerGround(x,s):-Infinity
+    const y=max(local,far<=ceiling?far:-Infinity,join<=ceiling?join:-Infinity)
     if(Number.isFinite(y))return y
     if(Number.isFinite(ceiling))return -Infinity
     const row=route(s)

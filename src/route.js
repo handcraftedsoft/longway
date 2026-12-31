@@ -20,8 +20,8 @@ export const lakeside=(d,envelope=band)=>envelope(3650,5150,9370,10870,d)
 // vertical curves are surveyed independently of the river's wet width.
 // grade = deck datum, approach lengths and the two terrace heights.
 export const crossings = [
-  {from:2744,to:2872,water:2.2,span:480,flow:1,outwash:true,braided:true,grade:[5.67,242,202,2.34,.37]},
-  {from:8176,to:8304,water:4.1,span:380,flow:1,braided:true,grade:[7.68,195,196,.56,1.55]},
+  {from:2744,to:2872,water:2.2,span:480,flow:1,outwash:true,braided:true,grade:[5.67,270,202,5.25,1.59]},
+  {from:8176,to:8304,water:4.1,span:380,flow:1,braided:true,grade:[7.68,214,286,2.9,5.65]},
   {from:17684,to:17828,water:87,span:428,flow:-1,gorge:true,grade:[97.6,262,224,0,3.1]},
   {from:25208,to:25368,water:-.6,span:435,flow:-1,estuary:true,grade:[8.6,400,410,0,0]},
   {from:2072,to:2144,water:3.1,span:346,flow:1,arches:[20,32,20],pier:1.19,grade:[10.9,223,165,4,2.2]},

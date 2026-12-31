@@ -14,7 +14,8 @@ function round(body,x,s,radius){
   const across=C*dx+A*ds,along=C*ds-A*dx
   const side=clamp(across,-half,half),tip=clamp(along,-tail,nose)
   const u=across-side,w=along-tip,distance=hypot(u,w)
-  if(distance>=radius||!distance)return
+  if(distance>=radius)return
+  if(!distance)return body.parked?{depth:radius}:undefined
   const a=-w/distance,b=u/distance
   return {depth:radius-distance,nx:C*b+A*a,ns:A*b-C*a,a,b,lever:tip*b+side*a}
 }
@@ -100,7 +101,7 @@ function clearance(body,r,check){
 function shell(v,g,half,x,s,angle){
   return {x,s,y:g.base,C:cos(angle),A:sin(angle),half,
     pitch:sin(g.pitch||0),bank:sin(g.bank||0),
-    height:v.chassis?.height??1.32,rack:!v.chassis?.height,
+    height:v.chassis?.height??1.32,rack:!v.chassis?.height&&!v.open,
     nose:-(v.chassis?.nose??-2),tail:v.chassis?.tail??2.04}
 }
 
@@ -147,7 +148,7 @@ function underpass(body,r,check){
   }
 }
 
-export function fieldContact(v,r,half,terrain){
+export function fieldContact(v,r,half,terrain,parked=false){
   const ground=v.ground
   if(!ground.field)return
   const low=!r.branch&&r.crossing&&abs(v.offset)<12&&(ground.below||ground.base<r.h+girder.slab)
@@ -155,10 +156,11 @@ export function fieldContact(v,r,half,terrain){
   const angle=r.yaw+v.steer
   const {x,s}=lanePosition(r,v.offset)
   const body=shell(v,ground,half,x,s,angle)
+  if(parked)body.parked=true
   // Only block a surface crossed from outside. A newly streamed
   // object already enveloping the car cannot eject it from the bed.
   const distance=hypot(body.x-ground.x,body.s-ground.s)
-  const sweep=distance+2.76*abs(angle-ground.yaw)+.012
+  const sweep=parked?Infinity:distance+2.76*abs(angle-ground.yaw)+.012
   let hit
   function check(other){
     if(other&&other.depth<=sweep&&(!hit||other.depth>hit.depth))hit=other

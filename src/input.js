@@ -97,6 +97,7 @@ export function input(canvas,action,gesture,look){
       action('driving')
       element.setPointerCapture(e.pointerId)
       pedal.id=e.pointerId
+      pedal.touch=mobile||e.pointerType==='touch'
       pedal.y=e.clientY
       // Once the second thumb takes a pedal, the first thumb only
       // steers for the rest of this drag, even between pedals.
@@ -113,11 +114,32 @@ export function input(canvas,action,gesture,look){
       if(e.pointerId===pedal.id)pedal.release()
     })
   }
+  // Some phones keep delivering captured pointers in rotated screen
+  // coordinates. Discard their origins before the next move. A changing
+  // address bar in the same orientation shouldn't interrupt a turn.
+  let landscape=window.innerWidth>window.innerHeight
+  function releaseTouches(){
+    if(pointer.touch)release()
+    if(gaze.touch)centre()
+    for(const p of pedals)if(p.touch&&typeof p.id==='number')p.release()
+  }
+  on(window,'orientationchange',releaseTouches)
+  on(window,'resize',()=>{
+    const wide=window.innerWidth>window.innerHeight
+    if(wide!==landscape)releaseTouches()
+    landscape=wide
+  })
   let revision=0
   const clear=()=>{
     revision++
     down.clear();release();centre()
     for(const pedal of pedals)pedal.release()
+    // A keyboard or touch reset can happen between gamepad polls.
+    // Consume held driving actions too, without swallowing a camera tap.
+    const pad=controller()
+    if(pad)for(const [i,code] of mapping){
+      if(driveActions.has(code))last[i]=pad.buttons[i]?.value>.43
+    }
   }
   let focused=document.hasFocus?.()!==false
   on(window,'blur',()=>{focused=false;clear()})
@@ -153,6 +175,7 @@ export function input(canvas,action,gesture,look){
     if(drag.id!==null)return
     canvas.setPointerCapture(e.pointerId)
     drag.id=e.pointerId
+    drag.touch=touch
     drag.start=e.clientX
     drag.originY=drag.y=e.clientY
     drag.tapped=e.timeStamp
@@ -160,7 +183,6 @@ export function input(canvas,action,gesture,look){
       gaze.x=e.clientX
       look.begin()
     }else{
-      pointer.touch=touch
       const rect=touch&&wheel?.getBoundingClientRect()
       // The labelled steering control owns one axis only. Keep the
       // one-finger diagonal gesture on the rest of the lower canvas.
@@ -182,9 +204,14 @@ export function input(canvas,action,gesture,look){
     }
     if(e.pointerId!==pointer.id)return
     if(Math.hypot(e.clientX-pointer.start,e.clientY-pointer.y)>7)pointer.tapped=-Infinity
-    const w=pointer.pad?Math.min(72,window.innerWidth*.19):Math.min(156,window.innerWidth*.19)
+    const dx=e.clientX-pointer.start
+    // A thumb often lands on the left chevron. Let it reach lock a
+    // few pixels before the bezel, preserving normal travel inboard.
+    const edge=dx<0?pointer.start:window.innerWidth-pointer.start
+    const travel=Math.min(pointer.pad?72:156,window.innerWidth*.19)
+    const w=pointer.touch?Math.max(1,Math.min(travel,edge-4)):travel
     const h=Math.min(135,window.innerHeight*.23)
-    pointer.x=dead((e.clientX-pointer.start)/w,.045)
+    pointer.x=dead(dx/w,.045)
     pointer.speed=pointer.steerOnly?0:dead((pointer.y-e.clientY)/h,.17)
     if(pointer.touch)gesture?.(pointer)
   })
@@ -203,6 +230,7 @@ export function input(canvas,action,gesture,look){
   const sample={steering:0,brake:0,throttle:0,clutch:0}
   const last=[]
   const mapping=Object.entries(buttons)
+  const driveActions=new Set(['KeyR','Backspace','KeyE','KeyQ','KeyV','KeyT'])
   let gamepads=!!navigator.getGamepads,priorPad,seenPad=false
   on(window,'gamepaddisconnected',e=>{
     if(priorPad&&priorPad.index===e.gamepad.index)prime()
@@ -283,6 +311,6 @@ export function input(canvas,action,gesture,look){
       // Poll the physical trigger without generating more actions.
       return !!(has('ArrowUp','KeyW')||pointer.speed>0||pedals.some(p=>p.axis==='throttle'&&p.value)||throttle(controller()))
     },
-    dispose(){clear();subs.abort()}
+    dispose(){focused=false;clear();subs.abort()}
   }
 }

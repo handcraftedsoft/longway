@@ -11,7 +11,7 @@ export const walkers=[
   [478.7,6.40,PI+.066,0xf2e8d2,0xe6dbc6,0x422c21,2,.947,0xd9bd8d],
   [479.1,7.34,PI-.082,0xc6bfb7,0x243144,0x37271e,3,1.064,0],
   [482.2,-4.65,PI+.194,0xece1cd,0x8f9b7b,0x291b15,2,.979,0],
-  [490.8,5.32,PI+.34,0xefe3d5,0xad674e,0x523824,2,.93,0xcfb990],
+  [490.8,5.32,PI+.34,0xefe3d5,0xad674e,0x523824,2,.93,0],
   [496.3,4.82,PI+.16,0xb6c4ce,0x3d4a56,0x34261e,0,1.00,0],
   [494.5,-4.9,.24,0xd4c4ae,0x6e523e,0x442d1e,0,.94,0],
   [502.4,-4.8,2.92,0xc4b8a4,0x3a4754,0x35281e,0,.98,0],
@@ -35,7 +35,16 @@ function form(m,col,s,x,z,rows,n=8,slot=0,pleats=0){
       pleats?dim(c,1+wave*pleats*1.38):c]
   })
 }
-function loafer(m,s,x,z,col,sandal){
+// A shoe pivots around the front edge of the sole. Hold the toe on
+// the granite as the heel rises. The supporting foot stays flat.
+function loafer(m,s,x,z,col,sandal,pitch=0){
+  if(pitch){
+    const kit=m,c=cos(pitch),d=sin(pitch),toe=s*(z+.165)
+    m={rings:(rows,n,slot,tiles,point)=>kit.rings(rows,n,slot,tiles,(t,a)=>{
+      const [X,Y,Z,color]=point(t,a)
+      return [X,c*Y-d*(Z-toe),toe+c*(Z-toe)+d*Y,color]
+    })}
+  }
   const sole=dim(col,.61)
   form(m,col,s,x,z,[
     [0,.05,.118,.047,sole],[.018,.055,.128,.047,sole],
@@ -65,20 +74,49 @@ function head(m,s,x,y,z,tone,cap,straw,bun){
   }
 }
 
-function walk(m,shirt,pants,cap,pose,s,straw,basket,phase){
+// Counter-rotation starts at the belt, with a smaller turn of the
+// shoulders towards the lead foot. Turn the head about the neck,
+// carrying the ears, nape and hat with it. Apply to every clothing
+// attachment, including the basket handles.
+function carriage(m,s,phase,glance){
+  const move=([x,y,z,...tail])=>{
+    const level=y/s
+    const chest=Math.min(1,Math.max(0,(level-.78)/.53))
+    const look=Math.min(1,Math.max(0,(level-1.36)/.08))
+    const turn=-.232*phase*chest+glance*look
+    const c=cos(turn),d=sin(turn)
+    return [c*x+d*z-.034*phase*chest*s,
+      y+x*(.094*phase*chest+.058*look)-.07*look*z,c*z-d*x+.046*s*chest,...tail]
+  }
+  return {
+    pipe:(path,...rest)=>m.pipe(path.map(move),...rest),
+    rings:(rows,n,slot,tiles,point)=>m.rings(rows,n,slot,tiles,(t,a)=>move(point(t,a))),
+    lathe(x,y,z,profile,col,n,slot){
+      m.rings(profile.length-1,n,slot,1,(t,a)=>{
+        const [r,h,c]=profile[Math.round(t*(profile.length-1))]
+        return move([x+r*cos(a),y+h,z+r*sin(a),c??col])
+      })
+    }
+  }
+}
+
+function walk(m,shirt,pants,cap,pose,s,straw,basket,phase,glance){
   const dress=pose===2,shorts=pose===3,standing=pose===1
   const skin=dress?calf:tan
-  const stride=standing?0:phase*.203
+  const stride=standing?0:phase*(dress?.201:.267)
   const hem=basket?.305:!straw?.469:s<.94?.384:.343
   const shoe=dress?0x835133:0x463126
   for(const side of [-1,1]){
     const step=-side*stride,x=side*.092
-    loafer(m,s,x,step,shoe,dress)
+    const lift=step<0?.154+.121*Math.abs(phase):0
+    const track=standing?0:dress?.041:.032
+    loafer(m,s,x-side*track,step,shoe,dress,lift)
     const c=dress||shorts?skin:pants
     // Keep the hidden end of the calf inside the skirt. Extending a
     // full thigh through the moving folds used to pierce the fabric.
-    const leg=[[.046,.034,.038,step],[.121,.035,.04,.88*step],
-      [.256,.052,.062,.62*step-.007]]
+    const leg=[[.046+lift*.071,.034,.038,step+.081*lift,c,-side*track],
+      [.121+lift*.09,.035,.04,.88*step+.056*lift,c,-side*track*.93],
+      [.256,.052,.062,.62*step-.007+.12*lift,c,-side*track*.47]]
     if(!dress||hem>.36)leg.push([.36,.047,.057,.51*step+.018])
     if(dress)leg.push([hem+.067,.038,.041,.331*step])
     else leg.push([.44,.052,.061,.43*step+.042],[.55,.064,.068,.36*step+.021],
@@ -87,22 +125,27 @@ function walk(m,shirt,pants,cap,pose,s,straw,basket,phase){
     if(shorts)form(m,pants,s,x,0,[[.466,.083,.085,.38*step+.03],
       [.482,.086,.087,.38*step+.028],[.71,.09,.106,step*.21],[.849,.089,.105]],8,P.plaster,.032)
   }
+  m=carriage(m,s,standing?0:phase,glance)
   if(dress){
     form(m,pants,s,0,0,[
-      [hem,.263,.224,-.014],[hem+.038,.261,.216,-.006],[.55,.213,.161],
-      [.769,.174,.123],[.891,.144,.103],[1.012,.117,.082]
-    ],16,P.plaster,.069)
+      [hem,.267,.235,-.014],[hem+.028,.259,.224,-.006],[.55,.206,.161],
+      [.728,.164,.133],[.836,.155,.114],[.935,.126,.099],[1.012,.109,.082]
+    ],16,P.plaster,.094)
     form(m,shirt,s,0,0,[
       [.97,.122,.086],[1.029,.119,.083],[1.158,.144,.103,.019],
       [1.252,.158,.107,.026],[1.30,.156,.078,.014],[1.32,.142,.059]
     ],10,P.plaster,.028)
     form(m,skin,s,0,0,[[1.278,.143,.064],[1.335,.163,.075],[1.378,.116,.061],[1.40,.052,.044]],10)
-    for(const a of [-1,1])m.pipe([[s*a*.101,s*1.28,s*-.064],[s*a*.104,s*1.374,0],[s*a*.10,s*1.27,s*.09]],.012*s,shirt,4)
+    for(const a of [-1,1])m.pipe([[s*a*.101,s*1.271,s*-.066],
+      [s*a*.12,s*1.335,-.059*s],[s*a*.117,s*1.379,0],[s*a*.12,s*1.34,.06*s],
+      [s*a*.11,s*1.26,s*.11]],.014*s,shirt,5)
+    form(m,dim(pants,.79),s,0,0,[[.96,.121,.093],[.994,.119,.089]],12,P.plaster,.031)
   }else{
     form(m,shirt,s,0,0,[
       [.772,.161,.113,-.019],[.798,.169,.118,-.013],[.876,.154,.112,-.019],
-      [1.032,.145,.105],[1.212,.181,.118,.021],[1.304,.205,.10,.016],
-      [1.346,.178,.088],[1.40,.069,.065,0,dim(shirt,.87)]
+      [.947,.158,.111,-.012,dim(shirt,.943)],[1.037,.155,.117,-.017],
+      [1.162,.181,.117,.009],[1.27,.207,.11,.017],
+      [1.323,.189,.103],[1.381,.127,.086],[1.4,.069,.065,0,dim(shirt,.87)]
     ],12,P.plaster,.037)
     m.lathe(0,1.359*s,0,[[.102*s,0],[.073*s,.064*s],[.05*s,.057*s]],shirt,9,P.plaster)
   }
@@ -110,16 +153,22 @@ function walk(m,shirt,pants,cap,pose,s,straw,basket,phase){
   for(const side of [-1,1]){
     const point=(x,y,z,r)=>[x*side*s,y*s,z*s,r*s]
     const swing=standing?.105:side*stride
-    const upper=point(dress?.159:.194,1.305,0,dress?.041:.064)
-    const elbow=point(dress?.188:.214,1.065+.023*phase,swing*.57-.038*phase,.037)
-    const wrist=point(basket&&side===-1?.235:.189,standing?1.003:.831,
-      standing?.267:basket&&side===-1?.05:swing+.047,.023)
-    if(!dress)m.pipe([upper,point(.22,1.196,.22*swing,.061),point(.217,1.13,.39*swing,.063),
-      point(.217,1.119,.4*swing,.055)],.054*s,shirt,7,P.plaster)
+    const holding=basket&&side===-1
+    const upper=point(dress?.14:.163,1.326,0,dress?.037:.045)
+    const elbow=point(dress?.194:.246,1.072+.029*phase,swing*.59-.052,.038)
+    const wrist=point(holding?.235:dress?.179:.222,standing?1.003:.827+.37*swing*swing,
+      standing?.267:holding?.05:swing+.066,.026)
+    if(!dress)m.pipe([upper,point(.191,1.293,-.006,.067),point(.206,1.229,.15*swing-.021,.068),
+      point(.221,1.16,.32*swing-.036,.067),point(.225,1.128,.41*swing-.041,.073),
+      point(.225,1.116,.42*swing-.041,.062)],.054*s,shirt,8,P.plaster)
     const palm=[wrist[0],wrist[1]-.073*s,wrist[2]+.017*s,.036*s]
     const tips=[palm[0]-.012*s*side,palm[1]-.056*s,palm[2]+.012*s,.014*s]
-    m.pipe([dress?upper:point(.215,1.18,.32*swing,.044),elbow,point(.211,standing?1.027:.987,
-      standing?.173:.76*swing+.024,.041),wrist,palm,tips],.037*s,skin,7)
+    const bicep=point(dress?.17:.216,dress?1.257:1.181,swing*.216-.024,dress?.044:.047)
+    const forearm=point(holding?.223:dress?.192:.241,standing?1.027:.993,
+      standing?.173:holding?.01:.786*swing-.02,.043)
+    m.pipe([...(dress?[upper]:[]),bicep,elbow,forearm,wrist,palm,tips],.037*s,skin,7)
+    m.pipe([wrist,[palm[0]-.021*side*s,palm[1]+.028*s,palm[2]+.03*s],
+      [palm[0]-.026*side*s,palm[1]-.006*s,palm[2]+.024*s,.01*s]],.014*s,skin,4)
     if(basket&&side===-1){
       form(m,0xb08250,s,-.255,.05,[[.405,.067,.109],[.434,.077,.122],
         [.649,.084,.153],[.664,.086,.155,0,0x815b38],[.664,.06,.138,0,0x563521]],10,P.plaster)
@@ -176,7 +225,8 @@ export function strollers(m,line,chairs,pavementHeight){
     if(!m.owns(p.s))continue
     const y=pavementHeight(u,off)
     m.origin(besideLane(p,off,y,yaw))
-    walk(m,...wardrobe,i===0,(i%2?-.86:1)*(.83+.176*cos(u*1.62)))
+    const glance=i===1?.67:i===0?-.21:.375*sin(u*3.44)
+    walk(m,...wardrobe,i===0,(i%2?-.86:1)*(.83+.176*cos(u*1.62)),glance)
   }
   for(const [frame,id] of chairs)guest(m,frame,id)
   m.layer=original

@@ -4,6 +4,7 @@ import {glslFn,vec4,vec3,uniform,texture,uv,attribute,varying,positionGeometry,p
   cameraPosition,normalGeometry,normalWorld,modelWorldMatrix} from 'three/tsl'
 import {smooth} from '../math.js'
 import {bridgeCentre,bridgeLine} from '../bridge-profile.js'
+import {sealState} from '../paving-uv.js'
 
 // One direct, display-referred pass. The fourth light component tracks
 // the warm late-afternoon stretch that ends on the coast.
@@ -108,11 +109,11 @@ vec4 alpsRoad(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 site,vec3 axle,vec2 axis,sam
   float x=abs(st.x);
   float aa=max(.009,fwidth(st.x)*.67);
   float single=clamp(site.w,0.,1.);
-  float lateral=abs(st.x-${bridgeCentre}*single);
+  float lateral=abs(st.x-${bridgeCentre}*single)+min(site.y+8.*step(site.y,-6.),0.);
   float span=mix(3.281,${bridgeLine},single);
   float edges=1.-smoothstep(.061-aa,.062+aa,abs(lateral-span));
   float broken=1.-smoothstep(1.45,1.66,abs(mod(st.y,10.)-5.));
-  float marks=max(edges,(1.-smoothstep(.063-aa,.064+aa,x))*broken*(1.-smoothstep(.005,.107,single)));
+  float marks=max(edges,(1.-smoothstep(.063-aa,.064+aa,x))*broken*(1.-smoothstep(.005,.107,single)))*(1.-clamp(-site.w,0.,1.));
   float trail=smoothstep(.23,.46,abs(abs(mix(x-1.63,lateral,single))-.63));
   vec3 c=grit*(.811+.089*trail)+vec3(.034,.027,.022);
   c=mix(c,vec3(.483,.467,.425),smoothstep(.059,.469,lateral-span)*.4*(1.-single));
@@ -166,13 +167,14 @@ vec4 alpsLining(vec3 p,vec3 eye,vec2 st,vec4 details,sampler2D rock){
 export function surfaces(a,light,soil){
   const {sun,axle,head,clock}=light
   const p=positionWorld,e=cameraPosition,s=varying(attribute('state','vec4'))
+  const road=varying(sealState(attribute('state','vec4')))
   const tex=name=>texture(a[name])
   const rock=tex('rock')
   const materials={
     sky:surfaceMaterial(sky(p,e,sun,tex('clouds')),T.BackSide),
     mountain:surfaceMaterial(mountain(p,e,sun,uv(),tex('slopes'),tex('ice'),tex('horizon'),rock)),
     ground:surfaceMaterial(hillside(p,e,sun,normalWorld,uv(),s,rock,tex('grass'),tex('meadow'),texture(soil),light.layers).mul(vec4(vec3(light.shade.terrain()),1))),
-    road:surfaceMaterial(asphalt(p,e,sun,uv(),s,axle,head,tex('asphalt'),tex('contact'),light.shade.seal())),
+    road:surfaceMaterial(asphalt(p,e,sun,uv(),road,axle,head,tex('asphalt'),tex('contact'),light.shade.seal())),
     lake:surfaceMaterial(lake(p,e,sun,clock,rock,light.layers,varying(attribute('flow','vec4')))),
     lining:surfaceMaterial(tunnel(p,e,uv(),varying(attribute('details','vec4')),rock))
   }

@@ -310,9 +310,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
     const encoder=device.createCommandEncoder({label:'View / visibility'})
     grids.begin(camera,!compact&&camera===primary?target:null)
-    terrain(camera,target,grids,light.detail)
+    const land=terrain(camera,target,grids,light.detail)
     if(reflection.group.visible){
-      for(const w of reflection.group.children)if(w.visible)grids.submit(w,w.position.z)
+      for(const w of reflection.group.children)if(w.visible)grids.submit(w,w.position.z,0,land)
     }
     grids.finish(encoder)
     peaks.cull(camera,target,encoder)
@@ -540,7 +540,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       scene.add(fx.group)
     })
   }
-  function update(state,time,jitter,arrival,deferCascades=false){
+  function update(state,time,jitter,arrival,deferCascades=false,exposures=1){
     const preflight=arrival==='preflight'
     const s=state.s,r=vehicleFrame(state),origin=originAt(s)
     if(coach){state.chassis=coach.spec;state.open=true}
@@ -597,7 +597,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // The light grid reads these cascades. Record them together and
     // submit before any lens reuses instance transforms or cull lists.
     const lighting=device.createCommandEncoder({label:'Sun and roadside light'})
-    sun.stats=sun.render(scene,auto,!!jitter,props,meadow,peaks,deferCascades,lighting)
+    sun.stats=sun.render(scene,auto,!!jitter,props,meadow,peaks,deferCascades,lighting,exposures>1)
     volume.update(s,corridor,!!jitter,lighting)
     device.queue.submit([lighting.finish()])
     return r

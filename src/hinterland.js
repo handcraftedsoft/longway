@@ -6,6 +6,7 @@ import {mod,noise,mix,smooth} from './math.js'
 
 export const rim=10800
 const step=18,block=step*24
+export const overlap=rim-3*step
 const {abs,round,floor,max,sign}=Math
 
 // Integer repeats along the lap. A low apron meets the outermost row
@@ -16,8 +17,13 @@ function vertex(x,s){
     return mix(noise(x*n/LENGTH,z),noise(x*n/LENGTH,z-n),smooth(n-1,n,z))
   }
   const hill=layer(29),stone=layer(189),bump=layer(652)
-  const w=smooth(0,850,abs(x)-rim)
-  return -51+w*(12+137*hill+26*stone+4.3*bump)
+  const distance=abs(x)-rim
+  // A low shingle bar crosses the perimeter of the survey. The inner
+  // edge is buried below its lowest posts, even on the coarser phone
+  // grid. At the rim itself the bar covers the last decimated triangle.
+  const bar=distance<0?mix(-.35,1.04,smooth(overlap-rim,0,distance)):1.04*smooth(90,0,distance)
+  const w=smooth(0,850,distance)
+  return -51+bar+w*(12+137*hill+26*stone+4.3*bump)
 }
 
 export function outerGround(x,s){
@@ -40,8 +46,8 @@ function axis(centre){
 }
 export function outerPatch(x,s){
   const row=axis(x),xs=row.filter(q=>abs(q)>rim)
-  if(x>0&&row[0]<=rim)xs.unshift(rim)
-  if(x<0&&row.at(-1)>=-rim)xs.push(-rim)
+  if(x>0&&row[0]<=rim)xs.unshift(overlap,rim-2*step,rim-step,rim)
+  if(x<0&&row.at(-1)>=-rim)xs.push(-rim,step-rim,2*step-rim,-overlap)
   const cols=xs.length,zs=axis(s),count=cols*zs.length
   const p=new Float32Array(count*3),uv=new Float32Array(count*2),state=new Float32Array(count*4)
   const idx=new Uint16Array((cols-1)*(zs.length-1)*6)

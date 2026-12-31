@@ -441,7 +441,7 @@ function waterfrontMasonry(m,line){
           m.box(wx,wy-wh*.5-.045,fz+.10,ww+.22,.09,.24,stone,0,0,.78,'b')
           // Varied open / half-ajar / closed Lombardy shutters
           for(const side of [-1,1]){
-            const st=(idx*7+lv*3+c*5+(side>0?2:0)+(sideFace?1:0))%5
+            const st=(idx*7+lv*3+c*2+(side>0?2:0)+(sideFace?1:0))%5
             const ang=st===0?2.94:st===1?1.15:st===2?.52:.20
             const edge=wx+ww*.5*side,sw=ww*.48
             const tip=edge+side*sw*Math.cos(ang),out=fz+.052+sw*Math.sin(ang)
@@ -523,10 +523,7 @@ function waterfrontMasonry(m,line){
   for(const u of [457,463.5,471,482,487,566,584.5,597.5,610,622,648,696]){
     dockBollard(u)
   }
-  // A single green parasol sits between the pollards at the oven.
-  // Keep the gap beyond the menu clear for a view of the marina.
   for(const [u,off,kind] of [
-    [474.2,8.10,'bistro-mini'],
     [585.5,9.4,'urns-rope'],[595.0,9.8,'crates-oars'],[601.5,9.4,'urns-rope'],
     [609.5,9.2,'crates-oars']
   ]){
@@ -551,10 +548,6 @@ function waterfrontMasonry(m,line){
         spray(m,7,ux,.68*sc,uz+.08*sc,.46*sc,.44*sc,cr()*6,.92,.2,0xffe4e4,.72)
       }
       ropeCoil(.76,0,-.20,.12,2.2,0xb4a07e)
-    }else if(kind==='bistro-mini'){
-      terrace(m,0x21594b,449,false)
-      m.layer='detail'
-      menu(m,-1.18,0,.22)
     }
   }
   m.layer='structure'
@@ -698,7 +691,7 @@ export function caffe(m,line){
   const red=0xb6302b,green=0x21594b,canvas=0xfff0d2
   const tables=[[442,green,2],[489.5,canvas,2],[527,red,3],[553,red,2],
     [634,0xdaa044,2],[693,green,2],[715,red,2]]
-  if(!m.compact)tables.push([596,green,2],[499.6,canvas,1])
+  if(!m.compact)tables.push([596,green,2],[499.6,canvas,1],[474.2,green,1])
   for(const [u,brand,count] of tables){
     for(let i=0;i<count;i++){
       const lakeside=u===489.5||u===499.6
@@ -706,13 +699,17 @@ export function caffe(m,line){
       const p=line.at(u+i*spacing)
       if(!m.owns(p.s))continue
       const depth=m.compact?7.58:lakeside?(6.65+(i%2)*.75):7.074+.697*Math.sin(u*4+i*1.52)
-      const off=u===499.6?6.1:depth+.21*Math.sin(u+i)+(u===596&&i===1?.84:0)
-      const place=besideLane(p,off,pavementHeight(u+i*spacing,off),u===499.6?1.34:i*.34+Math.sin(u*.76)*.54)
+      // The green parasol by the oven sits between the pollards.
+      const oven=u===474.2
+      const off=oven?8.1:u===499.6?6.1:depth+.21*Math.sin(u+i)+(u===596&&i===1?.84:0)
+      const yaw=oven?Math.PI*.5+((u%7)-3)*.11:u===499.6?1.34:i*.34+Math.sin(u*.76)*.54
+      const place=besideLane(p,off,pavementHeight(u+i*spacing,off),yaw)
       m.origin(place)
       if(!m.compact){
-        const seats=terrace(m,brand,u+i,(u===553||u===693)&&i===0,lakeside)
-        if(lakeside||i===0&&u!==553&&u!==693){
-          const first=u===499.6?4:u===489.5?2*i:Math.floor(u%6)
+        const seats=terrace(m,brand,oven?449:u+i,(u===553||u===693)&&i===0,lakeside)
+        if(oven)menu(m,-1.18,0,.22)
+        if(lakeside||i===0&&u!==553&&u!==693&&u!==715){
+          const first=oven?1:u===499.6?4:u===489.5?2*i:Math.floor(u%6)
           for(const [j,seat] of seats.slice(0,2).entries())chairs.push([seatFrame(place,seat),first+j])
         }
         continue

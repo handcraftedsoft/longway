@@ -31,7 +31,7 @@ test('Every live terrain blend retains its texture on both sides of each tile an
   assert.equal(uses[33],0)
 })
 
-function gridBuilder(){
+function gridBuilder(valdora=true){
   const r=new T.WebGPURenderer({canvas:{width:1920,height:1080}})
   r._initialized=true
   r._bindings={getSharedBindGroup:g=>g}
@@ -45,7 +45,7 @@ function gridBuilder(){
     mapPoint:p=>p,visibility:()=>float(1),local:()=>vec3(1)
   }
   shade(r,l)
-  const maps=new Proxy({},{get:(a,k)=>a[k]??=new T.Texture()})
+  const maps=new Proxy({},{get:(a,k)=>k==='valdora'&&!valdora?undefined:a[k]??=new T.Texture()})
   const mats=surfaceMaterials(maps,l,new T.CubeTexture())
   return key=>{
     const mesh=new T.Mesh(new T.BoxGeometry(),mats[key])
@@ -59,6 +59,17 @@ function gridBuilder(){
     return builder.fragmentShader
   }
 }
+
+test('Dry and wet pavement shelter the longer overhang only when the open tourer is loaded',()=>{
+  const targa=gridBuilder(false),spyder=gridBuilder(true)
+  for(const finish of ['road','damp']){
+    const a=targa(finish),b=spyder(finish)
+    assert.ok(a.includes('fn highway')&&b.includes('fn highway'))
+    assert.doesNotMatch(a,/smoothstep\(\s*0\.18,\s*0\.71,/)
+    assert.match(b,/smoothstep\(\s*0\.18,\s*0\.71,/)
+    assert.equal(a.match(/textureSample/g).length,b.match(/textureSample/g).length)
+  }
+})
 
 test('The WGSL builder keeps optional reads behind uniform branches in the open basin',()=>{
   const build=gridBuilder()

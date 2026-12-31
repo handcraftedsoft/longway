@@ -36,7 +36,7 @@ export async function cinema(canvas,width,height){
       const moment=n===1?0:((i-.5)/n-.5)*exposure
       state.u=u+speed*moment
       state.s=detour?detour.at(state.u).s:s+speed*moment
-      world.update(state,s/18+moment,sunSample(i))
+      world.update(state,s/18+moment,sunSample(n===1?0:i),null,false,n)
       frameCar(camera,state,shot)
       if(n!==1)pupilSample(camera,lens,width,height,i-1,n,halton(i,2)-.5,halton(i,3)-.5)
       renderer.setRenderTarget(hdr)

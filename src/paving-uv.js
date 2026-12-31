@@ -1,4 +1,11 @@
-import {vec2,wgslFn} from 'three/tsl'
+import {vec2,vec4,wgslFn} from 'three/tsl'
+
+// Decode sign tags once per vertex. Keep the independently surveyed
+// flare (Y) and the paved apron (-Z) additive. Positive Z is tunnel
+// coverage. Neither changes aggregate, tyre or repair coordinates.
+export function sealState(raw){
+  return vec4(raw.x,raw.y.add(raw.z.min(0)),raw.z.max(0),raw.w)
+}
 
 // The rolling wear cache follows highway station, while v.y on the
 // lakeside lane follows the longer descent. Anchor the cache to the

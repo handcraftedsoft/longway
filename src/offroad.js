@@ -5,7 +5,7 @@ import {girder,bridgeCentre,channelEdge,deckEdge,footwayTop,narrowing} from './b
 import dimensions from './coachwork.json' with {type:'json'}
 import {route,section,frame} from './route.js'
 import {lanePosition,portKerb,turnById,extraSeal,forkSeam} from './turnoffs.js'
-import {surface,roadLip,tyreSurface,pavingTransition} from './road-contact.js'
+import {surface,roadLip,sealGrip,tyreSurface,pavingTransition} from './road-contact.js'
 import {sealHeight,crossfall} from './road-profile.js'
 import {stance} from './stance.js'
 import {clamp,mix,smooth} from './math.js'
@@ -45,7 +45,7 @@ export function groundContact(v,r,dt,terrain=bareGround,departure,resume){
   return !!v.ground&&fitGround(v,r,dt,terrain,departure,resume,v.ground)
 }
 
-function fitGround(v,r,dt,terrain,departure,resume,footprint){
+function fitGround(v,r,dt,terrain,departure,resume,footprint,resurvey=false){
   const prior=v.ground
   const distance=abs(v.offset)
   const at=lanePosition(r,v.offset),yaw=r.yaw+v.steer
@@ -73,8 +73,8 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint){
   const length=footprint?.length??cos(plane?.pitch||0)
   const row=r.branch?route(at.s):r
   const level=waterLevel(row,at.x-row.x)
-  const ceiling=height!==undefined?height+1.56+v.speed*dt*1.37:Infinity
-  const dry=.925-.125*v.screen.wet-.072*v.screen.snow
+  const ceiling=!resurvey&&height!==undefined?height+1.56+v.speed*dt*1.37:Infinity
+  const dry=sealGrip(v,r)
   // Transfer the load from the outer springs to the body across a
   // half track on graded shoulders, or the shorter bevel on the quay.
   // Keep a deck independent of the bed beneath and preserve free fall.
@@ -93,7 +93,7 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint){
   const taper=1-smooth(74,92,stem)
   const branchWeight=1-taper*smooth(3.47,4.08,distance-extraSeal(r.branch,r.u,v.offset))
   const apron=r.branch==='pass'?branchWeight*(1-smooth(.18,.94,distance-roadLip(r,v.offset))):branchWeight
-  let loose=0,kerb=0
+  let loose=0,kerb=0,borrowed=0
   for(let i=0;i<4;i++){
     const front=i%2===0,t=v.tyres[i]
     const w=(i<2?-.5:.5)*(front?frontTrack:rearTrack)
@@ -125,7 +125,10 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint){
     // A wider replacement tyre can be just inside a wall. Retain
     // that corner of the last support plane while parked. Subsequent
     // ticks still test the real wall before allowing any motion.
-    if(!Number.isFinite(y)&&Number.isFinite(resume?.level))y=resume.level+incline+.003
+    if(!Number.isFinite(y)&&Number.isFinite(resume?.level)){
+      borrowed++
+      y=resume.level+incline+.003
+    }
     if(!Number.isFinite(y))return false
     if(roadWt>0){
       const contact=tyreSurface(r,off,alongRoad,sin(v.steer),rollingRadius,c)
@@ -146,6 +149,10 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint){
     kerb+=stone*.25
     loose+=soil*.25
   }
+  // A level from another terrain tier may be below the whole mesh.
+  // When no tyre finds a surface, remeasure the parked footprint at
+  // this exact location, keeping the deck decision and the saved yaw.
+  if(borrowed===4&&!prior&&!resurvey)return fitGround(v,r,dt,terrain,departure,resume,footprint,true)
   const [lf,lr,rf,rr]=v.tyres
   const mean=(lf.height+lr.height+rf.height+rr.height)*.25
   const up=(lf.height+rf.height-lr.height-rr.height)*.5

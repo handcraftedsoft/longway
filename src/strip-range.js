@@ -11,10 +11,10 @@ function intersects(strip,i,planes,y,z){
   return true
 }
 
-export function stripRange(strip,frustum,y,z,out){
+export function stripRange(strip,frustum,y,z,out,mask){
   let i=0,j=strip.length-8
-  while(i<=j&&!intersects(strip,i,frustum.planes,y,z))i+=8
-  while(j>i&&!intersects(strip,j,frustum.planes,y,z))j-=8
+  while(i<=j&&(!intersects(strip,i,frustum.planes,y,z)||mask?.hidden(strip,i,y,z)))i+=8
+  while(j>i&&(!intersects(strip,j,frustum.planes,y,z)||mask?.hidden(strip,j,y,z)))j-=8
   out.start=i<=j?strip[i+6]:0
   out.count=i<=j?strip[j+7]-out.start:0
   return out

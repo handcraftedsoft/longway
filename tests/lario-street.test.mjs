@@ -156,3 +156,52 @@ test('Dress hems cover the cut ends of each calf through the walking stride',()=
   }
   assert.ok(lengths.size>=3)
 })
+
+test('A mid-stride walker keeps a stance foot on the stones and rolls the other shoe onto its toe',()=>{
+  const feet=walkers.map(()=>[])
+  for(const id of [31,32,33,34]){
+    const m=masonry({start:id*TILE,line})
+    const {origin,rings}=m
+    let index=-1
+    m.origin=p=>{
+      index=pedestrians.findIndex(q=>distance(p,q)<1e-5)
+      origin(p)
+    }
+    m.rings=(rows,cols,slot,tiles,point)=>{
+      if(index>=0&&rows===5&&cols===8&&point(0,0)[1]<.12){
+        const sole=Array.from({length:cols},(_,j)=>point(0,2*Math.PI*j/cols))
+        const low=Math.min(...sole.map(v=>v[1])),high=Math.max(...sole.map(v=>v[1]))
+        assert.ok(Math.abs(low)<1e-6)
+        // The heel is the rearmost vertex in the local foot frame.
+        near(sole.reduce((p,q)=>p[2]<q[2]?p:q)[1],high)
+        feet[index].push(high)
+      }
+      rings(rows,cols,slot,tiles,point)
+    }
+    strollers(m,line,[],pavementHeight)
+  }
+  for(const [j,soles] of feet.entries()){
+    const standing=walkers[j][6]===1
+    assert.equal(soles.length,2)
+    near(Math.min(...soles),0)
+    const rise=Math.max(...soles)
+    if(standing)near(rise,0)
+    else assert.ok(rise>.038&&rise<.074,'heel height '+[walkers[j][0],rise])
+  }
+})
+
+test('Two diners sit at the oven and leave a path to the menu',()=>{
+  const u=474.2,d=8.1
+  const table=besideLane(line.at(u),d,pavementHeight(u,d),Math.PI*.5+((u%7)-3)*.11)
+  const start=Math.floor(table.s/TILE)*TILE
+  const m=masonry({start,line})
+  m.origin(table)
+  const [x,,z]=m.coords(-1.18,0,.22)
+  const seats=caffe(m,line).filter(([p])=>distance(table,p)<1.4)
+  assert.equal(seats.length,2)
+  for(const [p] of seats){
+    near(p.h,table.h)
+    assert.ok(distance(p,{x,s:start-z})>.54)
+    for(const q of pedestrians)assert.ok(distance(p,q)>.58)
+  }
+})

@@ -1,3 +1,4 @@
+import {exposureHistory} from './exposure-history.js'
 import {contactPass} from './contact.js'
 import {targetLifetime} from './gpu.js'
 import {compactGraphics} from './picture.js'
@@ -15,28 +16,8 @@ import {halton,develop,cameraTarget} from './develop.js'
 import {arcadeDisplay} from './encounters/raster-drive.js'
 
 export function motion(coachwork){
-  const poses=new WeakMap(),view=new T.Matrix4(),now=new T.Matrix4()
-  let serial=0,origin=0,primary
-  const transform=uniform(new T.Matrix4()).onObjectUpdate(({object,camera})=>{
-    // Auxiliary cameras may share this pipeline, never its exposure history.
-    if(camera!==primary)return object.matrixWorld
-    let data=poses.get(object)
-    if(!data){
-      data={last:new T.Matrix4(),transform:new T.Matrix4(),n:-1}
-      poses.set(object,data)
-    }
-    if(data.n!==serial){
-      const old=data.n===serial-1
-      // Most objects carry the tile translation in matrixWorld. Compute-
-      // generated roots and mountain vertices carry it in positionLocal.
-      if(old&&object.userData.bakedOrigin)data.last.elements[14]+=data.origin-origin
-      data.transform.multiplyMatrices(view,old?data.last:object.matrixWorld)
-      data.origin=origin
-      data.last.copy(object.matrixWorld)
-      data.n=serial
-    }
-    return data.transform
-  })
+  const {start,pose,end}=exposureHistory()
+  const transform=uniform(new T.Matrix4()).onObjectUpdate(({object,camera})=>pose(object,camera))
   // The gloves deform independently of the car's rigid body.
   const point=Fn(builder=>builder.material.lastPoseNode??positionLocal)()
   const previous=varying(transform.mul(vec4(point,1)))
@@ -58,13 +39,7 @@ export function motion(coachwork){
   // Match the empty colour target so the sky writes motion in gaps.
   channels.setClearColor('path',0,0)
   channels.setBlendMode('path',channels.getBlendMode('output'))
-  return {channels,targets:targetLifetime(),start(camera,cut,offset){
-    primary=camera
-    origin=offset
-    now.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    if(cut)view.copy(now)
-    serial++
-  },end(){view.copy(now)}}
+  return {channels,targets:targetLifetime(),start,end}
 }
 
 const shader=/* wgsl */`
@@ -572,7 +547,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     renderer.setMRT(null)
     renderer.setRenderTarget(null)
     camera.clearViewOffset()
-    motionData.end()
+    motionData.end(world.corridor)
     auto.occupant.savePose()
     auto.companions?.savePose()
     const contactLayer=contact.create(current)

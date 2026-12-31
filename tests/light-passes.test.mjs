@@ -216,3 +216,37 @@ test('Horizontal foliage gathers only the three nonzero SH terms from both light
     assert.deepEqual(taps,slots)
   }
 })
+
+test('Water work never postpones a sun projection into the new coordinate frame',async t=>{
+  const {renderer,device,light,scene}=recorder(t)
+  const {originAt}=await import('../src/route.js')
+  const {sunMaps}=await import('../src/sun.js')
+  light.origin=uniform(0)
+  const sun=sunMaps(renderer,light,'high')
+  const vehicle={car:new T.Group(),coachwork:new Set()}
+  const args=[{light(){},draw(){return 0}},{shadow(){return 0}},{cull(){},parts:[]}]
+  function update(s,defer,integrated=false){
+    const enc=device.createCommandEncoder()
+    light.origin.value=originAt(s)
+    vehicle.car.position.z=light.origin.value-s
+    sun.render(scene,vehicle,integrated,...args,defer,enc,integrated)
+    return enc.log.filter(label=>label.endsWith(' m'))
+  }
+  const labels=sun.levels.map(l=>'Sun / '+l.r+' m')
+  for(const lap of [-1,0,1]){
+    const boundary=lap*32400+6300
+    assert.deepEqual(update(boundary-.01,false),labels)
+    assert.deepEqual(update(boundary-.005,true),[labels[0]])
+    assert.deepEqual(update(boundary+.01,true),labels)
+    for(const layer of sun.levels)assert.ok(layer.pos.distanceTo(vehicle.car.position)<1e-5)
+    assert.deepEqual(update(boundary+.015,true),[labels[0]])
+    assert.deepEqual(update(boundary-.02,true),labels)
+    assert.deepEqual(update(boundary-.02,false,true),labels)
+    assert.deepEqual(update(boundary-.02,true),labels)
+    assert.deepEqual(update(boundary-.02,true),[labels[0]])
+    sun.preset('medium')
+    assert.deepEqual(update(boundary-.02,true),labels)
+    sun.preset('high')
+    assert.deepEqual(update(boundary-.02,true),labels)
+  }
+})

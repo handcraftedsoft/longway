@@ -6,6 +6,7 @@ import * as T from 'three/webgpu'
 import {wgslFn,attribute,varying,texture,sampler,cubeTexture,uv,positionGeometry,positionLocal,positionWorld,cameraPosition,vec2,vec3,vec4,uniform} from 'three/tsl'
 import {LENGTH,mod,smooth,phaseRate,crossings} from './route.js'
 import {lakes} from './basin.js'
+import {reflectionFade,reflectionRange,needsBlur} from './water-visibility.js'
 import {berths} from './italy/berths.js'
 import {waterReach} from './route-assets.js'
 import {air,clearAir,seaLine} from './light.js'
@@ -121,7 +122,7 @@ fn projected(p:vec3f,n:vec3f,eye:vec3f,mirror:texture_2d<f32>,sm:sampler,project
   let angle=(eye.y-p.y)/d;
   let lift=dot(n.xz,(p.xz-eye.xz)/d);
   let spread=vec2f(dpdx(lift),dpdy(lift));
-  let valid=(1.-smoothstep(.39,.49,edge))*(1.-smoothstep(.355,.451,abs(level-p.y)));
+  let valid=(1.-smoothstep(.39,.49,edge))*(1.-smoothstep(.355,${reflectionFade},abs(level-p.y)));
   if(valid<=0.){return fallback;}
   var sample:vec3f;
   if(region < -.01){
@@ -241,8 +242,8 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let ice=mix(body*mix(vec3f(1.),shadeLake,glacier),bed,.634*exp(-2.*z));
     // The deeper forest pools transmit far less light from the bed
     // than the moving gravel margins. Keep the shallow fans silty.
-    let floorLight=1.-smoothstep(.31,2.41,z);
-    let runoff=mix(vec3f(.004,.031,.048),vec3f(.028,.126,.132),.204*colour+.628*floorLight);
+    let floorLight=1.-smoothstep(.23,1.86,z);
+    let runoff=mix(vec3f(.002,.018,.026),vec3f(.018,.091,.080),.159*colour+.643*floorLight);
     let shoal=1.-smoothstep(.15,1.54,z);
     let boil=smoothstep(.431,.717,.713*detail.b+.284*noise.b+.117*detail.r);
     // Scatter green-blue in the deep current. Rock flour and the
@@ -251,7 +252,7 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let shallow=.734*exp(-2.12*z)+mix(.011,.037,silt);
     // Glacial flour is strongest on the open fans. Through the
     // forest it drops out in the pools and collects on the shoals.
-    let sediment=max(silt,river*(.16+.423*shoal));
+    let sediment=max(silt,river*(.081+.398*shoal));
     let channel=mix(runoff+shallow*bed,mix(melt,bed,shallow*.72),sediment);
     let cold=mix(ice,channel,river)*mix(.766+.301*noise.b+.154*detail.g,.925+.104*noise.b+.08*detail.g,glacier);
     let wake=flow.z;
@@ -275,7 +276,9 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let f=.024+.953*pow(1.-viewing,4.75);
     let horizon=smoothstep(52.,356.,distance);
     let offshore=.75+.216*horizon+.038*colour;
-    let weight=clamp(f*mix(mix(offshore,.97,sea),.318-.147*silt,river)+.065*(1.-river),.034-.019*river*(1.-silt),.982);
+    // The deep, wind-sheltered channels only flash a bright reflection
+    // at grazing incidence. Keep the bright, open braided bars.
+    let weight=clamp(f*mix(mix(offshore,.97,sea),.212-.041*silt,river)+.065*(1.-river),.034-.023*river*(1.-silt),.982);
     let scatter=base*(.31+.692*visible)*(1.-gold*.51);
     let breeze=.82*gust+.18*smoothstep(.31,.731,noise.b*.62+noise.g*.32+detail.r*.15);
     let silk=clamp(.661+.637*streak+.895*wind.x+.591*wind.y,.641,1.367);
@@ -463,7 +466,10 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let filament=smoothstep(.386,.654,detail.g*.54+raft.r*.31+fineWave*.32);
     let lobe=pow(max(0.,bisector.y),18.);
     let wing=visible*(1.-viewUp)*lobe*lobe*lobe*3.23;
-    specOut+=vec3f(1.,.772,.528)*cap*cap*wing*aaGlint*(.288+.712*filament);
+    // Once several crests fit into one footprint their average glint
+    // survives as a softer reflection, without isolated blinking dots.
+    let sunPath=mix(.089+.103*filament,cap*cap*(.288+.712*filament),aaGlint);
+    specOut+=vec3f(1.,.772,.528)*wing*sunPath;
     if(droneView>.001){
       let waveTilt=dot(n.xz,hDir);
       let facetUp=smoothstep(.012,.085,waveTilt);
@@ -478,8 +484,8 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
         let broadSheen=visible*droneView*aaGlint*facetUp*(g4*.09*windBand+g8*.13*(.45+.55*windBand)+g16*.14);
         let capGlint=visible*droneView*aaGlint*facetUp*(smoothstep(.52,.88,glintNl)*pinCrest*(1.15+1.65*g8)+smoothstep(.44,.84,glintNl)*microSpark*.88);
         let droneSun=visible*sky*glintMask*(p140*.16*droneView*facetUp+p560*.52*droneView*facetUp+p2800*2.2*droneView);
-        let rawSpec=specOut+.62*broadSheen*vec3f(.92,.95,1.00)+(droneSun+(.049+.246*filament)*capGlint)*vec3f(1.,.98,.94);
-        specOut=mix(rawSpec,rawSpec/(vec3f(1.)+.68*rawSpec),droneView);
+        let rawSpec=specOut+.245*broadSheen*vec3f(.92,.95,1.00)+(droneSun+(.035+.294*filament)*capGlint)*vec3f(1.,.98,.94);
+        specOut=mix(rawSpec,rawSpec/(vec3f(1.)+(.72-.425*filament)*rawSpec),droneView);
       }
     }
     let moorings=glass*(1.-.883*cavity)+splash+specOut;
@@ -523,7 +529,7 @@ function basin(data,mat){
   geo.setIndex(new T.StorageBufferAttribute(data.index,1))
   const w=new T.Mesh(geo,mat)
   w.userData={water:true,id:data.id,lap:data.lap,middle:(from+to)*.5,half:(to-from)*.5,h,
-    rows:lakes[data.id][2]>=0}
+    rows:lakes[data.id][2]>=0,blur:reflectionRange(data.cells,lakes[data.id][2])}
   w.renderOrder=7
   w.name='Water / '+data.id
   return w
@@ -646,7 +652,8 @@ export function water(scene,a,l,cube,renderer,rich,views){
     group.add(mesh)
   }
   const has=(id,lap)=>patches.get(id)?.userData.lap===lap
-  let level,datum,refresh=false
+  let level,datum,refresh=false,blur=false,filtered=false
+  const reusable=()=>!refresh&&elevation.value===level&&(!blur||filtered)
   return {group,mirror,install,has,trim,moor(map){
     map.flipY=false
     map.wrapS=map.wrapT=T.ClampToEdgeWrapping
@@ -670,19 +677,21 @@ export function water(scene,a,l,cube,renderer,rich,views){
       w.visible=dist<waterReach&&exposed
       if(exposed&&dist<closest&&(id<2||dist<112)){closest=dist;level=h}
     }
+    blur=level!==undefined&&group.children.some(w=>needsBlur(w,level))
     if(level!==undefined)swell.update(l.t.value)
   },willDraw(camera,reuse=false){
     if(level===undefined||level>camera.position.y)return false
-    return !(reuse&&!refresh&&elevation.value===level)
+    return !(reuse&&reusable())
   },draw(camera,reuse=false,onMirror){
     if(level===undefined||level>camera.position.y){elevation.value=-500;return}
     // Reproject the previous frame through its own mirrored lens. Alternate
     // the two smaller, travelling secondary views only in the cockpit.
-    if(reuse&&!refresh&&elevation.value===level)return false
+    if(reuse&&reusable())return false
     group.visible=false
     onMirror?.(true)
     try{
-      mirror.draw(scene,camera,level)
+      mirror.draw(scene,camera,level,blur)
+      filtered=blur
     }finally{
       onMirror?.(false)
       group.visible=true

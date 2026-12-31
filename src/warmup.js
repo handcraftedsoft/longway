@@ -31,16 +31,20 @@ function batch(list,compile){
   const root=new Object3D()
   root.matrixWorldAutoUpdate=false
   root.children=list.map(item=>item.mesh)
-  const saved=list.map(({mesh})=>[mesh.visible,mesh.material])
+  const saved=list.map(({mesh})=>[mesh.visible,mesh.material,mesh.layers?.mask])
   try{
     for(const {mesh,material} of list){
       mesh.visible=true
       mesh.material=material
+      // A culled district strip can stand in for a visible neighbour
+      // with the same vertex layout and material during compilation.
+      if(mesh.geometry?.userData?.strips)mesh.layers.enable(0)
     }
     return compile(root)
   }finally{
     for(const [i,{mesh}] of list.entries()){
       [mesh.visible,mesh.material]=saved[i]
+      if(mesh.layers)mesh.layers.mask=saved[i][2]
     }
   }
 }
@@ -180,8 +184,13 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart,shared=fals
   }
   // An actor module can finish loading while a chapter jump, resize or
   // film owns the renderer. Let it wait without blocking that operation.
-  async function visitor(group,request){
-    while(!signal.aborted&&!request?.aborted&&(!enabled||active))await (!enabled?ready.promise:active)
+  async function visitor(group,request,needed){
+    let required=false
+    while(!signal.aborted&&!request?.aborted&&(active||!enabled&&!required)){
+      if(active)await active
+      else if(needed)required=(await Promise.race([ready.promise,needed]))===true
+      else await ready.promise
+    }
     signal.throwIfAborted()
     if(request?.aborted)return
     const job=prepare(group)

@@ -98,7 +98,9 @@ The full intro leaves you in Driver view. Skip it to start in Chase. All seven v
 
 **Gearbox.** The driver works the clutch and matches revs. Hold **X** for clutch control. To reverse, stop, press **0** for neutral, then **Q** to select **R**. Use **W** to back up. Stop and press **1** to go forward. An unsafe downshift or reversal stays out of gear. A shift exits automatic or cruise mode. Automatic shifting remembers your preference.
 
-**Steering and recovery.** The car follows its heading as the road bends away. Lift before the bend and brake in a straight line to leave front grip for turning. The rear can step out under the handbrake. Gravel and slush reduce grip, raised kerbs displace individual wheels, and the body can strike a guardrail. Drive beyond an open shoulder to explore the terrain. There is no lateral limit or automatic return. To get back to the road, steer onto it or ask for a reset with **Backspace**, **View** on a gamepad or the circular arrow on touch. If you were accelerating when you reset, release the pedal before pulling away.
+**Steering and recovery.** The car follows its heading as the road bends away. Lift before the bend and brake in a straight line to leave front grip for turning. The rear can step out under the handbrake. Gravel and slush reduce grip, raised kerbs displace individual wheels, and the body can strike a guardrail. Drive beyond an open shoulder to explore the terrain. There is no lateral limit or automatic return. To get back to the road, steer onto it or ask for a reset with **Backspace**, **View** on a gamepad or the circular arrow on touch. A reset takes you back to the last road or turn-off you left. If you were accelerating, release the pedal before pulling away. Steering and both brakes still work while you release it.
+
+**One-lane bridges.** Slow before the priority sign, steer between the converging edge lines and cross in single file. The rails follow the taper all the way to the deck. From the riverbed, check your clearance under the stone arches and steel beams. If the roof or rack would hit the bridge, move clear before closing it or changing cars.
 
 **Standing start.** With either car stopped in manual, select **0** for neutral. Hold **W** until the rev strip fills, then press **1** while holding the throttle. The rear wheels spin as the clutch bites, leaving rubber on asphalt and throwing dust on loose ground. On a gamepad, press **D-pad Down** from first, hold **RT** to full revs and tap **D-pad Up**. On touch, tap **−** from first and slide up on **Gas** to full throttle, then tap **+**. In landscape, drag up beside the wheel with your left thumb to leave your right thumb free to shift.
 
@@ -232,6 +234,7 @@ node tools/check-ready.mjs
 URL_BASE=http://localhost:4180/ node tools/check-load-errors.mjs
 node tools/check-controls.mjs
 node tools/check-manual.mjs                            # desktop controls and all seven cameras
+node tools/check-return.mjs                            # parked far from the pass, then manual reset
 node tools/check-launch.mjs                            # neutral, full revs, first and rear slip
 CAR=spyder GL=1 DIRT=1 node tools/check-launch.mjs      # drive off road and launch on gravel
 PHONE=1 node tools/check-manual.mjs                    # multitouch and rotation

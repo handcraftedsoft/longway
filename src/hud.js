@@ -2,7 +2,7 @@ import {focusSelector} from './platform.js'
 import {touchButton} from './input.js'
 import {ribbon,routeTemplate} from './ribbon.js'
 import {junctionAhead} from './turnoffs.js'
-import {canPreselectFirst} from './gearbox.js'
+import {canPreselectFirst,canPreselectReverse} from './gearbox.js'
 import {lenses} from './director.js'
 import {garage} from './garage.js'
 import {swatches,available} from './paint.js'
@@ -431,7 +431,7 @@ export function hud(app,claimFollow){
       e.handbrake.classList.toggle('engaged',v.handbrake>.05)
       e.rescue.classList.toggle('offroad',v.loose>.4||Math.cos(v.steer)<Math.cos(.56))
     }
-    const stopped=!v.assistance&&!v.firstPending&&v.speed<.3&&v.shift===1&&v.pedal<.1&&v.throttle>.24
+    const stopped=!v.assistance&&!v.firstPending&&!v.reversePending&&v.speed<.3&&v.shift===1&&v.pedal<.1&&v.throttle>.24
     const wrongGear=stopped&&(!v.gear||v.gear>2)
     if(wrongGear&&!needsFirst)notice(v.gear?'Shift down to first':'Select first gear')
     needsFirst=wrongGear
@@ -448,8 +448,10 @@ export function hud(app,claimFollow){
       if(speed.textContent!==kmh)speed.textContent=kmh
     }
     const openRoof=app.requestedRoof??v.open
-    const canRaise=!v.firstPending&&(v.shift===1||canPreselectFirst(v))
-    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.automatic,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,canRaise,want,
+    const ready=v.shift===1&&!v.firstPending&&!v.reversePending
+    const canRaise=ready||canPreselectFirst(v)
+    const canLower=ready||canPreselectReverse(v)
+    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.automatic,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,canRaise,canLower,want,
       sound.enabled,sound.radio,sound.title,!!document.fullscreenElement].join('/')
     if(id===displayed)return
     displayed=id
@@ -473,7 +475,7 @@ export function hud(app,claimFollow){
     e.rescue.hidden=v.assistance
     if(e.gear.textContent!==gear)e.gear.textContent=gear
     e.lower.hidden=e.higher.hidden=v.assistance
-    e.lower.disabled=app.paused||v.shift<1||v.gear===-1
+    e.lower.disabled=app.paused||!canLower||v.gear===-1
     e.higher.disabled=app.paused||!canRaise||v.gear===5
     const view=director.active(v)
     lens.textContent=lenses[view]

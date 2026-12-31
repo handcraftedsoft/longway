@@ -1,12 +1,13 @@
+import {TILE} from './route.js'
 import {bridgeCentre} from './bridge-profile.js'
 // Live driving. The original Drive remains the opt-in scenic controller
 // and the fixed-timeline rig used by the opener and the photographic lab.
-import {Drive,STEP,damp,handsOff} from './drive.js'
+import {Drive,STEP,damp} from './drive.js'
 import {clamp,noise} from './math.js'
 import {path} from './turnoffs.js'
 import {drivetrain,mounts,speedLimit} from './gearbox.js'
 import {controls,integrate} from './handling.js'
-import {advanceRoad,collide,readContacts,roadLip} from './road-contact.js'
+import {advanceRoad,collide,obstructed,readContacts,roadLip} from './road-contact.js'
 import {contactLimit,groundContact} from './offroad.js'
 import {headStrike} from './obstacle-contact.js'
 import {stance} from './stance.js'
@@ -65,15 +66,21 @@ export class PlayerDrive extends Drive {
     else readContacts(v,this.road)
   }
   // A car change preserves the actual parking spot. Check the replacement
-  // roof and luggage against the arch using its own tyre contact plane.
-  roomFor(chassis){
-    const {s,offset,steer,ground}=this.state
-    if(!ground?.below)return true
-    const {base:level,pitch,bank}=ground
+  // body, roof and luggage using its own wheelbase and contact plane.
+  roomFor(chassis,open=false){
+    const {s,branch,u,offset,steer,ground,assistance}=this.state
+    if(assistance)return true
     const next=new PlayerDrive(s,chassis)
+    if(branch)next.place(branch,u)
     next.terrain=this.terrain
-    next.parkHere({offset,steer,level,pitch,bank})
-    return !!next.state.ground&&!headStrike(next.state,next.road,next.state.ground)
+    next.state.open=!!chassis||open
+    next.parkHere({offset,steer,level:ground?.base,pitch:ground?.pitch,bank:ground?.bank})
+    if(ground?.below&&!next.state.ground?.below)return false
+    return !obstructed(next.state,next.road,this.terrain)
+  }
+  canFitRoof(open){
+    const v=this.state
+    return open||!v.ground?.below||!headStrike({...v,open},this.road,v.ground)
   }
   ignite(){
     super.ignite()
@@ -100,19 +107,20 @@ export class PlayerDrive extends Drive {
     // Cruise always chooses its own ratios. This switch sets the
     // transmission to use once the player takes the wheel again.
     v.automatic=on
-    if(on)v.firstPending=false
+    if(on)v.firstPending=v.reversePending=false
     if(on&&v.gear===-1)super.select(1)
     return true
   }
   pilot(on=!this.state.assistance){
     const v=this.state
     if(on&&!v.assistance){
+      if(v.awaitRelease)return false
       // Only hand over on the carriageway. Do not snap a sideways car
       // onto an unrelated lane or engage a forward gear in reverse.
       if(atPassage(this.road)&&!aligned(v))return false
       if(v.ground||abs(v.offset)+.96>roadLip(this.road,v.offset)||v.gear<0||v.shiftTo<0||v.longitudinal<-.45||v.speed>speedLimit||cos(v.steer)<cos(.38)||abs(v.offset)>2.4)return false
       v.steer=Math.atan2(sin(v.steer),cos(v.steer))
-      v.firstPending=false
+      v.firstPending=v.reversePending=false
       v.loose=v.kerb=v.frontSlip=v.rearSlip=v.wheelspin=0
       v.parked=false
       v.handbrake=0
@@ -127,6 +135,13 @@ export class PlayerDrive extends Drive {
     }
     super.pilot(on)
     return true
+  }
+  // Both renderers keep at least the neighbouring tiles around a
+  // stationary car. Beyond that, a long detached trip may have evicted
+  // the recovery leg. Load it under cover before moving the player.
+  recoveryStream(){
+    const home=this.lastPavement
+    if(home&&abs(home.s-this.state.s)>TILE)return home.s
   }
   recover(waitForRelease=false){
     const v=this.state,{time,travel}=v
@@ -149,7 +164,7 @@ export class PlayerDrive extends Drive {
   step(input){
     const v=this.state,dt=STEP
     if(v.awaitRelease){
-      if(input.throttle>.035)input=handsOff
+      if(input.throttle>.035)input={...input,throttle:0}
       else v.awaitRelease=false
     }
     if(v.assistance){

@@ -2,10 +2,11 @@ import {band,smooth,route} from '../route.js'
 import {besideLane} from './kit.js'
 import {pattern as P} from './patterns.js'
 
+import {apronWidth} from '../road-profile.js'
 export {apron,apronWidth} from '../road-profile.js'
 
-// The outside of the slip intersects the main centreline + 3.421 m
-// at +5.8 m. Its inside edge reaches the same seam at +42.5 m.
+// The flare carries the outer stripe across the main seal near
+// the first three metres. Its inside edge reaches the same seam at +42.5 m.
 // The wide vehicle/rail exclusion must continue beyond the paint.
 export function forkPaint({line,start},{road,slip}){
   if(!road?.state||!slip?.state||line.turn.id!=='harbour')return
@@ -21,12 +22,20 @@ export function forkPaint({line,start},{road,slip}){
     if(d< -12||d>74)continue
     road.state[i*4+3]=-band(6,8,nose,nose+2,d)
     if(x>=3.25&&d>=0&&d<=46){
-      // Follow the opening slip all the way to the last visible
-      // fragment. Release the flare inside the shared pavement.
-      const open=Math.min(8,Math.max(0,d))
-      const startFlare=.00407*open*open*smooth(11,8,d)
+      // The branch axis departs from the main road quadratically.
+      // The two cross sections are staggered. Average over the
+      // overlap to carry the slip's outer shoulder across the join.
+      const open=Math.min(8,d),release=smooth(11,8,d)
+      // At the fork the station axes are tangent. Ease into the
+      // slip's longer arc length as the centrelines diverge.
+      const u=open*(1+.04*smooth(0,6,open))
+      const fan=(apronWidth(u-.35)+apronWidth(u+.35))*.5
+      const startFlare=.00407*open*open*release
       const exitFlare=.14*smooth(4,0,Math.abs(d-nose))
       road.state[i*4+1]=-startFlare-exitFlare
+      // Negative Z is the shoulder on top of the centreline flare.
+      // Positive Z belongs to tunnels, which never overlap a junction.
+      if(fan*release>0)road.state[i*4+2]=-fan*release
     }
   }
   // The slip is already clipped at the shared seam. Its outer edge,
@@ -37,14 +46,28 @@ export function forkPaint({line,start},{road,slip}){
   }
 }
 
+const board={u:27.48,offset:6.527,rotation:-.37,width:2.654,height:1.082}
+
+// The cut back from the sealed shoulder is widest beside the tourist
+// board. Verge crews can reach both sockets. The broken edge lets the
+// longer seed heads return further down the bank.
+export function grassStature(u,off,clump){
+  const along=Math.abs(u-board.u)
+  if(off<=0||along>=board.width+1.62)return 1
+  const hem=off-board.offset+.39*(clump-.5)
+  const verge=1-smooth(.88,2.086,hem)
+  const cut=1-smooth(board.width*.58,board.width+1.62,along)
+  return 1-cut*verge*(.76-.168*clump)
+}
+
 export function portSign(m,line,ground){
-  const point=line.at(28.72)
+  const point=line.at(board.u)
   if(!m.owns(point.s))return
-  m.origin(besideLane(point,7.62,0,-.419))
-  const h=.994,w=3.02,height=1.16
+  m.origin(besideLane(point,board.offset,0,board.rotation))
+  const h=1.033,{width:w,height}=board
   for(const side of [-1,1]){
     const x=w*.311*side
-    m.frustum(x,-.85,-.069,.036,.036,h+height+.74,1,0xa6a6a1,0,8)
+    m.frustum(x,-.85,-.069,.043,.043,h+height+.74,1,0x8c8980,0,8)
     if(m.compact)continue
     const [X,Y,Z]=m.coords(x,0,-.069)
     const s=m.start-Z

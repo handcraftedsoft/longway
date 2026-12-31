@@ -17,7 +17,7 @@ import {screening} from './intro/screening.js'
 import {compileView} from './gpu.js'
 import {graphicsDetail,graphicsFailure,offerRestart} from './graphics.js'
 import {dashboardTap} from './encounters/dashboard.js'
-import {Visits} from './encounters/visits.js'
+import {Visits,nearVisit} from './encounters/visits.js'
 import {cast} from './encounters/cast.js'
 import {foley} from './encounters/foley.js'
 import {paintwork} from './paint.js'
@@ -123,6 +123,12 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   const {world,profile}=rt
   drive.terrain=world.floor
   const {auto}=world
+  const visitorReady=gl?null:cast(world,rt.prepareVisitor)
+  let stagedVisit
+  function approachVisit(s,branch){
+    const enabled=v.visits?.enabled??(prefs.encounters!==false)
+    stagedVisit=!gl&&enabled&&!branch?auto.visitors.approach(nearVisit(s)):undefined
+  }
   // A tab can leave Safari's shared GPU process alive for the next page.
   // Release our device on departure, preserving back/forward snapshots.
   window.addEventListener('pagehide',event=>{
@@ -297,6 +303,10 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       await arrive(shot)
     }
     await rt.preparation.arrival(world,v.s,profile.cold)
+    if(stagedVisit){
+      await stagedVisit(rt.underCover)
+      stagedVisit=undefined
+    }
   }
   Object.defineProperty(app,'settled',{get(){
     return app.paused&&!busy&&!dirty&&!refining&&!pendingPicture&&app.requestedRoof===undefined&&
@@ -305,7 +315,10 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   function seek(s,id,u){
     if(!app.started||!Number.isFinite(s))return
     const point=Number.isFinite(u)&&path(id,s)?.at(u)
-    wanted=point||{s}
+    return requestMove(point||{s})
+  }
+  function requestMove(point){
+    wanted=point
     if(busy){
       redirect?.resolve()
       return jump
@@ -322,11 +335,11 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     sounds.stop()
     sound.pause(true)
     controls.clear()
-    let unavailable=false,arrived=false
+    let unavailable=false,arrived=false,recovered=false
     try{
       await rt.suspend()
       while(wanted!==undefined){
-        const {s:pos,branch,u}=wanted
+        const {s:pos,branch,u,recover}=wanted
         wanted=undefined
         await renderingStill
         await rt.streaming
@@ -345,21 +358,32 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
           break
         }finally{redirect=null}
         if(wanted!==undefined)continue
+        approachVisit(pos,branch)
         await rt.stream(pos)
         if(stopped)return
-        drive.seek(pos)
-        if(branch)drive.place(branch,u)
+        recovered=!!recover
+        if(recovered){
+          drive.recover()
+          recoveries=v.recoveries
+        }else{
+          drive.seek(pos)
+          if(branch)drive.place(branch,u)
+        }
         director.reset()
         const {shot}=director.frame(v,0,profile.width/profile.height)
         await coveredArrival(shot)
         if(stopped)return
         arrived=true
       }
-      if(arrived&&!v.assistance)v.awaitRelease=controls.resume()
+      if(arrived&&!v.assistance){
+        const held=controls.resume()
+        v.awaitRelease=held||recovered&&controls.accelerating
+      }
       priorCruise=v.cruise
       rt.resume(v.s)
       ui.wake();ui.update()
-      ui.notice(unavailable?'Couldn’t load that section. Try again.':(turnById(v.branch)?.name??chapters[chapterAt(v.s)].name),'pin')
+      if(recovered&&!unavailable)recoveryNotice()
+      else ui.notice(unavailable?'Couldn’t load that section. Try again.':(turnById(v.branch)?.name??chapters[chapterAt(v.s)].name),'pin')
       canvas.classList.remove('changing')
       cadence.reset()
       busy=false
@@ -378,15 +402,23 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     switch(key){
       case 'Space':case 'KeyP':pause();break
       case 'KeyR':
-        if(!drive.pilot())ui.notice('Slow down and face forward on the road for Scenic Cruise')
+        if(busy)break
+        if(!drive.pilot())ui.notice(v.awaitRelease?'Release the accelerator before Scenic Cruise':
+          'Slow down and face forward on the road for Scenic Cruise')
         else ui.notice(v.cruise?'Scenic Cruise':'Manual driving','steering')
         redraw();break
-      case 'Backspace':
+      case 'Backspace':{
         if(busy)break
+        const target=drive.recoveryStream()
+        if(target!==undefined){
+          requestMove({s:target,recover:true})
+          break
+        }
         drive.recover(controls.accelerating)
         controls.clear()
         recoveryCut()
         redraw();break
+      }
       case 'KeyV':
         if(busy)break
         if(!drive.setAutomatic(!v.automatic)){ui.notice('Stop before changing direction');break}
@@ -446,8 +478,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       case 'KeyH':ui.toggleLock();return true
       case 'garage':{
         if(stopped||busy||ev===carId)return
-        if(!drive.roomFor(ev==='spyder'?spyderSize:undefined)){
-          ui.notice('Move clear of the bridge before changing cars','garage')
+        if(!drive.roomFor(ev==='spyder'?spyderSize:undefined,!!prefs.open)){
+          ui.notice('Give the other car more room before switching','garage')
           return true
         }
         const href=returnToCar(ev)
@@ -458,14 +490,20 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
         location.replace(href)
         return true
       }
-      case 'KeyG':
+      case 'KeyG':{
         if(v.chassis)return
-        app.requestedRoof=!(app.requestedRoof??v.open)
+        const open=!(app.requestedRoof??v.open)
+        if(!drive.canFitRoof(open)){
+          ui.notice('Move clear of the bridge to close the roof','roof')
+          break
+        }
+        app.requestedRoof=open
         ui.notice(app.requestedRoof?'Roof open':'Roof closed','roof')
         if(app.requestedRoof===v.open)app.requestedRoof=undefined
         else rt.preparation?.expedite()
         save()
         break
+      }
       case 'KeyF':
         if(document.fullscreenElement)document.exitFullscreen()
         else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>ui.notice('Full screen unavailable'))
@@ -508,6 +546,9 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     recoveries=v.recoveries
     director.reset()
     dirty=true
+    recoveryNotice()
+  }
+  function recoveryNotice(){
     ui.notice(v.awaitRelease?'Back on the road · Release the accelerator':'Back on the road · First gear','steering')
   }
   function draw(dt){
@@ -584,11 +625,18 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
           trial.running()
         }
         if(app.requestedRoof!==undefined&&!rt.preparation?.expedite()){
-          v.open=app.requestedRoof
+          // The car can enter a span during preparation.
+          const open=app.requestedRoof
           app.requestedRoof=undefined
+          if(drive.canFitRoof(open))v.open=open
+          else{
+            save()
+            ui.notice('Move clear of the bridge to close the roof','roof')
+          }
           dirty=true
         }
         const sample=controls.read()
+        if(busy)return // a gamepad reset may have started a relocation
         if(!app.paused)cadence.step(t,drive,sample,draw)
         else if(!renderingStill&&!queue.length){
           const next=dirty?director.frame(v,0,profile.width/profile.height,rt.waitForCamera):null
@@ -695,6 +743,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     await nextPaint()
     applyPicture()
     const first=director.frame(v,0,profile.width/profile.height).shot
+    approachVisit(v.s,v.branch)
     await rt.preflight({...v},first,loading.view(v.s,first))
     if(parked){
       drive.parkHere(parked)
@@ -743,7 +792,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   loading.dismiss()
   loading=null
   rt.resume(v.s)
-  v.visits=gl?new Visits(v.s,false):new Visits(v.s,prefs.encounters!==false,cast(world,rt.prepareVisitor))
+  v.visits=gl?new Visits(v.s,false):new Visits(v.s,prefs.encounters!==false,visitorReady)
   controls=input(canvas,action,ui.gesture,director.look)
   if(parked)v.awaitRelease=controls.resume()
   function tune(){

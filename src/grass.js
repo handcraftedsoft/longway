@@ -249,10 +249,10 @@ export function grass(renderer,scene,l,a){
   strands.onAfterRender=distant.onAfterRender=countIndirect
   scene.add(strands)
   const pages=plantPages(device,rootData,verge,max)
-  let size=0,meadow=0,trees=0,layers=0,spans
+  let size=0,meadow=0,shrubEnd=0,trees=0,layers=0,spans
   function roots(s,corridor,prefetch){
     const plants=pages(s,corridor,prefetch)
-    size=plants.size;meadow=plants.meadow;trees=plants.trees;layers=plants.layers;spans=plants.spans
+    size=plants.size;meadow=plants.meadow;shrubEnd=plants.shrubEnd;trees=plants.trees;layers=plants.layers;spans=plants.spans
     // A zero-instance indirect draw still compiles its program. The
     // upstream district arrives several tiles before its first tree.
     if(larioImpMesh)larioImpMesh.visible=!!(layers&2)
@@ -299,5 +299,5 @@ export function grass(renderer,scene,l,a){
   function prepare(enqueue){
     if(larioImpMesh)enqueue(larioImpMesh)
   }
-  return {roots,cull,installLario,prepare,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans)}
+  return {roots,cull,installLario,prepare,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)}
 }

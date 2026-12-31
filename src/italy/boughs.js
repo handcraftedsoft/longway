@@ -157,7 +157,8 @@ export function boxFlowers(m,x,y,z,w,seed){
     const X=x+w*(j-2)*.185,d=.40+.08*sin(seed+j)
     spray(m,5,X,y-.012,z,.76,.31,j*.731-1,.22,0,0xb6ca9e,.734)
     const c=(Math.round(seed)+j)%3===0?0xe85878:(Math.round(seed)+j)%3===1?0xf2a0b4:0xd82e2e
-    spray(m,7,X,y+.02,z+.072,.50,d,.36*cos(j),1.02,.152*sin(seed+j),c,.92)
+    const rise=j%3===2?-.61+.27*sin(seed):.79+.48*sin(seed*7+j*2.4)
+    spray(m,7,X,y+.016,z+.072,.37+.074*cos(seed-j),d,.36*cos(j),rise,.23*sin(seed+j),c,.92)
   }
 }
 

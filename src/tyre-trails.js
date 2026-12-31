@@ -13,7 +13,8 @@ export function spinPower(v){
   return smooth(.48,6.7,v.wheelspin||0)*(1-(v.handbrake||0))
 }
 export function skidPower(v){
-  const brake=smooth(.69,.972,v.brake)*smooth(2.7,5.2,-v.accel)
+  const slowing=v.longitudinal<0?v.accel:-v.accel
+  const brake=smooth(.69,.972,v.brake)*smooth(2.7,5.2,slowing)
   const slide=smooth(.14,.31,Math.abs(v.rearSlip||0))
   return Math.max(spinPower(v),Math.max(brake,v.handbrake||0,slide)*smooth(.31,1.84,v.speed))
 }

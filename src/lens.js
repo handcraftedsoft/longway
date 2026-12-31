@@ -17,10 +17,17 @@ const rigs=new WeakMap()
 function followAcrossVerge(camera,state,shot,x,z,r){
   const field=!!r.ground
   const now=state.time
-  const last=rigs.get(camera)
+  // Preflight may draw the highway at the same instant as a stored
+  // off-road pose. A discontinuous move is a fresh rig, including while
+  // paused. Measure station before render-origin rebasing.
+  const s=(state.origin||0)-z
+  const prior=rigs.get(camera)
+  const dt=now-prior?.time
+  const last=prior&&prior.view===shot.view&&prior.reset===state.recoveries&&
+    dt>=0&&dt<.4&&Math.hypot(x-prior.x,s-prior.s)<=.01+125*dt?prior:null
   let transition,elapsed=0
-  if(last&&last.view===shot.view&&last.reset===state.recoveries&&now>=last.time&&now-last.time<.4){
-    if(last.field!==field){
+  if(last){
+    if(last.field!==field||last.branch!==state.branch){
       transition={from:last.pose,start:now,span:shot.drone?1.58:.51}
     }else transition=last.transition
   }
@@ -30,8 +37,13 @@ function followAcrossVerge(camera,state,shot,x,z,r){
     elapsed=now-start
     if(elapsed<span){
       const t=smooth(0,span,elapsed)
-      const next=Math.atan2(p.x-x,p.z-z),delta=next-from.angle
-      const angle=from.angle+t*Math.atan2(Math.sin(delta),Math.cos(delta))
+      // Unwrap the moving target relative to its previous bearing. A
+      // car still turning across the verge can pass the antipode of
+      // the original eye before the drone has finished its orbit.
+      const prior=transition.bearing??from.angle
+      const delta=Math.atan2(p.x-x,p.z-z)-prior
+      transition.bearing=prior+Math.atan2(Math.sin(delta),Math.cos(delta))
+      const angle=mix(from.angle,transition.bearing,t)
       const length=mix(from.length,Math.hypot(p.x-x,p.z-z),t)
       p.set(x+length*Math.sin(angle),mix(from.y,p.y,t),z+length*Math.cos(angle))
       focus.set(mix(from.fx+x,focus.x,t),mix(from.fy,focus.y,t),mix(from.fz+z,focus.z,t))
@@ -40,9 +52,15 @@ function followAcrossVerge(camera,state,shot,x,z,r){
   }
   const pose={angle:Math.atan2(p.x-x,p.z-z),length:Math.hypot(p.x-x,p.z-z),y:p.y,
     fx:focus.x-x,fy:focus.y,fz:focus.z-z,fov:camera.fov}
-  if(field&&r.crossing)belowDeck(camera,r,z,pose,now,
-    last?.view===shot.view&&last?.reset===state.recoveries?last:null)
-  rigs.set(camera,{time:now,view:shot.view,reset:state.recoveries,field,pose,transition})
+  if(field&&r.crossing){
+    belowDeck(camera,r,z,pose,now,last,shot.drone)
+    bankView(camera,r,z,pose,last)
+    pose.angle=Math.atan2(p.x-x,p.z-z)
+    pose.length=Math.hypot(p.x-x,p.z-z)
+    pose.fx=focus.x-x;pose.fy=focus.y;pose.fz=focus.z-z
+    pose.fov=camera.fov
+  }
+  rigs.set(camera,{x,s,time:now,view:shot.view,reset:state.recoveries,branch:state.branch,field,pose,transition})
   return pose
 }
 // Keep a ray from the final eye to the belt line clear of the coping.
@@ -64,11 +82,14 @@ function overParapet(p,r,offset,origin){
 // Below a crossing the girders are a ceiling. Bring the selected
 // exterior lens down between the same bearings used for collision.
 // Keep the arm in the opening as the driver turns or looks back.
-function belowDeck(camera,{ground:g,crossing:c,d},z,pose,now,last){
-  if(g.base>c.grade[0]-1.35)return
+function belowDeck(camera,{ground:g,crossing:c,d},z,pose,now,last,aerial){
+  // The drone has a much longer arm. Begin the descent on the
+  // shelf, before a few centimetres of ground rise can whip it back.
+  const lip=aerial?-3.2:.47
+  if(g.base>c.grade[0]-lip)return
   const x=g.x-route(g.s).x-bridgeCentre
   const distance=Math.max(c.from-d,d-c.to,x-channelEdge(c,1),channelEdge(c,-1)-x)
-  const amount=smooth(22,5,distance)*smooth(1.35,2.26,c.grade[0]-g.base)
+  const amount=smooth(34,9,distance)*smooth(lip,1.68,c.grade[0]-g.base)
   if(!amount)return
   const p=camera.position,dx=p.x-g.x,dz=p.z-z
   const span=Math.hypot(dx,dz)
@@ -100,6 +121,44 @@ function belowDeck(camera,{ground:g,crossing:c,d},z,pose,now,last){
   focus.lerp(arm.set(g.x,g.base+.9,z),amount)
   const wide=Math.min(1.69,span/length)
   camera.fov=mix(camera.fov,Math.min(78,2*Math.atan(Math.tan(camera.fov*Math.PI/360)*wide)*180/Math.PI),amount)
+}
+
+// On a raised bank even an eye at window height can be inside
+// the flange or arch. Look along the near bank until there is room
+// under the span. Keep both the eye and the car on that side.
+function bankView(camera,{ground:g,crossing:c,d},z,pose,last){
+  const p=camera.position
+  const deck=c.grade[0]
+  const approach=Math.max(c.from-d,d-c.to)
+  if(g.base>deck+3||approach>14)return
+  const across=g.x-route(g.s).x-bridgeCentre
+  const side=across<0?-1:1
+  const gap=side*(across-channelEdge(c,side))
+  if(gap<0||gap>18)return
+  const dx=p.x-g.x,dz=p.z-z
+  const span=Math.hypot(dx,dz)
+  if(span<3.2)return
+  // Include curvature along the sightline. Stay low enough to see
+  // through an open bay without correcting the player's chosen orbit.
+  const edge=gap+side*(dx+route(g.s).x-route(g.s-dz).x)
+  if(edge>4.8)return
+  const room=deck-Math.max(p.y,g.base+1.1)
+  const amount=smooth(4.8,.6,edge)*smooth(0,.74,gap)*smooth(18,12,gap)*
+    smooth(14,4,approach)*smooth(3,.4,g.base-deck)*
+    (c.arches?smooth(5.4,2.3,room):smooth(1.354,.891,room))
+  if(!amount)return
+  const inward=Math.min(gap*.52,3.8,span*.7)
+  const reach=Math.min(span,6.8)
+  // Stay on the same side of a pier during a turn. Pick the nearer
+  // tangent for a new shot, looking along the riverbank at each end.
+  const turn=last?.pose.bankTurn??(d<c.from+10?-1:d>c.to-10?1:Math.sign(dz||1))
+  pose.bankTurn=turn
+  const back=turn*Math.sqrt(reach*reach-inward*inward)
+  const x=route(g.s-back).x+bridgeCentre+across-side*inward
+  p.lerp(arm.set(x,Math.min(p.y,g.base+1.68),z+back),amount)
+  focus.lerp(arm.set(g.x,g.base+.84,z),amount)
+  const ratio=span/Math.max(2.6,Math.hypot(p.x-g.x,p.z-z))
+  camera.fov=Math.min(78,2*Math.atan(Math.tan(camera.fov*Math.PI/360)*ratio)*180/Math.PI)
 }
 
 export function frameCar(camera,state,shot={}){
@@ -156,7 +215,8 @@ export function frameCar(camera,state,shot={}){
     // fastest beside the rack. Turn the arm and extend it separately.
     const w=1-shot.rack
     arm.copy(tip(-.826,1.2284,3.0996))
-    const target=tip(.284,.9304,2.0166)
+    const settled=shot.perched??0
+    const target=tip(.284,.9304-.023*settled,2.0166)
     arm.sub(target)
     const near=arm.length(),far=camera.position.sub(focus).length()
     arm.normalize().lerp(camera.position.normalize(),w)
@@ -172,7 +232,7 @@ export function frameCar(camera,state,shot={}){
     // Leave clearance when parked right beside a cutting.
     const over=-3.89-offset-camera.position.x
     if(over>0)camera.position.x+=over*over/(over+.61)
-    const close=Math.max(19.5,Math.atan(Math.tan(10*Math.PI/180)/camera.aspect)*360/Math.PI)
+    const close=Math.max(19.5-6*settled,Math.atan(Math.tan(10*Math.PI/180)/camera.aspect)*360/Math.PI)
     camera.fov+=(close-camera.fov)*shot.rack
     shot.depth=optics({fov:camera.fov,focus:camera.position.distanceTo(focus),aperture:5.6/shot.rack},camera.aspect)
   }

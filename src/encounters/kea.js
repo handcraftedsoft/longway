@@ -51,15 +51,18 @@ const hook=new Vector3(-.093,-.044,0)
 
 // Two toes forwards, two back, with the claws curled under the rear
 // chrome tube. Their pivots stay still while the body shifts its weight.
-function foot(parent,skin,side){
+function foot(parent,skin,feathers,side){
   const ankle=group(parent,.0405*side,.075,.00125*side)
+  const down=new Shape()
+  mantle(down,[.007*side,.004,.025],[.038,.022,.021],[0,0,-1.37],10,16,0x634827,0x72622f,side*5)
+  down.add(ankle,feathers)
   const s=new Shape()
-  s.tube([[.012*side,.093,.026,.014],[.007*side,.055,.028,.011],
+  s.tube([[.012*side,.093,.026,.014],[.006*side,.054,.033,.011],
     [0,.033,.027,.008],[0,.013,.009,.007],[0,.006,0,.008]],slate,13,4)
   // Small overlapping scales run down the exposed part of the tarsus.
-  for(let i=0;i<9;i++){
-    const k=i/8
-    s.oval([.003*side*k,.011+.027*k,.01+.018*k],[.008,.004,.0082],
+  for(let i=0;i<12;i++){
+    const k=i/11
+    s.oval([.003*side*k,.011+.035*k,.01+.021*k],[.0088,.0034,.0087],
       i%2?0x747167:0x625f5b,[.67,0,0],9,5)
   }
   for(const sign of [-1,1]){
@@ -72,7 +75,12 @@ function foot(parent,skin,side){
       s.tube(toes,slate,9)
       s.tube([toes.at(-1),[x,-.016,.009*sign,.0024],[x,-.019,.003*sign,.0013],
         [x,-.018,.001*sign,.0001]],black,8)
-      for(const [a,b,c,r] of toes.slice(1,-1))s.oval([a,b,c],[r*1.17,r*1.14,r*1.05],0x616467,null,8,6)
+      for(let j=1;j<toes.length-1;j++){
+        const [a,b,c,r]=toes[j],next=toes[j+1]
+        s.oval([a,b,c],[r*1.27,r*1.15,r*1.17],0x62605a,null,10,7)
+        s.oval([mix(a,next[0],.51),mix(b,next[1],.51),mix(c,next[2],.51)],[r*1.12,r*.92,r*1.15],
+          0x504f49,[.32*sign,0,0],9,6)
+      }
     }
   }
   s.add(ankle,skin,0,-.075)
@@ -83,7 +91,7 @@ function face(parent,feathers,skin,cornea){
   const head=group(parent)
   head.name='Kea head'
   const face=new Shape(),bill=new Shape(),eyes=new Shape()
-  mantle(face,[.004,0,0],[.057,.05,.047],[0,0,-.38],25,37,0x59462f,0xaa9260,7)
+  mantle(face,[.004,0,0],[.057,.05,.047],[0,0,-.38],31,44,0x271b0e,0x967445,7)
   face.add(head,feathers)
   bill.loft('y',[
     [hook.y,0,hook.x,.0002,.0002],[-.033,0,-.092,.003,.004],
@@ -94,7 +102,7 @@ function face(parent,feathers,skin,cornea){
     p[3]=tint(black,slate,smooth(.05,.76,v))
     p[4]=.65+.36*sin(52*u)**2+.45*smooth(-.065,-.081,p[0])
   })
-  bill.oval([-.053,.017,0],[.014,.011,.021],0x736b60,[0,0,-.45])
+  bill.oval([-.053,.017,0],[.014,.011,.021],0x454446,[0,0,-.45])
   const jaw=group(head,-.044,-.007)
   new Shape().loft('x',[
     [-.038,-.005,0,.002,.003],[-.033,-.008,0,.005,.007],
@@ -102,17 +110,25 @@ function face(parent,feathers,skin,cornea){
   ],0x35373a).add(jaw,skin)
   const lids=[]
   for(const side of [-1,1]){
-    bill.oval([-.063,.021,side*.0145],[.0037,.0018,.0016],black,[0,-side*.56,.35])
-    const socket=[-.026,.008,side*.042]
-    const r=[0,side*-.52,-.09]
-    bill.oval(socket,[.014,.011,.0037],0x5e5040,r)
-    bill.oval([-.027,.008,side*.043],[.01,.0097,.0037],0x211a14,r)
-    eyes.oval([-.0275,.008,side*.044],[.0078,.0078,.004],0x996b38,r,22)
-    eyes.oval([-.028,.008,side*.0445],[.0065,.0067,.0043],0x100e0c,r,22)
-    eyes.oval([-.0316,.010,side*.0472],[.00125,.0011,.0007],0xfff9dc,r,9)
-    const lid=group(head,-.028,.017,side*.046)
-    new Shape().oval([0,-.009,0],[.01,.01,.006],0x503821,r).add(lid,skin)
-    lids.push(lid)
+    bill.oval([-.063,.021,side*.0145],[.0037,.0022,.0019],black,[0,-side*.56,.35])
+    const r=[0,-side*.52,-.09]
+    bill.oval([-.026,.008,side*.0394],[.0135,.011,.0046],0x463120,r,20)
+    bill.oval([-.0267,.008,side*.0404],[.0102,.0096,.0041],0x291909,r,20)
+    const socket=[-.0273,.008,side*.0412]
+    eyes.oval(socket,[.0082,.008,.0045],0x75401b,r,24,14)
+    eyes.oval([-.0278,.008,side*.0419],[.00631,.00647,.00446],0x070605,r,24,14)
+    eyes.oval([-.0316,.0103,side*.0447],[.00084,.00064,.00057],0xe9f3fc,r,11)
+    // Hinge the membrane at the orbital rim. It rolls under the
+    // brow as the eye opens, leaving the cornea and iris exposed.
+    const orbit=group(head,...socket)
+    orbit.rotation.set(...r)
+    const lid=new Shape().patch(16,12,false,(u,v)=>{
+      const a=(u-.5)*Math.PI,b=(v-.5)*Math.PI
+      return [.0097*sin(a),.0095*cos(a)*sin(b),side*.0061*cos(a)*cos(b),
+        tint(0x51412c,0x866a48,v),.78+.22*sin(a+.6)]
+    },side<0).add(orbit,skin)
+    lid.name='Kea lid'
+    lids.push([lid,side])
   }
   eyes.add(head,cornea)
   bill.add(head,skin)
@@ -123,19 +139,19 @@ function bird(parent,light){
   const feathers=plumage(light),skin=plumage(light,.62)
   const breast=group(parent)
   const s=new Shape()
-  mantle(s,[0,0,0],[.135,.075,.069],[0,0,-.46],17,27,0x93734c,0x92965a,2)
+  mantle(s,[0,0,0],[.135,.077,.07],[0,0,-.46],27,39,0x533b1d,0x737138,2)
   for(const side of [-1,1]){
     mantle(s,[side*.036,-.052,-.011],[.053,.029,.031],[0,0,-1.17],
-      6,10,0x887242,0x777536,side)
+      9,15,0x7e6336,0x65662d,side)
   }
   s.add(breast,feathers)
   const neck=group(parent)
   const throat=new Shape()
-  mantle(throat,[0,0,0],[.069,.057,.054],[0,0,-1.09],18,28,0x756042,0xb39c66,4)
+  mantle(throat,[0,0,0],[.078,.062,.057],[0,0,-1.09],29,39,0x412e1c,0x705435,4)
   throat.add(neck,feathers)
   const pair=[-1,1]
   return {...face(parent,feathers,skin,plumage(light,.17)),breast,neck,tail:fan(breast,feathers),
-    feet:pair.map(i=>foot(parent,skin,i)),wings:pair.map(i=>wing(breast,feathers,i))}
+    feet:pair.map(i=>foot(parent,skin,feathers,i)),wings:pair.map(i=>wing(breast,feathers,i))}
 }
 
 // Two distinct pulls followed by a sideways inspection of the driver.
@@ -178,10 +194,12 @@ export function create({auto,light}){
     tail.rotation.y=.094*sin(age*1.84)
     const glance=band(.26,.41,.75,1,k)+band(4.38,4.55,5.33,5.5,k)
     const study=band(3.87,4.06,5.73,5.94,k)
-    const look=mix(-.33+.70*glance-.053*sin(age*2.3),.17+.27*glance,study)
-    const pitch=.17+.056*sin(age*3.18)+.23*glance-.14*spread-.087*study
-    head.rotation.set(.067*sin(age*3)+.27*study,.061*spread+mix(look,-.93-.11*tug,contact),
-      mix(pitch,-.24+.165*tug,contact),'YXZ')
+    const look=mix(-.33+.08*glance-.053*sin(age*2.3),.17+.27*glance,study)
+    const pitch=.17+.056*sin(age*3.18)+.06*glance-.14*spread-.087*study
+    const lift=glance*(1-contact)
+    head.rotation.set(.067*sin(age*3)+.27*study+.1*lift,
+      .061*spread+mix(look,-.93-.11*tug,contact)-.035*lift,
+      mix(pitch,-.24+.165*tug,contact)-.12*lift,'YXZ')
     head.position.set(-.066-.026*spread-.012*study,.221-crouch+bob*1.35-.041*spread-.012*glance,.008+.011*study)
     const aim=pull(tug)
     if(contact){
@@ -193,7 +211,11 @@ export function create({auto,light}){
     neck.position.y-=.012*contact
     neck.rotation.y=mix(-.18,look,.27)+.19*contact
     jaw.rotation.z=.067+.24*reach*(1-contact)+.15*band(4.55,4.7,4.85,4.96,k)
-    for(const lid of lids)lid.scale.y=max(.03,band(0,.05,.09,.14,mod(age,2.97)))
+    const blink=band(0,.05,.09,.14,mod(age,2.97))
+    for(const [lid,side] of lids){
+      lid.visible=blink>.002
+      lid.rotation.x=-side*1.97*(1-blink)
+    }
   }
   return {group:root,pose,rest:()=>pull(0)}
 }

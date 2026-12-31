@@ -87,10 +87,23 @@ export function placements(buf,grade,stream){
     if(!rows){rows=[];table.set(key,rows)}
     rows.push(w*c,0,-w*s,0,h*a*s,h*b,h*a*c,0,d*s*b,-a*d,d*b*c,0,x,y,z,1,
       k*(1.+.061*wash+.204*granite),k*(1.-.092*wash+.034*granite),k*(1.-.341*wash-.321*granite),+shadow)
+    return true
   }
+  // A small card can clear a graded bank where the wider real shrub
+  // would intrude onto the slip. Keep its positive tint in that case,
+  // so it remains visible nearby and casts its own fine shadow. The
+  // filtered cards and the forked crowns retain their emission order.
+  const cards=buf.shrubs
+  let card=0
   for(let i=0;i<buf.scrub.length;i+=6){
     const [x,y,z,h,w,angle]=buf.scrub.subarray(i,i+6)
-    place('scrub',x,y,z,h*w,h,h*(.71+.53*w),angle)
+    const live=place('scrub',x,y,z,h*w,h,h*(.71+.53*w),angle)
+    if(!grade)continue
+    while(card<cards.length&&cards[card+7]>=0)card+=8
+    if(card<cards.length&&cards[card]===x&&cards[card+2]===z){
+      if(!live)cards[card+7]=-1-cards[card+7]
+      card+=8
+    }
   }
   for(let i=0;i<buf.pine.length;i+=6){
     const [x,y,z,s,k,j]=buf.pine.slice(i,i+6)

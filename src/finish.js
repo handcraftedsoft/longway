@@ -320,7 +320,19 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const varnish=reflectVector.add(vec3(grain.xy.sub(.5),0).mul(.017)).normalize()
   const topLight=normalWorld.y.mul(.38).add(.904).clamp(.51,1.06)
   const paint=mix(ivory,vec3(.202,.145,.105),dirt)
-  const shellAO=spec?occlusion:lampContact(relative,occlusion)
+  const onDeck=uniform(0)
+  let shellAO=spec?occlusion:lampContact(relative,occlusion)
+  if(!spec){
+    // Lost skylight under the deployed carrier. Project the rear deck
+    // onto the rails in body coordinates, clear of the lamps and bumper.
+    const dz=relative.z.sub(1.66),dy=relative.y.sub(.930)
+    const rail=dz.mul(.89738).sub(dy.mul(.44127))
+    const depth=dy.mul(.89738).add(dz.mul(.44127))
+    const cover=relative.x.abs().smoothstep(.281,.539).oneMinus()
+      .mul(rail.sub(.014).abs().smoothstep(.131,.337).oneMinus())
+      .mul(depth.smoothstep(-.32,-.131)).mul(depth.smoothstep(-.028,.021).oneMinus())
+    shellAO=shellAO.mul(cover.mul(onDeck).mul(.907).oneMinus())
+  }
   shell.colorNode=paint.mul(shellAO).mul(topLight)
   // Opaque materials can share the unused 0…1 range of the motion
   // receiver channel. Keep the original sprite's ivory and tail lamps
@@ -329,11 +341,11 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   // Dust kicked up from the road broadens the reflected footprint on
   // the lower panels. Preserve a clear reflection above the beltline.
   const coatMip=varnish.y.negate().smoothstep(.023,.261).mul(low.smoothstep(.27,.69).oneMinus()).mul(1.58).add(dirt.mul(1.2)).add(.134)
-  // The broad reflected sky contributes .019 on top of the sharp
-  // return. Hold a dielectric coat near six percent at normal incidence.
-  const enamel=coach?.079:.041
+  // Keep the six percent clearcoat return at normal incidence.
+  // The glossier panels resolve branches against the broad skylight.
+  const enamel=coach?.079:.054
   const returnLight=uniform(enamel)
-  shell.emissiveNode=reflection(coatMip,varnish).mul(fresnel.mul(.83).add(returnLight)).add(reflection(3.5).mul(.019)).mul(shellAO).mul(dirt.oneMinus())
+  shell.emissiveNode=reflection(coatMip,varnish).mul(fresnel.mul(.83).add(returnLight)).add(reflection(3.5).mul(coach?.019:.006)).mul(shellAO).mul(dirt.oneMinus())
   shell.clearcoatNode=light.specular.mul(.98)
   shell.clearcoatRoughnessNode=grain.r.mul(.055).add(.079).add(dirt.mul(.68))
   if(coach)coach.lacquer({shell,paint,occlusion,reflection,varnish,coatMip,returnLight,
@@ -362,8 +374,8 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   }
   mat.rail=new ProbeMetal({metalness:.95,roughness:.124,color:0x80786e})
   mat.rail.emissiveNode=reflection(polish.max(.38)).mul(.62)
-  const brass=mat.brass=new T.MeshStandardNodeMaterial({metalness:.83,roughness:.317,color:0xd3984e})
-  brass.emissiveNode=reflection(2.1).mul(vec3(.522,.321,.117))
+  const brass=mat.brass=new ProbeMetal({metalness:.83,roughness:.317,color:0xd3984e})
+  brass.emissiveNode=reflection(2.1).mul(vec3(.438,.274,.104))
   // Grain runs down each oiled slat. Use the rack's coordinates so
   // the fibres continue across the rounded ends and onto the sides.
   const oak=mat.oak=new T.MeshStandardNodeMaterial({metalness:.018,roughness:.435})
@@ -389,9 +401,9 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const grille=relative.z.greaterThan(1.44).select(1.,0.).mul(blend.x)
   const coverNormal=body.mul(vec4(pitch.z,1.,pitch.y,0.)).xyz.normalize()
   const coverSky=reflection(4.27,view.negate().reflect(coverNormal))
-  const coverPlate=coverSky.mul(.053).div(coverSky.mul(.53).add(1.))
+  const coverPlate=coverSky.mul(.023).div(coverSky.mul(.92).add(1.))
   const coverFill=light.indirect(coverNormal)
-  const oxidised=coverPlate.add(coverFill.mul(coverFill.g.smoothstep(.129,.284).mul(.024).add(.045))).mul(blend.y)
+  const oxidised=coverPlate.add(coverFill.mul(coverFill.g.smoothstep(.129,.284).mul(.013).add(.019))).mul(blend.y)
   const replace=k=>vec4(mix(output.rgb,oxidised,k),output.a)
   mat.grille.outputNode=replace(grille)
   // Beyond the ends of the dark inlet the slats sit on ivory.
@@ -606,11 +618,12 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     }
   }
   if(compactGraphics)coachPrograms(mat,!!coach)
-  function livery({color,wishes}){
+  function livery({color,wishes,open}){
+    onDeck.value=open?1:0
     const paint=(spec?.palette??swatches)[available(color,wishes)?color:0]
     ivory.value.set(paint.rgb)
     shell.metalness=paint.wishes?0:(paint.metal??.018)
-    returnLight.value=paint.wishes?.041:paint.metal?.066:enamel
+    returnLight.value=paint.clearReturn??(paint.wishes?.041:paint.metal?.066:enamel)
     shell.receiverNode.value=paint.ink??.75
     lowered.value=wishes?1:0
   }
