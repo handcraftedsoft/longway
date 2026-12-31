@@ -78,8 +78,17 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     },
     getScene:()=>world&&sim.getState().sceneMode==='terrain'?world.scene:scene,
     getCamera:()=>world&&sim.getState().sceneMode==='terrain'?world.camera:planet.camera,
-    seek:async time=>{sim.seek(time);await draw()},
-    step:async dt=>{sim.step(dt);await draw()},
+    // Drop Zone integration stub: fx
+    seek:async time=>{
+      sim.seek(time)
+      modules.fx?.seek?.(time,sim.getState())
+      await draw()
+    },
+    step:async dt=>{
+      sim.step(dt)
+      modules.fx?.update?.(dt,sim.getState())
+      await draw()
+    },
     audio:audioWrap.audio,
     parachuteAnchor:null,
     suit:null,
@@ -120,7 +129,7 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     capsule?.setExterior(state.phase==='hatch')
     if(globe)globe.group.visible=state.sceneMode==='planet'
     overlay.update(state)
-    modules.fx?.update(state.paused?0:SIM_DT,state)
+    // Drop Zone integration stub: fx — FX update runs after each sim step.
     modules.hud?.update(state.paused?0:SIM_DT,state)
     modules.fx?.render?.({state})
     modules.hud?.render?.({state})
@@ -195,7 +204,8 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     if(modules.hud)overlay.setHudAttached(true)
     if(modules.fx)chute.group.visible=false
     audioWrap.ensure()
-    if(!audioWrap.audio.context)sim.bus.emit('audio-ready',{audio:audioWrap.audio})
+    // Drop Zone integration stub: fx — bind wind/flyby audio once the context exists.
+    sim.bus.emit('audio-ready',{audio:audioWrap.audio})
     const reload=()=>location.reload()
     sim.bus.on('retry',reload)
     sim.bus.on('replay',reload)
@@ -205,6 +215,8 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
       if(parsed.destination)sim.selectDestination(parsed.destination)
       sim.setWorldReady(true)
       sim.seek(parsed.seek)
+      // Drop Zone integration stub: fx
+      modules.fx?.seek?.(parsed.seek,sim.getState())
     }
 
     let last=performance.now(),accum=0,running=true,hiddenPause=false
@@ -227,8 +239,13 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
         accum+=dt
         while(accum>=SIM_DT){
           sim.step(SIM_DT)
+          // Drop Zone integration stub: fx
+          modules.fx?.update?.(SIM_DT,sim.getState())
           accum-=SIM_DT
         }
+      }else{
+        // Drop Zone integration stub: fx
+        modules.fx?.update?.(0,sim.getState())
       }
       const state=sim.getState()
       if(state.destination&&!worldJob)startWorld(state.destination).catch(error=>console.warn('Drop Zone world stream failed',error))
@@ -262,7 +279,16 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     if(!modules.fx)chute?.dispose()
     parking?.dispose()
     overlay.dispose()
-    modules.fx?.dispose()
+    // Drop Zone integration stub: fx — keep the released chute in the driving world.
+    if(modules.fx?.releaseToWorld&&world?.scene){
+      modules.fx.releaseToWorld({
+        scene:world.scene,
+        toRender:position=>{
+          const render=worldRenderPosition(position,drive.state.s||0)
+          return new T.Vector3(render[0],render[1],render[2])
+        }
+      })
+    }else modules.fx?.dispose()
     modules.hud?.dispose()
     chapter.removeFromParent()
     rt=attachRealtime(world,size.width,size.height,quality||'high')

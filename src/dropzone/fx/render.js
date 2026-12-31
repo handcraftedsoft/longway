@@ -36,16 +36,29 @@ function wrapCentered(root){
   return wrap
 }
 
+async function parseGlb(buffer){
+  const gltf=await loader.parseAsync(buffer, '')
+  const root=gltf.scene||gltf.scenes[0]
+  paintUnmarked(root)
+  return wrapCentered(root)
+}
+
 async function loadGltf(path){
   await MeshoptDecoder.ready
   try{
-    const root=await media(path,async blob=>{
-      const gltf=await loader.parseAsync(await blob.arrayBuffer(),'')
-      return gltf.scene||gltf.scenes[0]
-    })
-    paintUnmarked(root)
-    return wrapCentered(root)
+    return await media(path,async blob=>parseGlb(await blob.arrayBuffer()))
   }catch{
+    // Node tests have no XHR. Read the shipped GLB directly instead of
+    // calling FileLoader with a root-relative URL, which can hang on retry.
+    if(typeof process!=='undefined'&&process.versions?.node){
+      try{
+        const {readFile}=await import('node:fs/promises')
+        const data=await readFile('public/'+path)
+        return await parseGlb(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength))
+      }catch{
+        return null
+      }
+    }
     try{
       const gltf=await loader.loadAsync('/'+path)
       const root=gltf.scene||gltf.scenes[0]
@@ -69,16 +82,18 @@ function fallbackFor(type){
   return makeFighterFallback()
 }
 
-export async function createFxView({scene,camera,toRender,capacity=2048}){
+export async function createFxView({scene,camera,toRender,capacity=2048,demoSuit=true}){
   const root=new T.Group()
   root.name='dz-fx-root'
-  scene.add(root)
+  let parent=scene
+  let map=toRender
+  parent.add(root)
   const particles=makeParticleMesh(capacity)
   root.add(particles)
   const chute=makeParachuteMesh()
   root.add(chute.group)
-  const suit=makeDemoSuitMesh()
-  root.add(suit)
+  const suit=demoSuit?makeDemoSuitMesh():null
+  if(suit)root.add(suit)
   const cache=new Map()
   const live=new Map()
   const dummy=new T.Object3D()
@@ -115,9 +130,9 @@ export async function createFxView({scene,camera,toRender,capacity=2048}){
         root.add(node)
         live.set(actor.id,node)
       }
-      const p=toRender(actor.position)
+      const p=map(actor.position)
       node.position.set(p.x,p.y,p.z)
-      const ahead=toRender([
+      const ahead=map([
         actor.position[0]+actor.velocity[0],
         actor.position[1]+actor.velocity[1],
         actor.position[2]+actor.velocity[2]
@@ -160,7 +175,7 @@ export async function createFxView({scene,camera,toRender,capacity=2048}){
     let n=0
     for(let i=0;i<snap.capacity;i++){
       if(!snap.alive[i])continue
-      const r=toRender([snap.positions[i*3],snap.positions[i*3+1],snap.positions[i*3+2]])
+      const r=map([snap.positions[i*3],snap.positions[i*3+1],snap.positions[i*3+2]])
       dummy.position.set(r.x,r.y,r.z)
       if(cam)dummy.quaternion.copy(cam.quaternion)
       const s=snap.size[i]
@@ -189,7 +204,7 @@ export async function createFxView({scene,camera,toRender,capacity=2048}){
     const cols=8,rows=6
     const positions=new Float32Array(pts.length*3)
     pts.forEach((p,i)=>{
-      const r=toRender(p)
+      const r=map(p)
       positions[i*3]=r.x;positions[i*3+1]=r.y;positions[i*3+2]=r.z
     })
     const indices=[]
@@ -201,17 +216,18 @@ export async function createFxView({scene,camera,toRender,capacity=2048}){
     chute.canopy.geometry.setIndex(indices)
     chute.canopy.geometry.computeVertexNormals()
     const released=state.chute.state==='cutaway'||state.chute.state==='landed'
-    const harness=released?toRender(sim.worldPosition()):toRender(anchor)
+    const harness=released?map(sim.worldPosition()):map(anchor)
     const linePos=[]
     pts.filter((_,i)=>i>=(rows-1)*cols).forEach(p=>{
-      const r=toRender(p)
+      const r=map(p)
       linePos.push(r.x,r.y,r.z,harness.x,harness.y+(released?-1.1:0.4),harness.z)
     })
     chute.lines.geometry.setAttribute('position',new T.Float32BufferAttribute(linePos,3))
   }
 
   function syncSuit(state){
-    const p=toRender(state.playerPosition)
+    if(!suit)return
+    const p=map(state.playerPosition)
     suit.position.set(p.x,p.y-0.4,p.z)
     suit.visible=state.phase!=='driving'&&state.phase!=='handoff'
   }
@@ -219,8 +235,15 @@ export async function createFxView({scene,camera,toRender,capacity=2048}){
   return {
     root,suit,particles,
     syncTraffic,syncParticles,syncChute,syncSuit,
+    setToRender(next){if(typeof next==='function')map=next},
+    reparent(next){
+      if(!next||next===parent)return
+      parent.remove(root)
+      parent=next
+      parent.add(root)
+    },
     dispose(){
-      scene.remove(root)
+      parent.remove(root)
       root.traverse(node=>{
         node.geometry?.dispose?.()
         if(node.material){

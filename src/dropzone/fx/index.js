@@ -1,4 +1,5 @@
 import {createFxAudio} from './audio.js'
+import {chapterRenderPosition,isChapterContext} from './chapter.js'
 import {createParticlePool,chooseParticleBackend,plumeRadius} from './particles.js'
 import {createParachute} from './parachute.js'
 import {createSuitFlap,makeDemoSuit} from './suit-flap.js'
@@ -8,12 +9,48 @@ function defaultToRender(position){
   return {x:position[0],y:position[1],z:position[2]}
 }
 
+async function coreSampler(bus){
+  try{
+    const {createDropZoneSimulation,SIM_DT}=await import('../core/simulation.js')
+    let sim=null
+    let last=-1
+    return time=>{
+      const live=bus.getState()
+      if(!sim||time+1e-6<last){
+        sim=createDropZoneSimulation({
+          destination:live.destination||'nz',
+          seed:live.seed||1,
+          worldReady:true,
+          reducedMotion:!!live.reducedMotion,
+          timeOfDay:live.timeOfDay,
+          weather:live.weather
+        })
+        sim.markReady('capsule')
+        sim.setWorldReady(true)
+        last=0
+      }
+      while(sim.getState().time<time-1e-9&&sim.getState().phase!=='driving')sim.step(SIM_DT)
+      last=time
+      return sim.getState()
+    }
+  }catch{
+    return null
+  }
+}
+
 export async function createFx(context){
   const bus=context.bus
-  const toRender=context.toRender||defaultToRender
-  const scene=context.getScene?.()||context.scene
+  const chapter=isChapterContext(context)
+  const toRender=position=>chapter
+    ?chapterRenderPosition(position,bus.getState(),context)
+    :(context.toRender||defaultToRender)(position)
+  const scene=chapter?(context.scene||context.getScene?.()):(context.getScene?.()||context.scene)
   const camera=context.getCamera?.()||context.camera
-  const director=createTrafficDirector({seed:bus.getState().seed||1,bus})
+  const director=createTrafficDirector({
+    seed:bus.getState().seed||1,
+    bus,
+    profile:chapter?'chapter':'mock'
+  })
   const pool=createParticlePool({capacity:context.renderer?2048:256,seed:bus.getState().seed||1})
   const chute=createParachute({cols:8,rows:6,seed:bus.getState().seed||1})
   const audio=createFxAudio(context.audio||{})
@@ -28,11 +65,17 @@ export async function createFx(context){
   let view=null
   if(context.renderer&&scene){
     const {createFxView}=await import('./render.js')
-    view=await createFxView({scene,camera,toRender,capacity:pool.capacity})
+    view=await createFxView({
+      scene,camera,toRender,capacity:pool.capacity,
+      demoSuit:!chapter&&!context.suit
+    })
   }
-  const suitObject=context.suit||view?.suit||makeDemoSuit()
+  const suitObject=context.suit||view?.suit||(!chapter?makeDemoSuit():null)
   const flaps=createSuitFlap(suitObject)
   let clock=0
+  let audioBound=!!context.audio?.context
+  let sampleState=typeof context.sampleState==='function'?context.sampleState:null
+  if(!sampleState&&chapter)sampleState=await coreSampler(bus)
   const offs=[]
   if(bus?.on){
     offs.push(bus.on('voice',payload=>audio.onEvent('voice',payload)))
@@ -44,8 +87,21 @@ export async function createFx(context){
         audio.onEvent('audio-ready',payload)
       }
     }))
+    offs.push(bus.on('seek',payload=>{
+      const state=bus.getState()
+      const time=payload?.time??state.time
+      if(Math.abs((state.time||0)-time)<0.08)seek(time,state)
+    }))
   }
   await audio.start()
+
+  function bindAudio(){
+    if(audioBound)return
+    const live=context.audio
+    if(!live?.context)return
+    audioBound=true
+    audio.onEvent('audio-ready',{audio:live})
+  }
 
   function emitPlumes(actors,state){
     for(const actor of actors){
@@ -83,8 +139,14 @@ export async function createFx(context){
   }
 
   function update(dt,state){
+    bindAudio()
+    const now=state.time??clock
+    if(now+0.2<clock||now>clock+0.35){
+      seek(now,state)
+      return
+    }
     const step=state.paused?0:dt
-    clock=state.time??clock+step
+    clock=now
     director.update(step,state)
     const actors=director.actors()
     if(step>0)integrate(step,state)
@@ -93,7 +155,7 @@ export async function createFx(context){
     audio.update(step,state,actors)
     if(view){
       view.syncTraffic(actors,clock,state)
-      view.syncParticles(pool,camera)
+      view.syncParticles(pool,context.getCamera?.()||camera)
       view.syncChute(chute,state,state.playerPosition)
       view.syncSuit(state)
     }
@@ -109,7 +171,7 @@ export async function createFx(context){
   function seek(time,state){
     clock=time
     pool.reset()
-    const sample=context.sampleState
+    const sample=sampleState
     if(typeof sample==='function'){
       director.reset()
       const dt=1/24
@@ -144,6 +206,14 @@ export async function createFx(context){
     }
   }
 
+  function releaseToWorld({scene:worldScene,toRender:worldToRender}={}){
+    if(!view||!worldScene)return
+    if(typeof worldToRender==='function')view.setToRender(worldToRender)
+    view.reparent(worldScene)
+    const state=bus.getState()
+    view.syncChute(chute,state,state.chute?.position||state.playerPosition)
+  }
+
   function dispose(){
     offs.forEach(off=>off?.())
     audio.dispose()
@@ -152,7 +222,11 @@ export async function createFx(context){
     view?.dispose()
   }
 
-  return {update,render,seek,dispose,snapshot,director,pool,chute,audio,backend:gpu?'compute':(backend==='compute'?'cpu':backend)}
+  return {
+    update,render,seek,dispose,snapshot,releaseToWorld,
+    director,pool,chute,audio,view,
+    backend:gpu?'compute':(backend==='compute'?'cpu':backend)
+  }
 }
 
 export {createFx as default}

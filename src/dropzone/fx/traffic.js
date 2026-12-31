@@ -16,6 +16,19 @@ const BANDS=[
   {type:'eagle',min:380,max:950,count:3,speed:16,duration:7}
 ]
 
+// CORE opens the canopy near 2.6 km AGL, so the low flyers have to
+// appear during late freefall and the cloud deck rather than below 1 km.
+const CHAPTER_BANDS=[
+  {type:'rocket',min:30000,max:40000,count:2,speed:40,duration:12},
+  {type:'stratospheric-balloon',min:21000,max:29000,count:1,speed:6,duration:10},
+  {type:'supersonic',min:15000,max:21000,count:1,speed:220,duration:7},
+  {type:'airliner',min:9800,max:12800,count:2,speed:180,duration:8},
+  {type:'fighter',min:6200,max:9200,count:2,speed:200,duration:7},
+  {type:'helicopter',min:3400,max:5400,count:1,speed:42,duration:8},
+  {type:'hot-air-balloon',min:2900,max:4000,count:1,speed:5,duration:10},
+  {type:'eagle',min:2580,max:3400,count:3,speed:16,duration:7}
+]
+
 const SAFE={
   rocket:180,supersonic:150,airliner:170,fighter:90,
   helicopter:70,'hot-air-balloon':55,'stratospheric-balloon':120,eagle:52
@@ -79,7 +92,13 @@ function makeActor(band,index,state,seed){
   }
 }
 
-export function createTrafficDirector({seed=1,bus=null}={}){
+function trafficHeight(state,profile){
+  if(profile==='chapter'&&Number.isFinite(state?.altitudeAGL))return state.altitudeAGL
+  return state?.altitude??0
+}
+
+export function createTrafficDirector({seed=1,bus=null,profile='mock'}={}){
+  const bands=profile==='chapter'?CHAPTER_BANDS:BANDS
   const spawned=new Set()
   let live=[]
   const history=[]
@@ -123,8 +142,9 @@ export function createTrafficDirector({seed=1,bus=null}={}){
       live=[]
       return live
     }
-    for(const band of BANDS){
-      if(state.altitude<=band.max+400 && state.altitude>=band.min-800)spawnBand(band,state)
+    const height=trafficHeight(state,profile)
+    for(const band of bands){
+      if(height<=band.max+400 && height>=band.min-800)spawnBand(band,state)
     }
     const next=[]
     for(const actor of live){
@@ -166,8 +186,10 @@ export function createTrafficDirector({seed=1,bus=null}={}){
     let t=10
     const dummy={...state}
     while(t<time-1e-9){
-      const altitude=mix(state.altitude,39000,clamp((time-t)/Math.max(time-10,1e-3),0,1))
+      const start=trafficHeight(state,profile)
+      const altitude=mix(start,39000,clamp((time-t)/Math.max(time-10,1e-3),0,1))
       dummy.altitude=altitude
+      dummy.altitudeAGL=altitude
       dummy.playerPosition=[state.playerPosition[0],altitude,state.playerPosition[2]]
       dummy.phase=t<74?'freefall':state.phase
       dummy.chute=t<76?{state:'stowed',progress:0,position:null}:state.chute
