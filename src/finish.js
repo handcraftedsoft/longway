@@ -468,13 +468,23 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const f0=fresnel.mul(.82).add(.083)
   const trans=mix(.321,.027,inside)
   const pupil=uv()
-  const skyDust=light.shade.mul(-.923).add(1)
-  const dust=texture(a.clouds,pupil.mul(1.728)).g.smoothstep(.924,.998).mul(.061).mul(skyDust)
+  // Gate windscreen dust, wiper-arc film, and glare by actual sunlight & canopy
+  // openness (not tunnel-only light.shade) so shaded forest corridors never light
+  // up with a milky grey-brown dust veil or bright white specks.
+  const sunVis=light.foliage?light.foliage(positionWorld,vec3(0,1,0)):float(1)
+  const overhead=(light.local?light.local(vec3(0,1,0)):light.indirect?light.indirect(vec3(0,1,0)):vec3(.5))
+    .dot(vec3(.2126,.7152,.0722))
+  const canopyOpen=overhead.smoothstep(.04,.34)
+  const frontGlass=relative.z.lessThan(.15)
+  const skyDust=light.shade.mul(-.923).add(1).mul(sunVis.mul(.85).add(canopyOpen.mul(.15)))
+  const dust=frontGlass.select(
+    texture(a.clouds,pupil.mul(1.728)).g.smoothstep(.935,.998).mul(.045).mul(light.shade.mul(-.923).add(1)).mul(sunVis),
+    float(0))
   const {bead,rain}=glassRain(a.clouds,relative,light.t,spec)
   const smear=texture(a.clouds,pupil.mul(vec2(3.14,2.8))).r
   const laminate=coach?.laminate??innerGlass
   const faint=laminate(relative,normalWorld,reflectVector,body,pupil,smear).mul(inside)
-  const coverage=bead.r.mul(mix(.41,.89,inside)).add(dust.mul(inside)).add(faint.y.mul(.137)).add(faint.z)
+  const coverage=bead.r.mul(mix(.41,.89,inside)).add(dust.mul(inside)).add(faint.y.mul(.137)).add(faint.z.mul(skyDust))
   const trace=spec?float(0):demister(uv(),relative.z)
   glass.opacityNode=mix(f0.add(trans).add(coverage),1,trace).clamp(0,.989)
   // Both halves of the curved rear screen start at u=0. The middle
@@ -485,10 +495,11 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const density=low.smoothstep(.86,1.34)
   const greySky=mix(sky,vec3(sky.dot(vec3(.24,.69,.07))),.34)
   const glaze=greySky.mul(vec3(.87,1.03,.958)).mul(density.mul(.59).add(.64))
-  const etched=faint.z.add(faint.y.mul(.0035)).mul(skyDust)
+  const shadeGate=mix(.22,1.,canopyOpen.mul(.5).add(sunVis.mul(.5)))
+  const etched=faint.z.mul(.55).add(faint.y.mul(.0035)).mul(skyDust)
   const pad=faint.x.mul(skyDust).mul(vec3(.0091,.0081,.0076))
-  const throughPane=mix(glaze.mul(f0).mul(.29),pad,faint.x).add(etched)
-    .add(dust.mul(.33))
+  const throughPane=mix(glaze.mul(f0).mul(.29).mul(shadeGate),pad,faint.x).add(etched)
+    .add(dust.mul(.12))
   const radiance=mix(glaze.mul(f0),throughPane,inside).add(tint).add(bead.g.mul(vec3(.687,.759,.811)))
   glass.colorNode=mix(radiance,vec3(.058,.023,.011),trace).div(glass.opacityNode)
   mat.windows=glass

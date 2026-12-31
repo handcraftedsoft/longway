@@ -224,71 +224,73 @@ function waterfrontMasonry(m,line){
     m.box(.25,-1.08,3.95,3.0,.14,.84,0x6e5138,P.timber,1.5,.72,'u')
     m.layer='structure'
   }
-  // 3. Compact wooded northern lakeside villa headland (u=757..785) — Villa Cipressi /
+  // 3. Compact wooded northern lakeside villa headland (u=758..780) — Villa Cipressi /
   //    Villa Monastero style tiered stone promontory rising +3.2 m above quay level,
-  //    ending cleanly before u=788 so Lake Como opens around the bend past u=790.
-  const north=line.at(771)
+  //    ending cleanly at u=780 so a wide Lake Como bay opens around the bend.
+  const north=line.at(769)
   if(m.owns(north.s)){
     m.origin(besideLane(north,14.8,0,half-.12))
     // Lower massive battered warm Lombardy rubble-stone retaining cliff + dark tidal footing
-    m.box(0,-1.05,.6,28.0,3.6,16.8,0xaba08d,P.wall,2.6,.84,'u')
-    m.box(0,-2.65,.8,28.8,1.90,17.6,tidalStone,P.tidal,2.6,.68,'u')
+    m.box(0,-1.05,.6,22.0,3.6,16.8,0xaba08d,P.wall,2.6,.84,'u')
+    m.box(0,-2.65,.8,22.8,1.90,17.6,tidalStone,P.tidal,2.6,.68,'u')
     // Raised upper villa garden bastion (+3.15 m above quay) + tiered retaining wall
-    m.box(0,1.65,-.6,23.8,3.1,13.6,0xb6ab96,P.wall,2.5,.86,'u')
-    m.box(0,3.22,-.6,24.2,.26,13.8,stone,P.paving,3.0,.86,'u')
-    m.box(0,3.72,6.05,24.4,.84,.48,0xd2c0a2,P.plaster,2.4,.86,'u')
-    m.box(0,4.18,6.05,24.8,.12,.58,coping,P.plaster,2.4,.90,'u')
+    m.box(0,1.65,-.6,18.6,3.1,13.6,0xb6ab96,P.wall,2.5,.86,'u')
+    m.box(0,3.22,-.6,19.0,.26,13.8,stone,P.paving,3.0,.86,'u')
+    m.box(0,3.72,6.05,19.2,.84,.48,0xd2c0a2,P.plaster,2.4,.86,'u')
+    m.box(0,4.18,6.05,19.6,.12,.58,coping,P.plaster,2.4,.90,'u')
     // Grounded stepped mossy stone bench & plinth flush against the road-facing bastion corner
     // (u≈759..766), sunken storm drain grate at kerb, plus cascading rose/hydrangea cluster.
-    m.box(-8.4,.42,-7.55,5.6,.58,.95,0xa49b89,P.wall,2.2,.84,'u')
-    m.box(-8.4,.75,-7.55,5.8,.12,1.06,0xbfb5a3,P.paving,2.4,.90,'u')
-    m.box(-10.2,.04,-9.65,.62,.05,.46,0x28292b,0,0,.62,'u')
+    m.box(-6.4,.42,-7.55,5.4,.58,.95,0xa49b89,P.wall,2.2,.84,'u')
+    m.box(-6.4,.75,-7.55,5.6,.12,1.06,0xbfb5a3,P.paving,2.4,.90,'u')
+    m.box(-8.2,.04,-9.65,.62,.05,.46,0x28292b,0,0,.62,'u')
     const nr=rng(77814)
-    puff(m,nr,2,-11.5,2.65,-7.45,1.35,1.25,0x9cb08c,9)
-    for(let k=0;k<8;k++){
+    puff(m,nr,2,-9.2,2.65,-7.45,1.35,1.25,0x9cb08c,9)
+    for(let k=0;k<9;k++){
       const a=k*2.399
-      spray(m,7,-11.5+Math.cos(a)*.28,2.78+(nr()-.4)*.36,-7.65-Math.abs(Math.sin(a))*.24,
-        .50+nr()*.26,.44+nr()*.24,Math.PI+(nr()-.5)*1.4,.45+nr()*.6,(nr()-.5)*.8,k%2?0xefc0c8:0xedf3e0,.88)
+      spray(m,7,-9.2+Math.cos(a)*.24,2.78+(nr()-.4)*.30,-7.65-Math.abs(Math.sin(a))*.22,
+        .42+nr()*.16,.38+nr()*.16,Math.PI+(nr()-.5)*1.4,.42+nr()*.55,(nr()-.5)*.8,k%2?0xf2d8de:0xdcf2de,.90)
     }
     // Stone garden pilasters along the raised lakefront balustrade
-    for(let sx=-10;sx<=10;sx+=4){
+    for(let sx=-8;sx<=8;sx+=4){
       m.box(sx,3.82,6.05,.54,1.14,.62,coping,P.plaster,1.5,.88,'u')
     }
     // Mid-level hanging garden terrace shelf & stone parapet stepping down to the lake
-    m.box(0,.82,7.6,22.0,.26,3.2,stone,P.paving,2.6,.82,'u')
-    m.box(0,1.26,9.02,22.2,.74,.42,0xbca98e,P.plaster,2.2,.82,'u')
-    m.box(0,1.68,9.02,22.6,.11,.50,coping,P.plaster,2.2,.88,'u')
+    m.box(0,.82,7.6,17.8,.26,3.2,stone,P.paving,2.6,.82,'u')
+    m.box(0,1.26,9.02,18.0,.74,.42,0xbca98e,P.plaster,2.2,.82,'u')
+    m.box(0,1.68,9.02,18.4,.11,.50,coping,P.plaster,2.2,.88,'u')
     // Lower stepped stone water terrace + 3 deep vaulted lakeside boathouse arches
-    m.box(0,-1.55,9.6,20.0,2.7,3.4,ashlar,P.wall,2.2,.76,'u')
-    m.box(0,-.16,9.6,20.4,.14,3.6,coping,P.paving,2.4,.86,'u')
-    for(const sx of [-6.0,0,6.0]){
-      m.front(sx,-1.72,11.34,3.1,2.45,darkVault,0,1,1,.30)
-      m.box(sx,-.30,11.22,3.6,.44,.64,ashlar,P.wall,1.6,.80,'u')
-      for(const s of [-1,1])m.box(sx+s*1.80,-1.58,11.25,.60,2.75,.70,tidalStone,P.tidal,1.6,.72,'u')
+    m.box(0,-1.55,9.6,16.4,2.7,3.4,ashlar,P.wall,2.2,.76,'u')
+    m.box(0,-.16,9.6,16.8,.14,3.6,coping,P.paving,2.4,.86,'u')
+    for(const sx of [-5.2,0,5.2]){
+      m.front(sx,-1.72,11.34,2.9,2.45,darkVault,0,1,1,.30)
+      m.box(sx,-.30,11.22,3.4,.44,.64,ashlar,P.wall,1.6,.80,'u')
+      for(const s of [-1,1])m.box(sx+s*1.65,-1.58,11.25,.56,2.75,.70,tidalStone,P.tidal,1.6,.72,'u')
     }
     // Sweeping stone garden stair flights descending the cliff face to the water
     for(let i=0;i<11;i++){
-      m.box(-8.6+i*.40,3.02-i*.28,6.6+i*.26,1.65,.28,.48,coping,P.paving,1.5,.85,'u')
+      m.box(-6.6+i*.40,3.02-i*.28,6.6+i*.26,1.65,.28,.48,coping,P.paving,1.5,.85,'u')
     }
   }
-  // 3b. Lake Como stone-curb + dark wrought-iron lakeside parapet (u=788..910)
-  //     replacing motorway W-beam along the open bend, plus grounded left stone
-  //     garden wall & ringhiera (u=786..816) with olive/hydrangea shrub accents.
+  // 3b. Lake Como stone-curb + dark wrought-iron lakeside parapets (u=224..343 &
+  //     u=782..910) replacing motorway W-beams along both scenic bends, plus
+  //     grounded left stone garden wall & ringhiera (u=786..816) with hydrangeas.
   if(!m.compact){
     const ironRail=0x262d2a
-    for(let u=788;u<910;u+=2.4){
-      const a=line.at(u),b=line.at(Math.min(910,u+2.4))
-      if(!m.owns((a.s+b.s)*.5))continue
-      const span=Math.hypot(b.x-a.x,b.s-a.s)+.04
-      m.origin(besideLane(a,4.45,0,0))
-      m.box(0,-.19,-span*.5,.36,1.22,span,0xa59b8a,P.wall,1.8,.78,'bu')
-      m.box(0,.44,-span*.5,.44,.08,span+.02,0xbcb3a1,P.paving,1.8,.86,'bu')
-      m.box(0,1.08,-span*.5,.055,.045,span,ironRail,0,0,.78,'u')
-      m.box(0,.68,-span*.5,.038,.032,span,ironRail,0,0,.78,'u')
-      m.box(0,.48,-span*.5,.034,.028,span,ironRail,0,0,.78,'u')
-      m.box(0,.78,0,.048,.66,.048,ironRail,0,0,.78,'u')
-      for(let pk=.48;pk<span-.1;pk+=.48){
-        m.box(0,.78,-pk,.022,.60,.022,ironRail,0,0,.78,'u')
+    for(const [uFrom,uTo] of [[224,343],[782,910]]){
+      for(let u=uFrom;u<uTo;u+=2.4){
+        const a=line.at(u),b=line.at(Math.min(uTo,u+2.4))
+        if(!m.owns((a.s+b.s)*.5))continue
+        const span=Math.hypot(b.x-a.x,b.s-a.s)+.04
+        m.origin(besideLane(a,4.45,0,0))
+        m.box(0,-.19,-span*.5,.36,1.22,span,0xa59b8a,P.wall,1.8,.78,'bu')
+        m.box(0,.44,-span*.5,.44,.08,span+.02,0xbcb3a1,P.paving,1.8,.86,'bu')
+        m.box(0,1.08,-span*.5,.055,.045,span,ironRail,0,0,.78,'u')
+        m.box(0,.68,-span*.5,.038,.032,span,ironRail,0,0,.78,'u')
+        m.box(0,.48,-span*.5,.034,.028,span,ironRail,0,0,.78,'u')
+        m.box(0,.78,0,.048,.66,.048,ironRail,0,0,.78,'u')
+        for(let pk=.48;pk<span-.1;pk+=.48){
+          m.box(0,.78,-pk,.022,.60,.022,ironRail,0,0,.78,'u')
+        }
       }
     }
     const leftRng=rng(786816)
@@ -308,11 +310,11 @@ function waterfrontMasonry(m,line){
       if(leftRng()<.85){
         puff(m,leftRng,2,-.42,1.12,-span*.48,1.28,1.18,dim(0x9eb28e,.82+leftRng()*.22),8)
       }
-      if(leftRng()<.55){
-        const fc=leftRng()<.5?0xedf3e0:0xf0bcc4
-        for(let k=0;k<4;k++){
-          spray(m,7,-.16+(leftRng()-.5)*.2,1.18+leftRng()*.42,-span*.45+(leftRng()-.5)*.8,
-            .46+leftRng()*.20,.42+leftRng()*.18,leftRng()*6,.45+leftRng()*.6,(leftRng()-.5)*.8,fc,.88)
+      if(leftRng()<.65){
+        const fc=leftRng()<.4?0xf2d8de:0xdcf2de
+        for(let k=0;k<6;k++){
+          spray(m,7,-.14+(leftRng()-.5)*.22,1.16+leftRng()*.38,-span*.45+(leftRng()-.5)*.75,
+            .38+leftRng()*.14,.34+leftRng()*.12,leftRng()*6,.35+leftRng()*.55,(leftRng()-.5)*.9,fc,.90)
         }
       }
     }
@@ -760,13 +762,15 @@ function strollers(m,line){
       if(pose===2)m.box(.22*s,.70*s,stride,.095*s,.25*s,.23*s,0xb89662,0,0,.8,'u')
     }
   }
+  // Mid-distance summer Lake Como strollers (>= 40 m from quay-street-chase u=475
+  // and cleanly scaled along the sunny cafe promenade, never foreground pegs).
   for(const [u,off,yawOff,topC,botC,hairC,pose,sc,hatC] of [
-    [474.8,7.2,.08,0xdcccb2,0x344658,0x3b2c22,0,1.01,0],
-    [475.5,8.1,-.10,0xb25444,0xd6cbb6,0x583c28,2,.95,0xdfcca6],
-    [480.5,8.6,1.35,0x496678,0xc4b59c,0x2d241e,1,.99,0],
-    [485.8,7.0,3.04,0x4d6b56,0x383a3e,0x4a3424,0,1.02,0],
-    [486.6,6.1,3.18,0xd8a85a,0x3e4d5e,0x2a201b,2,.94,0],
-    [504.5,7.5,.15,0xc66b52,0x35404a,0x4e3828,0,.98,0xdcc8a2]
+    [516.5,7.0,.12,0xdcccb2,0x344658,0x3b2c22,0,1.00,0],
+    [517.8,7.9,-.14,0xe8e0d2,0xd6cbb6,0x583c28,2,.94,0xdfcca6],
+    [529.0,8.2,1.28,0x496678,0xc4b59c,0x2d241e,1,.98,0],
+    [544.5,6.8,3.04,0x4d6b56,0x383a3e,0x4a3424,0,1.01,0],
+    [546.2,6.0,3.18,0xd8a85a,0x3e4d5e,0x2a201b,2,.94,0xdcc8a2],
+    [562.5,7.4,.18,0xc66b52,0x35404a,0x4e3828,0,.98,0xdcc8a2]
   ]){
     const p=line.at(u)
     if(!m.owns(p.s))continue

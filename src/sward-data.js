@@ -10,6 +10,7 @@ export function swardData(id,ground){
   const {uv,p,veil,state,verge}=ground
   const start=TILE*id,mid=mod(start+TILE*.5,LENGTH)
   if(mid>=10940+TILE*.5&&mid<=31560-TILE*.5)return new Uint32Array()
+  if(mid>=5460+TILE*.5&&mid<=6440-TILE*.5)return new Uint32Array()
   const words=new Uint32Array(PATCHES*4),values=new Float32Array(words.buffer)
   let width=1,count=0
   while(uv[2*width+1]===uv[1])width++
@@ -20,7 +21,7 @@ export function swardData(id,ground){
   const tilt=n=>Math.round(31.5+31.5*clamp(n,-1,1))
   for(let j=0;j<rows;j++){
     const station=mod(start+j*step,LENGTH)
-    if(station>10940&&station<31560)continue
+    if((station>10940&&station<31560)||(station>=5460&&station<=6440))continue
     for(let side=-1;side<=1;side+=2){
       let col=centre
       for(let i=0;i<cols;i++){

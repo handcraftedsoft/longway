@@ -91,10 +91,12 @@ export function district(maps,l,cube){
       const roofMacro=wX.mul(.19).add(wZ.mul(.16)).sin().add(wX.mul(.11).sub(wZ.mul(.24)).cos().mul(.78))
       const roofMid=wX.mul(.47).sub(wZ.mul(.38)).cos().add(wX.mul(.31).add(wZ.mul(.53)).sin().mul(.68))
       const roofMicro=wX.mul(1.18).sub(wZ.mul(.92)).cos().add(wX.mul(1.62).add(wZ.mul(1.24)).sin().mul(.55))
-      const courseTile=wX.mul(2.15).add(wZ.mul(1.78)).sin().mul(.085).add(rgb.r.sub(.5).mul(.28))
+      const courseTile=wX.mul(2.15).add(wZ.mul(1.78)).sin().mul(.095).add(rgb.r.sub(.5).mul(.36))
+      const coppiWave=wX.mul(13.5).add(wZ.mul(4.2)).sin().mul(.5).add(wZ.mul(13.5).sub(wX.mul(4.2)).sin().mul(.5))
+      const coppiRidge=coppiWave.mul(.16).add(.96)
       const mossMask=roofMacro.mul(.28).add(roofMid.mul(.24)).add(roofMicro.mul(.18)).add(rgb.r.sub(.5).mul(.46)).smoothstep(.02,.56)
-      const roofHue=mix(vec3(.70,.60,.52),vec3(1.04,.94,.82),roofMacro.mul(.22).add(roofMid.mul(.16)).add(.50).clamp(0,1))
-      const tilePatch=roofMacro.mul(.10).add(roofMid.mul(.08)).add(roofMicro.mul(.06)).add(courseTile).add(.90).clamp(.62,1.12)
+      const roofHue=mix(vec3(.74,.56,.44),vec3(1.12,.92,.76),roofMacro.mul(.22).add(roofMid.mul(.16)).add(.50).clamp(0,1))
+      const tilePatch=roofMacro.mul(.11).add(roofMid.mul(.09)).add(roofMicro.mul(.06)).add(courseTile).add(.88).clamp(.56,1.16).mul(coppiRidge)
       const plasterWall=slot.equal(P.plaster)
       // Weathered Lombardy intonaco variation, subtle lime-mortar courses, rain-drip
       // patina, and capillary ground-contact plinth on BOTH waterfront & hillside walls.
@@ -110,11 +112,11 @@ export function district(maps,l,cube){
       const mossTone=broadWave.mul(.35).add(rainWave.mul(.45)).add(.20).clamp(0,1).mul(rgb.g.smoothstep(.20,.60))
       const agedStone=rgb.mul(tint).mul(1.52).mul(mix(vec3(1.04,.99,.91),vec3(.64,.74,.52),mossTone.mul(.48)))
       const coppiBase=rgb.mul(tint).mul(roofHue).mul(tilePatch)
-      const roofTone=coppi.select(mix(coppiBase,coppiBase.mul(vec3(.48,.52,.42)),mossMask.mul(.68)),plasterWall.select(agedWall,wallStone.select(agedStone,rgb.mul(tint))))
+      const roofTone=coppi.select(mix(coppiBase,coppiBase.mul(vec3(.44,.48,.38)),mossMask.mul(.68)),plasterWall.select(agedWall,wallStone.select(agedStone,rgb.mul(tint))))
       material.colorNode=built.select(roofTone.mul(wet.mul(-.522).add(1)),material.colorNode)
       const n=built.select(bump.rg,vec2(.5))
       const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-      material.normalNode=normalMap(vec3(n,z),wallStone.select(vec2(1.48),vec2(1.08)))
+      material.normalNode=normalMap(vec3(n,z),coppi.select(vec2(1.88),wallStone.select(vec2(1.48),vec2(1.08))))
       material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).add(plasterWall.select(sidePlinth.mul(.20),0)).add(coppi.select(mossMask.mul(.10),0)).clamp(.22,.965),.768)
       if(maps.ormeggi&&(!cutout||maps.compact||maps.powder)){
         const {from,to,pitch,columns,pad,inshore,outshore,across}=pavement
@@ -169,17 +171,17 @@ export function district(maps,l,cube){
         const kerbGrime=distance.y.smoothstep(1.35,0.).mul(.22).add(distance.y.smoothstep(5.5,7.4).mul(.20))
         const footWear=distance.y.sub(2.95).abs().smoothstep(1.6,.20).mul(.14)
         const toneVar=graniteBand.mix(bayRand.sub(.5).mul(.24),slabRand.sub(.5).mul(.28))
-        const flagstone=flagBroad.add(toneVar).add(.82)
-          .sub(grimeSpot).sub(footWear).sub(kerbGrime).sub(joints).clamp(.46,1.02)
-        const mineralTint=mix(vec3(1.03,.95,.85),vec3(.66,.71,.78),
+        const flagstone=flagBroad.add(toneVar).add(.54)
+          .sub(grimeSpot).sub(footWear).sub(kerbGrime).sub(joints).clamp(.28,.66)
+        const mineralTint=mix(vec3(.95,.87,.77),vec3(.56,.58,.62),
           flagBroad.mul(2.8).add(graniteBand.mix(bayRand,slabRand).mul(.62)).add(.18).clamp(0,1))
-        const patina=mineralTint.sub(stain.mul(vec3(.56,.52,.46))).max(vec3(.36)).mul(flagstone)
-        // Smooth fine-speckled sawn granite on trottatoi slabs (with fan-cobble
-        // normal map masked out so runners read as smooth dressed stone, not cobbles!).
-        const graniteGrain=vec3(.56,.54,.50).mul(bump.r.mul(.22).add(.88)).mul(tint)
-        const walkBase=mix(material.colorNode,graniteGrain,graniteBand.mul(.84))
+        const patina=mineralTint.sub(stain.mul(vec3(.56,.52,.46))).max(vec3(.28)).mul(flagstone)
+        // Weathered Lombardy porphyry cobbles & darker sawn-granite runner strips
+        // (matching target RGB ~114,102,93 instead of bleached chalky pale concrete).
+        const graniteGrain=vec3(.28,.255,.23).mul(bump.r.mul(.24).add(.86)).mul(tint)
+        const walkBase=mix(material.colorNode,graniteGrain,graniteBand.mul(.56))
         material.colorNode=walk.select(walkBase.mul(patina),material.colorNode)
-        const walkN=walk.select(mix(n,vec2(.5),graniteBand.mul(.82)),n)
+        const walkN=walk.select(mix(n,vec2(.5),graniteBand.mul(.56)),n)
         const walkZ=walkN.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
         material.normalNode=normalMap(vec3(walkN,walkZ),vec2(1.08))
         const wetEdge=positionWorld.y.smoothstep(4.85,4.15)
@@ -291,7 +293,10 @@ export function district(maps,l,cube){
       material.colorNode=slot.greaterThanEqual(P.title).and(slot.lessThanEqual(P.spruce)).select(letters.select(tint,print.rgb.mul(tint)),material.colorNode)
     }
     const scatter=material.colorNode.mul(vec3(.16,.18,.14))
-    const rawSurf=cutout?mix(output.rgb,output.rgb.min(material.colorNode.mul(2.45)).add(scatter),leaf.select(1,0)):output.rgb
+    // Gentle canopy-floor bounce fill on shaded bark trunks so dense forest bypass
+    // trunks (e.g. Main s=5850) retain readable bark texture instead of crushing black.
+    const barkFill=slot.equal(P.bark).select(material.colorNode.mul(vec3(.075,.082,.066)),vec3(0))
+    const rawSurf=cutout?mix(output.rgb,output.rgb.min(material.colorNode.mul(2.45)).add(scatter),leaf.select(1,0)):output.rgb.add(barkFill)
     // Mute distant highway wayfinding signboards & slip-ramp bollards/rail strictly
     // from high-aerial hillside views (eye.y > 180 m, d > 520 m) — zero effect on
     // driving, quay-street, or quay-drone views.
@@ -337,8 +342,8 @@ export function district(maps,l,cube){
     const face=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs()
     // A grazing slice tends to integrate all of its leaves into one
     // thin line. Let the perpendicular samples carry the crown here.
-    const faceFade=volume.select(face.smoothstep(.16,.52),face.smoothstep(.047,.319))
-    const alpha=faceFade.mul(.863).add(.137)
+    const faceFade=volume.select(face.smoothstep(.16,.52),face.smoothstep(.02,.24))
+    const alpha=volume.select(faceFade.mul(.863).add(.137),faceFade.mul(.70).add(.30))
     const finalAlpha=pigment.a.mul(volume.or(narrow).select(alpha,1))
     canopy.maskNode=finalAlpha.greaterThan(mix(.16,.66,leafDither(screenCoordinate.xy,l.frame??float(0))))
     // Desaturate ALL non-flower foliage toward Mediterranean olive/laurel/box greens
@@ -347,8 +352,8 @@ export function district(maps,l,cube){
       .add(positionWorld.z.mul(.11).sub(positionWorld.x.mul(.07)).cos().mul(.6)).mul(.28).add(.5).clamp(0,1)
     const pigLum=pigment.r.mul(.2126).add(pigment.g.mul(.7152)).add(pigment.b.mul(.0722))
     const desatAmt=isFlower.select(float(.06),volume.select(float(.26),float(.20)))
-    const creamBloom=slot.equal(7).and(tint.g.greaterThan(tint.r.mul(1.02)))
-    const basePig=mix(pigment.rgb,vec3(pigLum.mul(1.18).clamp(0,1)),creamBloom.select(float(.80),float(0)))
+    const creamBloom=slot.equal(7).and(tint.g.greaterThan(tint.r.mul(.80)))
+    const basePig=mix(pigment.rgb,vec3(pigLum.mul(1.24).clamp(0,1)),creamBloom.select(float(.88),float(0)))
     const cleanPig=mix(basePig,vec3(pigLum),desatAmt).mul(isFlower.select(vec3(1,1,1),volume.select(vec3(.84,.88,.84),vec3(.88,.86,.74))))
     // Blend groveTree floor/sky-fill by camera elevation: lifted olive shadow
     // fill at low harbour waterline views (preventing RGB 6,13,8 shadow pockets
@@ -383,7 +388,7 @@ export function district(maps,l,cube){
     const sss=albedoCol.mul(isFlower.select(vec3(.18,.17,.15),vec3(.38,.34,.12))).mul(backPhase).mul(sunEst)
     const upLight=l.local(vec3(0,1,0))
     const skyFill=albedoCol.mul(upLight.mul(.18).add(vec3(.038,.046,.032)))
-    const groveSky=albedoCol.mul(upLight.mul(mix(.46,.20,hiHill)).add(mix(vec3(.084,.106,.078),vec3(.026,.038,.026),hiHill)))
+    const groveSky=albedoCol.mul(upLight.mul(mix(.52,.20,hiHill)).add(mix(vec3(.105,.124,.092),vec3(.026,.038,.026),hiHill)))
     const canopyBounce=albedoCol.mul(mix(vec3(.22,.28,.22),vec3(.10,.14,.10),hiHill)).mul(wrapSun.mul(.65).add(.35))
     const twig=output.rgb.min(albedoCol.mul(2.15)).add(skyFill).add(sss)
     const grove=output.rgb.min(albedoCol.mul(1.55))

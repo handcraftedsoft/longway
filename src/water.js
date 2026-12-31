@@ -363,12 +363,11 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let southDeep=highAerial*(1.-smoothstep(5180.,5280.,station));
     let lightDepth=mix(max(.79,z)*mix(1.36,1.04,viewing),24.,southDeep);
     let columnT=exp(-lightDepth*vec3f(.52,.34,.28));
-    // Lake Como deep slate-teal water: dark muted slate-green-grey at low ferry
-    // angles (G/B ~ 1.0, low saturation) transitioning to deep cool Como navy-slate
-    // when looking steeply down from Castello di Vezio / hillside vantages.
+    // Lake Como deep emerald-teal water at waterfront & drone views (G/B > R by ~25%)
+    // transitioning to deep cool Como navy-slate when looking steeply down from hillside.
     let viewUp=smoothstep(.24,.62,viewing);
-    let deepSlate=mix(vec3f(.0075,.0118,.0124),vec3f(.0058,.0118,.0208),max(viewUp,highAerial*.85));
-    let shallowSlate=mix(vec3f(.0155,.0235,.0238),vec3f(.0118,.0205,.0292),max(viewUp,highAerial*.85));
+    let deepSlate=mix(vec3f(.0042,.0142,.0162),vec3f(.0052,.0124,.0214),highAerial*.88);
+    let shallowSlate=mix(vec3f(.0088,.0275,.0285),vec3f(.0110,.0212,.0296),highAerial*.88);
     let basin=mix(deepSlate,shallowSlate,columnT);
     let fineWave=dot(wind.xy,vec2f(.556,.83));
     let backscatter=basin*(.26+.74*visible)*(.76+.36*gust+.28*detail.g+.48*fineWave);
@@ -388,7 +387,7 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let sheenLuma=dot(sheen,vec3f(.2126,.7152,.0722));
     let skyReturn=mix(sheen,sheenLuma*vec3f(.72,.81,.95),.54*max(viewUp,highAerial)+.18*(1.-nearHorizon));
     let skyMuted=mix(skyReturn,skyReturn/(1.+mix(.75,3.4,highAerial)*max(0.,sheenLuma-mix(.48,.22,highAerial))),max(viewUp,highAerial));
-    let reflTint=mix(vec3f(.24,.29,.37),vec3f(.32,.36,.37),nearHorizon*(1.-highAerial));
+    let reflTint=mix(vec3f(.18,.29,.35),vec3f(.26,.35,.37),nearHorizon*(1.-highAerial));
     let glass=mix(backscatter,skyMuted*reflTint,sheltered);
     // Block the sky over small crevices around fenders and pilings.
     // Separate lengths for fixed stone and the shallow draft of a boat.
@@ -417,11 +416,11 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
         let windBand=smoothstep(.24,.80,gust*.58+detail.g*.42+streak*.30);
         let g2=glintNl*glintNl;let g4=g2*g2;let g8=g4*g4;let g16=g8*g8;
         let crossTilt=abs(dot(n.xz,vec2f(-hDir.y,hDir.x)));
-        let ridgeAlign=saturate(waveTilt*11.5-crossTilt*2.2);
-        let pc=smoothstep(.48,.92,ridgeAlign);let pinCrest=pc*pc*pc;
-        let ms=smoothstep(.54,.92,abs(fineWave)*1.85+max(0.,waveTilt)*7.2-crossTilt*1.6);let ms2=ms*ms;let microSpark=ms2*ms*ms;
-        let broadSheen=visible*droneView*aaGlint*facetUp*(g4*.14*windBand+g8*.16*(.45+.55*windBand)+g16*.14);
-        let capGlint=visible*droneView*aaGlint*facetUp*(smoothstep(.45,.85,glintNl)*pinCrest*(.95+1.45*g8)+smoothstep(.38,.80,glintNl)*microSpark*.72);
+        let ridgeAlign=saturate(waveTilt*13.0-crossTilt*2.8);
+        let pc=smoothstep(.58,.95,ridgeAlign);let pinCrest=pc*pc*pc*pc;
+        let ms=smoothstep(.64,.95,abs(fineWave)*1.85+max(0.,waveTilt)*7.2-crossTilt*2.2);let ms2=ms*ms;let microSpark=ms2*ms2;
+        let broadSheen=visible*droneView*aaGlint*facetUp*(g4*.09*windBand+g8*.13*(.45+.55*windBand)+g16*.14);
+        let capGlint=visible*droneView*aaGlint*facetUp*(smoothstep(.52,.88,glintNl)*pinCrest*(1.15+1.65*g8)+smoothstep(.44,.84,glintNl)*microSpark*.88);
         let droneSun=visible*sky*glintMask*(p140*.16*droneView*facetUp+p560*.52*droneView*facetUp+p2800*2.2*droneView);
         let rawSpec=specOut+broadSheen*vec3f(.92,.95,1.00)+(droneSun+capGlint)*vec3f(1.,.98,.94);
         specOut=mix(rawSpec,rawSpec/(vec3f(1.)+.68*rawSpec),droneView);

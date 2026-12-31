@@ -45,33 +45,36 @@ function bark(m,centres,n,col,seed){
 // Strong leaders grow up through the centre. Outward shoots hang
 // lower, letting distinct lobes of sunlit leaves break the silhouette.
 function rosette(m,r,cut,a,size,leaf,wood,habit,summer){
-  const count=6+Math.floor(4*r())
+  const count=7+Math.floor(4*r())
   for(let i=0;i<count;i++){
     const b=a+2.39996*i+r()*.433
     const level=(i+r())/count
-    const radius=(1.361+.744*r())*(1-.818*level)*size
-    const distance=radius*(1.037-.51*habit)
-    // Shoots over the carriageway are pruned for clearance.
+    const radius=(1.48+.78*r())*(1-.78*level)*size
+    const distance=radius*(1.08-.46*habit)
+    // Allow generous overarching road-side canopy while preserving >3.15 m carriageway clearance.
     const reach=cut[0]+cos(b)*distance
-    const clearance=max(0,min(1,(-reach-1.68)/1.21))
-    const rise=(.316+level*(1.652+.823*r())-.481*summer*(1-level))*size+clearance*.914
-    const bend=point(cut,b+.153,distance*.457,rise*.56+.183*size,.044*size)
+    const clearance=max(0,min(1,(-reach-1.50)/1.40))
+    const rise=(.34+level*(1.62+.82*r())-.44*summer*(1-level))*size+clearance*1.02
+    const bend=point(cut,b+.153,distance*.457,rise*.56+.20*size,.044*size)
     const tip=point(cut,b,distance,rise,.009)
     const base=point(cut,b,.053,.034,.064*size)
+    if(bend[0]<3.53)bend[1]=max(bend[1],3.22)
+    if(tip[0]<3.53)tip[1]=max(tip[1],3.30)
     m.pipe([base,bend,tip],.03,wood,5,P.bark)
     // A spray's base really joins a twig, including on the underside.
-    const n=10+(i%3)
+    const n=12+(i%3)
     for(let j=0;j<n;j++){
       const theta=b+j*2.39996+r()*.263
       const t=(j+r())/n
       const stem=t<.41?bend:tip
-      const len=(.731+r()*.838)*size
+      const len=(.76+r()*.86)*size
       const outer=point(stem,theta,len*(.101+.274*r()),len*(t-.432)*.427,.006)
+      if(outer[0]<3.53)outer[1]=max(outer[1],3.26)
       const shade=.512+.318*level+.177*t+.271*r()
       if(j%3===0)m.pipe([[...stem.slice(0,3),.017],outer],.01,0x887258,3,P.bark)
-      const slope=max(3.29+clearance*.873-stem[1],.088+1.84*t-.846*summer*(1-level))
+      const slope=max(3.38+clearance*.92-stem[1],.088+1.84*t-.78*summer*(1-level))
       const x=j%3===0?outer:stem
-      const spread=len*(.751+.342*r()),tilt=slope+.439*(r()-.5)
+      const spread=len*(.78+.34*r()),tilt=slope+.439*(r()-.5)
       const lift=tilt>=0?max(.247,tilt):min(-.26,tilt)
       spray(m,(j+i)%2,...x.slice(0,3),spread,len,
         PI*.5-theta,lift,r()*1.327-.654,dim(leaf,shade),.586,len*(j%2?.351:-.41))
@@ -110,8 +113,8 @@ export function platanus(m,p,seed){
   const h=1.854+.813*r(),a=tau*r(),lean=(r()-.5)*.619
   const w=(.203+r()*.102)*k
   const tone=seed%4
-  const skin=[0xeadeb8,0xebead6,0xd6ccad,0xe3d4b4][tone]
-  const leaf=[0xb8c7b0,0xa8b89e,0xc0baa0,0xafbfa6][tone]
+  const skin=[0x8c7f6c,0x968976,0x807462,0x8f826e][tone]
+  const leaf=[0x88a074,0x7c9468,0x90a476,0x829a6e][tone]
   foot(m,w*1.253,seed)
   const head=[lean,h,.183]
   const shaft=[[-.08,w*2.13,.523],[.093,1.71*w,.637],[.26,w*1.374,.79],[.73,w*1.035,.939],
@@ -124,8 +127,9 @@ export function platanus(m,p,seed){
   for(let i=0;i<arms;i++){
     const b=a+tau*(i+(r()-.5)*.24)/arms
     const lake=cos(b)
-    const l=k*(1.513+.814*r()+.36*lake)
-    const up=(1.043+1.209*r())*k
+    const roadSide=max(0,-lake)
+    const l=k*(1.68+.85*r()+.24*Math.abs(lake)+.32*roadSide)
+    const up=(1.22+1.16*r()+.58*roadSide)*k
     const thick=w*(.663+.147*r()),bend=.312*(2*r()-1)
     const c=(t,f,s,q=0)=>point(head,b+q,l*t,up*f,thick*s)
     const arc=[c(.012,-.106,1.19),c(.145,.078,1.227,-bend),c(.304,.239,1.018,-bend),
@@ -135,7 +139,7 @@ export function platanus(m,p,seed){
     bark(m,arc,9,skin,b)
     const cut=arc[9]
     const size=k*(.864+r()*.36)*(.881+.142*summer)
-    rosette(m,r,cut,b,size,leaf,0xa49374,habit,summer)
+    rosette(m,r,cut,b,size,leaf,0x766752,habit,summer)
     // Old saw cuts leave sideways knuckles, some with fresh suckers.
     const h=arc[3+(i%3)]
     const bump=point(h,b+1.69,.162,.064,thick*.582)
@@ -143,7 +147,7 @@ export function platanus(m,p,seed){
     bark(m,[h,bump,end,[end[0],end[1]+.039,end[2],.004,.56]],7,skin,a)
     if(summer){
       const twig=point(end,b+1.481,.258,.633,.012)
-      m.pipe([[...end.slice(0,3),.044],twig],.016,0x998466,4,P.bark)
+      m.pipe([[...end.slice(0,3),.044],twig],.016,0x6c5e4a,4,P.bark)
       for(let j=0;j<11;j++){
         const q=j*2.4
         spray(m,j%2,...twig.slice(0,3),.72+.292*r(),.744+.28*r(),q,1.57*r()-.273,.84*r()-.469,

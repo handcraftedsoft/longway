@@ -60,7 +60,9 @@ fn stratum(p:vec3f,n:vec3f,eye:vec3f,sun:vec3f,light:vec3f,gold:f32,visible:f32,
   let snowRockN=normalize(n+.42*ridge+.28*face+.22*plate.rgb);
   let nd=normalize(mix(mix(dn,snowRockN,mantle*.56),actual,.22-.06*mantle));
   let diffuse=light*max(0.,dot(nd,sun))*visible;
-  let ambient=sky*vec3f(.222,.237,.241);
+  // Neutralize deep indigo-blue sky tint on shadowed roadside forest boulders.
+  let skyN=mix(sky,vec3f(dot(sky,vec3f(.28,.52,.20)))*vec3f(.96,.98,.92),.68);
+  let ambient=skyN*vec3f(.23,.24,.23);
   let h=normalize(sun+normalize(eye-p));
   let glint=(gloss+.064)*pow(saturate(dot(h,dn)),mix(35.,190.,gloss))*visible;
   var surface=body*(diffuse+ambient*(.42+.69*cavity))+glint*light;

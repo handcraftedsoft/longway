@@ -18,12 +18,12 @@ function basket(m,seed){
     const a=i*PI*2/3
     m.pipe([[x,2.877,0],[x+.298*cos(a),2.256,.298*sin(a)]],.009,iron,3)
   }
-  for(let i=0;i<16;i++){
-    const a=i*2.39996,b=.14+.13*r(),j=x+b*cos(a),k=b*sin(a)
-    const hue=[0xd82e2e,0xe2423a,0xee6870][(seed+i)%3]
-    spray(m,2,j,2.197,k,.455,.395+r()*.20,PI*.5-a,1.22*r()+.036,.45*r()-.251,0xa0c282)
-    spray(m,7,j,2.13,k,.46,.39+r()*.22,PI*.5-a,.96+r()*.58,.90*r()-.45,hue)
-    if(i%3===1)spray(m,5,j,2.18,k,.43,.40+.32*r(),PI*.5-a,-.90-r()*.45,.26*r(),0xb0bfa4,.844)
+  for(let i=0;i<22;i++){
+    const a=i*2.39996,b=.12+.16*r(),j=x+b*cos(a),k=b*sin(a)
+    const hue=[0xd82828,0xe63a34,0xf05c60][(seed+i)%3]
+    spray(m,2,j,2.19,k,.46,.40+r()*.18,PI*.5-a,1.18*r()+.05,.45*r()-.25,0x94b878)
+    spray(m,7,j,2.12+(r()-.3)*.12,k,.50,.44+r()*.20,PI*.5-a,.85+r()*.65,.90*r()-.45,hue,.92)
+    if(i%3===1)spray(m,5,j,2.14,k,.44,.42+.30*r(),PI*.5-a,-.92-r()*.45,.26*r(),0xa4b498,.84)
   }
 }
 export function lampione(m,p,off,seed){

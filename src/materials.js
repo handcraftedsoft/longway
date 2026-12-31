@@ -39,7 +39,7 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let wet=weather.x*smoothstep(.32,.69,noise0.g+local.r*.144);
   let roadAge=clamp(.79+.354*noise0.r+.091*noise0.b+.31*(local.r-.5),.713,1.27);
   let gravel=mix(vec3f(.115,.139,.152),vec3f(.143,.159,.173),smoothstep(.306,.744,noise0.b));
-  let mineral=mix(gravel,vec3f(.148,.144,.137),town);
+  let mineral=mix(gravel,vec3f(.134,.127,.118),town);
   let bloom=1.-smoothstep(.29,.394,local.r+.108*(grit.g-.51)+.203*(local.a-.51));
   let scuff=bloom*(1.-smoothstep(.108,.283,wheel))*(.5+.409*abrasion);
   let macadam=mineral*fleck*chips*roadAge*(1.-tire*mix(.217,.32,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
@@ -58,7 +58,9 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let edgeX=smoothstep(.16,.03,abs(abs(v.x-patchOff)-1.32))*smoothstep(.0,.18,patchLen*.5-abs(localY));
   let edgeY=smoothstep(.20,.04,abs(abs(localY)-patchLen*.5))*smoothstep(.0,.16,1.36-abs(v.x-patchOff));
   let tarSeam=town*hasPatch*max(edgeX,edgeY)*.62;
-  let crackLine=town*smoothstep(.055,.012,abs(sin(v.y*.31+v.x*.47+noise0.r*4.2)+.35*cos(v.y*.83-v.x*.61)))*smoothstep(.42,.68,noise0.g);
+  let crackMain=smoothstep(.055,.012,abs(sin(v.y*.31+v.x*.47+noise0.r*4.2)+.35*cos(v.y*.83-v.x*.61)))*smoothstep(.42,.68,noise0.g);
+  let crackCross=smoothstep(.042,.009,abs(sin(v.x*.94-v.y*.23+noise0.b*3.8)+.40*cos(v.y*.52+v.x*.77)))*smoothstep(.48,.74,noise0.r)*.65;
+  let crackLine=town*max(crackMain,crackCross);
   let townPatch=max(rectPatch,town*smoothstep(.54,.72,noise0.g*.58+grit.r*.42)*.55);
   let centreOil=town*(1.-smoothstep(.08,.62,abs(x-1.64)))*(.16+.16*noise0.r);
   let channel=town*smoothstep(2.55,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
@@ -428,7 +430,10 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   // From high aerial hillside vantages (eye.y > 160 m), fold the distant beige
   // bypass road verge (s=5060..6350, |v.x|<34) seamlessly into dark woodland.
   let aerialVerge=smoothstep(220.,440.,d)*smoothstep(160.,280.,eye.y)*smoothstep(5060.,5220.,station)*(1.-smoothstep(6320.,6460.,station))*(1.-smoothstep(20.,40.,abs(v.x)))*smoothstep(4.1,4.8,p.y);
-  let vezioZone=max(max(vezio,southSpit),max(aerialVerge,villageBank));
+  // Warm-neutral wooded leaf-litter & olive humus across BOTH shaded bypass verges
+  // (s=5420..6500, |v.x|<26) so canopy-shaded ground never shifts indigo-blue!
+  let roadForest=smoothstep(5420.,5560.,station)*(1.-smoothstep(6360.,6500.,station))*(1.-smoothstep(14.,28.,abs(v.x)))*smoothstep(4.1,4.9,p.y);
+  let vezioZone=max(max(vezio,southSpit),max(max(aerialVerge,villageBank),roadForest));
   if(vezioZone>.001){
     let lowView=1.-smoothstep(120.,240.,eye.y);
     let cragZone=smoothstep(5520.,5600.,station)*(1.-smoothstep(6300.,6380.,station))*smoothstep(-34.,-52.,v.x);
@@ -440,9 +445,13 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
     // litter) so gaps between tree crowns never read as flat untextured green grass.
     let canopyTex=clamp(.32+.75*(thicket.r-.42)+.55*(scale.g-.45)+.45*(noise0.g-.42)+.35*(fine.r-.45),0.,1.);
     let nearMoss=mix(vec3f(.005,.011,.007),vec3f(.020,.032,.017),canopyTex);
+    let roadHumus=mix(vec3f(.016,.020,.012),vec3f(.040,.045,.024),canopyTex);
     let farMoss=mix(vec3f(.006,.013,.011),vec3f(.018,.029,.020),canopyTex);
-    let mossTone=mix(nearMoss,farMoss,farRidge);
-    let forestFloor=mossTone*(incoming*.19+vec3f(.018,.028,.030)*side+light*max(0.,dot(vezioN,sun))*visibility*.46);
+    let mossTone=mix(mix(nearMoss,roadHumus,roadForest*(1.-aerialVerge)),farMoss,farRidge);
+    let incLum=dot(incoming,vec3f(.28,.54,.18));
+    let neutralInc=mix(incoming,vec3f(incLum)*vec3f(.96,1.00,.86),roadForest*.78);
+    let floorAmbient=mix(vec3f(.018,.028,.030),vec3f(.030,.034,.024),roadForest);
+    let forestFloor=mossTone*(neutralInc*.22+floorAmbient*side+light*max(0.,dot(vezioN,sun))*visibility*.48);
     hill=mix(hill,forestFloor,vezioZone*(1.-scarMask)*.96);
     // High-aerial craggy dark maquis & exposed rock breakup across the s=5150..5660
     // approach embankment (strictly eye.y > 150 m -> zero change in targa-cabin).

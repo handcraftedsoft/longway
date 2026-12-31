@@ -33,32 +33,42 @@ function foliage(m,r,col,x,y,z,h,w,spire=false,small=false){
   m.layer=prevLayer
 }
 function cypress(m,site,seed,h){
-  const r=rng(seed),w=h*(.088+.048*r())
+  const r=rng(seed),w=h*(.090+.044*r())
   m.origin(site)
   m.frustum(0,-1.1,0,w*.125,w*.123,h*.467,.76,trunk,P.timber,5)
-  // Desktop cypresses tuck a narrow shaded interior core strictly inside 47
-  // lush, irregular ascending foliage plumes so no flat camo cone ever shows.
-  foliage(m,r,m.compact?0x435537:0x394c37,0,h*.094,0,h*(m.compact?.89:.78),w*(m.compact?.86:.22),true)
-  if(!m.compact){
-    for(let j=0;j<47;j++){
-      const t=.06+.88*(j+r())/47,a=j*2.374+(r()-.5)*.28
-      // Irregular feathery ascending sprays wrap completely past the inner core.
-      const envelope=sin(PI*pow(t,.70))**.54
-      const radius=w*(.24+.32*envelope)
-      const spread=w*(1.12+r()*.58)*(1-.36*t*t)
-      const length=h*(.142+r()*.064)*(1-.40*t*t)
-      const roll=(r()-.5)*.62,twist=spread*.28*sin(5.71*j+seed)
-      spray(m,4,cos(a)*radius,h*t,sin(a)*radius,spread,length,
-        PI*.5-a,.86+t*.48,roll,dim(0x889e88,.64+.32*t+.20*r()),.56,twist)
+  if(m.compact){
+    foliage(m,r,0x435537,0,h*.094,0,h*.89,w*.86,true)
+    for(let j=0;j<10;j++){
+      const t=.06+.86*r(),a=j*2.174
+      const radius=w*.551*sin(PI*pow(t,.72))**.51
+      m.spray(cos(a)*radius,h*(.054+.854*t),sin(a)*radius,w*(.69+r()*.46),h*(.149+r()*.077),r()*.386,.566)
     }
     return
   }
-  for(let j=0;j<10;j++){
-    const t=.06+.86*r(),a=j*2.174
-    const radius=w*.551*sin(PI*pow(t,.72))**.51
-    m.spray(cos(a)*radius,h*(.054+.854*t),sin(a)*radius,w*(.69+r()*.46),h*(.149+r()*.077),r()*.386,.566)
+  // Smoothly tapered deep-cypress interior core (zero chaotic spiky radial cones!)
+  // wrapped completely in 68 steep, overlapping dense multi-lobed evergreen clusters.
+  const prevL=m.layer
+  m.layer='shrubs'
+  const lean=(r()-.5)*w*.34,ang0=r()*PI*2
+  m.rings(11,10,P.leaves,Math.max(1,Math.round(w*3.2)),(t,a)=>{
+    const env=.02+pow(sin(PI*pow(t,.68)),.58)*(.76-.06*t)
+    const rad=env*w*.40*(.90+.14*cos(3*a+4*t+ang0))
+    const tint=.52+.44*t+.12*sin(a-.9)
+    return [rad*cos(a)+t*lean*sin(ang0),h*(.09+t*.79),rad*sin(a)+t*lean*cos(ang0),dim(0x223224,tint)]
+  })
+  m.layer=prevL
+  for(let j=0;j<68;j++){
+    const t=.05+.90*(j+r()*.85)/68,a=j*2.39996+(r()-.5)*.22
+    const envelope=pow(sin(PI*pow(t,.68)),.56)
+    const radius=w*(.16+.24*envelope)
+    const spread=w*(.72+r()*.32)*(1-.32*t*t)
+    const length=h*(.095+r()*.045)*(1-.35*t*t)
+    const roll=(r()-.5)*.48,twist=spread*.22*sin(4.91*j+seed)
+    const slot=j%11===0?4:(j%2===0?2:3)
+    const shadeCol=slot===4?0x3e523e:j%3===0?0x465b46:0x52674e
+    spray(m,slot,cos(a)*radius+t*lean*sin(ang0),h*(.06+t*.89),sin(a)*radius+t*lean*cos(ang0),
+      spread,length,PI*.5-a,1.16+t*.28+(r()-.5)*.14,roll,dim(shadeCol,.62+.34*t+.16*r()),.58,twist)
   }
-
 }
 function shrub(m,site,seed,height){
   const r=rng(seed),tint=laurel[Math.floor(r()*laurel.length)]
@@ -249,10 +259,13 @@ export function gardens(m,line,seat,tile){
     }
     planeTree(m,place,u*661)
   }
-  // Open airy overarching plane trees flanking the curving 0.8 km northern approach
-  // (clear of the angled retaining wall & lake vista!) casting dappled afternoon shadows.
+  // Open airy overarching plane trees closing the u=442->492 quay gap (for
+  // dappled quay-street-chase shadows) AND framing the 0.8 km northern approach.
   if(!m.compact){
-    for(const [u,off] of [[768,5.25],[784,5.65],[774,-5.85]]){
+    for(const [u,off] of [
+      [468,setback(468)-1.2],[474,setback(474)-1.5],[484,setback(484)-1.4],
+      [764,6.2],[774,5.4],[784,5.4],[764,-6.4],[776,-6.0]
+    ]){
       const p=line.at(u)
       if(m.owns(p.s))planeTree(m,besideLane(p,off,.132),u*661)
     }
@@ -263,8 +276,11 @@ export function gardens(m,line,seat,tile){
     if(!m.owns(p.s))continue
     const site=besideLane(p,-4.32,.145)
     m.origin(site)
-    m.frustum(0,.003,0,.388,.39,.628,1.226,0xad5b3d,P.plaster)
-    m.frustum(0,.523,0,.509,.491,.131,1,0xbe7057,P.plaster)
+    // Smooth 16-sided hand-thrown curved Tuscan terracotta olive urn.
+    m.lathe(0,0,0,[
+      [.25,0],[.29,.10],[.37,.32],[.40,.50],[.37,.57],
+      [.43,.60,0xbe7057],[.42,.66,0xbe7057],[.34,.66,0x362c1c],[0,.64,0x362c1c]
+    ],0xad5b3d,16,P.plaster)
     shrub(m,{...site,h:site.h+.66},u*114,.76)
   }
   // Rocky coastal shrubs and cypresses clothing BOTH wooded lakeside headlands
@@ -431,8 +447,9 @@ export function gardens(m,line,seat,tile){
       const uApprox=Math.max(40,Math.min(350,(s-5460)*1.08))
       const hp=line.at(uApprox)
       const hOff=hp.x-route(hp.s).x
-      if(hOff<15.5)continue
-      const off=9.0+goreRng()*(hOff-15.2)
+      if(hOff<23.0)continue
+      const off=9.0+goreRng()*(hOff-22.5)
+      if(Math.abs(off-hOff)<13.5)continue
       const root=seat(s,off)
       if(!Number.isFinite(root.y)||root.y<5.5)continue
       const maxH=Math.min(17.5,7.0+(s-5505)*.095)
@@ -457,7 +474,7 @@ export function gardens(m,line,seat,tile){
       const uApprox=Math.max(10,Math.min(350,(s-5460)*1.08))
       const hp=line.at(uApprox)
       const hOff=hp.x-route(hp.s).x
-      const off=hOff+8.5+goreRng()*15.0
+      const off=hOff+13.8+goreRng()*14.0
       const root=seat(s,off)
       if(!Number.isFinite(root.y)||root.y<4.5||root.y>hp.h-2.5)continue
       const h=Math.min(12.0,Math.max(5.5,(hp.h+2.0)-root.y))*(.78+goreRng()*.22)
@@ -486,12 +503,19 @@ export function gardens(m,line,seat,tile){
       const t=(u-78)/144
       for(const side of [-1,1]){
         if(side<0&&u<96)continue
-        const off=hOff+side*6.8
+        // Keep giant planar groveTrees >= 16 m off the slip road so chase-01 (u=110)
+        // never sees magnified <8 m billboard slabs; plant branched 3D holm oaks closer.
+        const off=hOff+side*16.5
         const root=seat(hp.s,off)
-        if(!Number.isFinite(root.y)||root.y<4.6)continue
-        const h=side>0?(14.5+t*4.0):(12.5+t*5.0)
-        const w=side>0?(14.5+t*4.5):(12.5+t*5.5)
-        groveTree(m,{x:root.x,s:hp.s,h:root.y,yaw:(u*.41+side)%6.28},(u+side+3)%3,h,w,(u*.29)%6.28,groveTints[(u+1)%4])
+        if(Number.isFinite(root.y)&&root.y>=4.6){
+          const h=side>0?(14.5+t*4.0):(12.5+t*5.0)
+          const w=side>0?(14.5+t*4.5):(12.5+t*5.5)
+          groveTree(m,{x:root.x,s:hp.s,h:root.y,yaw:(u*.41+side)%6.28},(u+side+3)%3,h,w,(u*.29)%6.28,groveTints[(u+1)%4])
+        }
+        const nearSite=ground(hp,side*(7.6+(u%3)*1.2))
+        if(Number.isFinite(nearSite.h)&&nearSite.h>=4.6){
+          holmOak(m,nearSite,u*173+(side>0?17:5),9.4+(u%5)*.85)
+        }
       }
     }
     // Approach dark maquis scrub along s=5225..5485 shore skirt & uphill cutbank:
@@ -521,9 +545,10 @@ export function gardens(m,line,seat,tile){
       const w=Math.min(h*(1.18+maqRng()*.30),Math.max(2.0,2*(-off-8.2)))
       groveTree(m,{x:root.x,s,h:root.y,yaw:maqRng()*6.28},i%3,h,w,maqRng()*6.28,groveTints[i%4])
     }
-    // Crisp 3D southern headland grove (u=245..375, s>=5655 — well clear of targa-cabin s=5400)
+    // Crisp 3D southern headland grove (u=245..375, s>=5655 — well clear of targa-cabin s=5400
+    // and >= 14.5 m off the harbour lane so chase-02 at u=260 shows 3D crowns, not near slabs).
     for(let i=0;i<52;i++){
-      const u=245+headGroveRng()*130,d=8.5+headGroveRng()*22.5
+      const u=245+headGroveRng()*130,d=14.5+headGroveRng()*18.5
       const p=line.at(u)
       if(!m.owns(p.s)||p.s<5655)continue
       const site=ground(p,d)
@@ -531,8 +556,14 @@ export function gardens(m,line,seat,tile){
       const h=12.0+headGroveRng()*9.0
       groveTree(m,site,i%3,h,h*.95,headGroveRng()*6.28,headTints[i%4])
     }
+    for(const [u,d,h] of [[248,8.4,10.2],[264,8.8,11.4],[278,8.6,10.8],[254,-8.2,10.6],[272,-9.0,11.2]]){
+      const p=line.at(u)
+      if(!m.owns(p.s))continue
+      const site=ground(p,d)
+      if(Number.isFinite(site.h)&&site.h>=4.6)holmOak(m,site,u*191+Math.round(d*7),h)
+    }
     for(let i=0;i<36;i++){
-      const u=748+headRng()*68,d=7.8+headRng()*16.5
+      const u=748+headRng()*38,d=7.8+headRng()*16.5
       // Keep the footprint of the northern headland villa itself clear
       if(u>769&&u<787&&d>9.5&&d<18.8)continue
       const p=line.at(u)
@@ -837,7 +868,7 @@ function bank(m,line,seat,tile,leaf,clumps){
     if(j%3===0&&moss>.523&&spread>.61){
       const h=(.281+1.521*r()**2)*spread*(.334+moss)
       leaf.push(root.x,root.y-h*.38,z,h*(1.732+.592*r()),h*1.37,6,r(),moss+.116)
-    }else{
+    }else if(Math.abs(p.x-x)>14.0){
       const h=(.119+.455*r()**2)*(1.373*moss+.37)*(.364+.656*spread)
       clumps.push(root.x,root.y-h*.132,z,h*(1.47+r()),h,32+(j%4),r(),moss)
     }

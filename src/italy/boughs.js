@@ -94,17 +94,17 @@ export function pergola(m,r,w,z){
     const outer=[tip[0]+.164,tip[1]+.121,tip[2]+reach]
     limb(m,tip,outer,.041,.024,0x7a6543,4)
     const tint=dim(0xe4d5fa,.86+r()*.14)
-    for(let j=0;j<6;j++){
+    for(let j=0;j<8;j++){
       const a=(r()-.5)*2.184
-      spray(m,5,tip[0]+(r()-.5)*.738,tip[1]+r()*.406,tip[2]+reach*r(),
-        span*.884,span*(.471+r()*.46),a,r()*.762-.234,r()*.6-.32,dim(0xd9ebd7,.88+r()*.139),.592)
+      spray(m,j%3===0?2:5,tip[0]+(r()-.5)*.738,tip[1]+r()*.406,tip[2]+reach*r(),
+        span*.86,span*(.46+r()*.40),a,r()*.762-.234,r()*.6-.32,dim(0xc8dcc2,.86+r()*.14),.592)
     }
-    if(r()<.94)spray(m,6,outer[0],outer[1]-.716-.364*r(),outer[2]+.24,
-      1.68,1.22+r()*.74,.24*r()-.12,1.77,.124*r()-.068,tint,.964)
+    if(r()<.62)spray(m,6,outer[0],outer[1]-.46-.22*r(),outer[2]+.22,
+      .96,.74+r()*.36,.24*r()-.12,1.62,.124*r()-.068,tint,.94)
     if(i<2||i===count-1&&r()>.35){
-      for(let j=0,jj=2+Math.floor(r()*4);j<jj;j++)
-        spray(m,j===jj-1?6:5,tip[0]+r()*.14,Math.max(1.45,tip[1]-.508*j-.691),tip[2]+.197+j*.047,
-          .74+r()*.68,.98+r()*.30,0,1.706,r()*.371-.18,j===jj-1?0xd8c4f4:0xe5dff2,.88)
+      for(let j=0,jj=2+Math.floor(r()*3);j<jj;j++)
+        spray(m,j===jj-1?6:5,tip[0]+r()*.14,Math.max(1.55,tip[1]-.46*j-.62),tip[2]+.197+j*.047,
+          .62+r()*.44,.72+r()*.26,0,1.64,r()*.371-.18,j===jj-1?0xd8c4f4:0xd5e4d2,.88)
     }
     root=tip
   }
@@ -120,10 +120,10 @@ export function pergola(m,r,w,z){
 }
 
 export function boxFlowers(m,x,y,z,w,seed){
-  for(let j=0;j<4;j++){
-    const X=x+w*(j-1.5)*.216,d=.419+.091*sin(seed+j)
-    spray(m,5,X,y-.012,z,.861,.325,j*.731-1,.22,0,0xe3eccf,.734)
-    spray(m,7,X,y-.024,z+.067,.616,d,.36*cos(j),1.132,.152*sin(seed+j),0xfff6f5)
+  for(let j=0;j<5;j++){
+    const X=x+w*(j-2)*.185,d=.38+.08*sin(seed+j)
+    spray(m,5,X,y-.012,z,.76,.30,j*.731-1,.22,0,0xc6d8b4,.734)
+    spray(m,7,X,y+.01,z+.065,.48,d,.36*cos(j),1.05,.152*sin(seed+j),(Math.round(seed)+j)%3===0?0xe84848:0xd82e2e,.90)
   }
 }
 

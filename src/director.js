@@ -102,7 +102,7 @@ const reel=[
   [3700,depart,follow],[4050,descend,quarter],[4420,cockpit],[4800,follow,rise],[5190,face],
   // Lake Pūkaki. Let the road crest in frame, drop to the shoreline,
   // then look upstream on the far side of the delta.
-  [5400,couloir],[5800,cockpit],[6110,headland],[6480,sweep,behind],
+  [5400,couloir],[5800,follow,rise],[6110,headland],[6480,sweep,behind],
   [6730,spray],[7030,hood],[7290,ledge],[7660,quarter,follow],[8050,delta],
   [8430,follow,glide],[8790,cockpit],[9150,lakeside],[9450,behind,face],
   [9620,bars],[9970,track,rise],[10360,hood,cockpit],
@@ -141,8 +141,8 @@ function cinema(v,r){
       [.47,{...touring,side:-2.8,aim:-1.1}],[.577,driver],[.682,touring],[.754,chase],
       [.803,driver],[.872,trail],[.933,opening]
     ]:[
-      [0,opening],[.168,driver],[.287,touring],[.41,{...chase,side:-2.32,aim:.72,tilt:.012}],
-      [.566,driver],[.67,trail],[.748,bonnet],[.859,touring],[.95,chase]
+      [0,opening],[.168,{...touring,side:-1.65,height:2.15,back:8.6,aim:.45}],[.287,touring],[.41,{...chase,side:-2.32,aim:.72,tilt:.012}],
+      [.566,{...over,side:1.95,height:2.15,back:8.8,aim:-.35}],[.67,trail],[.748,bonnet],[.859,touring],[.95,chase]
     ]
     const [at,view]=takes[lastMatch(takes,([at])=>at<=f)]
     return [v.branch+at,view]

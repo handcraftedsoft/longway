@@ -11,9 +11,9 @@ import {rng,route} from '../route.js'
 // Authentic Varenna plaster luminance & hue spread: chalky limewash off-whites,
 // pale butter-cream, cool weathered Lombardy stone-grey, dusty ochre/terracotta,
 // and deep faded Venetian oxblood so hillside villas break out of a uniform band.
-const borgo=[0xdad2c0,0xb39458,0xd4c08a,0xa56d53,0xa8a59b,0xb49c72,
-  0xd0c6b3,0x9d6944,0xb59e73,0x7d3e33,0xcdb98c,0xa8826b,
-  0x85493a,0xc2b8a4,0x858d7e,0xa8824c,0xcfc5b2,0xa2755e,0xb29e80]
+const borgo=[0xdfd3bc,0xc89a56,0xdec384,0xb87454,0xb0ab9c,0xc4a16e,
+  0xd8cab0,0xb47344,0xc8a66e,0x8c4434,0xd8be86,0xba886a,
+  0x96503c,0xcabca0,0x8e9482,0xbe8c4a,0xd8cbb2,0xb47c5e,0xc2a47e]
 // Mix warm aged coppi terracotta with weathered Lombardy grey-slate & pale clay.
 const roofs=[0x86644f,0x64686b,0x9b6f51,0x5f4f45,0xb28967,0x585c5f,
   0x825942,0x746e68,0x91664a,0x665649,0xa47a5c,0x534c46]
@@ -164,15 +164,16 @@ function belvedere(m,w,d,seed,trim,row=0){
       puff(m,r,i%2?2:3,x+(r()-.5)*.58,.86+r()*.36,front-.48+(r()-.5)*.22,
         1.32+r()*.56,1.26+r()*.60,dim(shCol,.80+r()*.24),row>=1?5:10)
     }
-    if(row===0&&r()<.86){
-      const flowerCol=(seed+i)%3===1?0xf0bcc4:0xedf3e0
-      const cx=x+(r()-.5)*.54,cy=1.02+r()*.58,cz=front-.08+(r()-.5)*.22
-      const blooms=7+((seed+i)%3)
+    if(row===0&&r()<.94){
+      const flowerCol=(seed+i)%3===1?0xf2d8de:0xdcf2de
+      const cx=x+(r()-.5)*.48,cy=1.12+r()*.56,cz=front-.04+(r()-.5)*.22
+      const blooms=11+((seed+i)%4)
       for(let k=0;k<blooms;k++){
-        const a=k*2.399+r()*.7
-        const ox=Math.cos(a)*(.16+r()*.20),oy=(r()-.30)*.28,oz=Math.sin(a)*.14+.08
-        spray(m,7,cx+ox,Math.max(.95,cy+oy),cz+oz,.56+r()*.28,.50+r()*.28,
-          (r()-.5)*1.8,.35+r()*.8,(r()-.5)*1.0,dim(flowerCol,.86+r()*.14),.88)
+        const a=k*2.399+r()*.55
+        const rad=.14+r()*.22
+        const ox=Math.cos(a)*rad,oy=(r()-.32)*.26,oz=Math.sin(a)*rad*.80+.08
+        spray(m,7,cx+ox,Math.max(.96,cy+oy),cz+oz,.42+r()*.14,.38+r()*.14,
+          (r()-.5)*2.0,.28+r()*.65,(r()-.5)*1.2,dim(flowerCol,.90+r()*.10),.92)
       }
     }
   }
@@ -216,7 +217,7 @@ function villa(m,origin,opts){
   const carpentry=rng(seed+371)
   const variation=rng(seed+8117)
   const details=rng(seed+142081)
-  const flowering=cafe||variation()<(m.compact?.292:.34)||(!m.compact&&near&&(opts.lot%3===0))
+  const flowering=(cafe||variation()<(m.compact?.292:.34)||(!m.compact&&near&&(opts.lot%3===0)))&&!(near&&opts.lot===6)
   const trim=dim(ivory,.91+r()*.09)
   const rise=1.29+r()*.749
   m.origin(origin)
@@ -252,7 +253,7 @@ function villa(m,origin,opts){
     const n=j===0?bays:Math.max(2,Math.round(a/3.42))
     const pitch=(a-.391)/n
     const portal=j===0?Math.floor(n*.5):-1
-    const hasShop=(cafe||r()>.31)&&near
+    const hasShop=(cafe||r()>.31||opts.lot===6)&&near
     const wing=j!==0
     const style=Math.floor(r()*4)
     if(near&&j===0&&flowering&&!m.compact)pergola(m,carpentry,a,z)
@@ -349,7 +350,7 @@ function villa(m,origin,opts){
         }
         m.layer='trim'
         m.box(x,cy-paneH/2-.054,z+.127,width+.223,.101,.319,trim,0,0,.91,'b')
-        if(tall&&col%2===style%2||y===2&&col===1&&j===0)balcony(m,x,cy-paneH*.5,z+.028,w0+.177,r()>.37)
+        if(tall&&col%2===style%2||y===2&&col===1&&j===0)balcony(m,x,cy-paneH*.5,z+.028,w0+.177,r()>.37||(near&&opts.lot>=5&&opts.lot<=7))
         m.layer='structure'
       }
     }
@@ -370,11 +371,11 @@ function villa(m,origin,opts){
         m.box(0,2.998,z+.141,5.37,.86,.186,iron)
         m.front(0,2.998,z+.238,5.211,.8,white,P.cafe)
         awning(m,0,2.598,z+.119,a-.47,0x276451)
-      }else if(hasShop&&r()>.31){
-        const color=r()>.53?0xaf432e:0xd79035
+      }else if(hasShop&&(r()>.31||opts.lot===6)){
+        const color=opts.lot===6?0x265242:r()>.53?0xaf432e:0xd79035
         if(m.compact)awning(m,-pitch/2,2.76,z+.1,a-pitch-.21,color)
-        else if(!flowering&&(n>2||seed%2))awning(m,-pitch*.52,2.768,z+.291,a-pitch-.274,
-          [color,0x8e3c31,0xdec8a3,0x2f5945,0x385367,0xebd7b9][seed%6])
+        else if(!flowering&&(n>2||seed%2||opts.lot===6))awning(m,-pitch*.52,2.768,z+.291,a-pitch-.274,
+          opts.lot===6?0x265242:[color,0x8e3c31,0xdec8a3,0x2f5945,0x385367,0xebd7b9][seed%6])
       }
       m.layer='structure'
     }

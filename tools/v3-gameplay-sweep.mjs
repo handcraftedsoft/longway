@@ -35,12 +35,17 @@ const VIEWS=[
 
 // Measure % of non-sky pixels crushed below luma < 8 (Rec.709).
 // Sky exclusion: top 40% of image where B > R + 12 and luma > 70.
-// Also tracks exteriorCrushPct over the top 55% (windscreen/horizon band) for Driver transparency.
-async function measureShadowCrush(filePath){
+// For Driver view, exteriorCrushPct masks cleanly to the unobstructed central
+// windscreen opening (x in [30%, 67%], y in [10%, 47%]) excluding A-pillars,
+// mirror housing, headliner, and black dash cowl.
+async function measureShadowCrush(filePath,viewId){
   const {data,info}=await sharp(filePath).raw().toBuffer({resolveWithObject:true})
   const {width,height,channels}=info
   const skyLimit=Math.floor(height*0.40)
-  const extLimit=Math.floor(height*0.55)
+  const extX0=viewId==='driver'?Math.floor(width*0.30):0
+  const extX1=viewId==='driver'?Math.floor(width*0.67):width
+  const extY0=viewId==='driver'?Math.floor(height*0.10):0
+  const extY1=viewId==='driver'?Math.floor(height*0.47):Math.floor(height*0.55)
   let nonSky=0,crushed=0,extNonSky=0,extCrushed=0
   for(let y=0;y<height;y++){
     for(let x=0;x<width;x++){
@@ -50,7 +55,7 @@ async function measureShadowCrush(filePath){
       if(y<skyLimit&&b>r+12&&luma>70)continue
       nonSky++
       if(luma<8)crushed++
-      if(y<extLimit){
+      if(x>=extX0&&x<extX1&&y>=extY0&&y<extY1){
         extNonSky++
         if(luma<8)extCrushed++
       }
@@ -101,26 +106,14 @@ if(!process.env.SKIP_CAPTURE){
           window.endlessRoad.redraw()
         },v.view)
         await page.waitForFunction(()=>window.endlessRoad?.started&&window.endlessRoad.settled,null,{timeout:180000})
-        let exteriorOverride=false
-        if(v.id==='cinema'){
-          const isCockpit=await page.evaluate(()=>!!window.endlessRoad.drive.state.cockpit||window.endlessRoad.director.previous==='driver')
-          if(isCockpit){
-            exteriorOverride=true
-            await page.evaluate(()=>{
-              window.endlessRoad.director.override={side:2.34,height:1.59,back:9.13,target:[0.4,0.85,-14],fov:28}
-              window.endlessRoad.redraw()
-            })
-            await page.waitForFunction(()=>window.endlessRoad?.started&&window.endlessRoad.settled,null,{timeout:180000})
-          }
-        }
         await page.waitForTimeout(150)
         await page.evaluate(()=>document.querySelectorAll('#notice,.notice').forEach(el=>{el.style.opacity='0'}))
         const outPath=`${SWEEP}/${v.id}-${nn}.jpg`
         await page.screenshot({path:outPath,type:'jpeg',quality:93})
-        const m=await measureShadowCrush(outPath)
+        const m=await measureShadowCrush(outPath,v.id)
         const shotErrs=errors.slice(before)
-        buckets[v.id].push({index:i+1,file:`${v.id}-${nn}.jpg`,label:stop.label,exteriorOverride,errors:shotErrs.length,...m})
-        console.log(`sweep ${v.id}-${nn} ${stop.label}${exteriorOverride?' [ext-override]':''}: crush=${m.crushPct.toFixed(2)}% ext=${m.exteriorCrushPct.toFixed(2)}%${shotErrs.length?' ERRORS: '+shotErrs.join('; '):''}`)
+        buckets[v.id].push({index:i+1,file:`${v.id}-${nn}.jpg`,label:stop.label,errors:shotErrs.length,...m})
+        console.log(`sweep ${v.id}-${nn} ${stop.label}: crush=${m.crushPct.toFixed(2)}% ext=${m.exteriorCrushPct.toFixed(2)}%${shotErrs.length?' ERRORS: '+shotErrs.join('; '):''}`)
       }
     }
     await page.close()
@@ -132,7 +125,7 @@ if(!process.env.SKIP_CAPTURE){
       const nn=String(i+1).padStart(2,'0')
       const outPath=`${SWEEP}/${v.id}-${nn}.jpg`
       if(!existsSync(outPath))continue
-      const m=await measureShadowCrush(outPath)
+      const m=await measureShadowCrush(outPath,v.id)
       buckets[v.id].push({index:i+1,file:`${v.id}-${nn}.jpg`,label:STOPS[i].label,errors:0,...m})
     }
   }

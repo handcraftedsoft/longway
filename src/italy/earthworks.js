@@ -117,10 +117,10 @@ function shore(main,off,bank,q){
   // Projecting wooded rocky headlands: compact Villa Cipressi promontory at the
   // northern point (u=742..796, clearing Lake Como vista past u=796) + cypress bluff
   // at the southern point (u=320..386), kept snug beneath their tree crowns.
-  const northPoint=band(742,758,782,796,bank.u)*smooth(5.8,11.5,side)*smooth(26,17,side)
+  const northPoint=band(742,756,774,786,bank.u)*smooth(5.8,11.5,side)*smooth(26,17,side)
   const southPoint=band(320,342,368,386,bank.u)*smooth(5.5,10.5,side)*smooth(19,13,side)
   const headlandCover=max(northPoint,southPoint)
-  const vistaDrop=band(790,812,905,945,bank.u)*smooth(4.0,9.5,side)
+  const vistaDrop=band(778,796,905,945,bank.u)*smooth(4.0,9.5,side)
   q.grove=max(band(18,38,132,172,-side)*band(180,305,800,925,bank.u)*smooth(8,22,off),headlandCover*.90)
   const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-88,-64,side))+grove+spur
   const outer=5+waterfront*3.15+northPoint*16.0+southPoint*8.5

@@ -62,7 +62,7 @@ fn bladeLighting(tex:vec4f,st:vec2f,b:vec4f,sun:vec3f,light:vec3f,p:vec3f,eye:ve
   let paired=scrub>.5&&b.w<0.;
   let tint=select(b.w,-1.-b.w,paired);
   let pine=mix(fir,bush,scrub)*(.72+.46*tint)*mix(.48,1.,ao);
-  let main=mix(reed,pine,shrub)*(.42+sunFacing*.59)*(vec3f(.211,.252,.306)+.571*light*mix(lit,1.,.107*alpine));
+  let main=mix(reed,pine,shrub)*(.42+sunFacing*.59)*(vec3f(.23,.25,.23)+.571*light*mix(lit,1.,.02*alpine));
   let trunk=.54*(1.-smoothstep(.134,.227,abs(st.x-.5)));
   let root=select(1.,smoothstep(.013,.235,h)+trunk,shrub>.1);
   let scrubEdge=smoothstep(.06,.297,h+.042*tex.r);

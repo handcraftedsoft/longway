@@ -69,26 +69,29 @@ export function menu(m,x,y,z){
   m.beam([x-.29,y+.454,z-.166],[x-.29,y+.454,z+.166],.013,iron)
 }
 export function kitchenGarden(m,r,x,y,z,w){
-  const color=dim(0xba6b44,.88+r()*.16),radius=w*.5
-  const h=w*.864
-  m.frustum(x,y,z,radius*.706,radius*.706,h,1.378,color,P.plaster,11,0,.492)
-  m.frustum(x,y+h*.832,z,radius,radius,.135,1.047,dim(color,1.158),P.plaster,11)
-  m.frustum(x,y+h*.934,z,radius,radius,.015,.037,0x362c1c,0,11)
+  const color=dim(0xaa6240,.88+r()*.16),radius=w*.41
+  const h=w*.84
+  // Smooth 16-sided curved terracotta Tuscan olive urn instead of a faceted bucket.
+  m.lathe(x,y,z,[
+    [radius*.66,0],[radius*.74,h*.14],[radius*.96,h*.48],[radius*1.02,h*.74],
+    [radius*.95,h*.85],[radius*1.06,h*.90,dim(color,1.12)],[radius*1.04,h*.98,dim(color,1.12)],
+    [radius*.86,h*.99,0x362c1c],[0,h*.97,0x362c1c]
+  ],color,16,P.plaster)
   const flat=r()<.47
-  const l=flat?w*1.21:w*2.136
-  if(!flat)m.frustum(x,y+h,z,.048,.048,l*.596,.67,0x62513c,P.bark)
-  puff(m,r,flat?2:3,x,y+h+(flat?0:l*.251),z,.642*w,l*(flat?.964:.714),0xc1d3b6,32,true)
-  if(flat)for(let j=0;j<6;j++)spray(m,7,x,y+h,z,.592,.642,j*2.4,.632,.3*r(),0xfdf3f0)
+  const l=flat?w*1.16:w*2.08
+  if(!flat)m.frustum(x,y+h,z,.042,.042,l*.58,.67,0x62513c,P.bark,8)
+  puff(m,r,flat?2:3,x,y+h+(flat?0:l*.251),z,.62*w,l*(flat?.94:.70),0xb4c8a8,32,true)
+  if(flat)for(let j=0;j<6;j++)spray(m,7,x,y+h,z,.44,.42,j*2.4,.632,.3*r(),0xdcf2de)
 }
 
 export function signwriting(m,w,z,seed,n,pitch,store,cafe,flower,r,lot){
   const wood=[0x4b3728,0x364a42,0x4c2b22,0x334046][seed%4]
-  const shop=lot===undefined?P.shop+((seed*301)%8):P.shop+((lot*3+(seed&1))%8)
+  const shop=lot===undefined?P.shop+((seed*301)%8):lot===6?P.shop:P.shop+1+((lot*3+(seed&1))%7)
   const right=w*.5
   const street=seed%7
   if(!cafe&&store&&!flower){
     const size=Math.min(3.946,w*.746)
-    const at=seed%3?.0:-right+size*.5+.595
+    const at=lot===6?0:seed%3?.0:-right+size*.5+.595
     m.box(at,3.087,z+.196,size+.166,.682,.192,wood,P.boards,1.018,.812,'b')
     m.front(at,3.087,z+.296,size,.588,cream,shop)
     m.box(at,3.439,z+.197,size+.274,.072,.334,dim(wood,1.774),P.boards,1.864)
@@ -110,9 +113,9 @@ export function signwriting(m,w,z,seed,n,pitch,store,cafe,flower,r,lot){
     m.box(a-1.103,1.963,z+.114,.288,.225,.065,0xc3ad8e)
     m.front(a-1.103,1.963,z+.151,.278,.216,cream,P.number)
   }
-  if(cafe||store&&street%2){
+  if(cafe||lot===6||store&&street%2){
     menu(m,-right+.651,.158,z+1.106)
     kitchenGarden(m,r,-right+1.681,.135,z+.991,.642)
   }
-  if(flower||cafe||r()<.45)kitchenGarden(m,r,right-.412,.139,z+.811,.624+r()*.467)
+  if(flower||cafe||lot===6||r()<.45)kitchenGarden(m,r,right-.412,.139,z+.811,.624+r()*.42)
 }

@@ -196,6 +196,9 @@ export function makeTile(id,local=false,delta,compact=false,grade,webgl=false){
         cover=.47*water+.29*tuft+.24*fold+flats*.052
       }
     }
+    // Suppress dry golden NZ alpine tussocks along the shaded Italian Porto Lario
+    // wooded bypass corridor (s=5460..6440, |off|<24) while keeping RNG deterministic.
+    if(r.d>=5460&&r.d<=6440&&a<24)continue
     marks.push(off,s-start,w*.377,(.641+seed*.28)*(species>=16&&species<20?.62:1))
     const root=contact(s,off)
     grass.push(root.x,root.y-.091*h,base-s,w,h,species,seed,cover)
@@ -417,6 +420,20 @@ export function makeTile(id,local=false,delta,compact=false,grade,webgl=false){
   if(!webgl)grade?.talus?.(contact,marks,debris)
   let fringe=grass.length
   if(!webgl)terraces(id,base,contact,grass,scrub,shrubs,debris,marks)
+  if(mid.d>=5400&&mid.d<=6500){
+    let n=0,cut=0
+    for(let i=0;i<grass.length;i+=8){
+      const s=base-grass[i+2],r=route(s)
+      if(r.d>=5460&&r.d<=6440&&abs(grass[i]-r.x)<24){
+        if(i<fringe)cut+=8
+        continue
+      }
+      if(i!==n)for(let j=0;j<8;j++)grass[n+j]=grass[i+j]
+      n+=8
+    }
+    fringe-=cut
+    grass.length=n
+  }
   trimScrub(base,scrub,shrubs,marks,start)
   if(grade){
     for(const rows of [grass,shrubs,conifers]){

@@ -123,7 +123,7 @@ fn ochre(p:vec3f,eye:vec3f,f:vec4f,st:vec2f,sun:vec3f,color:vec3f,shadow:f32,sky
   let alp=step(15.5,f.y);
   let fill=sky*(.196+.072*alp);
   let rim=pow(max(dot(sun,normalize(p-eye)),0.),4.);
-  let trans=mix(shadow,1.,alp*.128)*color*(.369+.442*a+.522*rim);
+  let trans=mix(shadow,1.,alp*.02)*color*(.369+.442*a+.522*rim);
   let tip=smoothstep(.78,1.,a)*(.13+.526*plant)*(1.-.48*step(15.5,f.y));
   let grad=mix(.198+.133*alp,1.,smoothstep(.02,.927-.183*alp,a));
   return mix(hue,vec3f(.816,.705,.403),tip)*(lit+.092*alp)*(trans+fill)*grad;
