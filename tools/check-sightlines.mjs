@@ -16,11 +16,13 @@ try{
   await page.goto(URL_BASE+'?lab&w='+width+'&h='+height)
   await page.waitForFunction(()=>window.ready!=null,null,{timeout:60000})
   await page.evaluate(()=>window.ready)
-  const result=await page.evaluate(async ({n,delta})=>{
+  const result=await page.evaluate(async ({n,delta,branch})=>{
     const [{frame,originAt},{frameCar}]=await Promise.all([import('/src/route.js'),import('/src/lens.js')])
     const {renderer,scene,camera,peaks,light}=lab.world
-    const [{initial},{Director},{halton}]=await Promise.all([import('/src/drive.js'),import('/src/director.js'),import('/src/develop.js')])
+    const [{initial,Drive},{Director},{halton}]=await Promise.all([import('/src/drive.js'),import('/src/director.js'),import('/src/develop.js')])
     const director=new Director()
+    const drive=new Drive()
+    const line=branch&&(await import('/src/turnoffs.js')).path(branch,0)
     const {device}=renderer.backend
     const a=lab.temporal.image.clone(),b=a.clone()
     a.textures.length=b.textures.length=1
@@ -56,14 +58,18 @@ try{
     let bind
     const sums={n,drawn:0,clipped:0,total:0,changed:0,missing:0,sky:0}
     for(let i=0;i<n;i++){
-      const s=delta?6110+i*330/n:i*32400/n+((i%3===0)?.02:(i%3===1)?.997:.48)*32400/n+(i%2)*32400
+      if(line){
+        drive.place(branch,line.length*(i+.5)/n)
+        director.set(i%3)
+      }
+      const s=line?drive.state.s:delta?6110+i*330/n:i*32400/n+((i%3===0)?.02:(i%3===1)?.997:.48)*32400/n+(i%2)*32400
       const origin=originAt(s)
-      const road=frame(s)
-      const state=delta?{...initial(s),origin}:{s,origin,offset:i%2?2.7:-2.4}
+      const road=line?drive.road:frame(s)
+      const state=line?{...drive.state,origin}:delta?{...initial(s),origin}:{s,origin,offset:i%2?2.7:-2.4}
       light.origin.value=origin
       light.axle.value.set(road.x,road.h,origin-s)
       light.update(road,s,s/18,[1e-7,0])
-      if(delta){
+      if(delta||line){
         const {shot}=director.frame(state,1/24,a.width/a.height)
         state.cockpit=!!shot.cockpit
         frameCar(camera,state,shot)
@@ -99,7 +105,7 @@ try{
       if(missing||i%64===0)console.log('Survey '+[i,s.toFixed(2),before/3,after/3,hits,changed,missing,sky].join(' '))
     }
     return sums
-  },{n:+N,delta:process.env.DELTA==='1'})
+  },{n:+N,delta:process.env.DELTA==='1',branch:process.env.SIGHT_BRANCH})
   console.log(JSON.stringify(result))
   if(errors||!result.total||result.clipped>=result.drawn||result.missing||process.env.DELTA==='1'&&result.changed)throw Error('Survey comparison failed')
 }finally{await browser.close()}

@@ -142,12 +142,18 @@ fn cubic(x:f32)->f32{
   if(x<1.){return 1.+x*x*(1.41*x-2.41);}
   return -.59*(x-1.)*(x-2.)*(x-2.);
 }
+fn weights(pos:f32)->vec3f{
+  let middle=floor(pos);
+  return vec3f(cubic(abs(middle-1.+.5-pos)),cubic(abs(middle+.5-pos)),cubic(abs(middle+1.+.5-pos)));
+}
 
 // A group reconstructs eight display pixels per side. Their overlapping
 // 3x3 filters touch a rectangle of at most ten primary samples per side.
 // Transform those samples once. At the half-width floor the rectangle
 // usually needs only 36 colour transforms instead of 576.
 var<workgroup> colourTile:array<vec3f,100>;
+var<workgroup> xWeights:array<vec3f,8>;
+var<workgroup> yWeights:array<vec3f,8>;
 @compute @workgroup_size(8,8) fn accumulate(@builtin(global_invocation_id)p:vec3u,
     @builtin(local_invocation_index) lane:u32,@builtin(workgroup_id) group:vec3u){
   let size=textureDimensions(result);
@@ -157,6 +163,13 @@ var<workgroup> colourTile:array<vec3f,100>;
   let base=vec2i(floor((origin+.5)/dims*res-lens.jitter))-1;
   let hi=vec2i(res)-1;
   if(lens.stillWeight<=0.){
+    // The cubic taps are separable. Share the eight rows and columns
+    // at the colour tile's existing barrier, also on fractional scales.
+    if(lane<8u){
+      let st=(origin+f32(lane)+.5)/dims*res-lens.jitter;
+      xWeights[lane]=weights(st.x);
+      yWeights[lane]=weights(st.y);
+    }
     let end=vec2i(floor((origin+7.5)/dims*res-lens.jitter))+1;
     for(var slot=lane;slot<100u;slot+=64u){
       let q=base+vec2i(i32(slot%10u),i32(slot/10u));
@@ -196,6 +209,8 @@ var<workgroup> colourTile:array<vec3f,100>;
   var total=0.;
   var weighted=vec3f(0.);
   var nearest=vec3f(0.);
+  let wx=xWeights[p.x&7u];
+  let wy=yWeights[p.y&7u];
   if(filament(path)){claim(centre,uv,res,size,motion*dims*lens.shutter);}
   for(var j=-1;j<=1;j++){for(var i=-1;i<=1;i++){
     let k=mid+vec2i(i,j);
@@ -206,8 +221,7 @@ var<workgroup> colourTile:array<vec3f,100>;
     second+=c*c;
     lo=min(lo,c);
     high=max(high,c);
-    let disp=abs(vec2f(k)+.5-samplePos);
-    let weight=cubic(disp.x)*cubic(disp.y);
+    let weight=wx[i+1]*wy[j+1];
     weighted+=weight*c;
     total+=weight;
   }}
@@ -592,7 +606,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     contactLayer.draw(camera,frame,0,encoder)
     encoder.clearBuffer(marks)
     for(const [pipeline,bindings] of current.jobs[frame%2]){
-      const pass=encoder.beginComputePass()
+      const pass=encoder.beginComputePass({label:pipeline===aa?'Cinema / accumulate':'Cinema / expose'})
       pass.setPipeline(pipeline);pass.setBindGroup(0,bindings)
       pass.dispatchWorkgroups(Math.ceil(width/8),Math.ceil(height/8))
       pass.end()

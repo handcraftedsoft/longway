@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
-import {positionLocal,normalLocal,positionWorld,cameraPosition,cameraViewMatrix,normalView,screenCoordinate,output,attribute,varying,texture,mix,normalWorld,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn} from 'three/tsl'
+import {positionLocal,normalLocal,positionWorld,cameraPosition,cameraViewMatrix,normalView,screenCoordinate,output,attribute,varying,texture,mix,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn} from 'three/tsl'
 import {air} from '../light.js'
+import {lightCanopy} from './lamina.js'
 import {berths,pavement} from './berths.js'
 import {windows} from './rooms.js'
 import {cutStone} from './cut-stone.js'
@@ -12,6 +13,9 @@ import {setBounds} from '../relief.js'
 // seams where a repeat would otherwise select a very low mip.
 export function district(maps,l,cube){
   const glaze=maps.saloni&&windows(maps.saloni,cube,l)
+  // Rebase weathering and wind in a continuous harbour coordinate system.
+  // The renderer moves its origin by a whole tile as the car travels.
+  const garden=l.ridgePoint?l.ridgePoint(positionWorld).add(vec3(0,0,5400)):positionWorld
   const map=maps.borghi
   map.flipY=false
   map.colorSpace=T.SRGBColorSpace
@@ -45,7 +49,7 @@ export function district(maps,l,cube){
       material.maskNode=arch.or(rose).select(circle.dot(circle).lessThan(.239),material.maskNode)
     }
     const tint=ink.rgb.pow(2.2)
-    const wX=positionWorld.x,wY=positionWorld.y,wZ=positionWorld.z
+    const wX=garden.x,wY=garden.y,wZ=garden.z
     const hotelPane=slot.equal(P.hotel)
     const hotelRecess=uv().y.smoothstep(.58,.98).mul(.52)
       .max(uv().x.sub(.5).abs().smoothstep(.34,.49).mul(.36)).oneMinus()
@@ -185,8 +189,8 @@ export function district(maps,l,cube){
         // Rich dark weathered Lombardy porphyry setts & warm-grey sawn granite runners
         // (matching Denis target quay-street-chase RGB ~115,103,94 instead of bleached cream).
         const graniteGrain=vec3(.22,.20,.185).mul(bump.r.mul(.26).add(.85)).mul(tint)
-        const walkBase=mix(material.colorNode.mul(vec3(.88,.84,.80)),graniteGrain,graniteBand.mul(.54))
-        material.colorNode=walk.select(walkBase.mul(patina),material.colorNode)
+        const walkBase=mix(material.colorNode.mul(walk.select(vec3(.88,.84,.80),vec3(1))),graniteGrain,graniteBand.mul(.54))
+        material.colorNode=walkBase.mul(walk.select(patina,vec3(1)))
         const walkN=walk.select(mix(n,vec2(.5),graniteBand.mul(.48)),n)
         const walkZ=walkN.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
         // Single normalMap evaluation preserving P.coppi roof & P.wall stone relief + P.lido porphyry setts!
@@ -244,10 +248,9 @@ export function district(maps,l,cube){
         // Aged sun-baked Lombardy intonaco mottling & lime spalling (0 extra trig ops).
         const blotch=broadWave.mul(.125).add(.94).clamp(.75,1.09).sub(rainWave.mul(.115))
         const dirt=vec3(1).sub(sillStain.add(plinth.mul(vec3(.28,.30,.34))).add(cornerGrime)).max(vec3(.38)).mul(eavesShadow.mul(.66).oneMinus()).mul(blotch)
-        const agedLime=material.colorNode.mul(dirt)
         const shelfAo=isShelf.select(light.clamp(.42,1),light.clamp(.28,1))
         material.aoNode=lime.select(shelfAo.mul(eavesShadow.mul(.48).oneMinus()),material.aoNode)
-        material.colorNode=lime.select(agedLime,material.colorNode)
+        material.colorNode=material.colorNode.mul(lime.select(dirt,vec3(1)))
       }
       material.roughnessNode=painted.select(.323,material.roughnessNode)
       material.emissiveNode=slot.equal(P.linen).select(transfer.rgb.mul(tint).mul(.136),vec3(0))
@@ -304,7 +307,7 @@ export function district(maps,l,cube){
     const scatter=material.colorNode.mul(vec3(.16,.18,.14))
     // Gentle canopy-floor bounce fill on shaded bark trunks so dense forest bypass
     // trunks (e.g. Main s=5850) retain readable bark texture instead of crushing black.
-    const barkFill=slot.equal(P.bark).select(material.colorNode.mul(vec3(.075,.082,.066)),vec3(0))
+    const barkFill=slot.equal(P.bark).select(material.colorNode.mul(vec3(.028,.035,.021)),vec3(0))
     const rawSurf=cutout?mix(output.rgb,output.rgb.min(material.colorNode.mul(2.45)).add(scatter),leaf.select(1,0)):output.rgb.add(barkFill)
     // Mute distant highway wayfinding signboards & slip-ramp bollards/rail strictly
     // from high-aerial hillside views (eye.y > 180 m, d > 520 m) — zero effect on
@@ -345,29 +348,29 @@ export function district(maps,l,cube){
     const slot=ink.w.mul(255).round()
     const tint=ink.rgb.pow(2.2)
     const volume=slot.greaterThanEqual(8)
-    const isFlower=slot.equal(6).or(slot.equal(7))
-    const narrow=slot.greaterThanEqual(2).and(slot.lessThanEqual(4))
     const pigment=texture(map,uv()).bias(volume.select(-.18,-.08))
-    const face=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs()
+    // The angle of the supporting sheet controls its coverage. A blade
+    // normal turned towards us cannot make an edge-on sheet wider.
+    // Keep normal-map sampling on the surviving side of the discard.
+    const face=normalWorldGeometry.dot(cameraPosition.sub(positionWorld).normalize()).abs()
     // A grazing slice tends to integrate all of its leaves into one
     // thin line. Let the perpendicular samples carry the crown here.
-    const faceFade=volume.select(face.smoothstep(.16,.52),face.smoothstep(.02,.24))
-    const alpha=volume.select(faceFade.mul(.863).add(.137),faceFade.mul(.70).add(.30))
-    const finalAlpha=pigment.a.mul(volume.or(narrow).select(alpha,1))
+    const faceFade=face.smoothstep(volume.select(.16,.02),volume.select(.52,.24))
+    const alpha=faceFade.mul(volume.select(.863,.70)).add(volume.select(.137,.30))
+    const finalAlpha=pigment.a.mul(alpha)
     canopy.maskNode=finalAlpha.greaterThan(mix(.16,.66,leafDither(screenCoordinate.xy,l.frame??float(0))))
-    // Desaturate ALL non-flower foliage toward Mediterranean olive/laurel/box greens
-    // so foreground shrubs and hedges match Lake Como photographs rather than neon cards.
-    const crownVar=positionWorld.x.mul(.13).add(positionWorld.z.mul(.09)).sin()
-      .add(positionWorld.z.mul(.11).sub(positionWorld.x.mul(.07)).cos().mul(.6)).mul(.28).add(.5).clamp(0,1)
+    const crownVar=garden.x.mul(.13).add(garden.z.mul(.09)).sin()
+      .add(garden.z.mul(.11).sub(garden.x.mul(.07)).cos().mul(.6)).mul(.28).add(.5).clamp(0,1)
     const pigLum=pigment.r.mul(.2126).add(pigment.g.mul(.7152)).add(pigment.b.mul(.0722))
-    const desatAmt=isFlower.select(float(.06),volume.select(float(.26),float(.20)))
-    // In linear space, vivid crimson geraniums (0xd82e2e) have G/R ~ 0.04, while
-    // blush-pink (0xf2d8de) has G/R ~ 0.77 and cream (0xdcf2de) has G/R > 1.0.
-    // Decode cream/blush petals via max-channel peak (never dark red pigLum!).
-    const creamBloom=slot.equal(7).and(tint.g.greaterThan(tint.r.mul(.35)))
-    const petalVal=pigment.r.max(pigment.g).max(pigment.b).mul(1.65).add(.18).clamp(0,1)
-    const basePig=mix(pigment.rgb,vec3(petalVal),creamBloom.select(float(.96),float(0)))
-    const cleanPig=mix(basePig,vec3(pigLum),desatAmt).mul(isFlower.select(vec3(1,1,1),volume.select(vec3(.84,.88,.84),vec3(.88,.86,.74))))
+    // Slot seven stores floret luminance in the red channel. Only its
+    // red-dominant texels receive a flower colour. Recolouring all of
+    // the plant bleaches the stalk and turns the leaves into stripes.
+    const bloom=slot.equal(7)
+    const mask=bloom.select(pigment.r.sub(pigment.g.mul(1.35)).smoothstep(.012,.066),float(0))
+    const isFlower=slot.equal(6).or(mask.greaterThan(.5))
+    const petal=pigment.r.mul(.92).add(.038).mul(tint)
+    const desat=isFlower.select(float(.045),volume.select(float(.26),float(.157)))
+    const cleanPig=mix(pigment.rgb,vec3(pigLum),desat).mul(isFlower.select(vec3(1),volume.select(vec3(.84,.88,.84),vec3(1.066,.926,.691))))
     // Blend groveTree floor/sky-fill by camera elevation: lifted olive shadow
     // fill at low harbour waterline views (preventing RGB 6,13,8 shadow pockets
     // behind upper houses), tapering seamlessly to deep dark olive-slate at
@@ -377,37 +380,33 @@ export function district(maps,l,cube){
     const volLow=tint.max(vec3(.058,.078,.062)).mul(mix(vec3(.88,1.02,.86),vec3(1.06,1.16,.94),crownVar))
     const volHigh=tint.max(vec3(.020,.028,.022)).mul(mix(vec3(.58,.68,.54),vec3(.74,.82,.62),crownVar))
     const volTint=mix(volLow,volHigh,hiHill)
-    const twigTint=isFlower.select(tint,tint.mul(mix(vec3(.82,.86,.80),vec3(.96,.98,.88),crownVar)))
-    const leafTint=volume.select(volTint,twigTint)
-    const albedoCol=cleanPig.mul(leafTint)
+    // The plates already contain measured leaf albedo. Vertex colour
+    // describes local occlusion and cultivar rather than a second dye.
+    const twigTint=mix(tint,tint.sqrt(),.34)
+      .mul(mix(vec3(.81,.84,.79),vec3(.99,.99,.91),crownVar))
+    const plantTint=bloom.select(vec3(.76,.81,.68),slot.equal(6).select(tint,twigTint))
+    const albedoCol=mix(cleanPig.mul(volume.select(volTint,plantTint)),petal,mask)
     // Keep alphaTest=.15 & map on the material so src/sun.js preserves dappled leaf shadows,
     // while executing ONLY the single maskNode temporal dither discard in the main pass.
     canopy.colorNode=vec4(albedoCol,1)
-    // Soft dome-bent shading normal breaks up flat intersecting leaf card planes.
+    // Tilt each blade independently before bending the shading normal
+    // up toward the sky. The lower atlas half uses volume slices.
     const upView=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
-    canopy.normalNode=normalView.mul(.68).add(upView.mul(.32)).normalize()
+    const relief=maps['fronde-n']
+    let blade=normalView
+    if(relief){
+      relief.flipY=false
+      relief.anisotropy=4
+      const leafNormals=texture(relief,uv().mul(vec2(1,2))).rgb
+      const turned=normalMap(leafNormals,vec2(1.34,-1.34))
+      blade=volume.select(normalView,turned)
+    }
+    canopy.normalNode=blade.mul(.72).add(upView.mul(.28)).normalize()
     // Waxy Mediterranean leaf cuticle sheen (flowers remain soft matte petals).
     canopy.roughnessNode=isFlower.select(float(.72),mix(.64,.42,pigLum.smoothstep(.04,.22)))
     // Subtle deterministic tip-weighted breeze flutter on near twigs/flowers (paused t=0).
-    canopy.positionNode=leafSway(positionLocal,positionWorld,l.t??float(0),slot)
-    // View-dependent shadow-gated subsurface translucency estimated directly from
-    // output.rgb (0 extra 3-cascade shadow lookups!) plus shared upLight sky fill.
-    const wrapSun=normalWorld.dot(l.dir).mul(.5).add(.5)
-    const albedoLum=albedoCol.r.mul(.2126).add(albedoCol.g.mul(.7152)).add(albedoCol.b.mul(.0722)).max(.025)
-    const outLum=output.rgb.r.mul(.2126).add(output.rgb.g.mul(.7152)).add(output.rgb.b.mul(.0722))
-    const sunEst=outLum.div(albedoLum).sub(.16).clamp(0,1)
-    const viewDir=cameraPosition.sub(positionWorld).normalize()
-    const backPhase=l.dir.negate().dot(viewDir).max(0).pow(3).mul(.72).add(.28)
-    const sss=albedoCol.mul(isFlower.select(vec3(.18,.17,.15),vec3(.38,.34,.12))).mul(backPhase).mul(sunEst)
-    const upLight=l.local(vec3(0,1,0))
-    const skyFill=albedoCol.mul(upLight.mul(.18).add(vec3(.038,.046,.032)))
-    const groveSky=albedoCol.mul(upLight.mul(mix(.52,.20,hiHill)).add(mix(vec3(.105,.124,.092),vec3(.026,.038,.026),hiHill)))
-    const canopyBounce=albedoCol.mul(mix(vec3(.22,.28,.22),vec3(.10,.14,.10),hiHill)).mul(wrapSun.mul(.65).add(.35))
-    const twig=output.rgb.min(albedoCol.mul(2.15)).add(skyFill).add(sss)
-    const grove=output.rgb.min(albedoCol.mul(1.55))
-      .mul(vec3(.84,.90,.86)).add(groveSky).add(canopyBounce)
-    const bounced=volume.select(grove,twig)
-    canopy.outputNode=vec4(air(bounced,positionWorld,cameraPosition,l.dir,l.gold),1)
+    canopy.positionNode=leafSway(positionLocal,garden,l.t??float(0),slot)
+    lightCanopy(canopy,l,isFlower,volume,hiHill)
   }
   return function place({layer,data}){
     const geo=new T.BufferGeometry()
@@ -417,6 +416,7 @@ export function district(maps,l,cube){
     geo.setAttribute('uv',new T.BufferAttribute(data.uv,2,data.uv instanceof Uint16Array))
     geo.setIndex(new T.BufferAttribute(data.idx,1))
     setBounds(geo,data.bounds)
+    if(data.strips)geo.userData.strips=data.strips
     const glass=layer==='glazing'
     const cutout=layer==='trim'||layer==='shrubs'
     const mat=glass?glaze:layer==='canopy'?canopy:cutout?cutoutMat:opaqueMat

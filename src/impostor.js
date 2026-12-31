@@ -111,6 +111,9 @@ fn impostorShade(
     let denom=max(.35,v.z);
     let uv0=octCoord(quad,id,q.xy,pad);
     var c=textureSampleLevel(albedoMap,samp,uv0,mip);
+    // A depth step can reveal a leaf behind an empty starting
+    // texel. At distance no step is taken, so avoid that surface read.
+    if(nearSteps==0&&c.a<.04){continue;}
     var s=textureSampleLevel(surfaceMap,samp,uv0,mip);
     // Distance-adaptive depth parallax along baked depth (s.b) to prevent ghosting.
     var probe=q.xy;
@@ -121,12 +124,11 @@ fn impostorShade(
       probe=nextXY;
       let uv1=octCoord(quad,id,nextXY,pad);
       let cc=textureSampleLevel(albedoMap,samp,uv1,mip);
-      let ss=textureSampleLevel(surfaceMap,samp,uv1,mip);
       if(cc.a<=.05){
         if(st==0){w*=.72;}
         break;
       }
-      c=cc;s=ss;
+      c=cc;s=textureSampleLevel(surfaceMap,samp,uv1,mip);
     }
     if(c.a<.04){continue;}
     let albedo=c.rgb;

@@ -3,6 +3,7 @@ import {chromium} from 'playwright'
 import {watchGPU} from './browser-checks.mjs'
 import fs from 'node:fs'
 import {TILE} from '../src/route.js'
+import {desktopCadence} from './check-high-cadence.mjs'
 const {W=1920,N=12,NAME='cadence',URL_BASE='http://localhost:4178/',ARGS='',QUERY='',VISIBLE='',AUDIO='',PIPELINES=''}=process.env
 const width=+W,height=Math.round(width*9/16)
 const {PEDAL,TAKE}=process.env
@@ -116,12 +117,15 @@ try{
      const repeated=calls>initial&&image===used
      if(repeated)overwrites++
      else if(calls>initial)acquired++
-     const row={s,t,repeated,dt:args[2],frame:rt.profile.frame,cpu:rt.profile.cpu,draws:rt.profile.draws,width:rt.profile.w,height:rt.profile.h,scale:rt.profile.scale,
+     const row={s,t,repeated,dt:args[2],frame:rt.profile.frame,cpu:rt.profile.cpu,draws:rt.profile.draws,
+       width:rt.profile.w,height:rt.profile.h,scale:rt.profile.scale,quality:longway.quality,
+       branch:drive.state.branch,u:drive.state.u,mode:longway.director.mode,fov:rt.world.camera.fov,
+       cube:rt.world.cube.width,probe:rt.profile.probe,deferSun:rt.profile.deferSun,water:rt.profile.water,surface:rt.profile.surface,
        pending:args[6]||0,work:rt.profile.work,views:rt.profile.views,shot:longway.director.previous,
        cut:args[3],driver:!!args[1].cockpit,rear,wing,pages:rt.world.pavementCache.perf.pages,bake:rt.profile.paving}
-     const {u,branch,speed,steering,offset,throttle,brake,gear,assistance,recoveries}=drive.state
+     const {speed,steering,offset,throttle,brake,gear,assistance,recoveries}=drive.state
      const {rpm,impact,wheelspin}=drive.state
-     Object.assign(row,{u,branch,speed,steering,offset,throttle,brake,gear,assistance,recoveries,
+     Object.assign(row,{speed,steering,offset,throttle,brake,gear,assistance,recoveries,
        rpm,impact,wheelspin,marks:rt.world.auto.traces?.skids})
      promise.then(res=>{row.finish=elapsed();row.ms=res.ms;row.gpu=res.gpu})
      samples.push(row)
@@ -168,6 +172,7 @@ try{
    requireDesktopHigh(await p.evaluate(liveCharts))
    if(rec.samples.some(f=>f.width!==width||f.height!==height||f.scale!==1))throw Error('Non-native Desktop High exposure')
  }
+ if(rec.width===1920&&rec.height===1080&&rec.quality==='high')console.log('Desktop High',JSON.stringify(desktopCadence(rec)))
  if(PIPELINES){
    const sync=rec.pipelines.filter(c=>!c.method.endsWith('Async'))
    console.log('Pipelines during drive',rec.pipelines.length,'synchronous',sync.length,'long tasks',rec.longTasks.length)

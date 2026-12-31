@@ -153,3 +153,59 @@ test('Backlogged reflection views leave the primary silhouettes stable',()=>{
   assert.equal(cost.next(.75,0,false,false,false).detail,1)
   assert.equal(cost.next(1,0,true,true,false).detail,0)
 })
+
+test('Near water cannot freeze the sunlight or strand any face of the car reflection',()=>{
+  const budget=new ViewBudget(),water=new WaterView()
+  budget.next(1,0,true,true,false)
+  water.area=.06
+  water.near=6
+  const faces=[]
+  for(let i=1;i<=480;i++){
+    const plan=budget.next(1,0,false,false,false)
+    water.sample=i
+    assert.equal(water.reuse(i,false,14,1/24),false)
+    assert.equal(plan.water,true)
+    water.drawn=i
+    const hold=budget.deferSun(true)
+    budget.balanceProbe(plan,true)
+    if(plan.face!==null)faces.push(plan.face)
+    assert.equal(hold,!!(i%2))
+    assert.equal(plan.face!==null,hold)
+  }
+  assert.equal(faces.length,240)
+  faces.forEach((face,i)=>assert.equal(face,i%6))
+})
+
+test('A changing water estimate can defer a scheduled cube face at most once',()=>{
+  const budget=new ViewBudget()
+  budget.next(1,0,true,true,false)
+  let count=0
+  for(let i=0;i<120;i++){
+    const plan=budget.next(1,0,false,false,false)
+    budget.deferSun(false)
+    budget.balanceProbe(plan,true)
+    if(plan.face!==null)assert.equal(plan.face,count++%6)
+  }
+  assert.equal(count,60)
+})
+
+test('An isolated reflection after five frames of reuse leaves its cube face first in line',()=>{
+  const budget=new ViewBudget()
+  budget.next(1,0,true,true,false)
+  const faces=[]
+  let age=0
+  for(let i=1;i<=240;i++){
+    const plan=budget.next(1,0,false,false,false)
+    const water=++age===5
+    budget.deferSun(water)
+    budget.balanceProbe(plan,water,age)
+    if(water){
+      assert.equal(plan.face,null)
+      age=0
+    }else{
+      assert.equal(plan.face,faces.length%6)
+      faces.push(plan.face)
+    }
+  }
+  assert.equal(faces.length,192)
+})

@@ -116,7 +116,8 @@ Roadster trim, CC0 surface scans from Poly Haven
   Cropped, repacked as tone and gradients, and tinted in the car.
 
 Lakeside masonry and timber, CC0 photographs from Poly Haven
-  red_plaster_weathered and wood_shutter by Rob Tuytel
+  red_plaster_weathered by Amal Kumar
+  wood_shutter by Dimitrios Savva
   patterned_cobblestone by Rob Tuytel
   rustic_stone_wall and bark_platanus by Dimitrios Savva
   clay_roof_tiles_02 and mossy_stone_wall by Amal Kumar
@@ -130,8 +131,8 @@ Street and refuge materials, from Poly Haven CC0 photographs
   The lettering, painted shopfronts and menus are original designs.
 
 Quay planting, from Poly Haven CC0 foliage scans
-  shrub_01 and shrub_04 by Rico Cilliers
-  island_tree_01, island_tree_02, island_tree_03 and jacaranda_tree
+  shrub_04 by Rico Cilliers
+  island_tree_01, island_tree_02 and island_tree_03
   by Rob Tuytel and Rico Cilliers. tree_small_02 by Rico Cilliers.
   Assembled into new sprays, flowering vines and pollarded plane trees.
   The hillside canopy uses eight spatial slices baked from each of four
@@ -140,6 +141,15 @@ Quay planting, from Poly Haven CC0 foliage scans
   https://polyhaven.com/a/island_tree_02
   https://polyhaven.com/a/island_tree_03
   https://polyhaven.com/a/tree_small_02
+
+Harbour plants, CC0 1.0 colour and silhouette plates by tevy
+  Plane Tree, Mature Italian Cypress and Blue Hydrangea, v1
+  https://tevy.dev/models/plane-tree
+  https://tevy.dev/models/italian-cypress-mature
+  https://tevy.dev/models/blue-hydrangea
+  Reprojected branches, needles and florets into the quay planting atlas
+  and its normal map. Plane-tree bark, root and branch profiles were
+  combined with the Poly Haven scan and the procedural pollard skeleton.
 
 Mid and far trees, baked with TreeGen Studio (ProcThreeTree, MIT License)
   https://samg-coder.github.io/ProcThreeTree/

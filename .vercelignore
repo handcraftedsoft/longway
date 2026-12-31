@@ -1,4 +1,9 @@
 .cache/
+.bb/
+.agents/
+.githooks/
+.bb-env-setup.sh
+.worktreeinclude
 .game-loop/
 .git/
 .venv/

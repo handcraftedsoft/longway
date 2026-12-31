@@ -26,6 +26,10 @@ const reviewed={
   'snow.webp':'af49c2279a6fc3d01a8cec58caf0f1f924562193817f497b6ae05177604bd801',
   'valdora.glb':'ffe3f42f5d06a769c8a8a4cf74de1328a0367f53e745ca105119e1fa2600a20c',
   'targa.glb':'9d09dee8ad7d275efeddbca4b3c64b7a1c776a9e8ccf7174b55348e8737bb859',
+  // The mobile bodies have fewer triangles and a different binary
+  // layout. Check those exports independently of their full meshes.
+  'models/webgl/targa.glb':'a52846223b69b222b4960b86ad896cad6cc3320c9b9ed43aa71518b848380466',
+  'models/webgl/valdora.glb':'2bbaffdec35f294a7beed3c5f091c1b0b2874a0ccaa8c8eda18791118ea54f25',
   'touring.bin':'942fa9fba5b28e7fd845750811588902372a34b702a91cb91944fb8943ed0db0',
 }
 const namePattern=/porsche|maserati|ghibli|stuttgart/i
@@ -44,10 +48,10 @@ export function unmarked(path,data){
   if(glb&&markPattern.test(text.slice(20,20+body.readUInt32LE(12)))||
      /(?:crest|emblem|badge|wordmark|trident)[\w.-]*\.(?:webp|svg|png|jpg|glb|bin)\b|\bVDO\b/.test(text)&&/\.(?:html|js|json|css|svg)$/.test(leaf))
     throw Error('Manufacturer mark in '+path)
-  const derived=/(?:^|\/)models\/webgl\/(?:targa|valdora)\.glb$/.test(path)
-  if(!derived&&reviewed[leaf]&&createHash('sha256').update(body).digest('hex')!==reviewed[leaf])
+  const key=path.match(/(?:^|\/)(models\/webgl\/(?:targa|valdora)\.glb)$/)?.[1]??leaf
+  if(reviewed[key]&&createHash('sha256').update(body).digest('hex')!==reviewed[key])
     throw Error('Review changed vehicle artwork before publishing: '+path)
-  return leaf
+  return key
 }
 export function inspectBuild(dir){
   const found=new Set()

@@ -1,7 +1,9 @@
+import {borghi,spit,ridge} from './borghi.js'
+import {cipressi,residence,terraceTop} from './cipressi.js'
 import {tetto} from './tetti.js'
 import {terraces} from './terrazze.js'
 import {signwriting,canvas,plumbing} from './botteghe.js'
-import {pergola,boxFlowers,puff,spray} from './boughs.js'
+import {pergola,boxFlowers,puff,spray,hydrangea} from './boughs.js'
 import {sash,shopfront} from './joinery.js'
 import {pattern as P,pocket as Q} from './patterns.js'
 import {besideLane,dim} from './kit.js'
@@ -120,58 +122,77 @@ function upperWindow(m,x,y,z,w,h,cell,light,r,toneSeed=0){
 }
 // Build a small garden on the lip of each bench. The return walls are
 // deep enough for the courses to meet the ground below a corner lot.
-function belvedere(m,w,d,seed,trim,row=0){
+function belvedere(m,w,d,seed,trim,row=0,roadside=false){
   const r=rng(seed+777),reach=2.273+r()*.568
   const front=.5*d+reach,extra=.826+r()*.803,span=w+extra
   // Warm weathered Lombardy rubble-stone retaining wall grounded solidly below the sidewalk
   const tibur=dim(0xa49988,.88+.12*r()),cap=dim(trim,.92),iron=0x262d2a
-  m.box(0,-4.8,front-.5*(reach+.5),span,9.8,reach+.5,tibur,P.wall,2.44,.76,'bu')
-  m.box(0,.56,front-.14,span,1.08,.34,tibur,P.wall,span/1.9,.78,'bu')
-  m.box(0,1.10,front-.12,span+.14,.12,.40,cap,P.plaster,1.6,.88,'bu')
+  const top=roadside?.61+.13*r():1.10
+  m.box(0,-4.8,front-.5*(reach+.5),span,9.8,reach+.5,tibur,P.wall,1.68,.76,'bu')
+  m.box(0,.5*top,front-.14,span,top,.34,tibur,P.wall,1.58,.78,'bu')
+  m.box(0,top,front-.12,span+.14,.12,.40,cap,P.paving,1.6,.88,'bu')
   // Wrought-iron garden railing seated flush on the stone coping between corner pilasters
   for(const side of [-1,1]){
     const x=side*(span-.393)*.5
-    m.box(x,.66,front-.15,.392,1.22,.39,tibur,P.wall,.92,.78,'bu')
-    m.box(x,1.32,front-.15,.51,.16,.50,cap,P.wall,1.58,.90)
-    if(r()<.467)m.box(x,1.60,front-.15,.376,.444,.379,dim(0x984e38,r()*.318+.762),P.plaster,1.46)
+    m.box(x,top*.5+.11,front-.15,.392,top+.12,.39,tibur,P.wall,.92,.78,'bu')
+    m.box(x,top+.22,front-.15,.51,.16,.50,cap,P.wall,1.58,.90)
+    if(r()<.467){
+      const clay=dim(0xaa6549,r()*.318+.762)
+      if(roadside){
+        const plant=rng(seed*19+side)
+        m.lathe(x,top+.29,front-.16,[
+          [.113,0],[.132,.055],[.182,.253],[.20,.26],[.194,.32],[.165,.326],[.161,.312,0x412f23],[0,.312,0x412f23]
+        ],clay,12,P.plaster)
+        puff(m,plant,3,x,top+.536,front-.16,.51,.41,0xa5ac78,10)
+        hydrangea(m,plant,x,top+.723,front-.123,.46,0xffebc9,4)
+      }else m.box(x,top+.50,front-.15,.376,.444,.379,clay,P.plaster,1.46)
+    }
     if(r()<.766&&row<3){
       const width=.92+r()*1.28,h=width*(1.55+r()*.85)
       const g=dim(row===0?0x94aa86:0x9eb290,.74+r()*.24)
-      puff(m,r,2,x,.32+h*.14,front-1.08,width,h,g,row>=2?6:10)
+      puff(m,r,2,x,.24,front-(roadside?1.38:1.08),roadside?width*.66:width,roadside?h*.68:h,g,row>=2?6:10)
     }
   }
   if(row>=3)return
   if(row===0){
     const rLen=Math.max(1,span-.78)
-    m.box(0,1.72,front-.14,rLen,.045,.045,iron,0,0,.78,'u')
-    m.box(0,1.26,front-.14,rLen,.036,.036,iron,0,0,.78,'u')
-    const pickets=Math.max(4,Math.round(rLen/.45))
+    m.box(0,top+.62,front-.14,rLen,.045,.045,iron,0,0,.78,'u')
+    m.box(0,top+.16,front-.14,rLen,.036,.036,iron,0,0,.78,'u')
+    const pickets=Math.max(4,Math.round(rLen/(roadside?.184:.45)))
     for(let k=1;k<pickets;k++){
       const px=-rLen*.5+rLen*k/pickets
-      m.box(px,1.49,front-.14,.024,.50,.024,iron,0,0,.78,'u')
+      m.box(px,top+.39,front-.14,.024,.50,.024,iron,0,0,.78,'u')
     }
   }
-  // Grounded multi-layered rounded olive garden shrubs & plump creamy-white /
-  // blush-pink hydrangea & rose domes spilling over the mossy rubble coping.
-  const n=1+(w/(row>=2?2.8:row===0?1.50:1.95)|0)
+  // Continuous laurel bed behind the ironwork. Tops vary independently
+  // of the coping. Occasional mopheads grow through the railing.
+  const n=1+(w/(row>=2?2.8:row===0?1.22:1.95)|0)
   for(let i=0;i<n;i++){
-    const x=span*((i+.5)/n-.5)
-    if(r()<.95){
-      const shCol=row===0?((i%2)?0x7c9270:0x6d8462):0x96a888
-      puff(m,r,row===0?2:(i%2?2:3),x+(r()-.5)*.54,.84+r()*.36,front-.44+(r()-.5)*.22,
-        1.48+r()*.58,1.34+r()*.56,dim(shCol,.80+r()*.24),row>=1?5:12)
+    const x=span*((i+.5)/n-.5)+(r()-.5)*.39
+    if(row>0){
+      puff(m,r,i%2?2:3,x,.72,front-.59,1.37+r()*.53,1.26+r()*.61,dim(0x96a888,.80+r()*.24),5)
+      continue
     }
-    if(row===0&&r()<.96){
-      const flowerCol=(seed+i)%3===1?0xf5c8d2:0xf8f6e8
-      const cx=x+(r()-.5)*.46,cy=1.10+r()*.58,cz=front+.02+(r()-.5)*.22
-      const blooms=13+((seed+i)%4)
-      for(let k=0;k<blooms;k++){
-        const a=k*2.399+r()*.55
-        const rad=.16+r()*.26
-        const ox=Math.cos(a)*rad,oy=(r()-.30)*.30,oz=Math.sin(a)*rad*.85+.10
-        spray(m,7,cx+ox,Math.max(.96,cy+oy),cz+oz,.50+r()*.18,.48+r()*.18,
-          (r()-.5)*2.0,.52+r()*.68,(r()-.5)*1.2,dim(flowerCol,.94+r()*.06),.95)
-      }
+    const width=1.04+.48*r(),height=.82+.84*r()
+    const shCol=i%3?0x9baa75:0x7a9165
+    puff(m,r,i%3?2:3,x,top-.23,front-.57,width,height,dim(shCol,.82+r()*.18),15)
+    if(roadside){
+      // A second, scattered row closes the spaces between the shrubs
+      // at the level of the rail. Stagger light and dark flower heads.
+      const bud=rng(seed*89+i*541)
+      const lift=top+.56+.33*bud()
+      puff(m,bud,3,x-.19,top+.03,front-.68,.91+bud()*.38,.82+bud()*.31,0xa0b483,10)
+      if(bud()<.78)hydrangea(m,bud,x+.19,lift,front-.38,.92+.35*bud(),
+        bud()<.31?0xf59898:0xffefd3,8)
+    }
+    if(r()<.46){
+      // Trail over the lip of the stone without reaching the driving lane.
+      for(let k=0;k<5;k++)spray(m,k%2?2:3,x+.14*(k-2),top+.22,front-.16,
+        .43+.24*r(),.53+.46*r(),(r()-.5)*1.18,-.51-.55*r(),(r()-.5)*.77,shCol,.80,.23)
+    }
+    if(r()<.62){
+      const colour=r()<.34?0xf6929b:0xfff4ce
+      hydrangea(m,r,x-.12,top+.19+r()*.52,front-.08,.68+.38*r(),colour,5+(r()*6|0))
     }
   }
 }
@@ -218,7 +239,7 @@ function villa(m,origin,opts){
   const trim=dim(ivory,.91+r()*.09)
   const rise=1.29+r()*.749
   m.origin(origin)
-  if(!near&&!m.compact)belvedere(m,opts.party?w-1.44:w,d,seed,trim,opts.row||0)
+  if(!near&&!m.compact)belvedere(m,opts.party?w-1.44:w,d,seed,trim,opts.row||0,opts.roadside)
   // Ground hillside villas on weathered dark Lombardy rubble-stone retaining plinths
   // rising +0.92 m above terrain contact (strictly P.wall, zero P.lime plate change!).
   const cellarCol=!near&&!m.compact?0x6c665c:pietra
@@ -584,7 +605,7 @@ export function palazzi(m,line,ground){
       for(let u=from;u<to;){
         const bays=2+Math.floor(edgeRng()*3),w=bays*(2.45+edgeRng()*.55),d=6.2+edgeRng()*3.2
         const levels=3+Math.floor(edgeRng()*3)
-        const setback=6.2+edgeRng()*2.2
+        const setback=6.60+edgeRng()*2.2
         const seed=edgeRng()*1e6|0,spin=(edgeRng()-.5)*.16
         const here=u+.5*w
         u+=w+1.1+edgeRng()*1.8
@@ -603,13 +624,12 @@ export function palazzi(m,line,ground){
       }
     }
     // Wooded lakeside headland villas (Villa Cipressi / Monastero style):
-    // 1) Grand cream-ochre 3-storey villa perched high (+3.3 m) on the raised northern cypress promontory (u=778),
+    // 1) Grand cream-ochre 3-storey villa perched high (+3.3 m) on the raised northern cypress promontory,
     // 2) Warm terracotta 2-storey boathouse pavilion on the southern cypress spur (u=356).
-    const northPt=line.at(778)
+    const nx=cipressi(line,residence.x,residence.z,terraceTop)
     const northLot=uphill++
-    if(m.owns(northPt.s)){
-      const nx=besideLane(northPt,14.2,3.32,half-.12)
-      villa(m,nx,{lot:northLot,levels:3,w:15.4,d:8.6,color:0xdec494,tint:0x865740,cell:P.olive,bays:5,cellar:8.4,seed:77801,near:false,cafe:false,form:'stepped',row:0})
+    if(m.owns(nx.s)){
+      villa(m,nx,{lot:northLot,levels:3,w:residence.w,d:residence.d,color:0xdec494,tint:0x865740,cell:P.olive,bays:5,cellar:8.4,seed:77801,near:false,cafe:false,form:'stepped',row:0})
     }
     const southPt=line.at(356)
     const southLot=uphill++
@@ -646,48 +666,9 @@ export function palazzi(m,line,ground){
       ['gable','stepped','dormer','hip','dormer','ridge'][seed%6]
     villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:1.786,seed,near:true,cafe,form})
   }
-  // Grounded distant Lake Como lakeside hamlet hugging the real dry rocky
-  // shoreline spit (Tile 36, s=6535..6635, off=+22..+42 m, strictly desktop,
-  // structure layer only & zero P.lime!) — never floating detached in open water.
-  if(!m.compact){
-    const prevL=m.layer
-    m.layer='structure'
-    const hamlet=[
-      [6540,26,9.5,6.8,10.5,0xd8bc86,0xa8643c,.18],
-      [6552,32,11.2,7.4,13.2,0xc88e44,0x965836,-.12],
-      [6564,25,9.0,6.6,12.0,0xd4b986,0xae6c42,.08],
-      [6575,38,11.8,7.8,11.6,0xbd6e48,0x825438,-.16],
-      [6586,30,10.4,7.2,14.2,0xdcb368,0xa6663e,.06],
-      [6598,40,11.4,7.6,11.0,0xc4b08e,0x8c5638,-.08],
-      [6609,32,9.8,7.0,12.6,0xc99658,0x9c5e3a,.14],
-      [6621,38,10.6,7.2,11.2,0xd8bc86,0xae6c42,-.10],
-      [6632,30,9.0,6.4,10.0,0xc4805c,0x885c3e,.05]
-    ]
-    for(const [idx,[hs,hoff,hw,hd,hh,hcol,hroof,hyaw]] of hamlet.entries()){
-      if(!m.owns(hs))continue
-      const mr=route(hs)
-      const baseH=Math.max(4.4,mr.h-1.8-(hoff-22)*.14)
-      m.origin({x:mr.x+hoff,s:hs,h:baseH,yaw:hyaw})
-      // Stepped rocky rubble-stone embankment anchoring buildings cleanly to dry shoreline
-      m.box(0,-4.4,0,hw+2.4,9.2,hd+2.4,0x7d7668,P.wall,2.8,.74,'u')
-      m.box(0,hh*.5,0,hw,hh,hd,hcol,P.plaster,3.1,.84,'ut')
-      roof(m,hw,hd,hh,2.1+(idx%3)*.50,hroof,.55)
-      const cols=Math.max(2,Math.round(hw/3.6)),rows=Math.max(2,Math.floor(hh/3.6))
-      for(let fy=0;fy<rows;fy++)for(let fx=0;fx<cols;fx++){
-        const wx=(fx-(cols-1)/2)*(hw*.70/Math.max(1,cols-1))
-        const wy=2.2+fy*3.3
-        m.front(wx,wy,hd*.5+.04,.92,1.40,0x2a3530,P.hotel)
-        m.front(wx,wy,-hd*.5-.04,.92,1.40,0x2a3530,P.hotel)
-      }
-    }
-    if(m.owns(6588)){
-      const mr=route(6588)
-      m.origin({x:mr.x+35,s:6588,h:5.2,yaw:.05})
-      m.box(0,-4.4,0,6.0,9.2,6.0,0x7a7367,P.wall,2.4,.76,'u')
-      m.box(0,10.5,0,4.0,21.0,4.0,0x8f887b,P.wall,2.6,.82,'u')
-      roof(m,4.2,4.2,21.0,3.6,0x746d64,1)
-      for(const sz of [-2.04,2.04])m.front(0,18.0,sz,1.2,2.2,0x1d1c19)
-    }
-    m.layer=prevL
-  }
+  if(!m.compact)borghi(m,ground,spit,roof)
+}
+
+export function mountainside(m,ground){
+  if(!m.compact)borghi(m,ground,ridge,roof)
 }

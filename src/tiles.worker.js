@@ -9,7 +9,7 @@ import {basinData} from './basin.js'
 import {swardData} from './sward-data.js'
 import {atDelta,deltaSurface} from './floodplain.js'
 import {boreRoof} from './bore-roof.js'
-import {tunnels} from './route.js'
+import {tunnels,LENGTH,TILE,mod} from './route.js'
 import {turnForTile} from './turnoffs.js'
 const waiting=[]
 let delta,compact=false
@@ -45,7 +45,8 @@ self.onmessage=({data})=>{
   prepare(data)
 }
 function prepare(data){
-  if(!turnForTile(data))return produce(data)
+  const id=mod(data,LENGTH/TILE)
+  if(!turnForTile(data)&&(compact||id<40||id>41))return produce(data)
   import('./italy/scene.js')
     .then(m=>produce(data,m.earthworks(data,compact),m))
     .catch(error=>setTimeout(()=>{throw error}))
@@ -55,7 +56,7 @@ function produce(data,grade,italy,backdrop=false){
   if(grade){
     tile.slip=italy.slip(grade)
     tile.italy=italy.scene(grade,compact,tile)
-  }
+  }else if(italy)tile.italy=italy.hillside(tile)
   const {scrub,pine,boulders,posts,fences,rails,debris,fallen,blocks,...output}=tile
   output.bridges=bridges(data,compact)
   output.backdrop=backdrop

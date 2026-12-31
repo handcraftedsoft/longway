@@ -3,6 +3,7 @@
 import {mkdir,access} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
 import sharp from 'sharp'
+import {plate} from './canopy-masters.mjs'
 
 const dir='.cache/v3/plates'
 await mkdir(dir,{recursive:true})
@@ -25,13 +26,23 @@ const stone=[
   ['clay_roof_tiles_02',135,.69,1.,.77],
   ['wood_shutter',186,.216,.85,.82],
   ['mossy_stone_wall',138,.837,.87,.88],
-  ['bark_platanus',184,.312,1,.76],
+  ['bark_platanus',154,.54,.86,.92],
   ['pavement_05',176,.527,.861,.953]
 ]
 const out=()=>Buffer.alloc(8*span*span*3)
 const albedo=out(),surface=out()
 for(const [slot,[name,target,tint,relief,contact]] of stone.entries()){
   const [colors,normal,arm]=await Promise.all(['diff','nor_gl','arm'].map(k=>get(name,k)))
+  if(name==='bark_platanus'){
+    // Weathered grey-green exfoliation over the photographed bark.
+    // Preserve the fissures, fine colour detail and normal scan.
+    const flakes=await (await plate('plane','bark_color')).resize(side,side).removeAlpha().raw().toBuffer()
+    const blurred=await sharp(colors,{raw:{width:side,height:side,channels:3}}).blur(4).raw().toBuffer()
+    for(let i=0;i<colors.length;i++){
+      const grain=colors[i]-blurred[i]
+      colors[i]=byte(.39*colors[i]+.46*flakes[i]+.51*grain)
+    }
+  }
   const base=i=>.272*colors[i]+.663*colors[i+1]+.065*colors[i+2]
   let avg=0
   for(let i=0;i<colors.length;i+=3)avg+=base(i)

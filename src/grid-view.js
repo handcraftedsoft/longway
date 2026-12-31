@@ -14,14 +14,17 @@ struct Clip{planes:array<vec4f,6>,pairs:vec4f,rowY:vec4f,rowW:vec4f}
 @group(0) @binding(3) var<storage,read_write> args:array<atomic<u32>>;
 ${waterRows}
 var<workgroup> cursor:u32;
-@compute @workgroup_size(128)
-fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) i:u32){
+// One SIMD group tests a patch. On a 32-lane GPU the old 128-thread
+// group left three waves idle for the entire visibility test, even
+// when a patch was behind the camera. Walk visible cells in rows.
+@compute @workgroup_size(32)
+fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
   let box=boxes[group.x];
   let shape=u32(box.span.w);
   let nx=1u+(shape&7u);
   let ny=1u+((shape>>3u)&15u);
   let cells=nx*ny;
-  if(i==0u){
+  if(lane==0u){
     var keep=true;
     for(var j=0u;j<6u;j++){
       let p=view.planes[j];
@@ -32,22 +35,25 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) i:u3
     if(keep){cursor=atomicAdd(&args[0],cells*6u);}
   }
   workgroupBarrier();
-  if(cursor==0xffffffffu||i>=cells){return;}
+  if(cursor==0xffffffffu){return;}
   let stride=shape>>7u;
-  let a=u32(box.centre.w)+i%nx+(i/nx)*stride;
-  let b=a+stride;
-  let dest=cursor+i*6u;
-  if(view.pairs.x>0.){
-    // Three words per quad. The cursor still counts individual indices
-    // for drawIndexedIndirect and no word is shared between invocations.
-    let word=dest/2u;
-    index[word]=a|((a+1u)<<16u);
-    index[word+1u]=b|(b<<16u);
-    index[word+2u]=(a+1u)|((b+1u)<<16u);
-    return;
+  let start=u32(box.centre.w);
+  for(var i=lane;i<cells;i+=32u){
+    let row=i/nx;
+    let a=start+i+row*(stride-nx);
+    let b=a+stride;
+    let dest=cursor+i*6u;
+    if(view.pairs.x>0.){
+      // The indirect count and cursor are still in indices, not words.
+      let word=dest/2u;
+      index[word]=a|((a+1u)<<16u);
+      index[word+1u]=b|(b<<16u);
+      index[word+2u]=(a+1u)|((b+1u)<<16u);
+    }else{
+      index[dest]=a; index[dest+1]=a+1u; index[dest+2]=b;
+      index[dest+3]=b; index[dest+4]=a+1u; index[dest+5]=b+1u;
+    }
   }
-  index[dest]=a; index[dest+1]=a+1u; index[dest+2]=b;
-  index[dest+3]=b; index[dest+4]=a+1u; index[dest+5]=b+1u;
 }`
 
 export function gridView(renderer){

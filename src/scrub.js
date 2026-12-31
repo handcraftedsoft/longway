@@ -105,7 +105,10 @@ export function thicket(a,l){
   mat.positionNode=positionLocal.add(pose.mul(vec4(slide.xyz,0)).xyz)
   const st=varying(uv().add(vec2(0,slide.w)))
   const habit=varying(attribute('habit','vec3').add(attribute('finish','vec3').mul(pose[0].w)))
-  const color=shader(texture(a.scrub,st),habit,l.mapPoint(positionWorld),
+  const sample=texture(a.scrub,st)
+  // The distance fade can only reduce the original coverage.
+  mat.maskNode=sample.a.greaterThan(.35)
+  const color=shader(sample,habit,l.mapPoint(positionWorld),
     l.mapPoint(cameraPosition),l.dir,l.sunColor,l.local(up),l.foliage(positionWorld,up),l.gold)
   mat.colorNode=color.rgb
   mat.opacityNode=color.a

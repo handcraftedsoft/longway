@@ -20,6 +20,15 @@ export function highCrowns(plants){
   return new Float32Array(words)
 }
 
+// The two atlases use distinct compute kernels over the same seed
+// buffer. Learn their presence once while preparing the page, before
+// the car, six reflection faces and the lake all cull it independently.
+export function treeLayers(data){
+  let mask=0
+  for(let i=5;i<data.length&&mask!==3;i+=8)mask|=data[i]>=39.5?2:1
+  return mask
+}
+
 function signature(centre,corridor){
   let mask=0
   for(let i=centre-5;i<=centre+5;i++)mask=2*mask+Number(corridor.has(i))
@@ -30,7 +39,7 @@ function signature(centre,corridor){
 function plan(centre,corridor,max,rootSize,swardSize){
   const origin=originAt(centre*TILE)
   const tasks=[]
-  let offset=0
+  let offset=0,layers=0
   function collect(field,from,to,stride,end=Infinity){
     for(let id=centre+from;id<=centre+to;id++){
       const data=corridor.get(id)?.[field]
@@ -39,6 +48,7 @@ function plan(centre,corridor,max,rootSize,swardSize){
       // round trip could canonicalize NaNs in the fourth component.
       const n=Math.min(end-offset,data.length)
       if(n<=0)break
+      if(field==='conifers')layers|=treeLayers(data.subarray(0,n))
       const words=new Uint32Array(data.buffer,data.byteOffset,n)
       tasks.push({words,offset,stride,dz:origin-id*TILE})
       offset+=words.length
@@ -66,7 +76,7 @@ function plan(centre,corridor,max,rootSize,swardSize){
   const last=offset-rootSize/4
   const groups=Math.ceil(last/group)
   if(groups*group*4>swardSize)throw new Error('Fescue buffer capacity')
-  return {tasks,meadow,trees,size,groups,padding:groups*group-last}
+  return {tasks,meadow,trees,size,layers,groups,padding:groups*group-last}
 }
 
 export function plantPages(device,roots,verge,max){

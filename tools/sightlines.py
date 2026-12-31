@@ -135,8 +135,18 @@ def build(out):
     # All elevations are fixed throughout a lap. The same continuous
     # lower bound works up to the conservative guards in masks().
     hidden=masks(eyes.astype('d'),targets,pyramid,starts)
+    # The axle can be 90 m either way from the eye. Account for the
+    # Porto Lario deformation at every possible occluder below a sightline.
+    # Use unmodified targets, since a lower target only hides more easily.
+    lario = (eyes[:,5] >= 5390.) & (eyes[:,4] <= 6650.)
+    script = Path(__file__).with_name('lario-floor.mjs')
+    floor = subprocess.check_output(['node',str(script), str(out/'massif.bin')])
+    lower, _, _ = bounds(np.frombuffer(floor, '<u2').copy().reshape(-1,2149))
+    assert np.all(lower <= low)
+    pyramid, starts = lower_bound(lower)
+    hidden[lario] = masks(eyes[lario].astype('d'), targets, pyramid, starts)
     f=out/'sight.bin'
-    data=np.array([0x4c574f33,len(blocks),len(eyes),6],'<u4').tobytes()+eyes.tobytes()+hidden.astype('<u4').tobytes()
+    data=np.array([0x4c574f34,len(blocks),len(eyes),6,STOPS],'<u4').tobytes()+eyes.tobytes()+hidden.astype('<u4').tobytes()
     f.write_bytes(gzip.compress(data,mtime=0))
     print(f.stat().st_size,'bytes;',round(100*np.unpackbits(hidden.view(np.uint8)).mean(),1),'% hidden',flush=True)
 if __name__=='__main__':

@@ -201,7 +201,7 @@ function createView(world,width,height,initialQuality='high'){
     const reuse=!still&&meter.view.reuse(frame,plan.full||cut,v.speed,dt)
     // Stagger mid/far sun cascades away from frames that refresh the 1120x630
     // planar water reflection so neither stacks into a GPU p95 spike.
-    const deferCascades=!still&&!plan.full&&!cut&&!preflight&&plan.water&&!reuse&&meter.view.area>0
+    const deferCascades=!still&&budget.deferSun(!plan.full&&!cut&&!preflight&&plan.water&&!reuse&&meter.view.area>0)
     world.update(v,v.time,jitter,preflight?'preflight':refresh?'start':null,deferCascades)
     // A short exposure catches the passing driver's hand or the
     // orange lining of the first upstroke. Ease back to the 180°
@@ -217,12 +217,9 @@ function createView(world,width,height,initialQuality='high'){
     const staging=compactGraphics&&(preflight||refresh)
     if(staging)await drainView(renderer)
     const waterDue=!(still&&!refresh)&&world.reflection.willDraw(camera,!plan.water||reuse)
-    if(waterDue&&!plan.full&&!world.needsProbe&&!preflight&&plan.face!==null){
-      // Defer this single cube-probe face by one exposure so the 512px cube
-      // probe and 1120x630 planar water reflection never stack on one frame.
-      budget.face=(budget.face+5)%6
-      plan.face=null
-    }
+    if(!still)budget.balanceProbe(plan,waterDue&&!world.needsProbe&&!preflight&&!cut,frame-meter.view.drawn)
+    profile.probe=plan.full||world.needsProbe?'full':plan.face
+    profile.deferSun=deferCascades
     if(plan.full||world.needsProbe){
       world.reflect()
       if(staging)await drainView(renderer)

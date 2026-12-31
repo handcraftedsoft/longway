@@ -42,8 +42,8 @@ export function preAlpineHeight(x,y,s){
   return Math.min(yW,Math.max(PRE_ALPINE.floorY,capped))
 }
 const preAlpineY=wgslFn(`
-fn preAlpineY(x:f32,y:f32,s:f32)->f32{
-  if(y<=220.){return y;}
+fn preAlpineY(x:f32,y:f32,s:f32,weight:f32)->f32{
+  if(y<=220. || weight<=0.){return y;}
   let dx=max(550.,${PRE_ALPINE.xRef}.-x);
   let ds=s-${PRE_ALPINE.sRef}.;
   let dist=sqrt(dx*dx+ds*ds);
@@ -694,6 +694,13 @@ var<workgroup> blocks:array<u32,128>;
 var<workgroup> kept:atomic<u32>;
 var<workgroup> cursor:u32;
 var<workgroup> hidden:u32;
+// Include the sculpted lake silhouette before testing the frustum and
+// individual rows. Otherwise a ridge above the top plane can be dropped
+// even when its lowered profile would cover a more distant valley.
+fn larioFloor(low:f32)->f32{
+  let d=frame.chart+frame.station;
+  return select(low,min(low,220.),d>5479.&&d<6561.);
+}
 // Collapse odd border vertices onto their even neighbors, including
 // in the half and quarter resolution versions used for reflections.
 fn address(x:u32,y:u32,mask:u32,span:u32,stride:u32)->u32{
@@ -707,7 +714,7 @@ fn address(x:u32,y:u32,mask:u32,span:u32,stride:u32)->u32{
 // but pass entirely between two rows. Test the actual jittered projection.
 fn coversRow(box:Box,o:vec3f,lane:u32)->bool{
   let bounds=minmax[u32(box.extent.w)-1u+lane];
-  let low=f32(bounds&65535u)/16.-128.;
+  let low=larioFloor(f32(bounds&65535u)/16.-128.);
   let high=f32(bounds>>16u)/16.-128.;
   let h=vec3f(box.extent.x/8.,(high-low)*.5,box.extent.z/16.);
   let c=vec4f(o.x+(2.*f32(lane%8u)-7.)*h.x,(low+high)*.5,
@@ -732,9 +739,14 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
   let fine=frame.halfHeight>0.&&data.extent.w>0.&&abs(frame.station+o.z)+ext.z<12950.;
   if(lane==0u){
     var keep=true;
+    let lower=o.y-ext.y;
+    let extra=.5*(lower-larioFloor(lower));
+    var centre=o;
+    centre.y-=extra;
+    ext.y+=extra;
     for(var i=0;i<6;i++) {
       let p=frame.planes[i];
-      if(dot(p.xyz,o)+p.w+dot(abs(p.xyz),ext)<0.){keep=false;}
+      if(dot(p.xyz,centre)+p.w+dot(abs(p.xyz),ext)<0.){keep=false;}
     }
     // At full extinction there is no need to span the upper sky with
     // terrain from the next lap. Leave a margin for the coarsest posts.
@@ -838,7 +850,7 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
     const dx=positionLocal.x.sub(l.axle.x),dz=z.sub(l.axle.z)
     const back=dx.mul(dx).add(dz.mul(dz)).sqrt().smoothstep(700,1450).mul(larioMix)
     const sPos=l.chart.sub(z).div(LENGTH).fract().mul(LENGTH)
-    const softY=preAlpineY(positionLocal.x,positionLocal.y,sPos)
+    const softY=preAlpineY(positionLocal.x,positionLocal.y,sPos,back)
     yNode=back.mix(positionLocal.y,softY).min(positionLocal.y)
   }
   mat.positionNode=vec3(positionLocal.x,yNode,z)

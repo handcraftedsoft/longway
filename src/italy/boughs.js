@@ -19,7 +19,8 @@ export function spray(m,id,x,y,z,w,h,yaw,lift,roll,col,shade=.68,twist=0){
     const reach=up*c+bend*d
     return [x+side*a+reach*b,y+up*d-bend*c,z-side*b+reach*a]
   }
-  m.face(point(-.5,0),point(.5,0),point(.5,1),point(-.5,1),col,id,.25,-.25,shade,((id>>2)+1)/4,(id%4)/4)
+  const cols=id<8?4:8,row=id<8?id>>2:4+((id-8)>>3)
+  m.face(point(-.5,0),point(.5,0),point(.5,1),point(-.5,1),col,id,1/cols,-1/cols,shade,(row+1)/cols,(id%cols)/cols)
   m.layer=layer
 }
 
@@ -56,7 +57,7 @@ export function puff(m,r,id,x,y,z,w,h,col,n,stems=false){
     const rise=r(),bank=r()-.5
     const tip=stems?.684*reach:reach
     const root=stems?.084+.46*v:v*.628-.122
-    const lift=leaf?.18+.72*v+rise*.32:v*1.274-.099+rise*.316
+    const lift=leaf?.267+.842*v+rise*.388:v*1.274-.099+rise*.316
     const yaw=PI*.5-a
     const length=h*size*(stems?.702:.764)
     const twist=leaf?w*size*.292*sin(3.79*i+a):0
@@ -69,6 +70,20 @@ export function puff(m,r,id,x,y,z,w,h,col,n,stems=false){
     }
     spray(m,id,x+tip*cos(a),y+h*root,z+tip*sin(a),
       (stems?.999:1.17)*w*size,length,yaw,lift,bank*(leaf?.98:.64),dim(col,k),.72,twist)
+  }
+}
+
+// Each head has a visible stem and collar of leaves. Radiate smaller
+// heads around the outside of a dome, not a row of parallel cutouts.
+export function hydrangea(m,r,x,y,z,width,col,n,yaw=0){
+  for(let j=0;j<n;j++){
+    const a=2.39996*j+r()*.42
+    const t=Math.sqrt((j+.3)/n),radius=t*width*.43
+    const h=width*(.46+.17*r()-.11*t)
+    const lift=1.47-t*(.26+.46*r())
+    const X=x+radius*Math.cos(a),Z=z+radius*Math.sin(a)*.72
+    spray(m,7,X,y-.08*t+.05*r(),Z,h*(.85+r()*.33),h,
+      yaw+Math.sin(a)*1.26,lift,(r()-.5)*.68,dim(col,.80+.20*r()),.72,h*(r()-.5)*.55)
   }
 }
 

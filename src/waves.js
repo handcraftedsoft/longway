@@ -56,7 +56,11 @@ export function waves(renderer){
     {binding:0,resource:renderer.backend.get(map).texture.createView()},
     {binding:1,resource:{buffer:table}},{binding:2,resource:{buffer:drift}}
   ]})
+  // A still can change lens or jitter while sampling the same instant.
+  // The spectrum depends only on time and belongs to this texture.
+  let previousTime=NaN
   return {map,read:pos=>texture(map,pos.div(96)),update(t){
+    if(t===previousTime)return
     for(let i=0;i<28;i++)phase[i]=(info[i][0]-t*info[i][1])%TAU
     device.queue.writeBuffer(drift,0,phase)
     const enc=device.createCommandEncoder(),pass=enc.beginComputePass({label:map.name})
@@ -64,5 +68,6 @@ export function waves(renderer){
     pass.dispatchWorkgroups(N/8,N/8)
     pass.end()
     device.queue.submit([enc.finish()])
+    previousTime=t
   }}
 }

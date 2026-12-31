@@ -242,10 +242,10 @@ export function grass(renderer,scene,l,a){
   strands.onAfterRender=distant.onAfterRender=countIndirect
   scene.add(strands)
   const pages=plantPages(device,rootData,verge,max)
-  let size=0,meadow=0,trees=0
+  let size=0,meadow=0,trees=0,layers=0
   function roots(s,corridor,prefetch){
     const plants=pages(s,corridor,prefetch)
-    size=plants.size;meadow=plants.meadow;trees=plants.trees
+    size=plants.size;meadow=plants.meadow;trees=plants.trees;layers=plants.layers
   }
   const frame=new Float32Array(32),treeFrame=new Float32Array(32),vp=new T.Matrix4(),frustum=new T.Frustum()
   function cull(camera,target,encoder) {
@@ -280,8 +280,8 @@ export function grass(renderer,scene,l,a){
       treeFrame[28]=trees
       device.queue.writeBuffer(treeView,0,treeFrame)
       const groups=Math.ceil((size-trees)/128)
-      runTrees(encoder,groups)
-      if(runLarioTrees)runLarioTrees(encoder,groups)
+      if(layers&1)runTrees(encoder,groups)
+      if(runLarioTrees&&(layers&2))runLarioTrees(encoder,groups)
     }
   }
   const eye=new T.Vector3()

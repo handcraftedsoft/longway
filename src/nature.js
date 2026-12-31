@@ -182,6 +182,9 @@ export function bladeMat(a,l) {
   const u=st.x.sub(.5).mul(direction.mul(2).sub(1)).add(.5)
   const atlas=vec2(u.mul(.242).add(.004).add(sprig.y.mod(4).mul(.25)),st.y.mul(.48).add(.01).add(float(1).sub(sprig.y.div(4).floor().mod(2)).mul(.5)))
   const sample=texture(a.flora,varying(atlas))
+  // The opacity multiplier in needles peaks at 1.596 + .681.
+  // Avoid tracing foliage illumination for fully empty texels.
+  m.maskNode=sample.a.greaterThan(.16)
   const lit=l.foliage(positionWorld,vec3(0,1,0))
   const color=needles(sample,st,b,l.dir,l.sunColor,positionWorld,cameraPosition,l.gold,lit)
   m.colorNode=color.rgb

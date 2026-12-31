@@ -1,9 +1,11 @@
+import {cipressi,orchard,terraceTop} from './cipressi.js'
 import {route,rng,noise,TILE} from '../route.js'
 import {meadowPerTile} from '../plant-pages.js'
-import {limb,puff,spray,groveTree} from './boughs.js'
-import {platanus,promenadeTrees,setback} from './platanus.js'
+import {limb,puff,spray,groveTree,hydrangea} from './boughs.js'
+import {platanus,promenadeTrees,setback,gardenPlanes,planeSeed,treePier} from './platanus.js'
 import {quayWidth} from './promenade.js'
 import {vezioCrag} from './earthworks.js'
+import {woodlandSurvey,hillsideTree,edgeWood,coppice} from './woodland.js'
 import {besideLane,dim} from './kit.js'
 import {pattern as P,pocket as Q} from './patterns.js'
 import impostorMeta from '../impostor-meta.json' with {type:'json'}
@@ -52,7 +54,7 @@ function cypress(m,site,seed,h){
   const lean=(r()-.5)*w*.34,ang0=r()*PI*2
   m.rings(11,10,P.leaves,Math.max(1,Math.round(w*3.2)),(t,a)=>{
     const env=.02+pow(sin(PI*pow(t,.68)),.58)*(.76-.06*t)
-    const rad=env*w*.40*(.90+.14*cos(3*a+4*t+ang0))
+    const rad=env*w*.67*(.90+.14*cos(3*a+4*t+ang0))
     const tint=.52+.44*t+.12*sin(a-.9)
     return [rad*cos(a)+t*lean*sin(ang0),h*(.09+t*.79),rad*sin(a)+t*lean*cos(ang0),dim(0x223224,tint)]
   })
@@ -60,12 +62,12 @@ function cypress(m,site,seed,h){
   for(let j=0;j<68;j++){
     const t=.05+.90*(j+r()*.85)/68,a=j*2.39996+(r()-.5)*.22
     const envelope=pow(sin(PI*pow(t,.68)),.56)
-    const radius=w*(.16+.24*envelope)
-    const spread=w*(.72+r()*.32)*(1-.32*t*t)
-    const length=h*(.095+r()*.045)*(1-.35*t*t)
+    const radius=w*(.035+.37*envelope)
+    const spread=w*(.91+r()*.37)*(.08+.92*envelope)
+    const length=h*(.13+r()*.047)*(1-.49*t*t)
     const roll=(r()-.5)*.48,twist=spread*.22*sin(4.91*j+seed)
-    const slot=j%11===0?4:(j%2===0?2:3)
-    const shadeCol=slot===4?0x3e523e:j%3===0?0x465b46:0x52674e
+    const slot=j%7===0?3:j%11===0?2:4
+    const shadeCol=slot===4?0x546449:j%3===0?0x465b46:0x52674e
     spray(m,slot,cos(a)*radius+t*lean*sin(ang0),h*(.06+t*.89),sin(a)*radius+t*lean*cos(ang0),
       spread,length,PI*.5-a,1.16+t*.28+(r()-.5)*.14,roll,dim(shadeCol,.62+.34*t+.16*r()),.58,twist)
   }
@@ -87,8 +89,8 @@ function shrub(m,site,seed,height){
 }
 // Pollarded planes along the quay. Split the trunk low, then bend
 // each arm towards its own crown. Leave open sky between the elbows.
-function planeTree(m,p,seed){
-  if(!m.compact)return platanus(m,p,seed)
+function planeTree(m,p,seed,off){
+  if(!m.compact)return platanus(m,p,seed,off)
   const r=rng(seed),bark=0xbaa38b
   const h=4.91+r()*2.07
   const col=laurel[Math.floor(r()*4)]
@@ -139,15 +141,14 @@ function holmOak(m,site,seed,h){
   m.origin(site)
   const a0=r()*PI*2,lean=h*(.038+.042*r())
   const fork=h*(.27+.07*r())
-  const rBase=h*(.044+.008*r()),rMid=rBase*.68,rTop=rBase*.48
+  const rBase=h*(.028+.008*r()),rMid=rBase*.68,rTop=rBase*.48
   const p0=[0,-1.0,0]
   const p1=[cos(a0)*lean*.35,fork*.38,sin(a0)*lean*.35]
   const p2=[cos(a0+.55)*lean*.82,fork*.74,sin(a0+.55)*lean*.82]
   const p3=[cos(a0+.25)*lean,fork,sin(a0+.25)*lean]
-  // Curved gnarled 3-segment trunk with basal root buttress flare
-  limb(m,p0,p1,rBase*1.32,rMid*1.05,barkCol,7)
-  limb(m,p1,p2,rMid*1.05,rMid*.84,dim(barkCol,.94),6)
-  limb(m,p2,p3,rMid*.84,rTop,dim(barkCol,.90),6)
+  // Carry the same ring through the crook so bark never breaks at a bend.
+  m.pipe([[...p0,rBase*1.32],[0,.11,0,rBase*1.23],[...p1,rMid*1.05],
+    [...p2,rMid*.84],[...p3,rTop]],rBase,barkCol,8,P.bark)
   const oakTints=[0x586d4c,0x647956,0x4e6344,0x6d805c]
   const boughs=5
   for(let i=0;i<boughs;i++){
@@ -267,7 +268,9 @@ export function gardens(m,line,seat,tile){
     const p=line.at(u)
     if(!m.owns(p.s))continue
     const place=ground(p,offset)
-    cypress(m,place,u,(offset>-10?8.56:11.419)+noise(3.1,u)*5.792)
+    if(!m.compact&&offset>-10&&(u===809||u===838)){
+      shrub(m,place,u*91,u===809?3.62:4.38)
+    }else cypress(m,place,u,(offset>-10?8.56:11.419)+noise(3.1,u)*5.792)
     if(u<405||u>733)shrub(m,place,u*14,.92+noise(1,u)*1.34)
   }
   for(const u of promenadeTrees){
@@ -278,17 +281,24 @@ export function gardens(m,line,seat,tile){
       m.origin(place)
       m.box(0,.046,0,1.52,.119,1.52,0x695139,P.wall,1.33)
     }
-    planeTree(m,place,u*661)
+    planeTree(m,place,planeSeed(u,1),setback(u))
   }
   // Open airy overarching plane trees closing the u=442->492 quay gap cleanly
   // without overlapping 5 dense canopies across u=450..500, plus 0.8 km framing.
   if(!m.compact){
-    for(const [u,off] of [
-      [472,setback(472)-1.5],[484,setback(484)-1.4],
-      [764,6.2],[774,5.4],[784,5.4],[764,-6.4],[776,-6.0]
-    ]){
+    for(const [u,off] of gardenPlanes){
       const p=line.at(u)
-      if(m.owns(p.s))planeTree(m,besideLane(p,off,.132),u*661)
+      if(!m.owns(p.s))continue
+      const site=besideLane(p,off,.132)
+      if(u>=782&&off>0){
+        m.origin(site)
+        treePier(m,off,site.h)
+      }
+      if(off<0){
+        m.origin(site)
+        m.box(0,-.64,0,2.05,1.28,2.14,0xac9678,P.wall,2.6,.72,'u')
+      }
+      planeTree(m,site,planeSeed(u,off),off)
     }
   }
   m.layer='trim'
@@ -318,70 +328,39 @@ export function gardens(m,line,seat,tile){
       if(i%10===0)cypress(m,site,u*19+i,7.5+shoreRng()*4.5)
       else shrub(m,site,u*37+i,1.35+shoreRng()*1.75)
     }
-    // Tall dense wooded cypress & holm-oak crown clothing the compact northern
-    // headland (u=744..786), plus 3 spaced slender cypress spires framing the
-    // open Lake Como bend (u=812, 834, 858) below the stone/iron parapet.
-    const headRng=rng(819437)
-    for(const [u,d,h,yLift] of [
-      [746,9.5,18.5,1.2],[749,13.5,22.0,2.2],[752,17.8,20.4,2.8],[755,10.6,24.2,3.4],
-      [758,15.5,26.5,3.5],[761,20.2,22.8,2.8],[763,11.2,27.4,3.5],[766,18.8,24.6,3.2],
-      [768,21.6,21.5,2.2],[771,22.6,19.8,1.8],[775,22.8,18.8,1.8],[783,22.4,20.4,1.9],
-      [786,21.0,23.8,2.4],[759,8.4,21.2,2.5],[766,8.2,22.6,3.0]
-    ]){
-      const p=line.at(u)
-      if(!m.owns(p.s))continue
-      const site=besideLane(p,d,yLift)
-      cypress(m,site,u*131+Math.round(d*10),h)
+    const villa=cipressi(line)
+    if(m.owns(villa.s)){
+      m.layer='structure'
+      const flowerRng=rng(86196)
+      for(const [i,[x,z,h]] of orchard.entries()){
+        cypress(m,cipressi(line,x,z,terraceTop+.068),719073+i*13,h)
+      }
+      for(const [i,[x,z,h]] of [[-7.34,-1.7,11.7],[-6.02,-5.74,10.2],[-8.37,4.79,8.9]].entries()){
+        coppice(m,cipressi(line,x,z,terraceTop+.068),7174+i*31,h)
+      }
+      // Mounded laurel and hydrangeas on two continuous raised beds.
+      for(let i=0;i<32;i++){
+        const x=i<20?-8.73+.883*i:-8.68+flowerRng()*.78
+        const z=i<20?-6.78+.95*flowerRng():-5.48+.89*(i-20)
+        const site=cipressi(line,x,z,terraceTop+.045)
+        const h=1.12+flowerRng()*1.22
+        shrub(m,site,70894+i*19,h)
+        if(i%3!==1)hydrangea(m,flowerRng,.11,h*.62,-.39,.94,i%2?0xf0a394:0xffdfc9,9,Math.PI)
+      }
+      m.layer='trim'
     }
-    for(const [u,d,h] of [[812,6.2,12.2],[834,6.4,13.6],[858,6.5,13.0]]){
+    for(const [u,d,h] of [[853,6.9,6.63],[882,7.5,6.09],[911,8.1,6.30]]){
       const p=line.at(u)
       if(!m.owns(p.s))continue
       const site=ground(p,d)
-      site.h-=.6
+      site.h-=.14
       cypress(m,site,u*193+Math.round(d*10),h)
     }
-    // Grounded olive & cypress greenery framing the Tile 36 shoreline hamlet
-    // (canopy layer only -> zero extra shrubs/structure draw batches on T36!).
-    const hamR=rng(658636)
-    for(const [hs,hoff,hh] of [
-      [6536,20,7.5],[6548,22,12.5],[6560,19,8.5],[6572,22,14.0],
-      [6584,20,9.5],[6596,24,13.5],[6610,22,12.0],[6626,24,10.5],[6636,26,8.0]
-    ]){
-      if(!m.owns(hs))continue
-      const mr=route(hs)
-      const root=seat(hs,hoff)
-      const by=Number.isFinite(root.y)?Math.max(4.5,root.y):5.0
-      m.origin({x:mr.x+hoff,s:hs,h:by,yaw:hamR()*6.28})
-      puff(m,hamR,2,0,hh*.36,0,hh*.42,hh*.88,0x485c42,10)
-    }
-    // Broad dense 3D holm-oak & stone-pine crowns billowing over the northern promontory
-    // (pure crisp 3D canopy in cool olive-slate matching Monte di Vezio impostors!)
     const headGroveRng=rng(831947)
     const headTints=[0x394840,0x425148,0x34433c,0x48564b]
-    for(const [u,d,h,yLift,id] of [
-      [750,12.2,17.5,2.8,1],[754,16.4,19.2,3.3,0],[759,15.2,21.4,3.5,1],[764,19.8,18.8,2.8,2],
-      [769,21.5,17.2,2.0,1],[776,22.0,16.4,1.8,0],[784,21.2,18.2,2.2,0]
-    ]){
-      const p=line.at(u)
-      if(!m.owns(p.s))continue
-      const site=besideLane(p,d,yLift)
-      groveTree(m,site,id,h,h*1.12,(u*1.7)%6.28,headTints[id%3])
-    }
-    for(let i=0;i<44;i++){
-      const u=742+headGroveRng()*44
-      const d=13.5+headGroveRng()*(24.9-13.5)
-      if(u>769&&u<786&&d>9.4&&d<18.6)continue
-      const p=line.at(u)
-      if(!m.owns(p.s))continue
-      const frontVilla=u>763&&u<786&&d>15.5
-      const site=besideLane(p,d,u>756&&u<786&&d<19?2.8:1.2)
-      const h=frontVilla?8.5+headGroveRng()*4.5:13.5+headGroveRng()*9.5
-      groveTree(m,site,i%3,h,h*1.08,headGroveRng()*6.28,headTints[i%4])
-    }
-    // Dense cool olive-slate 3D woodland clothing the |off|<80 m corridor behind
-    // Porto Lario (s=5640..6340), leaving targa-cabin's forward corridor (s<5640)
-    // wide open (|off|>=24 m) while overhanging the inland bypass behind Varenna
-    // without weakening |off|>=80 m impostors or splitting T32's canopy batch!
+    const clearance=woodlandSurvey(line)
+    edgeWood(m,seat,clearance)
+    // Irregular stands beyond the real trunks at the road edge.
     const beltRng=rng(714829)
     const groveTints=[0x3a4538,0x424d3e,0x333f34,0x485342,0x374337,0x4d5846]
     for(let i=0;i<840;i++){
@@ -411,30 +390,7 @@ export function gardens(m,line,seat,tile){
       const col=sunnyPatch?groveTints[i%2===0?3:5]:groveTints[i%3]
       const h=nearRoad?(16.5+beltRng()*7.0):(14.5+beltRng()*10.5)
       const w=Math.min(h*(.92+beltRng()*.18),Math.max(8.5,2*(Math.abs(off)-6.2)))
-      groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
-    }
-    // Tall overarching 3D canopies flanking the Porto Lario bypass strictly past
-    // s>=5665 (hidden around the headland from targa-cabin s=5400!) while closing
-    // the hillside.jpg bypass corridor seamlessly; T32 throttled to stay 1 batch.
-    const archRng=rng(549811)
-    for(let i=0;i<200;i++){
-      const s=5665+archRng()*615
-      if(!m.owns(s))continue
-      if(s>=5760&&s<5940&&i%3!==0)continue
-      const side=i%2===0?-1:1
-      const off=side*(10.8+archRng()*6.5)
-      if(side>0){
-        const uApprox=Math.max(210,Math.min(920,(s-5460)*1.08))
-        const hp=line.at(uApprox)
-        const hOff=hp.x-route(hp.s).x
-        if(Math.abs(off-hOff)<9.2)continue
-        if(uApprox>=350&&(route(s).x+off)-hp.x>-48)continue
-      }
-      const root=seat(s,off)
-      if(!Number.isFinite(root.y)||root.y<5.8)continue
-      const h=18.5+archRng()*6.5
-      const w=h*(.98+archRng()*.16)
-      groveTree(m,{x:root.x,s,h:root.y,yaw:archRng()*6.28},i%3,h,w,archRng()*6.28,groveTints[i%4])
+      hillsideTree(m,clearance,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
     }
     // Southern inland hillside (s=5225..5640, strictly off in [-84, -30] so
     // targa-cabin's left highway shoulder & alpine peak silhouette stay 100% open!).
@@ -447,7 +403,7 @@ export function gardens(m,line,seat,tile){
       const col=groveTints[i%4]
       const h=13.0+beltRng()*9.5
       const w=h*(.88+beltRng()*.18)
-      groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
+      hillsideTree(m,clearance,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,col)
     }
     // Continuous cliff-tapered coastal woodland along the steep lakeside drop
     // (s=5225..5655, off=+22..+46): heights naturally follow the cliff elevation
@@ -469,7 +425,7 @@ export function gardens(m,line,seat,tile){
       const maxCrown=Math.min(12.5,Math.max(4.8,(rRoad.h-3.2)-root.y))
       const h=maxCrown*(.76+beltRng()*.24)
       const w=h*(.92+beltRng()*.20)
-      groveTree(m,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,groveTints[i%4])
+      hillsideTree(m,clearance,{x:root.x,s,h:root.y,yaw:beltRng()*6.28},i%3,h,w,beltRng()*6.28,groveTints[i%4])
     }
     // Vegetate the Y-fork gore island (s=5510..5665), uphill cut shoulder
     // (s=5490..5665), lakeside slip bank (s=5465..5655), and s=5225..5485
@@ -490,7 +446,7 @@ export function gardens(m,line,seat,tile){
       const maxH=Math.min(17.5,7.0+(s-5505)*.095)
       const h=maxH*(.76+goreRng()*.24)
       const w=h*(.96+goreRng()*.20)
-      groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
+      hillsideTree(m,clearance,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
     }
     for(let i=0;i<120;i++){
       const s=5490+goreRng()*175
@@ -501,7 +457,7 @@ export function gardens(m,line,seat,tile){
       if(!Number.isFinite(root.y)||root.y<6.0)continue
       const h=10.5+goreRng()*6.2
       const w=Math.min(h*(.96+goreRng()*.18),Math.max(6.5,2*(Math.abs(off)-6.8)))
-      groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
+      hillsideTree(m,clearance,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
     }
     for(let i=0;i<56;i++){
       const s=5465+goreRng()*190
@@ -514,39 +470,15 @@ export function gardens(m,line,seat,tile){
       if(!Number.isFinite(root.y)||root.y<4.5||root.y>hp.h-2.5)continue
       const h=Math.min(12.0,Math.max(5.5,(hp.h+2.0)-root.y))*(.78+goreRng()*.22)
       const w=h*(.96+goreRng()*.20)
-      groveTree(m,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
+      hillsideTree(m,clearance,{x:root.x,s,h:root.y,yaw:goreRng()*6.28},i%3,h,w,goreRng()*6.28,groveTints[i%4])
     }
-    // Parallax-verified 3D woodland screening the bypass & harbour slip-ramp
-    // Y-fork in hillside.jpg while keeping targa-cabin (s=5400) 100% clear:
-    // - bypass-gore crowns (+11.5..+14.5 m east of main road, >=1.9 m clear of
-    //   guardrail) project across the bypass tarmac from NE hillside vantage;
-    // - slip-lake & slip-gore crowns (u=78..222, hOff +/- 6.8 m) directly bridge
-    //   the harbour slip-ramp 13-69 m east of main road (T30/T31 canopy, +0 draws).
-    for(const [s,off,h,w] of [
-      [5548,11.5,15.5,12.0],[5564,12.2,17.0,13.0],[5582,13.0,18.5,14.0],
-      [5600,13.5,19.5,15.0],[5620,14.0,20.0,16.0],[5642,14.5,20.5,16.5],[5660,14.5,21.0,17.0]
-    ]){
-      if(!m.owns(s))continue
-      const root=seat(s,off)
-      if(!Number.isFinite(root.y)||root.y<5.5)continue
-      groveTree(m,{x:root.x,s,h:root.y,yaw:(s*.37)%6.28},Math.round(s)%3,h,w,(s*.53)%6.28,groveTints[Math.round(s)%4])
-    }
+    // The foot of the harbour ramp is visible at walking distance.
+    m.layer='structure'
     for(let u=78;u<=222;u+=18){
       const hp=line.at(u)
       if(!m.owns(hp.s))continue
-      const hOff=hp.x-route(hp.s).x
-      const t=(u-78)/144
       for(const side of [-1,1]){
         if(side<0&&u<96)continue
-        // Keep giant planar groveTrees >= 16 m off the slip road so chase-01 (u=110)
-        // never sees magnified <8 m billboard slabs; plant branched 3D holm oaks closer.
-        const off=hOff+side*16.5
-        const root=seat(hp.s,off)
-        if(Number.isFinite(root.y)&&root.y>=4.6){
-          const h=side>0?(14.5+t*4.0):(12.5+t*5.0)
-          const w=side>0?(14.5+t*4.5):(12.5+t*5.5)
-          groveTree(m,{x:root.x,s:hp.s,h:root.y,yaw:(u*.41+side)%6.28},(u+side+3)%3,h,w,(u*.29)%6.28,groveTints[(u+1)%4])
-        }
         const nearSite=ground(hp,side*(7.6+(u%3)*1.2))
         if(Number.isFinite(nearSite.h)&&nearSite.h>=4.6){
           holmOak(m,nearSite,u*173+(side>0?17:5),9.4+(u%5)*.85)
@@ -566,7 +498,7 @@ export function gardens(m,line,seat,tile){
       if(!Number.isFinite(root.y)||root.y<4.4||root.y>rRoad.h-1.5)continue
       const h=Math.min(8.5,Math.max(1.3,(rRoad.h-1.1)-root.y))*(.78+maqRng()*.22)
       const w=h*(1.45+maqRng()*.45)
-      groveTree(m,{x:root.x,s,h:root.y,yaw:maqRng()*6.28},i%3,h,w,maqRng()*6.28,groveTints[i%4])
+      hillsideTree(m,clearance,{x:root.x,s,h:root.y,yaw:maqRng()*6.28},i%3,h,w,maqRng()*6.28,groveTints[i%4])
     }
     for(let i=0;i<150;i++){
       const s=5225+maqRng()*260
@@ -578,7 +510,7 @@ export function gardens(m,line,seat,tile){
       const edgeTaper=nearEdge?Math.min(1,(-off-10.2)/5.5):1
       const h=nearEdge?(1.2+maqRng()*1.9)*edgeTaper:(3.4+maqRng()*3.2)
       const w=Math.min(h*(1.18+maqRng()*.30),Math.max(2.0,2*(-off-8.2)))
-      groveTree(m,{x:root.x,s,h:root.y,yaw:maqRng()*6.28},i%3,h,w,maqRng()*6.28,groveTints[i%4])
+      hillsideTree(m,clearance,{x:root.x,s,h:root.y,yaw:maqRng()*6.28},i%3,h,w,maqRng()*6.28,groveTints[i%4])
     }
     // Crisp 3D southern headland grove (u=245..375, s>=5655 — well clear of targa-cabin s=5400
     // and >= 14.5 m off the harbour lane so chase-02 at u=260 shows 3D crowns, not near slabs).
@@ -589,7 +521,7 @@ export function gardens(m,line,seat,tile){
       const site=ground(p,d)
       if(!Number.isFinite(site.h)||site.h<4.6)continue
       const h=12.0+headGroveRng()*9.0
-      groveTree(m,site,i%3,h,h*.95,headGroveRng()*6.28,headTints[i%4])
+      hillsideTree(m,clearance,site,i%3,h,h*.95,headGroveRng()*6.28,headTints[i%4])
     }
     for(const [u,d,h] of [[248,8.4,10.2],[264,8.8,11.4],[278,8.6,10.8],[254,-8.2,10.6],[272,-9.0,11.2]]){
       const p=line.at(u)
@@ -597,15 +529,7 @@ export function gardens(m,line,seat,tile){
       const site=ground(p,d)
       if(Number.isFinite(site.h)&&site.h>=4.6)holmOak(m,site,u*191+Math.round(d*7),h)
     }
-    for(let i=0;i<36;i++){
-      const u=748+headRng()*38,d=7.8+headRng()*16.5
-      // Keep the footprint of the northern headland villa itself clear
-      if(u>769&&u<787&&d>9.5&&d<18.8)continue
-      const p=line.at(u)
-      if(!m.owns(p.s))continue
-      const site=besideLane(p,d,u>758&&u<800&&d<19?3.1:1.3)
-      shrub(m,site,77000+i*19,2.2+headRng()*3.2)
-    }
+    m.layer='trim'
     // Tall dark cypresses framing the southern headland pavilion (u=340..374)
     for(const [u,d,h] of [
       [343,10.2,13.8],[346,14.8,15.6],[349,15.4,12.6],[362,15.0,14.8],

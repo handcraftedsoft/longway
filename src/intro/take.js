@@ -234,7 +234,7 @@ export function take(rt,{size,nativeHigh=()=>false,restore,start,arrive,origin=0
     for(let i=4;i>=0&&!cancelled();i--){
       const sample=await paint(modern-i/fps,1/fps,false)
       const ms=sample.gpu??sample.ms
-      if(ms>(sample.gpu==null?60:1000/fps)&&++slow===2)quality.relieve(ms,true)
+      if(!nativeHigh()&&ms>(sample.gpu==null?60:1000/fps)&&++slow===2)quality.relieve(ms,true)
     }
   }
   async function finish(played){
