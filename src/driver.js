@@ -256,8 +256,8 @@ fn driverHead(
   let L=normalize(sunDir);
   let nl=dot(N,L);
   let nv=max(0.,dot(N,V));
-  // Strict geometric + chroma hair mask: crown (y>0.180) and back-of-head (z<-0.008 && y>0.095) are ALWAYS hair!
-  let geoHair=max(smoothstep(.178,.202,p.y),smoothstep(.008,-.020,p.z)*smoothstep(.095,.122,p.y));
+  // Strict geometric + chroma hair mask (ascending Metal MSL smoothsteps!): crown & back-of-head are ALWAYS dark espresso hair!
+  let geoHair=max(smoothstep(.178,.202,p.y),(1.-smoothstep(-.020,.008,p.z))*smoothstep(.095,.122,p.y));
   let chromaHair=1.-smoothstep(.09,.25,dye.r-dye.b);
   let hair=clamp(max(geoHair,chromaHair),0.,1.);
   let skin=1.-hair;
@@ -382,7 +382,7 @@ export function driver(a,body,original,cube,sceneLight){
   top.position.set(0,-.014,0)
   top.rotation.y=Math.PI
   look.add(top)
-  const hair=driverHair(top,sceneLight)
+  const hair=driverHair(top,sceneLight,a['driver-hair'],a['driver-hair-strip'])
   const collar=collarBand()
   passenger.add(jacket,look,collar)
   const turn=gripPose(jacket),hold=propGrip(jacket),reach=gestures(jacket)
@@ -472,7 +472,7 @@ export function driver(a,body,original,cube,sceneLight){
   jacket.castShadow=jacket.receiveShadow=true
 
   top.traverse(m=>{
-    if(!m.isMesh||m===hair.mesh)return
+    if(!m.isMesh||m===hair.mesh||m===hair.wisps)return
     const src=m.material
     if(src?.map){
       const headMat=new T.MeshStandardNodeMaterial({

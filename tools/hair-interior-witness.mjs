@@ -12,6 +12,7 @@ import {mkdirSync,existsSync,readFileSync,writeFileSync} from 'node:fs'
 const URL_BASE=process.env.URL_BASE||'http://127.0.0.1:4198/'
 const TAG=process.env.TAG||'00-baseline'
 const PREV=process.env.PREV||''
+const QUERY_EXTRA=process.env.QUERY_EXTRA||''
 const SAMPLES=+(process.env.SAMPLES||12)
 const MOTION_FRAMES=+(process.env.MOTION_FRAMES||18)
 const OUT='.cache/hair-interior/views/'+TAG
@@ -36,6 +37,13 @@ function aimCockpit(eye,target){
 // Inside Spyder cell space, Sofia head origin is (+0.402, 1.013, +0.154).
 // Inside Spyder body space, Sofia head origin is (+0.363, 0.897, +0.324).
 const CAMERAS={
+  'girl-portrait':{
+    car:'spyder',branch:'harbour',u:525,wishes:true,speed:12,wishTime:1.6,
+    cockpit:true,
+    // Official Denis Portrait / passenger comparison matching src/camera-rig.js look-right across dash, VDO gauges & grab handle at Porto Lario lakeside
+    shot:{cockpit:true,...aimCockpit([-0.244,1.055,-0.049],[0.35,0.89,0.14]),fov:56,aperture:0},
+    label:'Official Girl Portrait & Cabin (Lakeside)'
+  },
   'hair-backlit':{
     car:'spyder',s:25250,wishes:true,speed:24,wishTime:1.2,
     cockpit:false,
@@ -136,7 +144,7 @@ if(!process.env.SKIP_CAPTURE){
         localStorage.setItem('longway.prefs',JSON.stringify({muted:true,wishes:true,open:open!==false,color:0}))
       },{open:first.open})
       const loc=first.branch?`branch=${first.branch}&u=${first.u}`:`s=${first.s}`
-      const url=`${URL_BASE}?car=${car}&${loc}&view=2&quality=high&intro=0&paused&clean&rolling`
+      const url=`${URL_BASE}?car=${car}&${loc}&view=2&quality=high&intro=0&paused&clean&rolling${QUERY_EXTRA}`
       await page.goto(url,{waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>window.endlessRoad?.started&&!document.querySelector('#loader')&&window.endlessRoad.settled,null,{timeout:90000})
       await page.waitForFunction(()=>window.endlessRoad?.rt?.world?.auto?.companions?.ready,null,{timeout:60000})

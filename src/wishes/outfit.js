@@ -3,8 +3,8 @@ import {Sculpt} from './sculpt.js'
 import {TAU,smooth} from '../route.js'
 
 const {sin,cos,abs,pow,sign}=Math
-const linen=0xeedac2,rose=0xbf2957,denim=0x425774,cuff=0x5095a4
-const honey=0xed9b28,skin=0xf0b6a1,navy=0x233040
+const linen=0xf2e5d2,rose=0xb62432,denim=0x2a3b56,cuff=0x385478
+const honey=0x233040,skin=0xd49d7e,navy=0x1e2a3c
 
 function cushion(shape){
   // Follow the slope of the pleated seat, then roll the two sides of
@@ -136,7 +136,10 @@ function sleeves(){
     [.159,0,0,.027,.028],[.162,0,0,.021,.02]
   ],linen,22,4,(p,u,v)=>{
     folds(p,u,v)
-    if(p[1]>.128)p[3]=p[1]>.14&&p[1]<.149?honey:rose
+    if(p[1]>.130&&p[1]<.158){
+      const s=(p[1]-.130)/.028
+      if((s>.06&&s<.24)||(s>.40&&s<.58)||(s>.74&&s<.92))p[3]=rose
+    }
   })
   return {upper:arm.pack(),lower:forearm.pack(),leftHand:hand(-1),rightHand:hand(1)}
 }

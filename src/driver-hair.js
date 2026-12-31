@@ -1,17 +1,28 @@
-// Layered short textured hair cards for the driver (portrait.glb).
-// Self-contained mipmapped 256x256 DataTexture (zero sub-pixel stipple aliasing at cabin-wide!).
-// Parented to the driver's head pivot (`top` inside `look`), so `look.visible = !v.cockpit`
-// hides it completely in cockpit views (0.00 ms cockpit cadence cost).
+// Real-time mesh-2-hair short hair cards for the driver (portrait.glb, Round 15):
+//   - Loads baked V-cambered short hair cards from public/models/driver-hair.glb paired with
+//     its 8-column multi-fiber strandStripAtlas (public/textures/driver-hair-strip.webp),
+//     shaded with dark espresso anisotropic Kajiya-Kay / Marschner TSL shading & gentle wind flutter.
+//   - Two-pass Apple Silicon Early-Z core (Pass A) + continuous-alpha crown/nape wisps (Pass B),
+//     parented to the driver's head pivot (`top` inside `look`), so `look.visible = !v.cockpit`
+//     keeps cockpit cadence cost at 0.00 ms!
+//   - Preserves the previous procedural mipmapped driver hair behind `?hair=legacy` (or when no
+//     baked driver-hair.glb is supplied in unit tests).
 import {
   BufferAttribute,BufferGeometry,DataTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,
   Mesh,MeshBasicNodeMaterial,NoColorSpace,RGBAFormat,Sphere,UnsignedByteType,Vector3
 } from 'three/webgpu'
 import {
-  attribute,cameraPosition,normalWorld,positionGeometry,positionWorld,
-  texture,uniform,uv,varying,vec3,wgslFn
+  attribute,cameraPosition,modelWorldMatrix,normalGeometry,normalWorld,positionGeometry,positionWorld,
+  texture,uniform,uv,varying,vec3,vec4,wgslFn
 } from 'three/tsl'
 
 const {PI,sin,cos,sqrt,max,min,abs}=Math
+
+function useLegacyHair(){
+  try{
+    return typeof location!=='undefined'&&new URLSearchParams(location.search).get('hair')==='legacy'
+  }catch{return false}
+}
 
 function prng(seed){
   let a=seed>>>0
@@ -27,8 +38,6 @@ function buildShortHairAtlas(){
   const W=256,H=256
   const r=new Float32Array(W*H),g=new Float32Array(W*H),b=new Float32Array(W*H),a=new Float32Array(W*H)
   const rand=prng(19690427)
-  // 52 cohesive, naturally tapered soft dark espresso lock strands (wider 1.3-2.1 px + mipmaps ->
-  // silky anti-aliased silhouette breakup with ZERO sub-pixel stipple noise at cabin-wide distance!)
   for(let i=0;i<52;i++){
     const depth=0.22+0.78*(i/51)
     const u0=0.16+0.68*rand()
@@ -89,6 +98,7 @@ function driverScalpR(az,y){
   return (0.113*back*back+0.088*side*side+0.080*front*front)*dome*lowerTaper+0.002
 }
 
+// PBR-matched dark-espresso anisotropic driver hair shading (strict ascending smoothstep bounds for Metal MSL!)
 const driverHairShade=wgslFn(`
 fn dHair(
   wPos:vec3f,nW:vec3f,sT:vec3f,camPos:vec3f,sunDir:vec3f,sunCol:vec3f,
@@ -97,15 +107,13 @@ fn dHair(
   let V=normalize(camPos-wPos);
   let L=normalize(sunDir);
   let N=normalize(nW);
-  let T=normalize(sT+N*(tex.b-.5)*.22);
+  let T=normalize(sT+N*(tex.b-.5)*.24);
   let vCoord=hData.x;
   let seed=hData.y;
-  // PBR-matched dark-espresso hair (divided by PI to match MeshStandardNodeMaterial scalp albedo ->
-  // ZERO bright tan leopard-spot contrast on driver head in cabin-wide!)
-  let rootCol=vec3f(.0020,.0016,.0013);
-  let tipCol=vec3f(.0034,.0027,.0021)*(.86+.28*tex.r)*(.92+.16*seed);
-  let pigment=mix(rootCol,tipCol,smoothstep(.16,.96,vCoord));
-  let occ=.68+.32*tex.g;
+  let rootCol=vec3f(.013,.0092,.0064);
+  let tipCol=vec3f(.026,.0185,.0128)*(.86+.28*tex.r)*(.94+.12*seed);
+  let pigment=mix(rootCol,tipCol,smoothstep(.12,.96,vCoord));
+  let occ=.72+.28*tex.g;
 
   let nl=dot(N,L);
   let sinTi=clamp(dot(L,T),-.98,.98);
@@ -113,27 +121,139 @@ fn dHair(
   let th=(sinTi+sinTo)*.54;
   let dR=(th+.08)/.28;
   let mR=exp(-.5*dR*dR);
-  let sunNeutral=mix(sunCol,vec3f(dot(sunCol,vec3f(.30,.55,.15))),.58);
-  let lobeR=vec3f(.0026,.0023,.0020)*mR*smoothstep(-.20,.70,nl)*occ;
-  let back=pow(max(0.,dot(-V,L)+.20)/1.20,3.6)*pow(1.-abs(dot(N,V)),2.2);
-  let lobeTT=vec3f(.0022,.0017,.0013)*back*smoothstep(.50,1.,vCoord)*(.28+.44*gold);
+  let sunNeutral=mix(sunCol,vec3f(dot(sunCol,vec3f(.30,.55,.15))),.52);
+  let lobeR=vec3f(.0055,.0044,.0034)*mR*smoothstep(-.20,.70,nl)*occ;
+  let back=pow(max(0.,dot(-V,L)+.22)/1.22,3.4)*pow(1.-abs(dot(N,V)),2.2);
+  let lobeTT=vec3f(.0038,.0026,.0018)*back*smoothstep(.45,1.,vCoord)*(.30+.46*gold);
 
-  let diff=pigment*(.32+.68*max(0.,nl))*occ;
-  let amb=pigment*skyBounce*(.58+.42*clamp(N.y*.5+.5,0.,1.))*occ*1.4;
+  let diff=pigment*(.36+.64*max(0.,nl))*occ;
+  let amb=pigment*skyBounce*(.58+.42*clamp(N.y*.5+.5,0.,1.))*occ*1.35;
   return sunNeutral*(diff+lobeR+lobeTT)+amb;
 }`)
 
-// Silky mipmapped continuous anti-aliased lock alpha (zero stipple dots, soft organic silhouette breakup!)
+// Silky mipmapped continuous anti-aliased outer crown & nape lock alpha (zero binary hash-marks or sawtooth nape!)
 const driverHairAlpha=wgslFn(`
-fn dHairAlpha(alpha:f32,vCoord:f32,uCoord:f32)->f32{
-  let rootFade=smoothstep(.00,.22,vCoord);
-  let tipFade=pow(smoothstep(1.,.32,vCoord),1.15);
-  let edgeFade=smoothstep(.04,.22,uCoord)*smoothstep(.96,.78,uCoord);
-  let strand=smoothstep(.08,.72,alpha);
-  return clamp(strand*rootFade*tipFade*edgeFade*.94,0.,1.);
+fn dHairAlpha(alpha:f32,vCoord:f32,uCoord:f32,cols:f32)->f32{
+  let rootFade=smoothstep(.00,.14,vCoord);
+  let tipFade=pow(1.-smoothstep(.34,1.,vCoord),1.15);
+  let uCol=fract(uCoord*cols);
+  let uCenter=abs(uCol-.5)*2.;
+  let tipW=mix(1.,.26,smoothstep(.48,1.,vCoord));
+  let edgeFade=1.-smoothstep(tipW*.54,tipW,uCenter);
+  let strand=smoothstep(.04,.52,alpha);
+  return clamp(strand*rootFade*tipFade*edgeFade*.95,0.,1.);
 }`)
 
-export function driverHair(portrait,light){
+// Dense inner shingle base (low threshold 0.16 + pointed tips eliminates polka-dot scalp holes & aliased hash-marks!)
+const driverCoreAlpha=wgslFn(`
+fn dHairCore(alpha:f32,vCoord:f32,uCoord:f32)->f32{
+  let rootFade=mix(.92,1.,smoothstep(.00,.06,vCoord));
+  let tipFade=1.-smoothstep(.68,1.,vCoord);
+  let uCol=fract(uCoord*8.);
+  let uCenter=abs(uCol-.5)*2.;
+  let tipW=mix(1.,.28,smoothstep(.54,1.,vCoord));
+  let edgeFade=1.-smoothstep(tipW*.72,tipW,uCenter);
+  return step(.16,alpha*rootFade*tipFade*edgeFade);
+}`)
+
+function extractDriverPrimitives(scene){
+  if(!scene)return null
+  const meshes=[]
+  scene.traverse(o=>{if(o.isMesh&&o.geometry)meshes.push(o)})
+  if(!meshes.length)return null
+  const meta=meshes[0].userData||scene.userData||{}
+  return {
+    coreGeo:meshes[0].geometry,
+    wispGeo:meshes[1]?.geometry||null,
+    coarseCoreCount:meta.coarseCoreCount||0,
+    coarseWispCount:meta.coarseWispCount||0,
+    meta
+  }
+}
+
+export function driverHair(portrait,light,bakedScene=null,stripAtlasTex=null){
+  const windU=uniform(0),timeU=uniform(0)
+  const sunDir=light?.dir??uniform(new Vector3(0.45,0.55,-0.70).normalize())
+  const sunCol=light?.sunColor??uniform(new Vector3(1.5,1.25,0.9))
+  const gold=light?.gold??uniform(0)
+  const skyBounce=varying(light?.indirect?light.indirect(normalWorld):vec3(0.55,0.62,0.74))
+
+  // Path 1: Baked mesh-2-hair short hair cards (.glb) + 8-column strandStripAtlas (.webp)
+  const parsed=!useLegacyHair()?extractDriverPrimitives(bakedScene):null
+  if(parsed?.coreGeo){
+    const {coreGeo,wispGeo,coarseCoreCount,coarseWispCount,meta}=parsed
+    const sphere=new Sphere(new Vector3(0,0.18,-0.02),0.16)
+    coreGeo.boundingSphere=sphere
+    coreGeo.userData.fullCount=coarseCoreCount
+    if(coarseCoreCount>0&&coarseCoreCount<coreGeo.index.count){
+      coreGeo.setDrawRange(coarseCoreCount,coreGeo.index.count-coarseCoreCount)
+    }
+    if(wispGeo){
+      wispGeo.boundingSphere=sphere
+      wispGeo.userData.fullCount=coarseWispCount
+      if(coarseWispCount>0&&coarseWispCount<wispGeo.index.count){
+        wispGeo.setDrawRange(coarseWispCount,wispGeo.index.count-coarseWispCount)
+      }
+    }
+    const atlas=stripAtlasTex??buildShortHairAtlas()
+    const makeMat=translucent=>{
+      const m=new MeshBasicNodeMaterial({
+        side:DoubleSide,
+        transparent:translucent,
+        depthWrite:!translucent,
+        alphaTest:translucent?0:0.34
+      })
+      m.map=atlas
+      const uvNode=uv()
+      const hData=varying(attribute('_hair_data','vec4'))
+      const sTan=varying(modelWorldMatrix.mul(vec4(attribute('tangent','vec4').xyz,0)).xyz).normalize()
+      const texSample=texture(atlas,uvNode)
+      const flutter=timeU.mul(14).add(positionGeometry.x.mul(37)).add(positionGeometry.z.mul(29)).sin()
+        .mul(hData.x.mul(hData.x)).mul(windU).mul(0.0022)
+      m.positionNode=positionGeometry.add(vec3(flutter,flutter.mul(0.3),flutter.mul(-0.6)))
+      if(translucent){
+        m.opacityNode=driverHairAlpha(texSample.a,hData.x,uvNode.x,8)
+      }else{
+        m.maskNode=driverCoreAlpha(texSample.a,hData.x,uvNode.x).greaterThan(0.5)
+      }
+      m.colorNode=driverHairShade(
+        positionWorld,normalWorld,sTan,cameraPosition,sunDir,sunCol,skyBounce,texSample,hData.xz,gold
+      )
+      return m
+    }
+
+    const mesh=new Mesh(coreGeo,makeMat(false))
+    mesh.name='DriverHair'
+    mesh.castShadow=true
+    mesh.receiveShadow=false
+    mesh.renderOrder=2
+    portrait.add(mesh)
+
+    const wisps=wispGeo?new Mesh(wispGeo,makeMat(true)):null
+    if(wisps){
+      wisps.name='DriverHairWisps'
+      wisps.castShadow=false
+      wisps.receiveShadow=false
+      wisps.renderOrder=3
+      portrait.add(wisps)
+    }
+
+    return {
+      mesh,
+      wisps,
+      geometry:coreGeo,
+      wispGeometry:wispGeo,
+      mode:'mesh-2-hair',
+      count:meta.totalCards||295,
+      update(v){
+        const spd=v.speed??0
+        windU.value=max(0,min(1,spd/26))*(v.open!==false||!!v.chassis?1:0.25)
+        timeU.value=v.time??v.wishTime??0
+      }
+    }
+  }
+
+  // Path 2: Legacy procedural short hair cards (`?hair=legacy` or unit tests without GLB)
   const rand=prng(19690511)
   const atlas=buildShortHairAtlas()
   const SEGS=3,COLS=2
@@ -149,7 +269,6 @@ export function driverHair(portrait,light){
     const base=pos.length/3
     const partSign=sx>=0?1:-1
     let px=sx,py=y,pz=sz
-    // Tousled swept-back short hair breaking up the smooth sculpted helmet silhouette organically
     let dx=partSign*0.24*(y>0.20?1:0.42)+(rand()-0.5)*0.28
     let dy=-0.62+(y>0.21?0.34:0)+(sz>0?0.38:0)
     let dz=-0.68+(rand()-0.5)*0.24
@@ -165,7 +284,6 @@ export function driverHair(portrait,light){
 
     for(let k=0;k<=SEGS;k++){
       const t=k/SEGS
-      // Generous soft lock lift (3-8 mm) breaks up the sculpted helmet contour with real feathery hair tips!
       const curveLift=lift*sin(t*PI*0.78)-0.004*t*t
       let cx=px+dx*(len*t)+nx*curveLift
       const sideLift=max(0,min(1,(abs(cx)-0.028)/0.032))*0.014
@@ -191,8 +309,6 @@ export function driverHair(portrait,light){
     cardCount++
   }
 
-  // Cohesive ~295 longer overlapping mipmapped dark espresso locks (>=220 dense coverage ->
-  // continuous flowing short hair with soft feathered crown/nape edges and ZERO leopard-spot blotches!)
   for(let i=0;i<116;i++){
     const f=(i+0.5)/116
     const az=(-1+2*f)*PI+(rand()-0.5)*0.12
@@ -219,12 +335,6 @@ export function driverHair(portrait,light){
   geo.setIndex(idx)
   geo.boundingSphere=new Sphere(new Vector3(0,0.18,-0.02),0.16)
 
-  const windU=uniform(0),timeU=uniform(0)
-  const sunDir=light?.dir??uniform(new Vector3(0.45,0.55,-0.70).normalize())
-  const sunCol=light?.sunColor??uniform(new Vector3(1.5,1.25,0.9))
-  const gold=light?.gold??uniform(0)
-  const skyBounce=varying(light?.indirect?light.indirect(normalWorld):vec3(0.55,0.62,0.74))
-
   const mat=new MeshBasicNodeMaterial({side:DoubleSide,transparent:true,depthWrite:false})
   mat.map=atlas
   const uvNode=uv()
@@ -234,7 +344,7 @@ export function driverHair(portrait,light){
   const flutter=timeU.mul(14).add(positionGeometry.x.mul(37)).add(positionGeometry.z.mul(29)).sin()
     .mul(hMeta.x.mul(hMeta.x)).mul(windU).mul(0.0025)
   mat.positionNode=positionGeometry.add(vec3(flutter,flutter.mul(0.3),flutter.mul(-0.6)))
-  mat.opacityNode=driverHairAlpha(texSample.a,hMeta.x,uvNode.x)
+  mat.opacityNode=driverHairAlpha(texSample.a,hMeta.x,uvNode.x,1)
   mat.colorNode=driverHairShade(
     positionWorld,normalWorld,sTan,cameraPosition,sunDir,sunCol,skyBounce,texSample,hMeta,gold
   )
@@ -247,7 +357,9 @@ export function driverHair(portrait,light){
   portrait.add(mesh)
   return {
     mesh,
+    wisps:null,
     geometry:geo,
+    mode:'legacy',
     count:cardCount,
     update(v){
       const spd=v.speed??0

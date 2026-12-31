@@ -10,7 +10,7 @@ import {group,mesh} from '../encounters/shape.js'
 import {fabrics} from './materials.js'
 import {passenger} from './outfit.js'
 import {dress} from './skin.js'
-import {hairCards} from './hair.js'
+import {hairCards,extractHairPrimitives,useLegacyHair} from './hair.js'
 import {rig} from './rig.js'
 export {puppyVoice} from './bark.js'
 
@@ -81,8 +81,20 @@ async function models(signal){
     }
     return model
   }
+  async function loadHairMesh(){
+    if(useLegacyHair())return null
+    return media('models/sofia-hair.glb',async blob=>{
+      signal?.throwIfAborted()
+      const {scene}=await loader.parseAsync(await blob.arrayBuffer(),'')
+      signal?.throwIfAborted()
+      const parsed=extractHairPrimitives(scene)
+      if(!parsed?.coreGeo)throw new Error('Incomplete hair mesh sofia-hair.glb')
+      return parsed
+    },undefined,signal)
+  }
   async function loadHairAtlas(){
-    return media('textures/hair-cards.webp',async blob=>{
+    const atlasPath=useLegacyHair()?'textures/hair-cards-legacy.webp':'textures/sofia-hair-strip.webp'
+    return media(atlasPath,async blob=>{
       signal?.throwIfAborted()
       const bitmap=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
       if(abandoned){bitmap.close();return null}
@@ -99,9 +111,11 @@ async function models(signal){
     },undefined,signal)
   }
   try{
-    const [sofia,labradoodle,hairAtlas]=await Promise.all([load('sofia'),load('labradoodle'),loadHairAtlas()])
+    const [sofia,labradoodle,hairAtlas,hairMesh]=await Promise.all([
+      load('sofia'),load('labradoodle'),loadHairAtlas(),loadHairMesh()
+    ])
     signal?.throwIfAborted()
-    return {sofia,labradoodle,hairAtlas,...passenger()}
+    return {sofia,labradoodle,hairAtlas,hairMesh,...passenger()}
   }catch(error){
     // A sibling GLB may still be decoding when its partner fails.
     abandoned=true
@@ -186,7 +200,7 @@ export function passengers(body,light,coachwork,signal){
       return o
     }
     const actors=rig(root,fit,skins,girl=>{
-      const strands=hairCards(girl,light,parts.hairAtlas,coachwork)
+      const strands=hairCards(girl,light,parts.hairAtlas,coachwork,parts.hairMesh)
       strands.mesh.onBeforeRender=detail
       if(strands.wisps)strands.wisps.onBeforeRender=detail
       if(strands.bow)strands.bow.onBeforeRender=detail

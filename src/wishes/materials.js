@@ -20,7 +20,7 @@ fn handSSS(base:vec3f,nW:vec3f,wPos:vec3f,camPos:vec3f,sunDir:vec3f,sunCol:vec3f
   let nl=dot(N,L);
   let wrap=max(vec3f(0.),vec3f(smoothstep(-.45,.82,nl),smoothstep(-.18,.90,nl),smoothstep(-.06,.95,nl))-vec3f(max(0.,nl)));
   let fuzz=pow(1.-max(0.,dot(N,V)),3.2)*smoothstep(-.2,.6,nl);
-  return base*wrap*vec3f(.42,.14,.06)*sunCol*.65+vec3f(.20,.14,.10)*fuzz*sunCol*.32+base*sky*.062*vec3f(1.08,.97,.90);
+  return base*wrap*vec3f(.18,.085,.045)*sunCol*.42+vec3f(.14,.10,.07)*fuzz*sunCol*.24+base*sky*.038*vec3f(1.04,.98,.92);
 }`)
 
 export function fabrics(light){
@@ -29,7 +29,7 @@ export function fabrics(light){
   const sunDir=light.dir??uniform(new Vector3(0.45,0.55,-0.70).normalize())
   const sunCol=light.sunColor??uniform(new Vector3(1.5,1.25,0.9))
 
-  const skinMat=new MeshStandardNodeMaterial({vertexColors:true,roughness:.52,side:DoubleSide})
+  const skinMat=new MeshStandardNodeMaterial({vertexColors:true,roughness:.74,envMapIntensity:.12,side:DoubleSide})
   skinMat.emissiveNode=handSSS(diffuseColor.rgb,normalWorld,positionWorld,cameraPosition,sunDir,sunCol,skyVec)
 
   const clothMat=new MeshStandardNodeMaterial({vertexColors:true,roughness:.86,side:DoubleSide})

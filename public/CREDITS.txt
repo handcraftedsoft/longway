@@ -82,8 +82,11 @@ https://grab3d.com/models/anatomy/human-head/
 
 The young passenger and Labradoodle were made for Endless Road. Original
 character images by Google Nano Banana 3 and 3D bases by Meshy 7.5 via fal.
-The seated outfit, hands, booster, rigging, animation and procedural multi-strand
-hair-card atlas (hair-cards.webp) were built for Endless Road.
+The seated outfit, hands, booster, rigging, animation and real-time hair cards
+(sofia-hair.glb, driver-hair.glb, sofia-hair-strip.webp, driver-hair-strip.webp)
+were baked offline using vibegameengine/mesh-2-hair (@vibegameengine/plugin-mesh2hair,
+MIT License, https://github.com/vibegameengine/mesh-2-hair) from the project's
+existing character busts, with legacy procedural fallback (hair-cards-legacy.webp).
 
 Paint reference: Rennbow colour archive, Rubystone Red 82N
 and Ultraviolet M4A. Original source links

@@ -11,10 +11,11 @@ import {NodeIO} from '@gltf-transform/core'
 import {KHRMeshQuantization,EXTMeshoptCompression,EXTTextureWebP} from '@gltf-transform/extensions'
 import {MeshoptDecoder} from 'meshoptimizer'
 import {picture} from '../src/picture.js'
-import {hairCards} from '../src/wishes/hair.js'
+import {hairCards,extractHairPrimitives} from '../src/wishes/hair.js'
 import {dress as dressCompanion,stripClayHorn} from '../src/wishes/skin.js'
 import {expression} from '../src/wishes/expression.js'
 import {driverHair} from '../src/driver-hair.js'
+import sharp from 'sharp'
 import {sheepskin} from '../src/sheepskin.js'
 import {hide,walnut} from '../src/spyder/upholstery.js'
 import {dashboard as spyderDashboard,furniture as spyderFurniture} from '../src/spyder/dashboard.js'
@@ -26,10 +27,12 @@ import {targa as webglTarga} from '../src/webgl/targa.js'
 
 const mockLight={
   indirect:()=>vec3(1),
+  direct:()=>float(1),
   polish:()=>vec3(0),
   bounce:vec3(0.2),
   frame:uniform(new Matrix4()),
-  window:float(0.5)
+  window:float(0.5),
+  sun:{}
 }
 const mockTex=new DataTexture(new Uint8Array([128,128,128,255]),1,1)
 const mockAssets={'valdora-saddle':mockTex,'valdora-walnut':mockTex,hide:mockTex}
@@ -509,6 +512,125 @@ test('Sofia skin dress() uses zero fragment maskNode discard (preserving Apple S
   const model={name:'sofia',geometry:g,material:{map:mockTex,normalMap:null},userData:{coarse:newCoarse}}
   const dressed=dressCompanion(model,mockLight,4)
   assert.equal(dressed.material.maskNode,null,'Sofia MeshStandardNodeMaterial must not set fragment maskNode discard')
+})
+
+async function readMesh2HairGlb(path){
+  await MeshoptDecoder.ready
+  const io=new NodeIO()
+    .registerExtensions([KHRMeshQuantization,EXTMeshoptCompression,EXTTextureWebP])
+    .registerDependencies({'meshopt.decoder':MeshoptDecoder})
+  const doc=await io.read(path)
+  const root=new Group()
+  for(const node of doc.getRoot().listNodes()){
+    const meshDef=node.getMesh()
+    if(!meshDef)continue
+    for(const prim of meshDef.listPrimitives()){
+      const geo=new BufferGeometry()
+      const map={POSITION:'position',NORMAL:'normal',TANGENT:'tangent',TEXCOORD_0:'uv',COLOR_0:'color',_HAIR_DATA:'_hair_data'}
+      for(const [sem,attrName] of Object.entries(map)){
+        const acc=prim.getAttribute(sem)
+        if(!acc)continue
+        geo.setAttribute(attrName,new BufferAttribute(acc.getArray().slice(),acc.getElementSize(),acc.getNormalized()))
+      }
+      const idx=prim.getIndices()
+      if(idx)geo.setIndex(new BufferAttribute(idx.getArray().slice(),1))
+      const m=new Mesh(geo,new MeshBasicMaterial())
+      m.name=meshDef.getName()||node.getName()
+      m.userData=structuredClone(node.getExtras()||{})
+      root.add(m)
+    }
+  }
+  return root
+}
+
+test('Delivered mesh-2-hair sofia-hair.glb and driver-hair.glb import cleanly into hairCards() and driverHair() with valid strandStripAtlas textures and zero inverted WGSL smoothsteps',async()=>{
+  // 1) Sofia baked mesh-2-hair GLB -> extractHairPrimitives -> hairCards()
+  const sofiaScene=await readMesh2HairGlb('public/models/sofia-hair.glb')
+  const parsedSofia=extractHairPrimitives(sofiaScene)
+  assert.ok(parsedSofia?.coreGeo&&parsedSofia?.wispGeo,'sofia-hair.glb must export both core (Pass A) and wisp (Pass B) primitives')
+  const parent=new Group()
+  const coachwork=new Set()
+  const hair=hairCards(parent,mockLight,mockTex,coachwork,parsedSofia)
+  assert.equal(hair.mode,'mesh-2-hair')
+  assert.ok(hair.coreCount>=250,`Expected >=250 mesh-2-hair core cards, got ${hair.coreCount}`)
+  assert.ok(hair.wispCount>=40&&hair.wispCount<=68,`Expected bounded mesh-2-hair wisp count (40..68), got ${hair.wispCount}`)
+  assert.equal(hair.rebuilds,0,'GPU-driven mesh-2-hair must perform 0 CPU geometry rebuilds per frame')
+  assert.equal(hair.mesh.castShadow,true)
+  assert.equal(hair.mesh.matrixAutoUpdate,false,'SofiaHair matrix must sync directly to headMatrix for exact sun-streams shadows')
+  assert.equal(hair.mesh.material.depthWrite,true)
+  assert.equal(hair.wisps.material.transparent,true)
+  assert.equal(hair.wisps.material.depthWrite,false)
+  for(const attr of ['position','normal','tangent','uv','color','_hair_data']){
+    assert.ok(hair.geometry.getAttribute(attr),`sofia-hair.glb core geometry missing required attribute ${attr}`)
+  }
+  const sPos=hair.geometry.getAttribute('position')
+  let sMinY=Infinity,sMaxY=-Infinity,sMinX=Infinity,sMaxX=-Infinity
+  for(let i=0;i<sPos.count;i++){
+    const x=sPos.getX(i),y=sPos.getY(i),z=sPos.getZ(i)
+    assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z))
+    if(y<sMinY)sMinY=y;if(y>sMaxY)sMaxY=y
+    if(x<sMinX)sMinX=x;if(x>sMaxX)sMaxX=x
+  }
+  assert.ok(sMaxY>0.085&&sMaxY<0.16,`Sofia mesh-2-hair crown must align 1:1 with sofia.glb head top (0.085..0.16), got ${sMaxY.toFixed(4)}`)
+  assert.ok(sMinY<-0.12&&sMinY>-0.25,`Sofia mesh-2-hair lower curls must reach shoulders (-0.25..-0.12), got ${sMinY.toFixed(4)}`)
+  assert.ok(sMaxX-sMinX>=0.20,`Sofia mesh-2-hair side curl span expected >=0.20 m, got ${(sMaxX-sMinX).toFixed(4)}`)
+  const headM=new Matrix4().makeTranslation(0.324,1.013,0.154)
+  hair.update(headM,{speed:24,open:true,wishTime:1.2})
+  assert.ok(hair.windU.value>0.8,`Expected open-top wind uniform >0.8 at 24 m/s, got ${hair.windU.value}`)
+  assert.ok(Math.abs(hair.mesh.matrix.elements[12]-0.324)<1e-6,'SofiaHair mesh.matrix must track headMatrix translation')
+  hair.update(headM,{speed:24,open:false,wishTime:1.5})
+  assert.ok(hair.windU.value<0.4,`Expected closed-roof wind uniform <0.4 at 24 m/s, got ${hair.windU.value}`)
+  hair.savePose()
+
+  // 2) Driver baked mesh-2-hair GLB -> driverHair()
+  const driverScene=await readMesh2HairGlb('public/models/driver-hair.glb')
+  const dParent=new Group()
+  const dh=driverHair(dParent,mockLight,driverScene,mockTex)
+  assert.equal(dh.mode,'mesh-2-hair')
+  assert.ok(dh.count>=220,`Expected >=220 driver mesh-2-hair short cards, got ${dh.count}`)
+  assert.equal(dh.mesh.castShadow,true)
+  assert.equal(dh.mesh.material.depthWrite,true)
+  assert.ok(dh.wisps&&dh.wisps.material.transparent&&!dh.wisps.material.depthWrite)
+  const dPos=dh.geometry.getAttribute('position')
+  let dMinY=Infinity,dMaxY=-Infinity
+  for(let i=0;i<dPos.count;i++){
+    const x=dPos.getX(i),y=dPos.getY(i),z=dPos.getZ(i)
+    assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z))
+    if(y<dMinY)dMinY=y;if(y>dMaxY)dMaxY=y
+    assert.ok(Math.abs(x)<0.13&&y>=0.095&&y<0.30&&Math.abs(z)<0.15,
+      `Driver mesh-2-hair vertex out of portrait.glb head bounds: (${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)})`)
+  }
+  assert.ok(dMaxY>0.23&&dMinY>=0.095,`Driver mesh-2-hair Y span [${dMinY.toFixed(3)}, ${dMaxY.toFixed(3)}] misaligned with portrait.glb`)
+  dh.update({speed:20,open:true,time:2.0})
+
+  // 3) Delivered 8-column strandStripAtlas WebP textures contain non-empty multi-fiber alpha & AO
+  for(const texPath of ['public/textures/sofia-hair-strip.webp','public/textures/driver-hair-strip.webp']){
+    const {data,info}=await sharp(texPath).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+    assert.equal(info.width,1024,`${texPath} must be 1024px wide`)
+    assert.equal(info.height,1024,`${texPath} must be 1024px tall`)
+    let opaque=0,semi=0,aoSum=0
+    for(let i=0;i<data.length;i+=4){
+      const a=data[i+3]
+      if(a>180)opaque++
+      else if(a>20)semi++
+      if(a>40)aoSum+=data[i+1]
+    }
+    const px=info.width*info.height
+    assert.ok(opaque/px>0.12&&opaque/px<0.78,`${texPath} opaque strand coverage ${(100*opaque/px).toFixed(1)}% outside 12..78%`)
+    assert.ok(semi/px>0.03,`${texPath} anti-aliased multi-fiber alpha fringe too sparse (${(100*semi/px).toFixed(1)}%)`)
+    assert.ok(aoSum/Math.max(1,opaque+semi)>40,`${texPath} baked AO channel unexpectedly crushed`)
+  }
+
+  // 4) Apple Silicon Metal MSL guard: zero inverted numeric smoothstep(hi, lo, x) calls in hair/skin/driver shaders
+  const smoothRe=/smoothstep\(\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*,/g
+  for(const file of ['src/wishes/skin.js','src/wishes/hair.js','src/driver-hair.js','src/driver.js']){
+    const src=readFileSync(file,'utf8')
+    let m
+    while((m=smoothRe.exec(src))!==null){
+      const a=parseFloat(m[1]),b=parseFloat(m[2])
+      assert.ok(a<b,`Inverted smoothstep(${m[1]}, ${m[2]}, ...) in ${file} causes undefined Metal MSL behaviour`)
+    }
+  }
 })
 
 test('Zero forbidden manufacturer brand references remain in authored modules and CREDITS',()=>{
