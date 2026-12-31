@@ -42,6 +42,19 @@ export function createCalloutDirector() {
       spoken.add(line.id)
       return line
     },
+    sync(state = {}) {
+      const alt = state.altitudeAGL ?? state.altitude ?? 0
+      if (alt < 30000) altitudeCalled = true
+      if ((state.mach ?? 0) >= MACH_FLASH) spoken.add('mach')
+      if (state.destination) spoken.add('dest')
+      if (state.phase && state.phase !== 'capsule' && state.phase !== 'loading') spoken.add('hatch')
+      if (['freefall', 'clouds', 'canopy', 'cutaway', 'handoff', 'driving'].includes(state.phase)) spoken.add('step')
+      if (state.spin?.active || (state.time ?? 0) >= 27) spoken.add('spin')
+      if (state.phase === 'clouds' || state.cloud?.passed) spoken.add('clouds')
+      if (state.chute?.state === 'open' || state.chute?.state === 'landed' || state.chute?.state === 'cutaway') spoken.add('chute')
+      if (state.phase === 'cutaway' || state.phase === 'handoff' || state.phase === 'driving') spoken.add('land')
+      if (state.phase === 'driving') spoken.add('drive')
+    },
     fromState(state, previous) {
       const previousAlt = previous?.altitudeAGL ?? previous?.altitude
       const currentAlt = state.altitudeAGL ?? state.altitude

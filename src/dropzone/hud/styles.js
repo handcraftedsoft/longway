@@ -118,9 +118,9 @@ export const HUD_CSS = `.dz-hud-root {
 .dz-hud-end {
   position: absolute;
   right: 24px;
-  bottom: 24px;
-  width: min(360px, calc(100% - 48px));
-  padding: 16px 18px;
+  top: 24px;
+  width: min(320px, calc(100% - 48px));
+  padding: 14px 16px;
   background: rgba(6, 12, 20, 0.82);
   border: 1px solid rgba(158, 220, 255, 0.35);
   pointer-events: auto;

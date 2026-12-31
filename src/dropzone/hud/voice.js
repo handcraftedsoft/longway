@@ -31,11 +31,16 @@ export async function requestLiveVoice(line, {
   }
 }
 
-export function createVoicePlayer({bus, audio, muted = () => false} = {}) {
+export function subtitleHoldMs(text) {
+  return Math.max(2400, Math.min(6500, 900 + String(text || '').length * 55))
+}
+
+export function createVoicePlayer({bus, audio, muted = () => false, holdMs} = {}) {
   let current = null
   let subtitle = ''
   let unlocked = false
   let liveAvailable = true
+  let speakGen = 0
   const cache = new Map()
 
   const emit = (active, line) => {
@@ -65,11 +70,19 @@ export function createVoicePlayer({bus, audio, muted = () => false} = {}) {
       }
     }
     current = element
-    await element.play().catch(() => {})
+    const played = await Promise.race([
+      element.play().then(() => true).catch(() => false),
+      new Promise(resolve => setTimeout(() => resolve(false), 700))
+    ])
+    if (!played) return
     await new Promise(resolve => {
-      element.onended = resolve
-      element.onerror = resolve
-      setTimeout(resolve, 8000)
+      const done = () => resolve()
+      element.onended = done
+      element.onerror = done
+      const durationMs = Number.isFinite(element.duration) && element.duration > 0
+        ? Math.min(6000, element.duration * 1000 + 250)
+        : 3500
+      setTimeout(done, durationMs)
     })
   }
 
@@ -78,8 +91,11 @@ export function createVoicePlayer({bus, audio, muted = () => false} = {}) {
     unlock() { unlocked = true },
     async speak(line) {
       if (!line) return
+      const gen = ++speakGen
       subtitle = line.text
       emit(true, line)
+      const started = Date.now()
+      const minHold = holdMs ?? subtitleHoldMs(line.text)
       try {
         if (unlocked && !muted()) {
           const live = liveAvailable ? await requestLiveVoice(line) : null
@@ -90,12 +106,18 @@ export function createVoicePlayer({bus, audio, muted = () => false} = {}) {
           }
         }
       } finally {
+        const remain = minHold - (Date.now() - started)
+        if (gen === speakGen && remain > 0) {
+          await new Promise(resolve => setTimeout(resolve, remain))
+        }
+        if (gen !== speakGen) return
         subtitle = ''
         emit(false, line)
         current = null
       }
     },
     stop() {
+      speakGen += 1
       current?.pause?.()
       current = null
       subtitle = ''

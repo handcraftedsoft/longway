@@ -3,8 +3,11 @@ import {formatLandingError} from './format.js'
 import {challengeSummary} from './challenge.js'
 import {buildShareUrl} from './share.js'
 
-export function endCardShouldShow(state, driveAway = false) {
-  return !!driveAway || state?.phase === 'driving'
+export const END_CARD_DELAY_MS = 4000
+
+export function endCardShouldShow(state, driveAway = false, elapsedMs = Number.POSITIVE_INFINITY) {
+  const ready = !!driveAway || state?.phase === 'driving'
+  return ready && elapsedMs >= END_CARD_DELAY_MS
 }
 
 export function createEndCard(root, {onReplay, onExport, challengeDate} = {}) {

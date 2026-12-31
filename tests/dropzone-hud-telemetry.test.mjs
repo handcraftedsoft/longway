@@ -4,6 +4,7 @@ import {formatAirspeed, formatAltitude, formatMach, formatTimer} from '../src/dr
 import {createHistory, graphPath, graphY} from '../src/dropzone/hud/history.js'
 import {calloutForEvent, createCalloutDirector, CALLOUTS} from '../src/dropzone/hud/callouts.js'
 import {cameraLookDirection, machFlashActive, visorEffects} from '../src/dropzone/hud/visor-state.js'
+import {createVoicePlayer, subtitleHoldMs} from '../src/dropzone/hud/voice.js'
 import {exportFrameCount, exportFrameTimes, pickExportMime} from '../src/dropzone/hud/export-plan.js'
 import {projectGlobeDestination, projectWorldToScreen} from '../src/dropzone/hud/project.js'
 import {landingMarker, ringIsProjectable} from '../src/dropzone/hud/marker.js'
@@ -60,6 +61,10 @@ test('Callouts cover destination, spin, Mach, chute and landing with fallback fi
     {altitude: 30718, altitudeAGL: 30100, mach: 0.7}
   )
   assert.equal(aglLine.id, 'alt')
+  const synced = createCalloutDirector()
+  synced.sync({destination: 'nz', phase: 'freefall', time: 32.2, altitudeAGL: 27833, mach: 1.25})
+  assert.equal(synced.fromEvent('mach-peak'), null)
+  assert.equal(synced.fromState({altitudeAGL: 27000, mach: 1.2}, {altitudeAGL: 27833, mach: 1.25}), null)
   for (const call of CALLOUTS) assert.match(call.file, /^sound\/dz-hud-voice-/)
 })
 
@@ -86,10 +91,12 @@ test('Mach flash follows chapter time and clears after the peak window', () => {
 })
 
 test('Visor condensation follows breath and droplets wait for the cloud deck', () => {
-  const dry = visorEffects({breath: 0.1, cloud: {passed: false}, airDensity: 0.01})
-  const wet = visorEffects({breath: 0.9, cloud: {passed: true}, airDensity: 1.1})
+  const dry = visorEffects({breath: 0.1, cloud: {passed: false, coverage: 0}, airDensity: 0.01})
+  const deck = visorEffects({breath: 0.4, cloud: {passed: false, coverage: 0.8}, airDensity: 0.6})
+  const wet = visorEffects({breath: 0.9, cloud: {passed: true, coverage: 0}, airDensity: 1.1})
   assert.ok(wet.condensation > dry.condensation)
   assert.equal(dry.droplets, 0)
+  assert.ok(deck.droplets > 0)
   assert.ok(wet.droplets > 0)
 })
 
@@ -204,10 +211,20 @@ test('Globe destination projection maps a CORE local Vector3 through the camera'
   }, camera, 'nz', 1920, 1080), {x: 400, y: 220, visible: true})
 })
 
-test('End card waits for drive-away or the driving phase', () => {
-  assert.equal(endCardShouldShow({phase: 'canopy', time: 95}, false), false)
-  assert.equal(endCardShouldShow({phase: 'driving', time: 110}, false), true)
-  assert.equal(endCardShouldShow({phase: 'handoff', time: 108}, true), true)
+test('End card waits until the player has driven off', () => {
+  assert.equal(endCardShouldShow({phase: 'canopy', time: 95}, false, 8000), false)
+  assert.equal(endCardShouldShow({phase: 'driving', time: 110}, false, 0), false)
+  assert.equal(endCardShouldShow({phase: 'driving', time: 110}, false, 4000), true)
+  assert.equal(endCardShouldShow({phase: 'handoff', time: 108}, true, 4000), true)
+})
+
+test('Muted callouts keep a readable subtitle hold', async () => {
+  assert.ok(subtitleHoldMs('Hatch open. You are clear to step off.') >= 2400)
+  const voice = createVoicePlayer({muted: () => true, holdMs: 40})
+  const pending = voice.speak({id: 'hatch', text: 'Hatch open. You are clear to step off.', file: 'sound/dz-hud-voice-hatch.mp3'})
+  assert.equal(voice.subtitle, 'Hatch open. You are clear to step off.')
+  await pending
+  assert.equal(voice.subtitle, '')
 })
 
 test('HUD asset URLs stay on the fingerprinted media path in production', () => {

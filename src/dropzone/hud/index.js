@@ -1,7 +1,7 @@
 import {HUD_CSS} from './styles.js'
 import {createCalloutDirector} from './callouts.js'
 import {createControls} from './controls.js'
-import {createEndCard, endCardShouldShow} from './end-card.js'
+import {createEndCard, END_CARD_DELAY_MS, endCardShouldShow} from './end-card.js'
 import {createGlobeUi} from './globe-ui.js'
 import {createHistory} from './history.js'
 import {landingMarker} from './marker.js'
@@ -64,6 +64,7 @@ export async function createHud(context = {}) {
   let peakTime = -1
   let peakSeen = false
   let driveAway = false
+  let drivingSince = 0
   const liveCore = !!context.globeScreen
   let stillUntil = liveCore ? 0 : performance.now() + 700
   if (liveCore) still.crossfade()
@@ -72,7 +73,7 @@ export async function createHud(context = {}) {
     || matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const speak = line => {
-    if (!line) return
+    if (!line || seeking) return
     speaking = speaking.then(() => voice.speak(line)).catch(() => {})
   }
 
@@ -81,11 +82,16 @@ export async function createHud(context = {}) {
     for (const eventName of ['phase', 'hatch-open', 'step-off', 'spin-start', 'mach-peak', 'cloud-enter', 'chute', 'landed', 'drive-away', 'retry', 'seek']) {
       unsubscribers.push(bus.on(eventName, payload => {
         if (eventName === 'retry' || eventName === 'seek') {
+          seeking = eventName === 'seek'
           director.reset()
           history.reset()
           peakSeen = false
           peakTime = -1
           driveAway = false
+          drivingSince = 0
+          destAsked = false
+          voice.stop()
+          speaking = Promise.resolve()
           stillUntil = eventName === 'retry' && !liveCore ? performance.now() + 700 : 0
           if (eventName === 'retry' && !liveCore) still.show()
         }
@@ -93,7 +99,10 @@ export async function createHud(context = {}) {
           peakSeen = true
           peakTime = payload?.time ?? bus.getState?.().time ?? 0
         }
-        if (eventName === 'drive-away') driveAway = true
+        if (eventName === 'drive-away') {
+          driveAway = true
+          if (!drivingSince) drivingSince = performance.now()
+        }
         if (!liveCore && eventName === 'phase' && payload?.to && payload.to !== 'loading') still.crossfade()
         speak(director.fromEvent(eventName, payload))
       }))
@@ -149,11 +158,24 @@ export async function createHud(context = {}) {
 
   let previous = bus?.getState?.() || {}
   let painted = false
-  speak(director.fromEvent('phase', {to: previous.phase || 'capsule'}))
+  let destAsked = false
+  let seeking = false
+  const maybeAskDestination = state => {
+    if (destAsked) return
+    if (state?.destination) {
+      destAsked = true
+      return
+    }
+    if (state?.phase === 'capsule' || state?.phase === 'loading' || !state?.phase) {
+      destAsked = true
+      speak(director.fromEvent('phase', {to: 'capsule'}))
+    }
+  }
 
   function paint(state, dt) {
     const width = container.clientWidth || globalThis.innerWidth || 1920
     const height = container.clientHeight || globalThis.innerHeight || 1080
+    maybeAskDestination(state)
     globe.update(state)
     globe.project(context.globeScreen, context.getCamera?.(), width, height)
     hint.hidden = !state.spin?.recoveryHint
@@ -175,12 +197,23 @@ export async function createHud(context = {}) {
       dt: dt || 1 / 24
     })
     root.classList.toggle('is-driving', state.phase === 'driving')
-    endCard.update(state, endCardShouldShow(state, driveAway))
+    if (state.phase === 'driving' || driveAway) {
+      if (!drivingSince) drivingSince = performance.now()
+    } else {
+      drivingSince = 0
+    }
+    const drivingElapsed = drivingSince ? performance.now() - drivingSince : 0
+    endCard.update(state, endCardShouldShow(state, driveAway, drivingElapsed))
   }
 
   return {
     update(dt, state) {
       const current = state || bus.getState()
+      if (seeking) {
+        seeking = false
+        director.sync(current)
+        previous = current
+      }
       history.push(current)
       speak(director.fromState(current, previous))
       previous = current
@@ -202,8 +235,13 @@ export async function createHud(context = {}) {
       director.reset()
       peakSeen = false
       peakTime = -1
+      destAsked = false
+      seeking = false
+      voice.stop()
+      speaking = Promise.resolve()
       previous = state || bus.getState()
-      driveAway = (previous?.time ?? time ?? 0) >= 90
+      driveAway = previous?.phase === 'driving' || (previous?.time ?? time ?? 0) >= 90
+      drivingSince = driveAway ? performance.now() - END_CARD_DELAY_MS : 0
       if ((previous?.mach ?? 0) >= 1.24 && (previous?.mach ?? 0) <= 1.26) {
         peakSeen = true
         peakTime = previous.time ?? time ?? 0

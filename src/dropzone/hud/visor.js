@@ -37,19 +37,21 @@ function drawDial(ctx, x, y, r, value, max, label, unit) {
 }
 
 function drawGraph(ctx, samples, key, x, y, w, h, min, max, label) {
+  const labelH = 16
+  const plotH = Math.max(8, h - labelH)
   ctx.save()
   ctx.strokeStyle = 'rgba(160, 210, 255, 0.25)'
   ctx.strokeRect(x, y, w, h)
   ctx.fillStyle = 'rgba(4, 10, 18, 0.55)'
-  ctx.fillRect(x, y, w, 16)
+  ctx.fillRect(x, y, w, labelH)
   ctx.fillStyle = 'rgba(220, 240, 255, 0.95)'
   ctx.font = '600 12px ui-sans-serif, system-ui'
   ctx.fillText(label, x + 6, y + 12)
-  ctx.translate(x, y)
+  ctx.translate(x, y + labelH)
   ctx.strokeStyle = '#9be7ff'
   ctx.lineWidth = 2
   if (samples.length === 1) {
-    const py = graphY(samples[0][key], h, min, max)
+    const py = graphY(samples[0][key], plotH, min, max)
     ctx.fillStyle = '#9be7ff'
     ctx.beginPath()
     ctx.arc(w - 4, py, 3, 0, Math.PI * 2)
@@ -64,7 +66,7 @@ function drawGraph(ctx, samples, key, x, y, w, h, min, max, label) {
     ctx.beginPath()
     samples.forEach((sample, i) => {
       const px = ((sample.time - t0) / (t1 - t0)) * w
-      const py = graphY(sample[key], h, min, max)
+      const py = graphY(sample[key], plotH, min, max)
       if (i) ctx.lineTo(px, py)
       else ctx.moveTo(px, py)
     })
@@ -160,7 +162,7 @@ export function createVisor(container) {
         ctx.fillStyle = 'rgba(200,230,255,0.8)'
         ctx.fillText(`${alt.feet.toLocaleString('en-US')} FT`, 36, 96)
         drawGraph(ctx, history, 'altitude', width - 310, height - 250, 270, 58, 0, 40000, 'ALTITUDE')
-        drawGraph(ctx, history, 'gForce', width - 310, height - 180, 270, 58, 0, 6, 'G')
+        drawGraph(ctx, history, 'gForce', width - 310, height - 180, 270, 58, 0, 4, 'G')
         drawGraph(ctx, history, 'mach', width - 310, height - 110, 270, 58, 0, 1.4, 'MACH')
       }
 

@@ -9,9 +9,12 @@ export function visorEffects(state = {}, sunFacing = 0.4) {
   const density = clamp((state.airDensity || 0) / 1.225, 0, 1)
   const pressure = clamp((state.dynamicPressure || 0) / 18000, 0, 1)
   const reduced = !!state.reducedMotion
+  const coverage = clamp(state.cloud?.coverage || 0, 0, 1)
   const afterClouds = !!state.cloud?.passed
-  const condensation = 0.08 + breath * 0.34 + (afterClouds ? 0.08 : 0)
-  const droplets = afterClouds ? clamp(0.25 + density * 0.7, 0, 1) : 0
+  const condensation = 0.08 + breath * 0.34 + (afterClouds || coverage > 0.2 ? 0.08 : 0)
+  const droplets = afterClouds
+    ? clamp(0.25 + density * 0.7, 0, 1)
+    : coverage > 0.02 ? clamp(0.22 + coverage * 0.65, 0, 1) : 0
   const scratches = 0.18 + clamp(sunFacing, 0, 1) * 0.55
   const shake = reduced ? 0 : pressure * 0.65
   const telemetry = state.phase !== 'capsule' && state.phase !== 'loading' && state.phase !== 'driving'
