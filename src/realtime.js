@@ -41,6 +41,9 @@ export async function realtime(canvas,width,height,loading,quality='high'){
     throw error
   }
 }
+export function attachRealtime(world,width,height,quality='high'){
+  return createView(world,width,height,quality)
+}
 function createView(world,width,height,initialQuality='high'){
   const {renderer,camera,scene}=world
   let currentQuality=initialQuality,cameraFX=true,tonemapMode=0,pinEv=null

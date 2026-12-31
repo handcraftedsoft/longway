@@ -42,6 +42,7 @@
     try{recovering||=sessionStorage.getItem('endlessRoadOpening')==='1'}catch{}
     if(p.has('film')||p.has('lab'))document.documentElement.className='lab'
     else if(recovering)document.documentElement.className='recovering'
+    else if(p.get('chapter')==='dropzone')document.documentElement.className='still'
     else if(!p.has('rehearse')&&(p.has('intro')?p.get('intro')==='0':still))document.documentElement.className='still'
   }
 </script>

@@ -40,7 +40,7 @@ import { water } from './water.js'
 import { roadside } from './highway.js'
 import { TILE,originAt,mod,LENGTH } from './route.js'
 
-export async function prepare(canvas,width,height,loading,quality='film'){
+export async function bootRenderer(canvas,width,height,loading){
   loading?.stage('webgpu')
   let gpu
   try{gpu=navigator.gpu}
@@ -48,12 +48,11 @@ export async function prepare(canvas,width,height,loading,quality='film'){
   const device=await requestGraphicsDevice(gpu,loading?.recovering,loading?.onAdapter)
   const manager=new T.LoadingManager()
   const {signal}=manager.abortController
-  let renderer,worker,configured=false,disposed=false
+  let renderer,configured=false,disposed=false
   function dispose(){
     if(disposed)return
     disposed=true
     manager.abort()
-    worker?.terminate()
     // Three leaves externally supplied devices alive. Abort first so our
     // own destruction cannot turn an unrelated failure into a restart.
     if(!renderer)return device.destroy()
@@ -92,13 +91,30 @@ export async function prepare(canvas,width,height,loading,quality='film'){
     signal.throwIfAborted()
     if(invalid)throw invalid
     configured=true
+    return {renderer,device,manager,signal,dispose,canvas}
+  }catch(error){
+    dispose()
+    if(!configured)throw new GraphicsError('WebGPU couldn’t initialize the display. '+graphicsDetail(error),{cause:error})
+    throw error
+  }
+}
+export async function prepare(canvas,width,height,loading,quality='film',reuse){
+  const boot=reuse||await bootRenderer(canvas,width,height,loading)
+  const {renderer,manager,signal}=boot
+  let worker,disposed=false
+  function dispose(){
+    if(disposed)return
+    disposed=true
+    worker?.terminate()
+    boot.dispose()
+  }
+  try{
     worker=new Worker(new URL('./tiles.worker.js',import.meta.url),{type:'module'})
     const world=await assemble(renderer,worker,manager,width,height,loading,quality)
     world.dispose=dispose
     return world
   }catch(error){
     dispose()
-    if(!configured)throw new GraphicsError('WebGPU couldn’t initialize the display. '+graphicsDetail(error),{cause:error})
     throw error
   }
 }
@@ -148,8 +164,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     const delta=deltaBlocks(data)
     worker.postMessage({delta},[delta.buffer])
   }
-  const coach=loading?.coach??(!loading&&new URLSearchParams(location.search).get('car')==='spyder'?await import('./spyder.js'):null)
-  const ready=assets({spyder:!!coach,progress:loading?.download,film:quality==='film',compact,start:loading?.start,
+  let coach=loading?.dropzone?null:(loading?.coach??(!loading&&new URLSearchParams(location.search).get('car')==='spyder'?await import('./spyder.js'):null))
+  const bothCars=!!loading?.dropzone
+  const ready=assets({spyder:!!coach||bothCars,both:bothCars,progress:loading?.download,film:quality==='film',compact,start:loading?.start,
     renderer,compression,manager,onSurvey})
   const [library]=await Promise.all([ready,simplifierReady]).catch(error=>{
     request.stop(error.message)
@@ -279,7 +296,31 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const cuttings=portals(scene,a,light,mats)
   const reflection=water(scene,a,light,cube.texture,renderer,quality==='film'||quality==='high',views)
   await loading?.stage('car')
-  const auto=automobile(scene,a,cube.texture,light,views,coach)
+  let auto=automobile(scene,a,cube.texture,light,views,coach)
+  async function adoptVehicle(id,coachModule){
+    const wantSpyder=id==='spyder'
+    if(wantSpyder){
+      const missing=[]
+      if(!a.valdora)missing.push('valdora')
+      for(const name of ['valdora-walnut','valdora-saddle','valdora-contact'])if(!a[name])missing.push(name)
+      if(missing.length)Object.assign(a,await library.load(missing))
+      if(a['valdora-contact']){
+        a.targaContact??=a.contact
+        a.contact=a['valdora-contact']
+      }
+      coach=coachModule??coach??await import('./spyder.js')
+    }else if(a.targaContact){
+      a.contact=a.targaContact
+      coach=null
+    }
+    // Spyder automobile has no luggage rack; the Targa does.
+    if(wantSpyder&&auto.bags==null)return auto
+    if(!wantSpyder&&auto.bags)return auto
+    auto.car.removeFromParent()
+    auto=automobile(scene,a,cube.texture,light,views,wantSpyder?coach:null)
+    if(compact)coachLight(auto.car,light,renderer.library)
+    return auto
+  }
   if(compact){
     coachLight(auto.car,light,renderer.library)
     // The cockpit, exterior and mirrors have finished partitioning
@@ -694,6 +735,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     bounce.project(face<0,update)
     device.queue.submit([update.finish()])
   }
-  return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,
+  return {preset,scene,floor,props,camera,renderer,views,light,sun,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,adoptVehicle,
+    get auto(){return auto},
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
 }

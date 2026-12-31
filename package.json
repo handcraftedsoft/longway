@@ -9,9 +9,14 @@
     "preview": "vite preview --port 4180",
     "test": "node --test tests/*.test.mjs",
     "film": "node tools/capture.mjs --film",
-    "reel": "node tools/reel.mjs"
+    "reel": "node tools/reel.mjs",
+    "postinstall": "node tools/patch-takram-r188.mjs"
   },
   "dependencies": {
+    "@takram/three-atmosphere": "0.19.1",
+    "@takram/three-clouds": "0.7.6",
+    "astronomy-engine": "2.1.19",
+    "postprocessing": "6.39.7",
     "three": "^0.188.0"
   },
   "devDependencies": {

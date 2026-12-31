@@ -22,6 +22,13 @@ async function main(){
     const {realtime}=await import('./realtime.js')
     window.lab=await realtime(canvas,width,height,undefined,params.get('quality')||'high')
   }else{
+    if(params.get('chapter')==='dropzone'&&webgl){
+      const problem=document.querySelector('#problem')
+      const message='Drop Zone needs WebGPU. Open the normal driving game instead.'
+      if(problem)problem.innerHTML=message+' <a href="/">Drive</a>'
+      else document.body.append(message)
+      return
+    }
     const context=webgl?openWebGL(canvas,!params.has('gpuRetry')):null
     if(webgl&&!context)return showBrowserHelp()
     const loading=loader(params,context)

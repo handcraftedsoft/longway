@@ -123,6 +123,7 @@ export function wantsIntro(params,reduced=false){
   return !params.has('gpuRetry')&&wantsOpening(params,reduced)
 }
 function wantsOpening(params,reduced){
+  if(params.get('chapter')==='dropzone')return false
   if(params.has('rehearse'))return true
   if(params.has('intro'))return params.get('intro')!=='0'
   return !reduced&&!['s','view','paused','clean','debug','branch'].some(k=>params.has(k))
