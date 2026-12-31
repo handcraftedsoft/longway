@@ -1,5 +1,9 @@
 import {allocationFailure} from './gpu-allocation.js'
-import {mobile} from './picture.js'
+import {appleSystem,mobile} from './picture.js'
+import {PowerVRFallbackError,adapterInfoOf,isPowerVRDSeries,probeWebGLRenderer,selfTestWebGPU} from './gpu-detect.js'
+import {markPowerVRDSeries} from './render-path.js'
+
+export {PowerVRFallbackError}
 
 export class WebGPUUnavailable extends Error {
   constructor(){
@@ -31,11 +35,15 @@ function adapterOrder(recovery){
   const last=hints.includes(recovery)?recovery:'high-performance'
   return ['low-power','default','high-performance'].filter(hint=>hint!==last).concat(last)
 }
-export async function requestGraphicsDevice(gpu,recovery=false,selected){
+export async function requestGraphicsDevice(gpu,recovery=false,selected,options={}){
   if(gpu==null)throw new WebGPUUnavailable()
+  const runSelfTest=options.selfTest??selfTestWebGPU
+  const nav=options.browser??globalThis.navigator
+  const isApple=!!nav&&!!appleSystem(nav.userAgent,nav.maxTouchPoints,nav.platform)
+  const rendererString=()=>options.rendererString??probeWebGLRenderer(options.doc,isApple)
   const textures=recovery?defaultTextureSlots:fullTextureSlots
   let preferences=adapterOrder(recovery)
-  let adapterError,deviceError,loss
+  let adapterError,deviceError,loss,detectedPowerVRD=false
   for(const minimal of [false,true]){
     const retry=[]
     for(const powerPreference of preferences){
@@ -47,13 +55,21 @@ export async function requestGraphicsDevice(gpu,recovery=false,selected){
         continue
       }
       if(!adapter)continue
+      const info=await adapterInfoOf(adapter)
+      const dSeries=isPowerVRDSeries({adapterInfo:info})||(!isApple&&isPowerVRDSeries({rendererString:rendererString()}))
+      if(dSeries){
+        detectedPowerVRD=true
+        markPowerVRDSeries(true)
+      }
       const {limits,features}=adapter
       const available=limits?.maxSampledTexturesPerShaderStage??defaultTextureSlots
-      if(available<textures){
-        adapterError='The terrain needs '+textures+' sampled textures per shader stage. This adapter supports '+available+'.'
+      const needed=dSeries&&available>=defaultTextureSlots?Math.min(textures,available):textures
+      if(available<needed){
+        adapterError='The terrain needs '+needed+' sampled textures per shader stage. This adapter supports '+available+'.'
+        if(dSeries)throw new PowerVRFallbackError(adapterError)
         continue
       }
-      const requiredLimits=recovery?{}:{maxSampledTexturesPerShaderStage:textures}
+      const requiredLimits=recovery||needed===defaultTextureSlots?{}:{maxSampledTexturesPerShaderStage:needed}
       const requiredFeatures=[]
       if(!recovery&&features?.has('core-features-and-limits'))requiredFeatures.push('core-features-and-limits')
       if(!recovery&&!minimal){
@@ -70,23 +86,37 @@ export async function requestGraphicsDevice(gpu,recovery=false,selected){
         const lost=await Promise.race([device.lost,null])
         if(lost){
           loss=lost
+          if(dSeries)throw new PowerVRFallbackError('WebGPU lost the device during startup.')
           continue
         }
       }catch(error){
+        if(error instanceof PowerVRFallbackError)throw error
         deviceError=graphicsDetail(error)
         // Some drivers reject an advertised feature. Retry only those
         // candidates, with a fresh adapter and no optional requests.
         if(requiredLimits.maxTextureDimension2D||requiredFeatures.some(f=>f!=='core-features-and-limits'))retry.push(powerPreference)
+        else if(dSeries)throw new PowerVRFallbackError(deviceError)
         continue
+      }
+      if(dSeries){
+        const tested=await runSelfTest(adapter,{doc:options.doc,device,keepDevice:true})
+        if(!tested?.ok){
+          try{device.destroy?.()}catch{}
+          throw new PowerVRFallbackError(tested?.reason||'PowerVR D-series WebGPU self-test failed.')
+        }
       }
       selected?.(powerPreference)
       return device
     }
     preferences=retry
   }
+  if(detectedPowerVRD||(!isApple&&isPowerVRDSeries({rendererString:rendererString()}))){
+    markPowerVRDSeries(true)
+    throw new PowerVRFallbackError(deviceError||adapterError||'WebGPU unavailable on PowerVR D-series.')
+  }
   if(loss)throw new DOMException('WebGPU lost the device during startup. '+graphicsDetail(loss),'AbortError')
   if(deviceError)throw new GraphicsError('WebGPU couldn’t create a graphics device. '+deviceError)
-  throw new GraphicsError('WebGPU couldn’t access a graphics adapter. '+(adapterError||'Close other graphics-heavy tabs and try again.'))
+  throw new GraphicsError('WebGPU couldn’t access a graphics adapter. '+(adapterError||'Try compatible mode (WebGL 2), or close other graphics-heavy tabs and retry.'))
 }
 
 // A navigation releases the lost device, canvas and workers together.

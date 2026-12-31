@@ -2,25 +2,37 @@ import * as T from 'three/webgpu'
 import {frame,originAt} from '../route.js'
 import {frameCar} from '../lens.js'
 import {GraphicsError} from '../graphics.js'
+import {enhancedWebGL} from '../render-path.js'
 import {assets} from './assets.js'
-import {glDimensions} from './budget.js'
+import {glDimensions,glPreset} from './budget.js'
 import {opening} from './opening.js'
 import {daylight} from './surfaces.js'
 import {valley} from './valley.js'
 import {targa} from './targa.js'
 
-export const dimensions=()=>glDimensions()
+export const dimensions=(quality='low')=>glDimensions(innerWidth,innerHeight,devicePixelRatio||1,enhancedWebGL?quality:'low')
 
-export async function realtime(canvas,width,height,loading){
+export async function realtime(canvas,width,height,loading,initialQuality='low'){
   const {context,onDeviceLost,signal:loadingSignal}=loading
+  const enhanced=!!loading.enhancedWebGL||enhancedWebGL
+  const tier=glPreset(enhanced?initialQuality:'low',enhanced)
   const life=new AbortController()
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,width/height,.059,41000)
-  const profile={scale:1,frame:0,gpu:null,cpu:0,ms:0,draws:0,paving:0}
-  let renderer,terrain,auto,fault
+  const profile={scale:1,frame:0,gpu:null,cpu:0,ms:0,draws:0,paving:0,width,height,w:width,h:height}
+  let renderer,terrain,auto,light,fault
+  function onContextLost(event){
+    event.preventDefault()
+    if(life.signal.aborted)return
+    fault=new GraphicsError('The WebGL 2 context was lost.')
+    if(loadingSignal.aborted)onDeviceLost?.(fault)
+  }
+  canvas.addEventListener('webglcontextlost',onContextLost,{signal:life.signal})
   function dispose(){
     if(life.signal.aborted)return
     life.abort()
     terrain?.dispose()
+    auto?.dispose?.()
+    light?.dispose?.()
     scene.traverse(o=>{
       o.dispose()
       o.geometry?.dispose()
@@ -29,11 +41,22 @@ export async function realtime(canvas,width,height,loading){
     scene.clear()
     renderer?.dispose().catch(error=>console.warn('Renderer cleanup failed',error))
   }
-  function resize(w,h){
-    Object.assign(profile,{w,h,width:w,height:h})
+  function applyResolution(w,h,factor=profile.scale){
+    const sw=Math.max(2,2*Math.round(w*factor/2))
+    const sh=Math.max(2,2*Math.round(h*factor/2))
+    Object.assign(profile,{width:w,height:h,w:sw,h:sh,scale:factor})
     camera.aspect=w/h
     camera.updateProjectionMatrix()
-    renderer.setSize(w,h,false)
+    renderer.setSize(sw,sh,false)
+  }
+  function resize(w,h){
+    applyResolution(w,h,1)
+  }
+  function scale(factor=1){
+    if(!enhanced)return
+    const clamped=Math.max(.55,Math.min(1,factor))
+    if(Math.abs(clamped-profile.scale)<.01)return
+    applyResolution(profile.width,profile.height,clamped)
   }
   function check(){
     if(fault)throw fault
@@ -44,6 +67,11 @@ export async function realtime(canvas,width,height,loading){
     renderer=new T.WebGPURenderer({canvas,context,forceWebGL:true,alpha:false,antialias:false,
       logarithmicDepthBuffer:true,outputBufferType:T.UnsignedByteType})
     renderer.outputColorSpace=T.LinearSRGBColorSpace
+    if(enhanced){
+      renderer.shadowMap.enabled=true
+      renderer.shadowMap.type=T.PCFShadowMap
+      renderer.shadowMap.autoUpdate=tier.shadows
+    }
     renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
       fault=new GraphicsError([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),
         gl.getShaderInfoLog(fragment)].filter(Boolean).join(' ')||'A WebGL 2 shader failed.')
@@ -51,7 +79,7 @@ export async function realtime(canvas,width,height,loading){
     renderer.onDeviceLost=info=>{
       if(life.signal.aborted)return
       fault=new GraphicsError('WebGL 2 was interrupted. '+(info.message||''))
-      if(loadingSignal.aborted)onDeviceLost(fault)
+      if(loadingSignal.aborted)onDeviceLost?.(fault)
     }
     await renderer.init()
     // r188 polls KHR_parallel_shader_compile forever when a lost
@@ -64,9 +92,9 @@ export async function realtime(canvas,width,height,loading){
     dispose()
     throw new GraphicsError(error.message)
   }
-  const light=daylight()
+  light=daylight(scene,{enhanced,...tier})
   try{
-    const a=await assets(loading)
+    const a=await assets(loading,enhanced)
     check()
     await loading.stage('landscape')
     terrain=valley(scene,a,light)
@@ -79,6 +107,14 @@ export async function realtime(canvas,width,height,loading){
     throw error
   }
 
+  function preset(nextQuality){
+    if(!enhanced)return
+    light.applyPreset(renderer,glPreset(nextQuality,true))
+  }
+  function disableShadows(){
+    if(!enhanced)return
+    light.disableShadows(renderer)
+  }
   function aim(v,shot){
     check()
     v.cockpit=!!shot.cockpit
@@ -90,9 +126,10 @@ export async function realtime(canvas,width,height,loading){
     frameCar(camera,v,shot)
     terrain.update(v.s,v.origin,camera)
   }
-  async function render(v,shot){
+  async function render(v,shot,_dt=1/24,cut=false,refresh=false){
     const started=performance.now()
     aim(v,shot)
+    light.reflect?.(renderer,auto,cut||refresh||profile.frame===0)
     renderer.render(scene,camera)
     check()
     profile.frame++
@@ -110,12 +147,13 @@ export async function realtime(canvas,width,height,loading){
     })
     check()
     await report('frame')
-    await render(v,shot)
+    await render(v,shot,1/24,true,true)
     const error=context.getError()
     if(error===context.OUT_OF_MEMORY)throw new GraphicsError('There isn’t enough memory to draw this view.')
     if(error!==context.NO_ERROR)throw new GraphicsError('WebGL 2 could not draw the first frame ('+error+').')
   }
-  return {profile,opening,resize,preflight,render,freeze:render,
+  return {profile,opening,resize,scale,preset,disableShadows,preflight,render,freeze:render,
+    get shadowsEnabled(){return !!light.shadowsEnabled},
     stream:terrain.stream,get streaming(){return terrain.streaming},
     suspend:terrain.suspend,resume:terrain.resume,
     world:{auto,scene,camera,renderer,light,dispose,signal:life.signal}}

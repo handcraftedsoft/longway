@@ -57,9 +57,9 @@ uniform vec2 optics;
 `
 export const shape=preamble+camera+materialIDs+roadside+`
 layout(location=1) in vec3 n;
-layout(location=2) in vec3 color;
 layout(location=3) in float kind;
 layout(location=4) in vec2 uv;
+uniform highp sampler2D vertexColors;
 out vec3 world;
 out vec3 normal;
 out vec3 colour;
@@ -68,6 +68,7 @@ out vec3 st;
 flat out int id;
 flat out vec3 ink;
 void main(){
+  vec3 color=texelFetch(vertexColors,ivec2(gl_VertexID&1023,gl_VertexID>>10),0).rgb;
   id=int(kind+.5);
   vec3 p=position();
   vec3 local=eye*(p-origin);

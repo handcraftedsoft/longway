@@ -1,22 +1,177 @@
 import * as T from 'three/webgpu'
-import {glslFn,uniform,texture,uv,attribute,varying,positionGeometry,positionWorld,
-  cameraPosition,normalGeometry,normalWorld,modelWorldMatrix} from 'three/tsl'
+import {glslFn,uniform,texture,cubeTexture,reflectVector,shadow,float,vec3,uv,attribute,varying,
+  positionGeometry,positionWorld,cameraPosition,normalGeometry,normalWorld,modelWorldMatrix} from 'three/tsl'
 import {smooth} from '../math.js'
 
-// One direct, display-referred pass. The fourth light component tracks
-// the warm late-afternoon stretch that ends on the coast.
-export function daylight(){
+function snapLightTarget(target,origin,sunDir,extent,res,uAxis,vAxis){
+  uAxis.set(sunDir.z,0,-sunDir.x)
+  if(uAxis.lengthSq()<1e-5)uAxis.set(1,0,0)
+  else uAxis.normalize()
+  vAxis.crossVectors(sunDir,uAxis).normalize()
+  const texel=2*extent/Math.max(1,res)
+  const du=uAxis.dot(origin),dv=vAxis.dot(origin),dw=sunDir.dot(origin)
+  const su=Math.round(du/texel)*texel,sv=Math.round(dv/texel)*texel
+  target.set(0,0,0)
+    .addScaledVector(uAxis,su)
+    .addScaledVector(vAxis,sv)
+    .addScaledVector(sunDir,dw)
+}
+
+function makeSunCascade(scene,extent,near,far,mapSize,layer,bias,normalBias){
+  const light=new T.DirectionalLight(0xffffff,1)
+  light.castShadow=true
+  const cam=light.shadow.camera
+  cam.left=-extent;cam.right=extent
+  cam.top=extent;cam.bottom=-extent
+  cam.near=near;cam.far=far
+  cam.layers.set(layer)
+  cam.updateProjectionMatrix()
+  light.shadow.bias=bias
+  light.shadow.normalBias=normalBias
+  light.shadow.mapSize.set(mapSize,mapSize)
+  scene.add(light,light.target)
+  return light
+}
+
+// One direct, display-referred pass. On enhanced WebGL 2 (Pixel 10 PowerVR
+// D-series and explicit High/Medium), add dual-cascade real-time PCF sun
+// shadows and a time-sliced alpine environment reflection cubemap.
+export function daylight(scene,options={}){
+  const {enhanced=false,carShadow=1024,valleyShadow=2048,cube=256,shadows=false}=options
   const sun=uniform(new T.Vector4()),clock=uniform(0),axle=uniform(new T.Vector3())
   const head=uniform(new T.Vector2()),layers=uniform(5)
-  return {sun,clock,axle,head,layers,update(r,auto,v){
-    const gold=smooth(15900,26900,r.d)*smooth(32400,28400,r.d)
-    const az=-.795-1.325*gold,alt=.5-.437*gold
-    sun.value.set(Math.cos(az)*Math.cos(alt),Math.sin(alt),Math.sin(az)*Math.cos(alt),gold)
-    clock.value=(v.time||0)%1024
-    axle.value.copy(auto.car.position)
-    head.value.set(Math.cos(auto.car.rotation.y),Math.sin(auto.car.rotation.y))
-  }}
+  const shadowMix=uniform(enhanced&&shadows?1:0)
+  const envMix=uniform(enhanced&&cube>0?1:0)
+
+  let carSun=null,valleySun=null,cubeTarget=null,probe=null,shadeNode=float(1)
+  let shadowsOn=!!(enhanced&&shadows),cubeOn=!!(enhanced&&cube>0)
+  let cubeSize=cube||256,cubeDirty=true,cubeFace=0
+
+  if(enhanced&&scene){
+    carSun=makeSunCascade(scene,4.4,.5,40,carShadow||1024,1,-.0006,.008)
+    valleySun=makeSunCascade(scene,52,1,220,valleyShadow||2048,2,-.0009,.065)
+    const rawShade=shadow(carSun).r.min(shadow(valleySun).r)
+    shadeNode=float(1).mix(rawShade,shadowMix)
+
+    cubeTarget=new T.CubeRenderTarget(cubeSize,{
+      generateMipmaps:true,
+      minFilter:T.LinearMipmapLinearFilter,
+      type:T.UnsignedByteType
+    })
+    probe=new T.CubeCamera(.6,41000,cubeTarget)
+    probe.layers.set(3)
+    for(const child of probe.children)child.layers.set(3)
+  }
+
+  const sunDir=new T.Vector3(),uAxis=new T.Vector3(),vAxis=new T.Vector3(),ahead=new T.Vector3()
+  function envNode(glossNode=float(.5)){
+    if(!cubeTarget)return vec3(0)
+    const mip=float(1).sub(glossNode).clamp(0,1).mul(4.5)
+    return cubeTexture(cubeTarget.texture,reflectVector,mip).rgb
+  }
+
+  function applyPreset(renderer,cfg){
+    if(!enhanced)return
+    shadowsOn=!!cfg.shadows
+    cubeOn=cfg.cube>0
+    shadowMix.value=shadowsOn?1:0
+    envMix.value=cubeOn?1:0
+    if(carSun&&valleySun&&shadowsOn){
+      if(carSun.shadow.mapSize.x!==cfg.carShadow)carSun.shadow.mapSize.set(cfg.carShadow,cfg.carShadow)
+      if(valleySun.shadow.mapSize.x!==cfg.valleyShadow)valleySun.shadow.mapSize.set(cfg.valleyShadow,cfg.valleyShadow)
+    }
+    if(renderer){
+      renderer.shadowMap.autoUpdate=shadowsOn
+      renderer.shadowMap.needsUpdate=shadowsOn
+    }
+    if(cubeTarget&&cubeOn&&cfg.cube!==cubeSize){
+      cubeSize=cfg.cube
+      cubeTarget.setSize(cubeSize,cubeSize)
+      cubeDirty=true
+    }
+  }
+
+  function disableShadows(renderer){
+    shadowsOn=false
+    cubeOn=false
+    shadowMix.value=0
+    envMix.value=0
+    if(renderer){
+      renderer.shadowMap.autoUpdate=false
+      renderer.shadowMap.needsUpdate=false
+    }
+  }
+
+  function reflect(renderer,auto,full=false){
+    if(!probe||!cubeOn||!renderer)return
+    probe.position.copy(auto.car.position)
+    probe.position.y+=1.35
+    probe.updateMatrixWorld()
+    if(probe.coordinateSystem!==renderer.coordinateSystem){
+      probe.coordinateSystem=renderer.coordinateSystem
+      probe.updateCoordinateSystem()
+    }
+    const prevCar=auto.car.visible
+    const prevAutoShadow=renderer.shadowMap.autoUpdate
+    auto.car.visible=false
+    renderer.shadowMap.autoUpdate=false
+    try{
+      if(full||cubeDirty){
+        cubeDirty=false
+        probe.update(renderer,scene)
+      }else{
+        const face=cubeFace++%6
+        renderer.setRenderTarget(cubeTarget,face)
+        renderer.render(scene,probe.children[face])
+        renderer.setRenderTarget(null)
+      }
+    }finally{
+      auto.car.visible=prevCar
+      renderer.shadowMap.autoUpdate=prevAutoShadow&&shadowsOn
+    }
+  }
+
+  function dispose(){
+    cubeTarget?.dispose()
+    carSun?.shadow.map?.dispose()
+    valleySun?.shadow.map?.dispose()
+  }
+
+  return {
+    sun,clock,axle,head,layers,shadowMix,envMix,shadeNode,envNode,
+    enhanced,
+    get shadowsEnabled(){return shadowsOn},
+    applyPreset,
+    disableShadows,
+    reflect,
+    dispose,
+    update(r,auto,v){
+      const gold=smooth(15900,26900,r.d)*smooth(32400,28400,r.d)
+      const az=-.795-1.325*gold,alt=.5-.437*gold
+      sun.value.set(Math.cos(az)*Math.cos(alt),Math.sin(alt),Math.sin(az)*Math.cos(alt),gold)
+      clock.value=(v.time||0)%1024
+      axle.value.copy(auto.car.position)
+      const yaw=auto.car.rotation.y
+      head.value.set(Math.cos(yaw),Math.sin(yaw))
+      if(shadowsOn&&carSun&&valleySun){
+        sunDir.set(sun.value.x,sun.value.y,sun.value.z).normalize()
+        snapLightTarget(carSun.target.position,auto.car.position,sunDir,4.4,carSun.shadow.mapSize.x,uAxis,vAxis)
+        carSun.position.copy(carSun.target.position).addScaledVector(sunDir,18)
+        carSun.updateMatrixWorld()
+        carSun.target.updateMatrixWorld()
+
+        ahead.copy(auto.car.position)
+        ahead.x-=Math.sin(yaw)*14
+        ahead.z-=Math.cos(yaw)*14
+        snapLightTarget(valleySun.target.position,ahead,sunDir,52,valleySun.shadow.mapSize.x,uAxis,vAxis)
+        valleySun.position.copy(valleySun.target.position).addScaledVector(sunDir,110)
+        valleySun.updateMatrixWorld()
+        valleySun.target.updateMatrixWorld()
+      }
+    }
+  }
 }
+
 export function surfaceMaterial(node,side=T.DoubleSide){
   const m=new T.MeshBasicNodeMaterial({side})
   m.fragmentNode=node
@@ -66,7 +221,7 @@ vec4 alpsSummit(vec3 p,vec3 eye,vec4 sun,vec2 st,sampler2D slopes,sampler2D ice,
 }`,[mist])
 
 const hillside=glslFn(`
-vec4 alpsLand(vec3 p,vec3 eye,vec4 sun,vec3 n,vec2 st,vec4 site,sampler2D rock,sampler2D grass,sampler2D meadow,sampler2D soil,float layer){
+vec4 alpsLand(vec3 p,vec3 eye,vec4 sun,vec3 n,vec2 st,vec4 site,sampler2D rock,sampler2D grass,sampler2D meadow,sampler2D soil,float layer,float shade){
   vec2 q=vec2(p.x+.41*p.y,st.y-.71*p.y);
   vec3 cliff=texture(rock,q/8.).rgb;
   vec3 dirt=texture(grass,p.xz/5.).rgb;
@@ -75,7 +230,8 @@ vec4 alpsLand(vec3 p,vec3 eye,vec4 sun,vec3 n,vec2 st,vec4 site,sampler2D rock,s
   float variation=texture(meadow,p.xz/90.).r-.41;
   float stone=smoothstep(.22,.76,site.x+1.21*speck+.87*variation+max(0.,.74-n.y));
   float snow=smoothstep(.14,.73,site.z+.58*speck+.32*variation-.65*stone);
-  float slope=mix(.6,1.,smoothstep(-.14,.71,dot(n,sun.xyz)));
+  float direct=smoothstep(-.14,.71,dot(n,sun.xyz))*mix(1.,shade,.88);
+  float slope=mix(.6,1.,direct);
   vec3 pasture=mix(dirt*vec3(.883,.915,.918),field*vec3(1.14,1.121,1.07),.57);
   pasture*=mix(vec3(1.),vec3(.518,.689,.557),site.y);
   vec3 c=mix(pasture,cliff*.892,stone);
@@ -89,15 +245,15 @@ vec4 alpsLand(vec3 p,vec3 eye,vec4 sun,vec3 n,vec2 st,vec4 site,sampler2D rock,s
   float slot=floor(mod(st.y,2880.)/180.);
   vec2 page=vec2(mod(slot,4.),floor(slot*.25));
   vec2 coord=vec2(.5+st.x/80.,fract(st.y/180.));
-  vec2 shade=texture(soil,.25*(page+clamp(coord,.004,.996))).rg;
+  vec2 contactShade=texture(soil,.25*(page+clamp(coord,.004,.996))).rg;
   float reach=1.-smoothstep(28.,39.,abs(st.x));
-  c*=(1.-dot(shade,vec2(.37,.218))*reach*step(3.,layer));
+  c*=(1.-dot(contactShade,vec2(.37,.218))*reach*step(3.,layer));
   float fall=smoothstep(.27,.97,-site.w+.56*speck+.3*variation);
   c=mix(c,vec3(.769,.811,.842)*(.94+.26*speck),fall*.82);
   return vec4(alpsMist(c,distance(p,eye),sun),1.);
 }`,[mist])
 const asphalt=glslFn(`
-vec4 alpsRoad(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 site,vec3 axle,vec2 axis,sampler2D seal,sampler2D contact){
+vec4 alpsRoad(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 site,vec3 axle,vec2 axis,sampler2D seal,sampler2D contact,float shade,float realShadow){
   vec3 grit=texture(seal,st/5.).rgb;
   float x=abs(st.x);
   float aa=max(.009,fwidth(st.x)*.67);
@@ -108,24 +264,28 @@ vec4 alpsRoad(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 site,vec3 axle,vec2 axis,sam
   vec3 c=grit*(.811+.089*trail)+vec3(.034,.027,.022);
   c=mix(c,vec3(.483,.467,.425),smoothstep(3.34,3.75,x)*.4);
   c=mix(c,vec3(.89,.853,.735)*(.826+.414*grit.r),marks*clamp(.12/aa,0.,1.));
-  c*=mix(vec3(1.),vec3(1.044,.931,.804),sun.w)*(1.-.26*site.x);
+  vec3 sunTint=mix(vec3(1.),vec3(1.044,.931,.804),sun.w);
+  vec3 shadeTint=mix(vec3(.58,.64,.71),sunTint,shade);
+  c*=mix(sunTint,shadeTint,realShadow)*(1.-.26*site.x);
   vec3 rel=p-axle;
   vec2 local=mat2(axis.x,axis.y,-axis.y,axis.x)*rel.xz;
   vec2 uv=local/vec2(4.4,6.8)+.5;
-  float shadow=texture(contact,uv).r;
+  float chassisAO=texture(contact,uv).r;
   float lights=exp(-abs(local.x)*.27-abs(local.y+5.)*.058);
   c*=mix(1.,.26+.552*lights,site.z);
-  c*=1.-.81*shadow*(1.-smoothstep(2.1,3.1,length(rel)));
+  float aoWeight=mix(.81,.36,realShadow);
+  c*=1.-aoWeight*chassisAO*(1.-smoothstep(2.1,3.1,length(rel)));
   return vec4(alpsMist(c,distance(p,eye),sun),1.);
 }`,[mist])
 const lake=glslFn(`
-vec4 alpsLake(vec3 p,vec3 eye,vec4 sun,float t,sampler2D wave,float layer){
+vec4 alpsLake(vec3 p,vec3 eye,vec4 sun,float t,sampler2D wave,float layer,vec3 envColor,float envStrength){
   vec3 v=normalize(p-eye);
   vec2 q=p.xz/vec2(45.,9.);
   float ripple=texture(wave,q+vec2(t/128.,t/64.)).r-.54;
   float run=texture(wave,q*.38-vec2(t/256.,t/128.)).r-.56;
   float silver=pow(max(0.,1.-abs(v.y)+.21*ripple),5.);
-  vec3 c=mix(vec3(.148,.429,.47),vec3(.567,.723,.723),silver);
+  vec3 skyRef=mix(vec3(.567,.723,.723),envColor,envStrength*.78);
+  vec3 c=mix(vec3(.148,.429,.47),skyRef,silver);
   c+=(.243*ripple+.168*run)*step(4.,layer);
   float glint=pow(max(0.,dot(v,vec3(sun.x,-sun.y,sun.z))),68.);
   c+=vec3(.855,.666,.293)*glint*(1.+ripple);
@@ -142,16 +302,17 @@ vec4 alpsLining(vec3 p,vec3 eye,vec2 st,vec4 details,sampler2D rock){
 }`)
 
 export function surfaces(a,light,soil){
-  const {sun,axle,head,clock}=light
+  const {sun,axle,head,clock,shadeNode,shadowMix,envMix}=light
   const p=positionWorld,e=cameraPosition,s=varying(attribute('state','vec4'))
   const tex=name=>texture(a[name])
   const rock=tex('rock')
+  const lakeEnv=light.envNode?light.envNode(float(.72)):vec3(.567,.723,.723)
   const materials={
     sky:surfaceMaterial(sky(p,e,sun,tex('clouds')),T.BackSide),
     mountain:surfaceMaterial(mountain(p,e,sun,uv(),tex('slopes'),tex('ice'),tex('horizon'),rock)),
-    ground:surfaceMaterial(hillside(p,e,sun,normalWorld,uv(),s,rock,tex('grass'),tex('meadow'),texture(soil),light.layers)),
-    road:surfaceMaterial(asphalt(p,e,sun,uv(),s,axle,head,tex('asphalt'),tex('contact'))),
-    lake:surfaceMaterial(lake(p,e,sun,clock,rock,light.layers)),
+    ground:surfaceMaterial(hillside(p,e,sun,normalWorld,uv(),s,rock,tex('grass'),tex('meadow'),texture(soil),light.layers,shadeNode)),
+    road:surfaceMaterial(asphalt(p,e,sun,uv(),s,axle,head,tex('asphalt'),tex('contact'),shadeNode,shadowMix)),
+    lake:surfaceMaterial(lake(p,e,sun,clock,rock,light.layers,lakeEnv,envMix)),
     lining:surfaceMaterial(tunnel(p,e,uv(),varying(attribute('details','vec4')),rock))
   }
   materials.sky.depthWrite=false
@@ -166,8 +327,19 @@ vec3 alpsFan(vec3 pos,vec4 root,vec4 form,mat4 frame,vec3 eye){
   vec2 side=across*root.w*(pos.x+lean);
   return root.xyz+vec3(side.x,pos.y*form.x,side.y);
 }`)
+const leafMask=glslFn(`
+float alpsLeafAlpha(vec2 st,vec4 form,sampler2D grasses,sampler2D bushes){
+  float seed=fract(form.z*3.47);
+  float shrub=1.-step(.2,abs(form.y-6.));
+  float kind=mod(form.y,8.);
+  vec2 cell=vec2(mod(kind,4.),1.-floor(kind/4.));
+  vec4 sprig=texture(grasses,(cell+.018+.964*st)*vec2(.25,.5),.15);
+  vec2 crown=vec2(step(.5,seed),step(.5,fract(form.z*31.41)));
+  vec4 leaf=texture(bushes,(crown+.01+.98*vec2(st.x,1.-st.y))*.5,.25);
+  return mix(sprig.a,leaf.a,shrub);
+}`)
 const leaves=glslFn(`
-vec4 alpsLeaves(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 form,sampler2D grasses,sampler2D bushes){
+vec4 alpsLeaves(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 form,sampler2D grasses,sampler2D bushes,float shade){
   float seed=fract(form.z*3.47);
   float shrub=1.-step(.2,abs(form.y-6.));
   float tree=step(3.9,form.y)*(1.-step(7.9,form.y))*(1.-shrub);
@@ -187,7 +359,7 @@ vec4 alpsLeaves(vec3 p,vec3 eye,vec4 sun,vec2 st,vec4 form,sampler2D grasses,sam
   vec3 pine=mix(vec3(.164,.196,.13),vec3(.22,.273,.169),seed);
   vec3 c=mix(mix(straw,bush,shrub),pine,tree);
   c*=(.483+.66*tex.g+.334*tex.b)*(.55+.61*st.y)*(.885+.23*seed);
-  c*=mix(vec3(.922,.949,.93),vec3(1.07,.98,.763),st.x);
+  c*=mix(vec3(.922,.949,.93),vec3(1.07,.98,.763),st.x)*mix(.72,1.,shade);
   return vec4(alpsMist(c,d,sun),1.);
 }`,[mist])
 const prop=glslFn(`
@@ -201,16 +373,19 @@ vec3 alpsEnamel(vec3 n,vec4 x,vec4 y,vec4 z,vec4 sun){
   return vec3(x.w,y.w,z.w)*(.719+.4*light+.126*axis.y);
 }`)
 const hardware=glslFn(`
-vec4 alpsHardware(vec3 p,vec3 eye,vec4 sun,vec3 paint){
-  return vec4(alpsMist(paint,distance(p,eye),sun),1.);
+vec4 alpsHardware(vec3 p,vec3 eye,vec4 sun,vec3 paint,float shade){
+  return vec4(alpsMist(paint*mix(.64,1.,shade),distance(p,eye),sun),1.);
 }`,[mist])
-export function roadside(a,{sun}){
+export function roadside(a,{sun,shadeNode,enhanced}){
   const root=attribute('root','vec4'),form=attribute('form','vec4')
-  const plants=surfaceMaterial(leaves(positionWorld,cameraPosition,sun,uv(),varying(form),texture(a.flora),texture(a.scrub)))
+  const floraTex=texture(a.flora),scrubTex=texture(a.scrub)
+  const vForm=varying(form)
+  const plants=surfaceMaterial(leaves(positionWorld,cameraPosition,sun,uv(),vForm,floraTex,scrubTex,shadeNode))
   plants.positionNode=fan(positionGeometry,root,form,modelWorldMatrix,cameraPosition)
+  if(enhanced)plants.maskShadowNode=leafMask(uv(),vForm,floraTex,scrubTex).greaterThan(.31)
   const [x,y,z,seat]=['east','up','along','seat'].map(name=>attribute(name,'vec4'))
   const color=varying(enamel(normalGeometry,x,y,z,sun))
-  const posts=surfaceMaterial(hardware(positionWorld,cameraPosition,sun,color))
+  const posts=surfaceMaterial(hardware(positionWorld,cameraPosition,sun,color,shadeNode))
   posts.positionNode=prop(positionGeometry,x,y,z,seat)
   return {plants,posts}
 }

@@ -8,6 +8,7 @@ import {levels} from '../relief.js'
 import {requests} from '../requests.js'
 import {corridor} from './budget.js'
 import {surfaces,roadside} from './surfaces.js'
+import {stripShadowReceiverVertexColors} from './targa.js'
 
 // The survey is periodic. Batch adjacent patches for the CPU frustum
 // pass and collapse odd edge vertices onto the coarser neighbour, just
@@ -17,7 +18,7 @@ export function summitIndex(x,y,mask){
   const foldY=x===0&&mask&4||x===8&&mask&8
   return (foldX?x&~1:x)+9*(foldY?y&~1:y)
 }
-function relief(scene,heights,material){
+function relief(scene,heights,material,enhanced){
   const {xyz,boxes,posts,clusters}=mountainGrid(heights,false,4)
   const parts=new Map()
   for(let i=0;i<clusters;i++){
@@ -51,6 +52,7 @@ function relief(scene,heights,material){
     geo.setIndex(new T.BufferAttribute(index,1))
     part.mesh=new T.Mesh(geo,material)
     part.mesh.renderOrder=3
+    if(enhanced)part.mesh.layers.enable(3)
     scene.add(part.mesh)
   }
   return (s,origin)=>{
@@ -73,22 +75,41 @@ function instances(base,mat,data,names){
   mesh.frustumCulled=false
   return mesh
 }
-function roadTile(group,data,mats){
+function roadTile(group,data,mats,enhanced){
   const road=surface(data.road,mats.road),ground=surface(data.ground,mats.ground)
   const {index,lod}=levels(data.ground)
   ground.geometry.setIndex(new T.BufferAttribute(index,1))
+  if(enhanced){
+    road.receiveShadow=ground.receiveShadow=true
+    road.castShadow=false
+    ground.castShadow=false
+    road.layers.enable(3)
+    ground.layers.enable(3)
+  }else{
+    road.receiveShadow=ground.receiveShadow=road.castShadow=ground.castShadow=false
+  }
   group.add(road,ground)
-  const items=[]
+  const items=[],shadowCasters=[]
   const hardware=['east','up','along','seat']
-  function add(node,reach){
-    if(node){items.push({node,reach});group.add(node)}
+  function add(node,reach,casts=false){
+    if(!node)return
+    if(enhanced){
+      node.receiveShadow=true
+      node.castShadow=casts
+      if(casts)shadowCasters.push(node)
+    }else{
+      node.receiveShadow=node.castShadow=false
+    }
+    items.push({node,reach})
+    group.add(node)
   }
-  add(instances(new T.BoxGeometry(),mats.posts,data.rail,hardware),1000)
-  add(instances(new T.IcosahedronGeometry(.545,0),mats.posts,data.rock,hardware),788)
+  add(instances(new T.BoxGeometry(),mats.posts,data.rail,hardware),1000,true)
+  add(instances(new T.IcosahedronGeometry(.545,0),mats.posts,data.rock,hardware),788,true)
   const card=new T.PlaneGeometry().translate(0,.5,0)
-  for(const [key,reach] of [['grass',125],['shrubs',350],['conifers',900]]){
-    add(instances(card,mats.plants,data[key],['root','form']),reach)
+  for(const [key,reach,casts] of [['grass',125,false],['shrubs',350,true],['conifers',900,true]]){
+    add(instances(card,mats.plants,data[key],['root','form']),reach,casts)
   }
+  stripShadowReceiverVertexColors(group)
   const start=data.id*TILE
   return (s,origin)=>{
     group.position.z=origin-start
@@ -96,6 +117,13 @@ function roadTile(group,data,mats){
     const level=lod[d<95?0:d<214?1:d<467?2:3]
     ground.geometry.setDrawRange(level.start,level.count)
     for(const {node,reach} of items)node.visible=d<reach
+    if(enhanced){
+      const nearShadow=d<90
+      for(const node of shadowCasters){
+        if(nearShadow)node.layers.enable(2)
+        else node.layers.disable(2)
+      }
+    }
   }
 }
 
@@ -130,6 +158,7 @@ function survey(delta,install){
   return request
 }
 export function valley(scene,a,light){
+  const {enhanced=false}=light
   // One 1 MiB contact atlas. Station UVs wrap every 16 tiles, longer
   // than the active corridor, so an upload never replaces a visible tile.
   const contact=new T.DataTexture(new Uint8Array(512*1024*2),512,1024,T.RGFormat)
@@ -137,8 +166,9 @@ export function valley(scene,a,light){
   const mats={...surfaces(a,light,contact),...roadside(a,light)}
   const sky=new T.Mesh(new T.SphereGeometry(37000,36,22),mats.sky)
   sky.renderOrder=8
+  if(enhanced)sky.layers.enable(3)
   scene.add(sky)
-  const mountains=relief(scene,a.heights,mats.mountain)
+  const mountains=relief(scene,a.heights,mats.mountain,enhanced)
   const delta=deltaBlocks(a.heights)
   a.heights=null
   const terrain=new Map()
@@ -149,17 +179,30 @@ export function valley(scene,a,light){
       const geo=new T.BufferGeometry()
       geo.setAttribute('position',new T.BufferAttribute(data.p,3))
       geo.setIndex(new T.BufferAttribute(data.index,1))
-      group.add(new T.Mesh(geo,mats.lake))
+      const waterMesh=new T.Mesh(geo,mats.lake)
+      waterMesh.receiveShadow=waterMesh.castShadow=false
+      group.add(waterMesh)
       move=(s,origin)=>{group.position.z=origin-data.lap*LENGTH}
     }else if(data.bore!==undefined){
       const [start,end]=tunnels[data.bore]
       addBore(group,start,end,mats.lining,mats.ground,data.roof,null)
+      stripShadowReceiverVertexColors(group)
+      if(enhanced){
+        group.traverse(o=>{
+          if(!o.isMesh)return
+          o.receiveShadow=o.material===mats.ground
+          o.castShadow=true
+          o.layers.enable(2)
+        })
+      }else{
+        group.traverse(o=>{if(o.isMesh)o.receiveShadow=o.castShadow=false})
+      }
       move=(s,origin)=>{group.position.z=origin-Math.round((s-(start+end)/2)/LENGTH)*LENGTH}
     }else{
       const slot=data.id&15,offset=(slot%4*128+(slot>>2)*256*512)*2
       for(let row=0;row<256;row++)contact.image.data.set(data.sod.subarray(row*256,row*256+256),offset+row*1024)
       contact.needsUpdate=true
-      move=roadTile(group,data,mats)
+      move=roadTile(group,data,mats,enhanced)
     }
     terrain.set(data.key??data.id,{group,move})
     scene.add(group)

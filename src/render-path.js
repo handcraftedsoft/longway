@@ -1,3 +1,5 @@
+import {isPowerVRDSeries,readWebGLRenderer} from './gpu-detect.js'
+
 // An embedded Safari sheet can have exactly the same UA as Safari.
 // Never infer the graphics API from the device or browser name.
 export function webGPUMissing(browser){
@@ -21,4 +23,29 @@ export function openWebGL(canvas,antialias=true){
   }
   return null
 }
-export const webgl=typeof window!=='undefined'&&useWebGL(navigator,new URLSearchParams(location.search))
+
+export let webgl=typeof window!=='undefined'&&useWebGL(navigator,new URLSearchParams(location.search))
+export let powervrD=false
+export let enhancedWebGL=false
+export let webglRenderer=''
+
+export function markPowerVRDSeries(detected=true){
+  powervrD=!!detected
+  return powervrD
+}
+
+export function configureWebGLPath(gl,params){
+  webgl=true
+  webglRenderer=readWebGLRenderer(gl)
+  if(isPowerVRDSeries({rendererString:webglRenderer}))powervrD=true
+  const requestedQuality=params?.get('quality')
+  enhancedWebGL=!params?.has('glSafe')&&(powervrD||requestedQuality==='high'||requestedQuality==='medium')
+  return {webgl,powervrD,enhancedWebGL,webglRenderer}
+}
+
+export function resetRenderPathState(browser=globalThis.navigator,params=new URLSearchParams(globalThis.location?.search)){
+  webgl=typeof window!=='undefined'&&useWebGL(browser,params)
+  powervrD=false
+  enhancedWebGL=false
+  webglRenderer=''
+}

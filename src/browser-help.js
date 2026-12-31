@@ -2,13 +2,22 @@ import {appleSystem} from './picture.js'
 
 export {webGPUMissing} from './render-path.js'
 
-export function browserAdvice({userAgent:agent,maxTouchPoints,platform,standalone},secure=true){
+export function browserAdvice({userAgent:agent,maxTouchPoints,platform,standalone},secure=true,options={}){
+  const {reason='',triedCompatible=false}=options
   const os=appleSystem(agent,maxTouchPoints,platform)
   const embedded=/Twitter|\bX\/\d|Telegram|Instagram|FBAN|FBAV|MicroMessenger|Line\/|TikTok|; wv\b/i.test(agent)||
     os&&!standalone&&/AppleWebKit/i.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS/i.test(agent)
   if(!secure)return {
     label:'Secure connection',title:'Open over HTTPS',
     detail:'WebGL 2 couldn’t start. WebGPU needs a secure connection. Open the HTTPS link in a current version of Chrome or Safari.'
+  }
+  if(reason){
+    return {
+      label:'Graphics recovery',title:'Graphics unavailable',safari:!!os,
+      detail:'Graphics setup stopped: '+reason+(triedCompatible?
+        ' Close other graphics-heavy tabs and try again, or open the link in the latest Chrome or Safari.':
+        ' Try compatible mode (WebGL 2), or reload to try again.')
+    }
   }
   if(os){
     // Safari 26 freezes the OS token at 18.6.x. A Safari sheet can also
@@ -30,7 +39,7 @@ export function browserAdvice({userAgent:agent,maxTouchPoints,platform,standalon
   return {
     label:'Browser support',title:'Graphics unavailable',
     detail:embedded?'This in-app browser can’t run WebGL 2 or WebGPU. Copy the link and open it in Chrome.':
-      'WebGL 2 and WebGPU are unavailable in this window. Try the latest Chrome or Safari with hardware acceleration enabled.'
+      'WebGL 2 and WebGPU are unavailable in this window. Try compatible mode if available, or open the page in the latest Chrome or Safari with hardware acceleration enabled.'
   }
 }
 
@@ -40,12 +49,23 @@ export function driveLink(href){
   url.username=url.password=''
   url.searchParams.delete('gpuRetry')
   url.searchParams.delete('gpuCut')
+  url.searchParams.delete('glSafe')
   url.searchParams.delete('renderer')
   return url.href
 }
 
-export function showBrowserHelp(){
-  const help=browserAdvice(navigator,window.isSecureContext)
+export function compatibleModeLink(href){
+  const url=new URL(href)
+  url.searchParams.set('renderer','webgl2')
+  url.searchParams.delete('gpuRetry')
+  url.searchParams.delete('gpuCut')
+  return url.href
+}
+
+export function showBrowserHelp(options={}){
+  const params=new URLSearchParams(location.search)
+  const triedCompatible=options.triedCompatible??(params.get('renderer')==='webgl2')
+  const help=browserAdvice(navigator,window.isSecureContext,{...options,triedCompatible})
   const link=driveLink(location.href)
   const root=document.querySelector('#loader')
   const journal=root.querySelector('#journal'),heading=journal.querySelector('h2')
@@ -114,5 +134,14 @@ export function showBrowserHelp(){
   }else if(!window.isSecureContext&&location.protocol==='http:'){
     open.href=link
     open.textContent='Open secure link'
+  }else if(!triedCompatible){
+    const compatURL=compatibleModeLink(location.href)
+    open.id='try-webgl'
+    open.href=compatURL
+    open.textContent='Try compatible mode'
+    open.onclick=e=>{
+      e.preventDefault()
+      location.replace(compatURL)
+    }
   }else open.remove()
 }

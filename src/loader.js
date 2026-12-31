@@ -7,6 +7,7 @@ import {routeNotes} from './route-notes.js'
 import {loadingRadio} from './loading-radio.js'
 import {Estimate,downloadProgress,viewProgress} from './load-progress.js'
 import {mobile} from './picture.js'
+import {enhancedWebGL,powervrD} from './render-path.js'
 import {GraphicsError,graphicsDetail,guardOpening,highTrial,lowRetryURL,previousGraphicsFailure,restartGraphics} from './graphics.js'
 
 const stages={
@@ -44,14 +45,15 @@ export function loader(params,context){
   const events=new AbortController(),{signal}=events
   const on=listeners(signal)
   const prefs=memory()
-  const trial=highTrial(context?null:undefined)
+  const trial=highTrial(context&&!enhancedWebGL?null:undefined)
   // A retry can carry the preference that failed. Older links use 1.
   const recovering=document.documentElement.classList.contains('recovering')&&(params.get('gpuRetry')||'1')
   const previousFailure=recovering&&previousGraphicsFailure()
-  const selected=context||trial.interrupted||recovering?'low':params.get('quality')||prefs.quality
-  let quality=valid(selected)?selected:mobile?'low':'high'
-  if(recovering||context)select.disabled=true
-  if(context)get('#picture').hidden=true
+  const fixedLow=!!context&&!enhancedWebGL
+  const selected=fixedLow||trial.interrupted||recovering?'low':params.get('quality')||prefs.quality||(powervrD&&enhancedWebGL?'high':undefined)
+  let quality=valid(selected)?selected:mobile&&!(powervrD&&enhancedWebGL)?'low':'high'
+  select.disabled=Boolean(recovering||fixedLow)
+  get('#picture').hidden=fixedLow
   // Timings from the former five-view preflight are not comparable.
   const historyKey=()=>'longway.opening.'+(context?'webgl':quality)
   function previous(){
@@ -65,7 +67,7 @@ export function loader(params,context){
   }
   showQuality()
   on(select,'change',()=>{
-    if(context)return
+    if(fixedLow)return
     quality=select.value
     showQuality()
     estimate.setPrior(previous())
@@ -87,7 +89,7 @@ export function loader(params,context){
     routeNotes(root,start,signal)
     releaseRadio=loadingRadio(root,sound,!prefs.muted&&!params.has('paused'),signal)
   }
-  document.querySelector('#leader').remove()
+  document.querySelector('#leader')?.remove()
 
   // Exclude background time from both the live prediction and future runs.
   let hidden=document.hidden?performance.now():null,away=0,lastPaint=0,lastStage=''
@@ -210,13 +212,14 @@ export function loader(params,context){
     }
     get('#journal').replaceChildren(heading,document.querySelector('#problem'),retry)
     retry.setAttribute('aria-describedby','problem')
-    // Some browsers expose WebGPU but cannot grant any adapter. Keep
-    // the driver diagnostic and let the player request a fresh GL canvas.
-    if(!context&&(title.startsWith('Graphics')||title==='WebGPU needed')){
+    // Some browsers expose WebGPU but cannot grant an adapter or compile
+    // our pipelines. Keep the diagnostic honest and offer compatible mode.
+    if(!context&&(title.startsWith('Graphics')||title==='WebGPU needed'||!/^Could not load /i.test(detail))){
       const alternate=document.createElement('button')
       alternate.id='try-webgl'
       alternate.type='button'
-      alternate.textContent='Try WebGL 2'
+      alternate.textContent='Try compatible mode'
+      alternate.title='Run in WebGL 2 compatible mode'
       alternate.onclick=()=>{
         presented?.allowRetry()
         const url=new URL(location.href)
@@ -249,5 +252,5 @@ export function loader(params,context){
     if(error instanceof GraphicsError)fail('Graphics unavailable',reason)
     else fail('Graphics interrupted','Graphics setup stopped in Low quality. '+reason)
   }
-  return {start,sound,prefs,trial,signal,intro,context,stop,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
+  return {start,sound,prefs,trial,signal,intro,context,enhancedWebGL,stop,recovering,resume,presented,get quality(){return quality},download,stage,view,yieldForInput,dismiss,fail,retryGraphics}
 }

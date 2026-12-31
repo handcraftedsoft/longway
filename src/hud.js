@@ -4,7 +4,7 @@ import {lenses} from './director.js'
 import {swatches,available} from './paint.js'
 import {icon} from './icons.js'
 import {mobile} from './picture.js'
-import {webgl} from './render-path.js'
+import {webgl,enhancedWebGL} from './render-path.js'
 import './style.css'
 
 const shortcutList=[
@@ -34,7 +34,7 @@ const gestures=`<div class="gestures">
   <span>${icon('up')}Accelerate</span>
   <span>${icon('down')}Brake</span>
 </div>`
-const touchHelp=`
+const touchHelp=allowPresets=>`
   <section class="touch-help">
     <p>Drive in the lower half</p>
     ${gestures}
@@ -45,11 +45,11 @@ const touchHelp=`
       <li>${icon('horn')}<span>Tap the horn or headlight button when it appears. The wheel centre also sounds the horn.</span></li>
       <li>${icon('sound')}<span>Turn all sound on or off.</span></li>
       <li>${icon('radio')}<span>Tap the waves to pause the radio. In Driver view, turn your phone sideways and tap either end of the radio scale to tune.</span></li>
-      <li>${icon('settings')}<span>Skip a song, adjust volume, ${webgl?'':'change picture quality '}or open the roof.</span></li>
+      <li>${icon('settings')}<span>Skip a song, adjust volume, ${allowPresets?'change picture quality ':''}or open the roof.</span></li>
       <li>${icon('pin')}<span>Tap a dot or drag along the route to travel to another spot.</span></li>
     </ul>
   </section>`
-const template=`
+const buildTemplate=allowPresets=>`
   <header>
     <h1 class="signature">Endless Road</h1>
     <nav aria-label="Drive settings">
@@ -134,7 +134,7 @@ const template=`
     </div>
     <a id="subscribe" ${profileLink} title="Open @NekDenis on X in a new tab">Subscribe for updates ${icon('up')}</a>
     <div id="help" hidden>
-      ${mobile?touchHelp:shortcutText+`
+      ${mobile?touchHelp(allowPresets):shortcutText+`
       <p>Five-speed manual</p>
       <div class="copy">Shift to take control. Select first with E or 1. Press 0 for neutral (N). The driver works the clutch unless you hold X. Press R to return to cruise.</div>
       <p>Look around</p>
@@ -159,8 +159,9 @@ function glyph(b,id,label){
 }
 export function hud(app,claimFollow){
   const {drive,director,sound}=app
+  const allowPresets=!webgl||enhancedWebGL
   const bar=document.createElement('div'),note=document.createElement('div'),debug=document.createElement('output')
-  bar.id='ui';bar.innerHTML=template
+  bar.id='ui';bar.innerHTML=buildTemplate(allowPresets)
   debug.id='performance';debug.hidden=true
   note.id='notice';note.setAttribute('role','status')
   // The loader covers the buttons, but keyboard focus would otherwise
@@ -185,7 +186,10 @@ export function hud(app,claimFollow){
   const get=selector=>bar.querySelector(selector)
   const e=Object.fromEntries([...bar.querySelectorAll('[id]')].map(o=>[o.id,o]))
   const {views,panel}=e
-  if(webgl)e.wishes.hidden=e.visitors.hidden=get('.presets').hidden=true
+  if(webgl){
+    e.wishes.hidden=e.visitors.hidden=true
+    if(!enhancedWebGL)get('.presets').hidden=true
+  }
   const hint=e['touch-hint'],point=e['touch-point']
   if(mobile){
     bar.classList.add('touch')
@@ -393,7 +397,9 @@ export function hud(app,claimFollow){
       tag.textContent=tag.hidden?'':i===director.mode?'Next cruise':'Cruise'
     }
     select('[data-quality]','quality',app.quality)
-    e['quality-caption'].textContent=webgl?'WebGL 2 · Low quality for this browser':qualityCaption[app.quality]
+    e['quality-caption'].textContent=webgl?
+      (enhancedWebGL?'WebGL 2 · '+qualityCaption[app.quality]:'WebGL 2 · Low quality for this browser'):
+      qualityCaption[app.quality]
     glyph(e.sound,sound.enabled?'sound':'mute',(sound.enabled?'Mute':'Sound on')+' (M)')
     e.now.hidden=!sound.enabled
     get('#song span').textContent=sound.title
@@ -511,6 +517,13 @@ export function hud(app,claimFollow){
     ].join('\n')
   }
   return {notice,wake,toggleLock,close,update,resumeHud,diagnostics,gesture,dismissHint,
+    dispose(){
+      clearTimeout(arrival)
+      clearTimeout(hideTimer)
+      clearTimeout(noteTimer)
+      clearTimeout(hintTimer)
+      for(const el of [bar,note,debug,whisper,signal])el.remove()
+    },
     cover(){
       clearTimeout(arrival)
       arrival=null

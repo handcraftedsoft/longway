@@ -31,6 +31,6 @@ const desktop={
   high:  {shown:5200000,drawn:3700000,cube:512,sun:4096,sky:5120},
   film:  {cube:512,sun:4096,sky:6144}
 }
-export function picture(quality,small=compactGraphics){
+export function picture(quality,small=compactGraphics||webgl){
   return (small&&quality!=='film'?compact:desktop)[quality]
 }
