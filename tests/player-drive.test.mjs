@@ -269,3 +269,47 @@ test('The right signal holds through the physical approach until the wheel enter
     assert.equal(v.hands.want,0)
   }
 })
+
+test('Approach prompts require the through road and forward travel, even on another lap',async()=>{
+  const {junctionAhead}=await import('../src/turnoffs.js')
+  for(const turn of turns){
+    const d=new PlayerDrive(turn.from+LENGTH-150)
+    const v=d.state
+    assert.equal(junctionAhead(v),turn)
+    for(const patch of [{gear:-1},{longitudinal:-2},{ground:{x:-26000}},{steer:Math.PI}]){
+      const prev={...v}
+      Object.assign(v,patch)
+      assert.equal(junctionAhead(v),undefined)
+      assert.equal(d.choose(),false)
+      d.signal(1)
+      assert.equal(v.choice,null)
+      assert.equal(v.hands.want,1)
+      d.signal(1)
+      Object.assign(v,prev)
+    }
+    assert.equal(d.choose(),true)
+    assert.equal(v.choice,turn.id)
+    assert.equal(v.assistance,false)
+  }
+})
+
+test('Starting a manual drive from a route note leaves the car on the selected side of the fork',async()=>{
+  const {turnEntry}=await import('../src/ribbon.js')
+  const {junctionAhead}=await import('../src/turnoffs.js')
+  for(const turn of turns)for(const lap of [-1,0,2]){
+    const d=new PlayerDrive(lap*LENGTH+turn.from)
+    const v=d.state
+    assert.equal(turnEntry({assistance:true}),0)
+    assert.ok(d.place(turn.id,turnEntry(v)))
+    const start=v.u
+    assert.equal(junctionAhead(v),undefined)
+    assert.equal(v.speed,0)
+    for(let i=0;i<60;i++){
+      d.tick(1/24,{throttle:.52})
+      assert.equal(v.branch,turn.id)
+      assert.ok(!v.assistance&&v.rack===0&&v.recoveries===0)
+    }
+    assert.ok(v.u>start+2)
+    assert.equal(Math.floor(v.s/LENGTH),lap)
+  }
+})

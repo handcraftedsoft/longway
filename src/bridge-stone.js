@@ -8,6 +8,9 @@ import {setBounds} from './relief.js'
 // of allowing distant spandrels to flash as they rotate past the car.
 const stone=wgslFn(`
 fn archStone(st:vec2f,chip:vec3f,grain:vec3f,ink:vec3f,kind:f32)->vec3f{
+  let pixel=length(fwidth(st));
+  // Painted metal and rubber do not use the cut-stone courses.
+  if(kind>=2.){return ink;}
   let q=st+.049*(chip.rg-.52)+.015*(grain.gb-.48);
   let row=floor(q.y/.318);
   let random=fract(13.767*fract(1.3937*row+.192));
@@ -15,7 +18,6 @@ fn archStone(st:vec2f,chip:vec3f,grain:vec3f,ink:vec3f,kind:f32)->vec3f{
   let cuts=vec2f(q.x/pitch+2.37*random,q.y/.318);
   let inside=.5-abs(fract(cuts)-.5);
   let nearest=min(inside.x*pitch,inside.y*.318);
-  let pixel=length(fwidth(st));
   let blockId=fract(dot(floor(cuts),vec2f(.31917,.17138))+.245*random);
   let close=1.-smoothstep(.046,.219,pixel);
   let weather=mix(.5,blockId,close);
@@ -54,6 +56,8 @@ export function stonework(maps,l){
     geometry.setAttribute('uv',new T.BufferAttribute(data.uv,2))
     geometry.setIndex(new T.BufferAttribute(data.idx,1))
     setBounds(geometry,data.bounds)
+    if(data.strips)geometry.userData.strips=data.strips
+    if(data.shadowIndices)geometry.userData.shadowIndices=data.shadowIndices
     const mesh=new T.Mesh(geometry,material)
     mesh.name='Crossings / '+layer
     mesh.receiveShadow=mesh.castShadow=true

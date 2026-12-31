@@ -157,7 +157,7 @@ export function radiance(renderer,scene,light,cube){
   const params=device.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
   const gpu=t=>renderer.backend.get(t).texture
   let bind,index=0,sourceCube
-  function project(all=false){
+  function project(all=false,encoder){
     if(!bind||sourceCube!==gpu(cube.texture)){
       sourceCube=gpu(cube.texture)
       bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
@@ -168,10 +168,10 @@ export function radiance(renderer,scene,light,cube){
       ].map((resource,binding)=>({resource,binding}))})
     }
     device.queue.writeBuffer(params,0,new Uint32Array([index%4,all||!index?1:0,Math.round(1024*light.snowReturn),0]))
-    const enc=device.createCommandEncoder()
+    const enc=encoder??device.createCommandEncoder()
     const pass=enc.beginComputePass()
     pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(1);pass.end()
-    device.queue.submit([enc.finish()])
+    if(!encoder)device.queue.submit([enc.finish()])
     index++
   }
   return {field,project,points}

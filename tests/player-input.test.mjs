@@ -240,3 +240,146 @@ test('Continuing here consumes held controller actions until the driver releases
   assert.deepEqual(actions,['KeyR','Backspace','KeyE'])
   assert.equal(driver.read().throttle,1)
 })
+
+test('Startup, focus and tab visibility never promote a held controller input to a fresh command',t=>{
+  const {gamepads,canvas,look}=setup(t)
+  const pad={connected:true,axes:[.79],buttons:Array.from({length:16},()=>({value:0}))}
+  const hold=on=>{
+    pad.axes[0]=on?.79:0
+    for(const i of [0,1,3,6,7,8,11,12])pad.buttons[i].value=Number(on)
+  }
+  const idle={steering:0,throttle:0,brake:0,clutch:0}
+  gamepads.push(pad)
+  hold(true)
+  const actions=[]
+  const d=new PlayerDrive(40)
+  const driver=input(canvas,key=>{
+    actions.push(key)
+    if(key==='KeyR')d.pilot()
+    if(key==='Backspace')d.recover()
+  },null,look)
+  t.after(()=>driver.dispose())
+  for(const cause of ['load','blur','visibility','both']){
+    if(cause!=='load'){
+      if(cause!=='visibility')window.dispatchEvent(new Event('blur'))
+      if(cause!=='blur'){
+        document.hidden=true
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
+      hold(true)
+      assert.deepEqual(driver.read(),idle)
+      if(cause!=='blur'){
+        document.hidden=false
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
+      if(cause!=='visibility')window.dispatchEvent(new Event('focus'))
+    }
+    for(let i=0;i<48;i++){
+      const sample=driver.read()
+      assert.deepEqual(sample,idle,cause)
+      d.tick(1/24,sample)
+    }
+    assert.equal(d.state.s,40)
+    assert.equal(d.state.recoveries,0)
+    assert.equal(d.state.assistance,false)
+    assert.deepEqual(actions,[])
+    // Releasing just the right trigger allows acceleration even
+    // while the other axes are waiting for their own neutral point.
+    pad.buttons[7].value=0
+    driver.read()
+    pad.buttons[7].value=.67
+    const sample=driver.read()
+    assert.ok(sample.throttle>.6&&sample.throttle<.7)
+    assert.equal(sample.steering+sample.brake+sample.clutch,0)
+    hold(false)
+    driver.read()
+  }
+  hold(true)
+  const sample=driver.read()
+  assert.ok(sample.steering>.6&&sample.brake===1&&sample.throttle===1&&sample.clutch===1&&sample.handbrake===1)
+  assert.deepEqual(actions,['KeyR','Backspace','KeyB','KeyE'])
+  driver.read()
+  assert.equal(actions.length,4)
+})
+
+test('A camera change during a held look drag keeps the pointer on the new lens',t=>{
+  const {canvas,look,driver}=setup(t)
+  const move=(type,clientX)=>canvas.dispatchEvent(Object.assign(new Event(type),{
+    pointerType:'touch',pointerId:4,button:0,clientX,clientY:118
+  }))
+  move('pointerdown',150)
+  move('pointermove',380)
+  assert.ok(look.held&&look.x>1)
+  look.reset()
+  move('pointermove',501)
+  assert.ok(look.held&&look.x>.75&&look.x<.83)
+  assert.equal(driver.read().steering,0)
+  move('pointerup',501)
+  assert.ok(!look.held)
+})
+
+test('A second thumb selects a lens once, even without click, but leaves menu scrolling alone',async()=>{
+  const {touchButton}=await import('../src/input.js')
+  let views=0
+  const b={},e={pointerType:'touch',isPrimary:false,pointerId:3,clientX:39,clientY:14,preventDefault(){}}
+  touchButton(b,()=>{views++},true)
+  b.onpointerdown(e)
+  b.onpointermove({...e,clientY:52})
+  b.onpointerup(e)
+  b.onclick({detail:1})
+  assert.equal(views,0)
+  b.onpointerdown(e)
+  b.onpointercancel(e)
+  b.onpointerup(e)
+  assert.equal(views,0)
+  b.onpointerdown(e)
+  b.onpointerup(e)
+  assert.equal(views,1)
+  b.onclick({detail:1})
+  assert.equal(views,1)
+  b.onclick({detail:0})
+  assert.equal(views,2)
+  b.onpointerdown({...e,isPrimary:true})
+  b.onpointerup(e)
+  assert.equal(views,2)
+  b.onclick({detail:1})
+  assert.equal(views,3)
+})
+
+test('A reconnected or replacement controller cannot launch or enable cruise on an old press',t=>{
+  const {driver,gamepads,actions}=setup(t)
+  const pad=(index,id)=>({connected:true,index,id,axes:[0],buttons:Array.from({length:16},()=>({value:0}))})
+  gamepads[0]=pad(0,'one')
+  driver.read()
+  for(const change of ['reconnect','sameSlot','otherSlot','event']){
+    let next=gamepads.find(p=>p?.connected)
+    if(change==='reconnect'){
+      next.connected=false
+      driver.read()
+      next.connected=true
+    }
+    if(change==='sameSlot')next=gamepads[0]=pad(0,'two')
+    if(change==='otherSlot'){
+      gamepads[0]=null
+      next=gamepads[1]=pad(1,'two')
+    }
+    if(change==='event')window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:next}))
+    const d=new PlayerDrive(40)
+    next.axes[0]=-.8
+    for(const i of [3,7,8])next.buttons[i].value=1
+    for(let frame=0;frame<48;frame++)d.tick(1/24,driver.read())
+    assert.equal(d.state.s,40,change)
+    assert.equal(d.state.steering,0,change)
+    assert.deepEqual(actions,[],change)
+    next.buttons[3].value=0
+    driver.read()
+    next.buttons[3].value=1
+    assert.equal(driver.read().throttle,0)
+    assert.deepEqual(actions.splice(0),['KeyR'])
+    next.axes[0]=0
+    for(const i of [3,7,8])next.buttons[i].value=0
+    driver.read()
+    next.buttons[7].value=.78
+    assert.ok(driver.read().throttle>.7)
+  }
+})

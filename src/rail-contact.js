@@ -1,6 +1,7 @@
 // Survey each physical beam as a finite parallelogram. At a terminal
 // the bonnet or boot reaches the end face well before the car centre.
 import {route} from './route.js'
+import {lamps,alleys,firstStep,parking,parkedSize} from './italy/street-sites.js'
 import {railOffset,railEnd,barrier} from './barrier.js'
 import {bridgeCentre,channelEdge,deckEdge,parapet,guide,wingLength} from './bridge-profile.js'
 import {beside,mouth,lanePosition,railCount,terminalDrop,path} from './turnoffs.js'
@@ -109,9 +110,52 @@ function approaches(i){
   }
 }
 
+// Unlike the road rails, the winter car park extends well beyond
+// the branch coordinate system. Index these contacts in world metres
+// so driving around to the far side never turns collision off.
+const street=[new WeakMap(),new WeakMap()]
+function streetBoxes(line,compact){
+  const cache=street[Number(compact)]
+  if(cache.has(line))return cache.get(line)
+  const rows=new Map()
+  function box(u,off,width,length,height,angle=0){
+    const p=line.at(u),{x,s}=lanePosition(p,off)
+    const c=cos(p.yaw+angle),a=sin(p.yaw+angle),dx=-a*length*.5,ds=c*length*.5
+    const shape=chord({x:x-dx,s:s-ds},{x:x+dx,s:s+ds},c*width*.5,a*width*.5)
+    shape.lo=p.h-.42
+    shape.hi=p.h+height
+    const range=abs(shape.ds)+abs(shape.h)+2.66
+    for(let i=floor((s-range)/4);i<=floor((s+range)/4);i++){
+      if(!rows.has(i))rows.set(i,[])
+      rows.get(i).push(shape)
+    }
+  }
+  if(line.turn.id==='harbour'){
+    for(const {u,off} of lamps(compact))box(u,off,.27,.27,4)
+    for(const u of alleys(compact)){
+      // The first riser is kerb height. The next tread catches the
+      // bumper. The stone walls of the full stairs start at the toe.
+      box(u,-firstStep-1.91,3.4,1.62,2.4)
+      if(!compact)for(const dz of [-.96,.96])box(u+dz,-firstStep-.68,1.95,.26,1.48)
+    }
+  }else if(!compact)for(const [u,off,yaw,,style] of parking){
+    const {width,length}=parkedSize(style)
+    box(u,off,width,length,1.42,yaw)
+  }
+  cache.set(line,rows)
+  return rows
+}
+export function streetContact(v,r,half,compact){
+  if(!r.branch&&!v.ground)return
+  const id=r.branch||beside(r.s)?.id
+  if(!id||compact&&id==='pass')return
+  const at=lanePosition(r,v.offset)
+  const row=streetBoxes(path(id,r.s),compact).get(floor(at.s/4))
+  if(row)return against(v,r,half,[row],0,at,at.s,false)
+}
+
 export function contactRail(v,r,half,compact=false){
   if(v.ground&&(v.ground.base<r.h-1.33||v.ground.base>r.h+1.05))return
-  const nose=-(v.chassis?.nose??-2),tail=v.chassis?.tail??2.04
   const c=r.crossing
   let rows,index
   if(r.branch){
@@ -119,6 +163,7 @@ export function contactRail(v,r,half,compact=false){
     rows=sideRails(path(r.branch,r.s),compact)
     index=floor(r.u/4)
   }else if(c&&r.d>=c.from-wingLength-2.8&&r.d<=c.to+wingLength+2.8){
+    const nose=-(v.chassis?.nose??-2),tail=v.chassis?.tail??2.04
     const room=(parapet-abs(v.offset-bridgeCentre))*cos(r.yaw)
     if(abs(v.offset)>8||room>half+max(nose,tail)*abs(sin(v.steer))+.08)return
     rows=bridgeRails(c)
@@ -129,16 +174,23 @@ export function contactRail(v,r,half,compact=false){
     index=floor(r.d/4)
     for(let i=max(0,index-2);i<=index+2;i++)approaches(i)
   }
+  const at=lanePosition(r,v.offset)
+  const deck=!r.branch&&c&&r.d>=c.from&&r.d<=c.to
+  return against(v,r,half,rows,index,at,r.branch?at.s:r.d,deck)
+}
+
+function against(v,r,half,rows,index,at,station,deck){
+  const nose=-(v.chassis?.nose??-2),tail=v.chassis?.tail??2.04
   const angle=r.yaw+v.steer,C=cos(angle),A=sin(angle)
   const length=(nose+tail)*.5,bias=(nose-tail)*.5
-  const at=lanePosition(r,v.offset)
-  const x=at.x-A*bias,s=(r.branch?at.s:r.d)+C*bias
+  const x=at.x-A*bias,s=station+C*bias,y=v.ground?.base??r.h
   let hit
   // Separating axes of the car and rail. Resolve the deepest contact
   // first so that an internal joint cannot become a phantom end face.
   for(let i=max(0,index-2);i<=min(rows.length-1,index+2);i++){
     if(!rows[i])continue
     for(const rail of rows[i]){
+      if(rail.lo!==undefined&&(y+.22>rail.hi||y+1.25<rail.lo))continue
       const dx=rail.x-x,ds=rail.s-s
       let depth=Infinity,nx,ns
       const axis=(u,w)=>{
@@ -155,7 +207,6 @@ export function contactRail(v,r,half,compact=false){
       }
       if(!axis(rail.ex,rail.es)||!axis(rail.tx,rail.ts)||!axis(C,A)||!axis(-A,C))continue
       if(!hit||depth>hit.depth){
-        const deck=!r.branch&&c&&r.d>=c.from&&r.d<=c.to
         const side=nx<0?-1:1
         const a=deck?side*sin(v.steer):A*nx-C*ns
         const b=deck?side*cos(v.steer):C*nx+A*ns

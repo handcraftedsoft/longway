@@ -202,6 +202,10 @@ export function earthworks(id,compact=false){
       const wall=pad+clamp(y-pad,-face,face)
       y=mix(y,wall,t)
       if(!pass&&near.side>0){
+        // The turf abuts the outside of the gravel lip. Keep the
+        // existing grade under both lanes so neither seal can flicker.
+        const verge=band(1,14,77,117,min(near.u,line.length-near.u))*band(2.9,4.01,7.2,10,e)
+        y+=verge*(.153+.084*(noise(r.s*1.4,off*.71)-.5))
         const port=band(370,398,900,935,near.u)
         y=mix(y,min(y,near.h-.32-smooth(5.8,10.43,e)*5.31),port)
         q.wet=max(q.wet,smooth(5.53,3.7,y)*port)
@@ -223,6 +227,10 @@ export function earthworks(id,compact=false){
       q.wet*=1-t
       q.cleared=e<7.15
     }
+    // Keep a compacted slope under the verge. At the first pass
+    // split the wider cut would otherwise leave a vertical slot between
+    // two adjacent strips of asphalt.
+    if(pass&&off<11)y=max(y,r.h-.16-.49*max(0,off-3.46))
     const strength=influence*smooth(reach,reach-54,off)
     q.y=mix(q.y,y,strength)
     // Retire overhang displacements together with their old height.
@@ -299,9 +307,18 @@ function row(p,line,buffer,base){
   // The finer village surface ends at the last garden. Centre paint
   // resumes a little later, beyond the narrow tree-lined pier.
   const pier=pass?0:band(773,786,824,854,p.u)
+  // Fold the last gravel chord under the inner edge as the two roads
+  // meet. A broad submerged skirt here used to surface as a triangular
+  // tooth whenever a row was clipped to the through carriageway.
+  const fold=pass?0:smooth(113,78,end)
   for(const off of lanes){
-    const x=max(off,boundary),extra=off>=3.25?bay:0,at=lanePosition(p,x+extra)
+    const lip=off< -3.65?mix(off,off< -5?-3.92:-3.76,fold):off
+    const x=max(lip,boundary),extra=off>=3.25?bay:0,at=lanePosition(p,x+extra)
     let y=p.h+(extra&&x<=3.65?sealHeight(x+extra):height(x)-min(.09,extra*.021))
+    // Blend the gravel lip into the grass outside the Porto Lario Y.
+    // Leave the running surface and its seam with the main road fixed.
+    if(!pass&&end<103&&x>3.65)y-=(.188+.176*noise(p.u*.92,.1))*band(0,12,75,103,end)*smooth(3.65,4.21,x)
+    if(off< -5&&fold&&x< -3.76)y=p.h+mix(-1.14,height(x),smooth(lip,-3.76,x))
     if(separation<14){
       const r=route(at.s)
       const d=at.x-r.x

@@ -1,9 +1,9 @@
 import {bridges} from '../bridge.js'
-import {pierPressure} from '../bridge-profile.js'
+import {bridgeCentre,columnOffset} from '../bridge-profile.js'
 import {makeTile} from '../tiles.js'
 import {normals} from '../normals.js'
 import {placements} from '../placement.js'
-import {streamRocks} from '../current.js'
+import {streamRocks,riverFlow} from '../current.js'
 import {lakes,deltaBounds,deltaCurrent} from '../water-bounds.js'
 import {boreRoof} from '../bore-roof.js'
 import {bend,route,section,tunnels,LENGTH,TILE,crossings} from '../route.js'
@@ -16,6 +16,8 @@ function water({water,lap,key}){
   const river=crossings.find(c=>c.water===height)
   function ribbon(start,end,steps,pitch,delta){
     const rows=Math.ceil((end-start)/pitch),cols=steps.length
+    const first=current.length
+    const depths=delta?new Float32Array(cols*(rows+1)):null
     for(let i=0;i<=rows;i++){
       const s=start+(end-start)*i/rows
       const row=sign&&route(s+lap*LENGTH)
@@ -27,14 +29,22 @@ function water({water,lap,key}){
         positions.push(land.x+off,height,-station)
         if(delta&&Math.abs(off)<=river.span){
           const bed=section(land,off)
-          const depth=Math.max(0,height-bed.y)
-          const foam=pierPressure(river,station,course)
-          // Negative W fades the whitewater into the receiving lake.
-          // Positive W records standing waves at the cutwaters.
-          const strength=sign?Math.max(foam,deltaCurrent(river,station,course,bed.river)):1
-          current.push(course,s,depth,foam+strength-1)
+          const depth=height-bed.y
+          depths[i*cols+j]=depth
+          const strength=sign?deltaCurrent(river,station,course,bed.river):1
+          current.push(course,s,Math.max(0,depth),strength-1)
         }else current.push(course,s,0,-1)
         if(i<rows&&j+1<cols)indices.push(a,a+1,b,b,a+1,b+1)
+      }
+    }
+    if(delta){
+      // Reuse the stream solver at the phone grid spacing. Negative W
+      // fades to the lake, positive W carries wake energy past rocks
+      // and cutwaters. No extra texture or vertex channel is needed.
+      const field=riverFlow(start,end,lap*LENGTH,steps,rows,sign,flow,0,depths,height)
+      for(let i=2;i<field.length;i+=4){
+        const w=first+i+1
+        if(current[w]===0)current[w]=field[i]
       }
     }
   }
@@ -42,6 +52,13 @@ function water({water,lap,key}){
     const x=(i-32)/32
     return river.span*x*(.18+.82*Math.abs(x))
   })
+  // Coarse columns several metres apart can straddle an entire
+  // support. Sample at the two actual shafts and on their lee side.
+  const supports=[bridgeCentre-columnOffset,bridgeCentre+columnOffset]
+  if(!river.arches){
+    for(const x of supports)channel.push(x,x+.81*river.flow)
+    channel.sort((a,b)=>a-b)
+  }
   if(sign){
     // Use the existing coarse strips offshore. Both the incoming
     // channel and its mouth share the same edge at the centreline.

@@ -1,4 +1,4 @@
-import {contactRail} from './rail-contact.js'
+import {contactRail,streetContact} from './rail-contact.js'
 import {fieldContact} from './obstacle-contact.js'
 import {bridgeCentre,bridgeKerb,kerbTop,throat,wingLength,jointHeight} from './bridge-profile.js'
 // A position is physical (world X, station towards -Z). Main-road offsets
@@ -49,7 +49,9 @@ export function advanceRoad(v,road,dx,ds,heading){
   // apex. Only attach to a nearby surveyed strip and preserve the
   // physical position and heading at every change of coordinates.
   let rejoin=false
-  if(!line&&turn&&!v.branch&&v.ground){
+  // Inside a taper the seam above is definitive. The surveyed strips
+  // overlap there, even on the opposite verge of the through road.
+  if(!line&&turn&&!join&&!v.branch&&v.ground){
     const candidate=path(turn.id,s)
     const near=surveyField(candidate).closest(x,s)
     const reach=turn.id==='harbour'&&near?.u>=pavement.from&&near.u<=pavement.to?16:9.8
@@ -148,8 +150,22 @@ export function surface(r,off,along=0){
 // A rolling tyre touches the vertical face of the kerb before its axle
 // reaches the edge. Both the paved-road springs and the terrain plane
 // must follow the same arc through the bevel, including in reverse.
-export function tyreSurface(r,off,along,across,radius){
+export function tyreSurface(r,off,along,across,radius,forward){
   const y=surface(r,off,along)
+  if(!r.branch&&r.crossing){
+    // The raised strip starts with a transverse face at each abutment.
+    // A wheel can meet that corner from either end, even backing in.
+    const d=r.d+along,{from,to}=r.crossing
+    const ds=clamp(d,from,to)-d
+    if(!ds||abs(ds)>=radius)return y
+    const gap=ds/((forward<0?-1:1)*max(.18,abs(forward)))
+    if(abs(gap)>=radius)return y
+    const x=off-across*gap/cos(r.yaw)
+    const overlap=smooth(bridgeKerb-.026,bridgeKerb+.064,abs(x-bridgeCentre))
+    if(!overlap)return y
+    const cap=mix(sealHeight(x),kerbTop,overlap)
+    return max(y,cap-radius+Math.sqrt(radius**2-gap**2))
+  }
   if(r.branch!=='harbour'||abs(off)>=portKerb+.045||!promenade(r,r.u+along))return y
   const gap=max(0,portKerb-abs(off))/max(.18,abs(across))
   if(gap>=radius)return y
@@ -205,7 +221,7 @@ export function readContacts(v,r){
     const outside=smooth(-.076,.116,margin)
     const snow=r.branch==='pass'?1:r.snow
     tyre.grip=mix(dry,onKerb?.66:.53-.21*snow,outside)
-    tyre.bump=tyreSurface(r,off,along,a,rollingRadius)-sealHeight(off)
+    tyre.bump=tyreSurface(r,off,along,a,rollingRadius,camber)-sealHeight(off)
     if(onKerb)kerb+=outside*.25
     else{tyre.soil=outside;loose+=outside*.25}
   }
@@ -256,6 +272,9 @@ function resolve(v,r,half,contact,motion){
   }
   const lever=contact.lever??(-clamp(a/.06,-1,1)*tip*b-half*a)
   impulse(v,1,a,b,lever,bias)
+  // A parked bumper can touch the same face for thousands of ticks.
+  // Do not reproject a stationary pose through the branch coordinates.
+  if(!depth)return
   // Move along the physical normal, keeping the car's world heading.
   return advanceRoad(v,r,-nx*depth,-ns*depth,r.yaw+v.steer)
 }
@@ -274,7 +293,8 @@ export function collide(v,r,terrain,motion){
   }
   const wing=!r.branch&&r.crossing&&r.d>=r.crossing.from-wingLength-2.8&&r.d<=r.crossing.to+wingLength+2.8
   if(!wing&&abs(v.offset)*width+half+abs(a)*2.53<3.58*width)return
-  const contact=contactRail(v,r,half,!!terrain?.compact)
+  const compact=!!terrain?.compact
+  const contact=contactRail(v,r,half,compact)||streetContact(v,r,half,compact)
   if(contact)return resolve(v,r,half,contact,motion)
   if(wing||r.branch==='harbour')return
   const wall=solid(r,sign(v.offset)||1)

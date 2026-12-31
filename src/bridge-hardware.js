@@ -3,7 +3,7 @@
 // an atlas, a font download or alpha-tested passes.
 import {frame,section,route,mix,TILE} from './route.js'
 import {sealHeight} from './road-profile.js'
-import {giveWay,wingLength,guide,throat} from './bridge-profile.js'
+import {giveWay,wingLength,guide,throat,throatLength} from './bridge-profile.js'
 
 const metal=2,reflector=4,paint=5
 const white=0xfffcf1,red=0xc01e1c,black=0x181919,zinc=0xbab9af
@@ -84,11 +84,23 @@ export function approaches(m,c,base,owns){
         return [mix(f.x,g.x,t)+x,mix(f.h,g.h,t)+sealHeight(x)+.006,tile-s]
       }
       const {median,line}=throat(c,station)
-      const left=direction>0?.043:median-line
-      const right=direction>0?median+line:-.043
+      const left=direction>0?.061:median-line
+      const right=direction>0?median+line:-.061
       // A bar can live in an adjacent tile to its abutment.
       const tile=Math.floor(s/TILE)*TILE
-      m.poly(point(start,left),point(start,right),point(finish,right),point(finish,left),0xe9e6d6,paint)
+      function stripe(a,b,lo,hi){
+        m.poly(point(a,lo),point(a,hi),point(b,hi),point(b,lo),0xe9e6d6,paint)
+      }
+      stripe(start,finish,left,right)
+      // Tie the half-width bar into the approach centre line. Split
+      // exactly at asphalt seams so the stripe follows both gradients.
+      const tie=s-direction*(throatLength-giveWay)
+      const limit=Math.max(tie,finish)
+      for(let a=Math.min(tie,start);a<limit;){
+        const b=Math.min(limit,2*Math.floor(a/2)+2)
+        stripe(a,b,-.061,.061)
+        a=b
+      }
     }
     for(let j=4;j<=wingLength+8;j+=6){
       const d=end-direction*j
@@ -107,11 +119,14 @@ export function approaches(m,c,base,owns){
       if(!owns(d))continue
       const p=frame(base+d),hand=direction*side
       m.origin({...p,x:p.x+guide(c,d,side)+side*.128,yaw:p.yaw+(direction<0?PI:0)})
-      m.box(0,.697,0,.22,.872,.043,black,paint)
-      for(let j=0;j<4;j++){
-        const y=.279+.196*j,z=.024
-        m.face([-.108,y+.044-.044*hand,z],[.108,y+.044+.044*hand,z],
-          [.108,y+.142+.044*hand,z],[-.108,y+.142-.044*hand,z],0xffc246,reflector)
+      // Raise the stripes clear of the flared beam. Run the bracket
+      // into the post behind it so the whole face reads at eye height.
+      m.box(0,.619,0,.068,.587,.066,zinc,metal)
+      m.box(0,1.015,0,.193,.51,.043,black,paint)
+      for(let j=0;j<3;j++){
+        const y=.774+.158*j,z=.024
+        m.face([-.095,y+.036-.036*hand,z],[.095,y+.036+.036*hand,z],
+          [.095,y+.116+.036*hand,z],[-.095,y+.116-.036*hand,z],0xffc246,reflector)
       }
     }
   }

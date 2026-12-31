@@ -5,7 +5,7 @@ import {shadeClouds,weatherX,weatherZ,windX,windZ} from './clouds.js'
 import * as T from 'three/webgpu'
 import {cameraProjectionMatrix,modelViewMatrix,positionGeometry,positionWorld,cameraPosition,
   uniform,wgslFn,sampler,texture,vec3} from 'three/tsl'
-import {band,smooth,mix,mod,surveyOrigin,coastDrop} from './route.js'
+import {band,smooth,mix,mod,surveyOrigin,coastDrop,harbourRange} from './route.js'
 
 // Sample the optical depths in kilometres, at wavelengths 680, 550 and
 // 440 nm. Compute once per lighting key. The height samples are quadratic
@@ -102,6 +102,25 @@ fn aerial(surface:vec3f,p:vec3f,eye:vec3f,light:vec3f,gold:f32) -> vec3f {
   let haze=mix(vec3f(.121,.205,.403),vec3f(.71,.53,.48),gold)*(.624+mix(.417,.601,gold)*glow);
   return mix(surface,haze,opacity);
 }`)
+// Key the basin to the car, not the eye. A camera cut, mirror and
+// planar reflection all need the same weather on this stretch.
+export const larioBasin=d=>band(5400,5470,6390,6560,d)
+
+// The bank opposite the fork lies in front of the denser inversion
+// layer. Keep its roofs, trees and rock in the same cool, clear air.
+export const foothillVeil=wgslFn(`
+fn foothillVeil(p:vec3f,eye:vec3f,basin:f32)->vec3f{
+  let east=smoothstep(715.,1110.,p.x);
+  let d=distance(eye,p);
+  let shoal=basin*east*smoothstep(380.,820.,d)*(1.-smoothstep(2510.,4410.,d));
+  let low=shoal*(1.-smoothstep(140.,280.,eye.y));
+  return mix(vec3f(1.),vec3f(.169,.253,.357),low);
+}`)
+export const shoreAir=wgslFn(`
+fn shoreAir(c:vec3f,p:vec3f,eye:vec3f,sun:vec3f,gold:f32,basin:f32)->vec3f{
+  return mix(c,aerial(c,p,eye,sun,gold),foothillVeil(p,eye,basin));
+}`,[air,foothillVeil])
+
 const cloudRay=wgslFn(`
 fn column(dir:vec3f,field:texture_2d<f32>,sm:sampler,slice:f32,span:f32,delta:vec3f,altitude:f32)->vec4f{
   // Trace a clear sample to the same cloud layer as its neighbours.
@@ -229,6 +248,7 @@ export function lighting(scene,a,renderer,quality){
   // stay near zero, while texture coordinates stay fixed to the terrain.
   l.chart=uniform(0)
   l.highland=uniform(0)
+  l.lario=uniform(0)
   l.reeds=uniform(new T.Vector4())
   const survey=uniform(0)
   l.wave=uniform(0)
@@ -282,18 +302,20 @@ export function lighting(scene,a,renderer,quality){
     // Localized warm late-afternoon Mediterranean light strictly inside Porto Lario
     // (0 outside r.d in 5200..6680, leaving Passo delle Torri, Forest & coast unchanged).
     const lario=band(5200,5480,6380,6680,r.d)
-    const larioGold=lario*.76
+    const fork=band(-109,-35,72,198,r.d-harbourRange.from)
+    const larioGold=lario*.76+.15*fork
     const warm=Math.min(1,g+larioGold*.88)
     // Follow the shoulder of the cirque into low sunlight. Hold
     // the direction across both switchbacks (station can run backwards).
     const high=smooth(10200,13320,r.d)*smooth(17560,14505,r.d)
     const late=mix(daylight.azimuth,-2.12,smooth(16400,25200,r.d)*smooth(32400,28600,r.d))
     l.highland.value=high
+    l.lario.value=larioBasin(r.d)
     // Look down the harbour street obliquely. The sun passes between
     // the boathouses and the hill instead of hiding behind the villas.
-    const angle=mix(mix(late,daylight.passAzimuth,high),-.985,lario)
+    const angle=mix(mix(late,daylight.passAzimuth,high),-.985+.291*fork,lario)
     const shelf=smooth(11800,13360,r.d)*smooth(15820,14505,r.d)
-    const elevation=mix(mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g),.43,lario)+jitter[1]
+    const elevation=mix(mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g),.43-.138*fork,lario)+jitter[1]
     l.snowReturn=r.snow*(1.-r.tunnel)
     l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
     if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work,high)

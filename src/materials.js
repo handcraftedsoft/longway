@@ -2,7 +2,7 @@ import {stoneMap,chipMap,sealMap} from './paving-uv.js'
 import {bridgeCentre,bridgeLine} from './bridge-profile.js'
 import {alluvium,riverbed} from './shingle.js'
 import {setBounds} from './relief.js'
-import {phaseRate,mod,TILE,LENGTH,forestCover,snowCover} from './route.js'
+import {phaseRate,mod,TILE,LENGTH,forestCover,snowCover,harbourRange} from './route.js'
 import {fissures,stratumSamples,rockFace} from './fissures.js'
 import {poolsOfLight} from './pool-light.js'
 import * as T from 'three/webgpu'
@@ -17,7 +17,7 @@ fn marking(s:f32,period:f32,width:f32)->f32{
   return width*n+clamp(s-period*n-.5*(period-width),0.,width);
 }`)
 const highway=wgslFn(`
-fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:vec3f,grit:vec3f,seal:vec3f,page:vec4f)->vec4f{
+fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:vec3f,grit:vec3f,seal:vec3f,page:vec4f,fork:f32)->vec4f{
   let d=length(p-eye);
   // Measure both wheel paths from the middle of the one-lane deck.
   // The village and ploughed pass retain the two-lane coordinate.
@@ -37,16 +37,19 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let fleck=clamp(1.+.994*(tex0.r-.357)+2.14*(chip.r-.25),.61,1.39);
   // Light reaches the tops of exposed chips even across the binder.
   // A soft density curve keeps detail at the dark end of the aggregate.
-  let town=saturate(-weather.w-1.);
+  let quay=saturate(-weather.w-1.);
+  let town=max(quay,.963*fork);
   let plough=step(weather.y,-6.);
-  let contrast=mix(mix(20.34,8.37,plough),3.19,town);
+  // The deck has a finer, rolled wearing course. Preserve the long
+  // tar seams and wheel tracks through the narrowing.
+  let contrast=mix(mix(mix(20.34,13.15,single),8.37,plough),3.19+.93*fork,town);
   let chips=mix(.834,.978,town)*exp2(clamp(rough*contrast,-1.36,2.59));
   let wheel=abs(abs(x-1.64+warp*1.34+.165*(noise0.r-.5))-.751);
   let tire=(1.-smoothstep(.043,.559,wheel))*(.43+local.r*.91);
   let wet=weather.x*smoothstep(.32,.69,noise0.g+local.r*.144);
   let roadAge=clamp(.79+.354*noise0.r+.091*noise0.b+.31*(local.r-.5),.713,1.27);
   let gravel=mix(vec3f(.115,.139,.152),vec3f(.143,.159,.173),smoothstep(.306,.744,noise0.b));
-  let mineral=mix(gravel,vec3f(.048,.048,.045),town);
+  let mineral=mix(gravel,vec3f(.048,.048,.045)-vec3f(.009,.011,.014)*fork,town);
   let bloom=1.-smoothstep(.29,.394,local.r+.108*(grit.g-.51)+.203*(local.a-.51));
   let scuff=bloom*(1.-smoothstep(.108,.283,wheel))*(.5+.409*abrasion);
   let macadam=mineral*mix(fleck,1.,town*.56)*chips*roadAge*(1.-tire*mix(.217,.11,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
@@ -61,16 +64,16 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let localY=v.y-segY*7.5-3.75;
   let patchX=smoothstep(.04,.16,1.35-abs(v.x-patchOff))*smoothstep(.06,.22,patchLen*.5-abs(localY));
   let hasPatch=step(.36,segHash);
-  let rectPatch=town*hasPatch*patchX;
+  let rectPatch=quay*hasPatch*patchX;
   let edgeX=smoothstep(.16,.03,abs(abs(v.x-patchOff)-1.32))*smoothstep(.0,.18,patchLen*.5-abs(localY));
   let edgeY=smoothstep(.20,.04,abs(abs(localY)-patchLen*.5))*smoothstep(.0,.16,1.36-abs(v.x-patchOff));
-  let tarSeam=town*hasPatch*max(edgeX,edgeY)*.62;
+  let tarSeam=quay*hasPatch*max(edgeX,edgeY)*.62;
   let crackMain=smoothstep(.055,.012,abs(sin(v.y*.31+v.x*.47+noise0.r*4.2)+.35*cos(v.y*.83-v.x*.61)))*smoothstep(.42,.68,noise0.g);
   let crackCross=smoothstep(.042,.009,abs(sin(v.x*.94-v.y*.23+noise0.b*3.8)+.40*cos(v.y*.52+v.x*.77)))*smoothstep(.48,.74,noise0.r)*.65;
-  let crackLine=town*max(crackMain,crackCross);
+  let crackLine=town*(1.-.29*fork)*max(crackMain,crackCross);
   let townPatch=max(rectPatch,town*smoothstep(.54,.72,noise0.g*.58+grit.r*.42)*.55);
-  let centreOil=town*(1.-smoothstep(.08,.62,abs(x-1.64)))*(.04+.13*noise0.r);
-  let channel=town*smoothstep(2.55,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
+  let centreOil=quay*(1.-smoothstep(.08,.62,abs(x-1.64)))*(.04+.13*noise0.r);
+  let channel=quay*smoothstep(2.55,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
   let soot=vec3f(1.)-vec3f(.34,.36,.38)*channel;
   let patched=macadam*(1.-.22*townPatch-centreOil*.65)*(1.-.38*tarSeam-.44*crackLine);
   // The two courses were laid separately. Follow a wandering joint in
@@ -83,8 +86,12 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let laid=town*(seam*.654+fringe*.234)*(.57+local.a*.49);
   let asphalt=patched*(1.-local.g*.687)*(1.-local.b*.39)*soot*(1.-laid);
   let along=max(.026,.5*fwidth(v.y));
-  let dash=(1.-smoothstep(.005,.107,single))*(marking(v.y+.06+along,10.,3.)-marking(v.y+.06-along,10.,3.))/(2.*along);
-  let white=vec3f(1.73,1.705,1.571)*(.593+.448*worn)*(.89+.194*noise0.r+.53*rough);
+  let regular=marking(v.y+.06+along,10.,3.)-marking(v.y+.06-along,10.,3.);
+  // A shorter warning cadence at the Y. Every other stroke is
+  // centred on the same joint as the 10 m pattern.
+  let warning=marking(v.y+2.56+along,5.,1.72)-marking(v.y+2.56-along,5.,1.72);
+  let dash=(1.-smoothstep(.005,.107,single))*mix(regular,warning,fork)/(2.*along);
+  let white=mix(vec3f(1.73,1.705,1.571),vec3f(.756,.697,.582),fork)*(.593+.448*worn)*(.89+.194*noise0.r+.53*rough);
   // The turnout moves the kerb paint, not the aggregate texture.
   let widening=min(weather.y+plough*8.,0.);
   let width=mix(3.281,${bridgeLine},single);
@@ -95,12 +102,14 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let aerialRoad=smoothstep(220.,440.,d)*smoothstep(160.,280.,eye.y)*(1.-town);
   let markings=1.-saturate(-weather.w);
   let line=paint.x*dash*markings;
-  let harbourEdge=town*step(0.,v.x)*smoothstep(732.,748.,v.y)*(.058+.082*noise0.r);
+  let harbourEdge=quay*step(0.,v.x)*smoothstep(732.,748.,v.y)*(.058+.082*noise0.r);
   let edge=paint.y*max(markings,harbourEdge);
-  let pavement=mix(asphalt,white,max(edge,line)*(.26+.74*worn)*(1.-.24*bloom)*(1.-aerialRoad));
+  let bare=smoothstep(.32,.676,.281+1.31*(.51-local.a)+.742*(.42-grit.g)+.216*(noise0.r-.54)-rough*2.73);
+  let enamel=max(edge,line)*(1.-fork*bare*.86);
+  let pavement=mix(asphalt,white,enamel*(.26+.74*worn)*(1.-.24*bloom)*(1.-aerialRoad));
   let dust=markings*(1.-single)*smoothstep(.096,.361,lateral-width+widening+warp*8.14+(local.a-.5)*.437+(noise0.g-.5)*.374+.277*(grit.g-.531));
   let ballast=dot(grit,vec3f(.26,.577,.163));
-  let shoulder=vec3f(.614,.696,.741)*ballast*ballast*(.82+.28*local.a)*chips;
+  let shoulder=mix(vec3f(.614,.696,.741),vec3f(.125,.116,.073),fork)*ballast*ballast*(.82+.28*local.a)*chips;
   // Dark wet meltwater & gritty thaw gutter right beside the ploughed snowbank,
   // plus dried winter salt haze between damp tyre ruts on Passo delle Torri.
   var road=mix(pavement,shoulder,dust);
@@ -125,7 +134,7 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   // patches of fresh pitch. Avoid continuous glints alongside paint.
   let fresh=smoothstep(.634,.831,.51*local.a+.32*grit.g+.27*tex0.r);
   let tar=local.g*mix(.193+.431*fresh,1.,wet);
-  let polish=max(max(max(wet,max(dampRut*.85,meltSeam*.92)),tar),max(dusted,.78*max(edge,line)));
+  let polish=max(max(max(wet,max(dampRut*.85,meltSeam*.92)),tar),max(dusted,(.78-.337*fork)*enamel));
   let curbShadow=1.-single*smoothstep(.89,1.78,lateral)*.276;
   let roadCol=mix(road*(1.-weather.z*.19)*curbShadow,vec3f(.192,.203,.225),h);
   let finalRoad=mix(roadCol,vec3f(.010,.017,.012),aerialRoad*.99);
@@ -406,10 +415,15 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   // streaks of larger greywacke along former channels through the bars.
   if(biome.a>1.01&&(abs(station-2808.)<221.||abs(station-8240.)<221.)){
     let flecks=(1.-smoothstep(14.,52.,d))*(1.46*(pebble.g-.513)+1.25*(chip-.496));
-    let grain=clamp(1.+flecks+1.46*(braid.b-.5)+1.63*(pebble.g-.5)+.74*(fine.a-.48)+.53*(chip-.48),.29,1.61);
+    // Break up the broad beds of former channels with gravel of
+    // different sizes. Keep the pale sediment from clipping to a
+    // uniform ribbon when the sun strikes the flat fan.
+    let furrows=.54*(block.b-.46)+.47*(scale.r-.47)+.83*(shale.g-.442);
+    let grain=clamp(1.+flecks+.94*(braid.b-.5)+1.63*(pebble.g-.5)+.69*(fine.a-.48)+.53*(chip-.48),.29,1.54);
+    let gravel=grain*clamp(.964+.866*furrows+.96*(thicket.r-.432),.62,1.36);
     let shelf=smoothstep(.017,.36,bank+.16*(fine.a-.5)+.15*(pebble.g-.4));
-    let silt=mix(vec3f(.105,.119,.128),vec3f(.239,.248,.251),smoothstep(.19,.84,braid.r+.19*braid.g+.23*(pebble.g-.5)));
-    let dryBar=silt*grain*(shade+direct*light)*(.56+.44*shelf)*(.59+.41*cavity);
+    let silt=mix(vec3f(.109,.122,.133),vec3f(.209,.205,.191),smoothstep(.13,.87,braid.r+.19*braid.g+furrows+.23*(pebble.g-.5)));
+    let dryBar=silt*gravel*(shade+direct*light)*(.56+.44*shelf)*(.59+.41*cavity);
     let bar=dryBar*(1.-.39*roots.r)+.167*(1.-shelf)*spangle*light;
     let margin=smoothstep(1.01,1.59,biome.a)*(1.-smoothstep(1.6,3.6,bank));
     hill=mix(color,bar,.78*margin);
@@ -470,7 +484,7 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let aerialVerge=smoothstep(220.,440.,d)*smoothstep(160.,280.,eye.y)*smoothstep(5060.,5220.,station)*(1.-smoothstep(6320.,6460.,station))*(1.-smoothstep(20.,40.,abs(v.x)))*smoothstep(4.1,4.8,p.y);
   // Warm-neutral wooded leaf-litter & olive humus across BOTH shaded bypass verges
   // (s=5420..6640, |v.x|<28) so canopy-shaded ground never shifts indigo-blue!
-  let roadForest=smoothstep(5420.,5560.,station)*(1.-smoothstep(6480.,6640.,station))*(1.-smoothstep(14.,28.,abs(v.x)))*smoothstep(4.1,4.9,p.y);
+  let roadForest=smoothstep(5380.,5470.,station)*(1.-smoothstep(6480.,6640.,station))*(1.-smoothstep(14.,28.,abs(v.x)))*smoothstep(4.1,4.9,p.y);
   let vezioZone=max(max(vezio,southSpit),max(max(aerialVerge,villageBank),roadForest));
   if(vezioZone>.001){
     let lowView=1.-smoothstep(120.,240.,eye.y);
@@ -484,8 +498,18 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
     let canopyTex=clamp(.32+.75*(thicket.r-.42)+.55*(scale.g-.45)+.45*(noise0.g-.42)+.35*(fine.r-.45),0.,1.);
     let nearMoss=mix(vec3f(.005,.011,.007),vec3f(.020,.032,.017),canopyTex);
     let roadHumus=mix(vec3f(.016,.020,.012),vec3f(.040,.045,.024),canopyTex);
+    let coppice=smoothstep(5450.,5476.,station)*(1.-smoothstep(5545.,5580.,station));
+    // The shared bank grid measures v.x from the main road. Over
+    // the first 70 m the exit diverges about quadratically.
+    let forkDistance=max(0.,station-5460.);
+    let outer=v.x-forkDistance*(.023+.0033*forkDistance);
+    let meadowEdge=smoothstep(3.56,5.16,outer+.46*(thicket.r-.5)+.39*(fine.r-.5));
+    let mulched=mix(roadHumus,cushion,.281)*clamp(.321+.392*litter+.284*pebbled+.37*(litterMap.x-.256),.28,2.23);
+    let turf=rawGrass*vec3f(.68,.937,.728)*clamp(.6+.46*thatch,.42,1.48);
+    let vergeSoil=mix(mulched,mix(roadHumus,turf,.54),meadowEdge);
+    let humus=mix(roadHumus,vergeSoil,coppice);
     let farMoss=mix(vec3f(.006,.013,.011),vec3f(.018,.029,.020),canopyTex);
-    let mossTone=mix(mix(nearMoss,roadHumus,roadForest*(1.-aerialVerge)),farMoss,farRidge);
+    let mossTone=mix(mix(nearMoss,humus,roadForest*(1.-aerialVerge)),farMoss,farRidge);
     let incLum=dot(incoming,vec3f(.28,.54,.18));
     let neutralInc=mix(incoming,vec3f(incLum)*vec3f(.96,1.00,.86),roadForest*.78);
     let floorAmbient=mix(vec3f(.018,.028,.030),vec3f(.030,.034,.024),roadForest);
@@ -577,7 +601,12 @@ export function surfaceMaterials(a,l,cube,limited=false) {
   const gran=texture(a.asphalt,stoneUV).bias(l.sampleBias.sub(.84)).rgb
   const piazza=weather.w.negate().sub(1).clamp(0,1)
   const ploughMask=weather.y.lessThan(-6).select(float(1),float(0))
-  const fineSeal=piazza.max(ploughMask)
+  // Both the main road and the slip cross the resurfaced fork.
+  // The spur's UVs measure metres along the branch, so use the
+  // continuous world station for the seal blend on both sides.
+  const approach=l.chart.sub(positionWorld.z).div(LENGTH).fract().mul(LENGTH).sub(harbourRange.from)
+  const fork=varying(approach.smoothstep(-98,-27).mul(approach.smoothstep(206,106)))
+  const fineSeal=piazza.max(ploughMask).max(fork)
   const scale=chipMap(v)
   const tar=texture(a.chip,scale).bias(l.sampleBias.sub(.97)).rgb
   const grit=texture(a.scree,v.mul(1783/2880)).bias(l.sampleBias.sub(.35)).rgb
@@ -585,7 +614,7 @@ export function surfaceMaterials(a,l,cube,limited=false) {
   const seal=texture(a.seal,sealUV).bias(l.sampleBias.sub(1.48).add(l.sealBlur).add(fineSeal.mul(.83))).rgb
   const pageUV=vec2(v.x.mul(.125).add(.5),v.y.div(144))
   const wear=texture(a.wear,pageUV).bias(l.sampleBias.sub(.51))
-  const surface=highway(v,weather,positionWorld,cameraPosition,gran,tar,macro,grit,seal,wear)
+  const surface=highway(v,weather,positionWorld,cameraPosition,gran,tar,macro,grit,seal,wear,fork)
   road.colorNode=surface.rgb
   road.specularIntensityNode=surface.a
   const moved=positionWorld.sub(l.axle)

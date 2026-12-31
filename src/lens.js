@@ -1,4 +1,4 @@
-import {parapet,bridgeCentre} from './bridge-profile.js'
+import {parapet,bridgeCentre,bridgePlan,channelEdge} from './bridge-profile.js'
 import {route} from './route.js'
 import * as T from 'three/webgpu'
 import {vehicleFrame,lanePosition} from './turnoffs.js'
@@ -14,7 +14,8 @@ const rigs=new WeakMap()
 // At the verge the navigation frame changes from a surveyed tangent to
 // a freely rotating chassis. Ease the eye around the car in world space.
 // Interpolating the arm as a chord can send Drone right through the car.
-function followAcrossVerge(camera,state,shot,x,z,field){
+function followAcrossVerge(camera,state,shot,x,z,r){
+  const field=!!r.ground
   const now=state.time
   const last=rigs.get(camera)
   let transition,elapsed=0
@@ -39,6 +40,8 @@ function followAcrossVerge(camera,state,shot,x,z,field){
   }
   const pose={angle:Math.atan2(p.x-x,p.z-z),length:Math.hypot(p.x-x,p.z-z),y:p.y,
     fx:focus.x-x,fy:focus.y,fz:focus.z-z,fov:camera.fov}
+  if(field&&r.crossing)belowDeck(camera,r,z,pose,now,
+    last?.view===shot.view&&last?.reset===state.recoveries?last:null)
   rigs.set(camera,{time:now,view:shot.view,reset:state.recoveries,field,pose,transition})
   return pose
 }
@@ -56,6 +59,47 @@ function overParapet(p,r,offset,origin){
   const rise=c.arches?.411:.18
   const floor=r.h+.84+rise*Math.max(1.7,(Math.abs(drift)+.16)/room)
   p.y+=Math.max(0,floor-p.y)*weight
+}
+
+// Below a crossing the girders are a ceiling. Bring the selected
+// exterior lens down between the same bearings used for collision.
+// Keep the arm in the opening as the driver turns or looks back.
+function belowDeck(camera,{ground:g,crossing:c,d},z,pose,now,last){
+  if(g.base>c.grade[0]-1.35)return
+  const x=g.x-route(g.s).x-bridgeCentre
+  const distance=Math.max(c.from-d,d-c.to,x-channelEdge(c,1),channelEdge(c,-1)-x)
+  const amount=smooth(22,5,distance)*smooth(1.35,2.26,c.grade[0]-g.base)
+  if(!amount)return
+  const p=camera.position,dx=p.x-g.x,dz=p.z-z
+  const span=Math.hypot(dx,dz)
+  if(span<.01)return
+  const scale=Math.min(1,7.8/span)
+  let back=dz*scale
+  const margin=c.arches?c.pier+1.02:1.14
+  for(const bearing of bridgePlan(c).bearings){
+    const gap=d-bearing
+    // Ease back out when travelling alongside a row of columns.
+    const room=gap*dz>0?Math.max(0,Math.abs(gap)-margin):7.8*smooth(0,6,Math.abs(gap))
+    back=Math.sign(dz)*Math.min(Math.abs(back),room)
+  }
+  // Retain a three-quarter view if a column would push the lens
+  // through the luggage. The edge of the span is open on both sides.
+  const side=Math.sign(dx||1)*Math.sqrt(Math.max((dx*scale)**2,Math.min(5.1,span)**2-back*back))
+  const height=Math.min(p.y,g.base+1.89,c.grade[0]-(c.arches?2.28:1.41))
+  let angle=Math.atan2(side,back)
+  const dt=now-last?.time
+  if(last?.pose.bearing!==undefined&&dt>=0&&dt<.4){
+    // Orbit around the belt line if the preferable side changes on
+    // a tight turn. Never cut across the car to get to the other side.
+    const prior=last.pose.bearing,turn=angle-prior
+    angle=prior+Math.max(-3.8*dt,Math.min(3.8*dt,Math.atan2(Math.sin(turn),Math.cos(turn))))
+  }
+  pose.bearing=angle
+  const length=Math.hypot(side,back)
+  p.lerp(arm.set(g.x+Math.sin(angle)*length,Math.max(g.base+1.03,height),z+Math.cos(angle)*length),amount)
+  focus.lerp(arm.set(g.x,g.base+.9,z),amount)
+  const wide=Math.min(1.69,span/length)
+  camera.fov=mix(camera.fov,Math.min(78,2*Math.atan(Math.tan(camera.fov*Math.PI/360)*wide)*180/Math.PI),amount)
 }
 
 export function frameCar(camera,state,shot={}){
@@ -143,7 +187,7 @@ export function frameCar(camera,state,shot={}){
   focus.z+=(state.origin||0)-s
   if(r.ground&&!shot.target)focus.y=Math.max(r.h+.51,Math.min(r.h+2.07,focus.y))
   if(state.player&&!shot.override&&!shot.rack)overParapet(camera.position,r,offset,state.origin||0)
-  const pose=follow&&followAcrossVerge(camera,state,shot,x,(state.origin||0)-s,!!r.ground)
+  const pose=follow&&followAcrossVerge(camera,state,shot,x,(state.origin||0)-s,r)
   if(r.ground?.terrain){
     // Follow the terrain along the arm too, so reversing below a ridge
     // or looking back across it never puts the lens below the surface.

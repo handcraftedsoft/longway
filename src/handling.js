@@ -123,7 +123,7 @@ export function integrate(v,r,dt,clutch){
   if(sliding&&(!plane||plane.tread>.05)){
     // Wheel, gearbox and engine inertia reflected through first gear,
     // expressed as an equivalent fraction of vehicle mass at the tread.
-    const inertiaRatio=(v.chassis?.144:.167)+(v.chassis?.135:.301)*smooth(.75,.94,v.shift)
+    const inertiaRatio=(v.chassis?.144:.167)+(v.chassis?.135:.301)*smooth(.75,.94,v.delayedBite||v.shift)
     const gain=(motor-driveR)/inertiaRatio-slip*(v.chassis?1.06:.476)
     v.wheelspin=max(0,slip+gain*dt-(forward-ux)-dt*v.handbrake*103)
   }else v.wheelspin=0

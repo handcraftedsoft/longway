@@ -3,11 +3,35 @@ import assert from 'node:assert/strict'
 import {PlayerDrive} from '../src/player-drive.js'
 import {STEP} from '../src/drive.js'
 import {collide} from '../src/road-contact.js'
-import {frame,route,section,crossings,LENGTH} from '../src/route.js'
-import {bridgeCentre,guide,wingLength,throat,bridgeLine,parapet,giveWay} from '../src/bridge-profile.js'
+import {frame,route,section,crossings,LENGTH,TILE} from '../src/route.js'
+import {bridgeCentre,guide,wingLength,throat,throatLength,bridgeLine,parapet,giveWay} from '../src/bridge-profile.js'
+import {bridges} from '../src/bridge.js'
+import {sealHeight} from '../src/road-profile.js'
 import spyder from '../src/valdora.json' with {type:'json'}
 
 const {abs,hypot,sin,cos}=Math
+
+test('Tyres roll onto both ends of the bridge kerb without climbing a full kerb in one tick',()=>{
+  for(const chassis of [undefined,spyder])for(const direction of [1,-1]){
+    const approach=chassis?1.85:1.48 // clear the longer front wheelbase before rolling in
+    const start=direction>0?2744-approach:2872+approach
+    const d=new PlayerDrive(start,chassis,{rolling:true}),v=d.state
+    Object.assign(v,{offset:chassis?2.4:2.495,speed:5,longitudinal:5,gear:1,parked:false,
+      steer:direction>0?0:Math.PI})
+    const tyre=v.tyres[direction>0?2:0]
+    let low=1,high=-1,step=0,previous
+    for(let i=0;i<40;i++){
+      d.step({})
+      assert.equal(v.impact,0)
+      low=Math.min(low,tyre.bump)
+      high=Math.max(high,tyre.bump)
+      if(i)step=Math.max(step,abs(tyre.bump-previous))
+      previous=tyre.bump
+    }
+    assert.ok(high-low>.09)
+    assert.ok(step<.051,'kerb step '+step)
+  }
+})
 
 test('Both ends of every wing stop a nose or a tail without side-stepping the car onto either shoulder',()=>{
   for(const c of crossings)for(const direction of [1,-1])for(const side of [-1,1])for(const reverse of [false,true]){
@@ -208,6 +232,40 @@ test('The glacial outwash has traversable dry bars separated by multiple wet thr
         if(runs>=3&&gravel>=10)braided++
       }
       assert.ok(braided>=10,`${c.from} had only ${braided} braided sections on lap ${lap}`)
+    }
+  }
+})
+
+test('Each GIVE WAY bar joins the edge stripe and an unbroken centre line on its own side of the bridge',()=>{
+  assert.ok(wingLength>giveWay)
+  for(const c of crossings)for(const direction of [-1,1]){
+    const end=direction>0?c.from:c.to
+    const station=end-direction*giveWay
+    const id=Math.floor(station/TILE)
+    const paint=[]
+    for(const {data:{ink,p}} of bridges(id)){
+      for(let i=0;i<ink.length;i+=4){
+        if(ink[i+3]!==5)continue
+        const j=i*3/4,s=id*TILE-p[j+2]
+        const a=Math.floor(s/2)*2,f=route(a),g=route(a+2),t=(s-a)*.5
+        const x=p[j]-f.x-t*(g.x-f.x)
+        if(abs(x)>3.4||(station-s)*direction<-.17||(station-s)*direction>throatLength-giveWay+.1)continue
+        const h=p[j+1]-f.h-t*(g.h-f.h)-sealHeight(x)
+        assert.ok(h>.004&&h<.008,'bar floating or embedded near '+s)
+        paint.push({s,x})
+      }
+    }
+    const {median,line}=throat(c,station)
+    const has=(s,x)=>paint.some(q=>abs(q.s-s)<.001&&abs(q.x-x)<.001)
+    const tie=end-direction*throatLength
+    for(const s of [station-.167,station+.167]){
+      assert.ok(has(s,.061*direction)&&has(s,median+direction*line),'stop bar at '+s)
+    }
+    for(const side of [-1,1]){
+      assert.ok(has(tie,side*.061),'missing end of tie at '+tie)
+      for(let s=tie+2*direction;(station-s)*direction>0;s+=direction*2){
+        assert.equal(paint.filter(q=>abs(q.s-s)<.001&&abs(q.x-side*.061)<.001).length,2,'broken stripe near '+s)
+      }
     }
   }
 })

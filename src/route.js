@@ -561,6 +561,27 @@ export function section(r,off){
     // banks are actual ground shared by water depth, the tyres and the
     // scatterer, so a bar can be driven on or submerged by the swell.
     const across=(r.d-centre)/reach
+    // Lay down the gravel fan BEFORE cutting the braids. Two separate
+    // fades left a sliver of the old hillside between them (and a deep
+    // slot on the lake side). The apron continues under all three runs.
+    if(c.braided){
+      const radial=abs(across)
+      const mouth=c.outwash?0:smooth(18,115,course)
+      const fold=noise(.016*course+.7*bar,.036*(r.d-centre)+n1)
+      const edge=radial+.235*(n1-.5)+.19*(fold-.5)
+      const width=smooth(2.32+.29*n2,1.23,edge)
+      const fan=taper*smooth(5.7,31,a)*smooth(.42,.658,radial)*width
+      const terrace=smooth(.94,1.58,edge)
+      // Low terraces of rounded gravel recede below the lake offshore.
+      // Keep the abutments embedded in the raised approach causeway.
+      const toe=smooth(49,223,course+42*(n1-.5)-17*across)
+      const rim=.47+.76*(fold-.5)+.22*(bar-.49)+.16*(n3-.5)
+      const rise=terrace*(.94+.74*shelf)+.81*smooth(.69,1.31,edge)
+      const apron=rim+rise*(1.-mouth)-mouth*toe*(1.68+.7*radial)
+      lower=mix(lower,c.water-r.h+apron,fan)
+      river=Math.max(river,fan)
+      bankRock*=1.-.86*fan
+    }
     const plain=taper*(1-salt)*smooth(.928,.674,abs(across))*mix(r.bridge,1,smooth(5,28,a))
     if(plain>0){
       let v=across+.036*(n1-.5)+.041*(n2-.5)+.019*(shelf-.5)
@@ -596,32 +617,37 @@ export function section(r,off){
           // one thread just below the headwall, the other on the fan.
           l=mix(l,.06-line,smooth(-194,-272,course))
           t-=.21*smooth(.31,.72,t)*smooth(-88,-168,course)
+          // Carry both side arms around the upstream gravel bars.
+          // The faster oscillations used near the piers would make
+          // the right branch turn squarely back into the main run.
+          t=mix(t,.226+.357*smooth(-61,-119,course),band(-175,-110,-74,-47,course))
+          l=mix(l,.446+.222*smooth(-104,-61,course),band(-134,-97,-62,-38,course))
         }
         const fork=.5+.5*sin(.028*course+.0014*c.from+spread*(.009*course+.33*split))
         const tail=mix(line,t,smooth(.01,.96,fork))
         // As a secondary channel reaches the bridge, aim it
         // towards the open transport channel beside the bar.
-        const toe=smooth(21,3,a)
-        const spur=mix(-l,line,smooth(.03,.99,split)*(1.-.9*toe))
+        const toe=smooth(86,8,a)
+        const spur=mix(-l,line,smooth(.03,.99,split)*(1.-toe))
         const rill=Math.max(smooth(.089,.024,abs(v-tail)),smooth(.071,.021,abs(v-spur)))
         barTop+=.55*(seam-.5)+.157*(erode-.5)-rill*(.528+.54*bar)
+      }else{
+        // The smaller arms lose and regain discharge at different
+        // bends. Stagger the heads of the islands with the high-water
+        // strand, leaving the deeper trunk continuous beneath the span.
+        const branch=.5+.5*sin(.051*course+.007*c.from)
+        const head=.5+.5*sin(.036*course-.021*c.from)
+        left*=.67+.39*branch+.17*bar
+        right*=.59+.54*head+.13*shelf
+        l-=.175*head*(1.-branch)
+        t-=.19*branch*(1.-head)
+        barTop+=.192*(erode-.5)+.186*(head-.5)*(branch-.5)
       }
       const run=smooth(core,wide?.079:.129,abs(v-line))
       const chutes=Math.max(smooth(left,.065*shingle,abs(v+l)),smooth(right,.070*shingle,abs(v-t)))
       const height=barTop-run*(2.14+.81*shelf)-chutes*(1.13+.85*bar)
       lower=mix(lower,c.water-r.h+(wide?height:Math.min(height,Math.max(.361,lower+r.h-c.water))),plain*.978)
       river=Math.max(river,plain*.91)
-    }
-    // Widen the exposed fan beyond the first braids. On the lakeshore,
-    // feather it before the gravel gives way to the receiving basin.
-    if(c.braided){
-      const side=smooth(6,34,a)*smooth(.76,1.05,abs(across))
-      const shingle=taper*side*smooth(2.16+.24*n1,1.19,abs(across))
-      const shelf=1.76*(abs(across)-.932)+.061+.512*n3+.351*(bar-.56)
-      const fan=shingle*(c.outwash?1:smooth(165,25,course))
-      lower=mix(lower,c.water-r.h+shelf,fan)
-      river=Math.max(river,fan)
-      bankRock*=1.-.79*fan
     }
     const under=smooth(11,4.35,a)*smooth(0,5,Math.min(r.d-c.from,c.to-r.d))
     lower=Math.min(lower,mix(lower,-1.93,under))

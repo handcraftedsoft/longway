@@ -86,7 +86,7 @@ const shapes=[
   [cypress,110,1390,490,2046],[cypress,840,1392,1160,2046],[cypress,1543,1391,1875,2046],
   [hydrangea,7,132,250,379],[hydrangea,264,132,506,379]
 ]
-function leaf(id,x,y,height,angle,tint,squash=1){
+function leaf(id,x,y,height,angle,tint,squash=1,bankX=0,bankY=0){
   const [{data:c,normal,info},x0,y0,x1,y1]=shapes[id]
   const w=x1-x0,h=y1-y0,b=cos(angle),g=sin(angle)
   const sx=w*height/h*squash,sy=height
@@ -108,7 +108,10 @@ function leaf(id,x,y,height,angle,tint,squash=1){
       // whereas tangent-space Y points up in the original glTF.
       const m=k*.75
       const tx=normal[m]/127.5-1,ty=normal[m+1]/127.5-1
-      const nx=b*tx+g*ty,ny=b*ty-g*tx
+      const tilt=id<=2?1.4:1
+      const a=(b*tx+g*ty)*tilt+bankX,d=(b*ty-g*tx)*tilt+bankY
+      const length=id<=2||id>=11?hypot(a,d,max(.05,normal[m+2]/127.5-1)):1
+      const nx=a/length,ny=d/length
       if(id>=11){
         // Encode flower value in red, keeping a wide separation from
         // the green supporting foliage even through mip filtering.
@@ -165,7 +168,8 @@ function mophead(){
     const x=sin(a)*t,y=cos(a)*t,z=Math.sqrt(1-t*t)
     const l=(.53+.52*z-.15*y)*(.76+.39*r())
     const u=256+145*x+r()*15-7,v=165+126*y+r()*13-6
-    leaf(11+(i%2),u,v,37+34*r(),a+PI/2,[l,l*.236,l*.354],.52+z*.51)
+    // Each floret sits on the dome, with its own local creases.
+    leaf(11+(i%2),u,v,37+34*r(),a+PI/2,[l,l*.236,l*.354],.52+z*.51,.55*x,-.55*y)
     disk(u,v,1.3+r()*1.86,[201*l,103*l,56*l])
   }
 }
@@ -203,11 +207,11 @@ for(let id=0;id<8;id++){
   dest=Buffer.alloc(s*s*4)
   relief=Buffer.alloc(s*s*3,Buffer.from([128,128,255]))
   if(id===0){
-    leaf(2,205,272,386,-.41,[1.19,1.19,1.47])
-    leaf(0,261,257,482,.061,[1.65,1.6,1.85],1.21)
+    leaf(2,205,272,386,-.41,[1.39,1.24,1.84])
+    leaf(0,261,257,482,.061,[1.93,1.66,2.31],1.21)
   }else if(id===1){
-    leaf(2,309,267,394,.41,[1.1,1.18,1.34])
-    leaf(1,241,252,462,-.148,[1.74,1.66,1.96],1.21)
+    leaf(2,309,267,394,.41,[1.29,1.23,1.68])
+    leaf(1,241,252,462,-.148,[2.04,1.73,2.45],1.21)
   }else if(id<4)spray(id)
   else if(id===4)evergreen()
   else if(id===5){

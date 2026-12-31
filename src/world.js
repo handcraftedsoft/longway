@@ -103,8 +103,10 @@ export async function prepare(canvas,width,height,loading,quality='film'){
   }
 }
 async function assemble(renderer,worker,manager,width,height,loading,quality){
-  let torri
+  const {device}=renderer.backend
+  let torri,cascadeGrids
   const request=requests(worker,buf=>{
+    if(buf.grids){cascadeGrids=buf.grids;return}
     if(buf.torri){
       const install=material=>{
         signal.throwIfAborted()
@@ -132,8 +134,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   const compact=compactGraphics&&quality!=='film'
   const views=secondaryViews(renderer,compact)
   // Immutable survey channels can shed their host arrays on High too.
-  // Only the compact index culler writes pairs of 16-bit indices.
-  releaseUploads(renderer.backend,compact)
+  // Ground strips fit 16-bit indices on every tier. The large
+  // water grids and the mountain atlas retain 32-bit indices.
+  releaseUploads(renderer.backend)
   if(compact){
     transientPrograms(renderer.backend,signal)
     worker.postMessage({compact:true})
@@ -224,9 +227,12 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   delete a.needles
   let cascade
   const falls=sharedLoad(async()=>{
-    const {waterfalls}=await import('./cascades.js')
+    const [{waterfalls}]=await Promise.all([
+      import('./cascades.js'),request({key:'waterfalls',cascades:true})
+    ])
     signal.throwIfAborted()
-    cascade=await waterfalls(scene,a,light,renderer,quality==='film')
+    cascade=await waterfalls(scene,a,light,renderer,quality==='film',cascadeGrids)
+    cascadeGrids=null
   })
   function prerequisites(s,lead=0,report){
     const work=[]
@@ -302,7 +308,6 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         torri.visible=torriFrustum.intersectsBox(torriBox)
       }
     }
-    const device=renderer.backend.device
     const encoder=device.createCommandEncoder({label:'View / visibility'})
     grids.begin(camera,!compact&&camera===primary?target:null)
     terrain(camera,target,grids,light.detail)
@@ -344,7 +349,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // opens it only when it has entered the visible corridor.
     group.visible=false
     const material=mats[groundVariant(buf)]
-    const ground=terrainLayer(surface(buf.ground,material),buf.ground,compact)
+    const ground=terrainLayer(surface(buf.ground,material),buf.ground)
     staticVertices(ground.geometry,true)
     const road=surface(buf.road,mats.road)
     staticVertices(road.geometry,road.castShadow)
@@ -359,9 +364,9 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       group.add(slip)
     }
     for(const mesh of district){
-      // Crown UVs are normalised integers. Their first light pass
-      // may arrive long after they first appeared in the water.
-      staticVertices(mesh.geometry,mesh.castShadow)
+      // Only alpha casters need their UV source for the separate sun
+      // pipeline. Opaque walls can release even their packed arrays.
+      staticVertices(mesh.geometry,mesh.castShadow&&mesh.material.alphaTest>.1&&!!mesh.material.map)
       group.add(mesh)
     }
     scene.add(group)
@@ -417,6 +422,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
   }
   function approach(s,enqueue,cold){
+    meadow.prepare(enqueue)
     if(!compact){
       // Manual camera changes cannot wait for a quiet stretch of road
       // between GPU submissions. Prepare the parked vehicle under cover.
@@ -465,10 +471,12 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       enqueue(ground)
       enqueue(road)
       if(district.length){
-        enqueue(district[0])
-        for(const layer of ['glazing','canopy','trim','shrubs']){
-          const mesh=district.find(o=>o.userData.layer===layer)
-          if(mesh)enqueue(mesh)
+        const warmed=new Set()
+        for(const mesh of district){
+          const layout=districtLayout(mesh)
+          if(warmed.has(layout))continue
+          warmed.add(layout)
+          enqueue(mesh)
         }
       }
       if(road.userData.damp)enqueue(road,false,true,mats.road)
@@ -477,9 +485,16 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
   }
   const representatives=new Map()
+  // Packed and floating-point UV streams need different vertex layouts
+  // even when they use the same harbour material. Numeric material
+  // IDs never alias the material objects used for the other layouts.
+  function districtLayout(mesh){
+    return mesh.geometry.attributes.uv.normalized?mesh.material.id:mesh.material
+  }
   const rearReach=630
   function prepareAhead(s,{enqueue,leading,vehicle},departure){
     prefetch(s,streamLead)
+    meadow.prepare(leading)
     landmarks(s,(mesh,distance)=>distance>=0?leading(mesh):enqueue(mesh))
     // The first rear-view mirror can see the inlet behind the car.
     // Include these passes in the camera-change barrier before queuing
@@ -496,7 +511,10 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       if(distance<=-rearReach)continue
       if(distance>=terrainReach)props.prepare(items,leading,true)
       props.prepare(items,enqueue)
-      for(const mesh of district)if(!representatives.has(mesh.material))representatives.set(mesh.material,mesh)
+      for(const mesh of district){
+        const key=districtLayout(mesh)
+        if(!representatives.has(key))representatives.set(key,mesh)
+      }
       if(!representatives.has(ground.material))representatives.set(ground.material,ground)
       if(!representatives.has(mats.road))representatives.set(mats.road,road)
       if(road.userData.damp&&!representatives.has(mats.damp))representatives.set(mats.damp,road)
@@ -504,7 +522,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     }
     for(const [material,mesh] of representatives){
       const queue=mesh.parent.visible?enqueue:leading
-      queue(mesh,true,true,material)
+      queue(mesh,true,true,typeof material==='number'?mesh.material:material)
     }
   }
   // On fast compilers this runs after the handoff. Always prepare
@@ -574,8 +592,12 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       const future=corridor.get(centre+11)
       stage(future?.group.visible?null:future,complete)
     }
-    sun.stats=sun.render(scene,auto,!!jitter,props,meadow,peaks,deferCascades)
-    volume.update(s,corridor,!!jitter)
+    // The light grid reads these cascades. Record them together and
+    // submit before any lens reuses instance transforms or cull lists.
+    const lighting=device.createCommandEncoder({label:'Sun and roadside light'})
+    sun.stats=sun.render(scene,auto,!!jitter,props,meadow,peaks,deferCascades,lighting)
+    volume.update(s,corridor,!!jitter,lighting)
+    device.queue.submit([lighting.finish()])
     return r
   }
   let refreshCube=false,torriVisible=false,torriNear=false
@@ -660,11 +682,15 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         renderer.setRenderTarget(cube,face)
         renderer.render(scene,probe.children[face])
       })
-      cubeMips.update(face)
     }finally{
       probing(false)
     }
-    bounce.project(face<0)
+    // The projection samples the downsampled faces. Keep it after
+    // all copies and flush before reusing this probe's uniforms.
+    const update=device.createCommandEncoder({label:'Probe / filtered radiance'})
+    cubeMips.update(face,update)
+    bounce.project(face<0,update)
+    device.queue.submit([update.finish()])
   }
   return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}

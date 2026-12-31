@@ -92,8 +92,10 @@ export function basinData(id,lap,compact=false) {
   if(sign<0)for(let k=0;k<depth.length;k++){
     tide[k*2]=shore[k];tide[k*2+1]=distances[k]
   }
+  // Each quad contributes six indices. The visibility pass writes them
+  // in three packed words wherever the actual vertex count permits it.
   const mesh={id,lap,cells:new Float32Array(cells),current,shore:tide,p:new Float32Array(positions),uv:new Float32Array(coords),
-    depth:new Float32Array(depth),index:compact&&depth.length<=65535?new Uint16Array(index):new Uint32Array(index)}
-  if(sign>0)lakeCells(mesh.cells,mesh.uv,mesh.depth,current)
+    depth:new Float32Array(depth),index:depth.length<=65535?new Uint16Array(index):new Uint32Array(index)}
+  if(sign>=0)lakeCells(mesh.cells,mesh.uv,mesh.depth,current)
   return mesh
 }

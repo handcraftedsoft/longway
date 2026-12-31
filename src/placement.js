@@ -24,7 +24,10 @@ export function placements(buf,grade,stream){
     if(key.startsWith('stone')&&h>.06){
       if(w<=0||d<=0)return
       const station=buf.base-z,r=route(station),offset=Math.abs(x-r.x)
-      granite=r.wood
+      // The boulders under the chestnuts have the same moss and
+      // iron stains as forest granite farther up the climb.
+      const chestnuts=r.d>5486&&r.d<5530&&x<r.x-4&&offset<11
+      granite=chestnuts?.749:r.wood
       // Iron-stained dry schist takes a warmer light than the fractured
       // bedrock above the scree. Both levels keep the same mineral tint.
       if(h<5){
@@ -224,9 +227,16 @@ export function placements(buf,grade,stream){
       // Embed the tall dry slabs in the gorge wall. A broad, level
       // block projects a long way past the descending face. Leave
       // every stone that displaces the river at its surveyed size.
-      const cliff=river.crossing.gorge&&y>river.crossing.water+.85?smooth(2.7,4.8,h):0
-      if(!cliff)boulders.push(point)
-      else boulders.push([x,y-.51*h*cliff,z,w*(1-.47*cliff),h*(1+.36*cliff),d*(1-.47*cliff),t,k])
+      if(!river.crossing.gorge||y<=river.crossing.water+.85){
+        boulders.push(point)
+        continue
+      }
+      // The gorge mesh undercuts the surveyed bank by several metres.
+      // Transfer the original embedment to that actual triangle, not
+      // to the undisplaced height field. Wet obstacles stay fixed.
+      const r=route(-z),off=x-r.x,ground=seat(-z,off),cliff=smooth(2.7,4.8,h)
+      const burial=section(r,off).y-y+.51*h*cliff
+      boulders.push([ground.x,ground.y-burial,z,w*(1-.47*cliff),h*(1+.36*cliff),d*(1-.47*cliff),t,k])
     }
   }
   if(river.lake>.49&&!river.crossing){

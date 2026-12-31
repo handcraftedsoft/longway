@@ -1,12 +1,14 @@
 // Surface samples in the first strip of pasture. Each carries a tangent
 // plane, stem height, water availability and rotation in one packed word.
-import {TILE,LENGTH,rng,noise,smooth,mod,clamp} from './route.js'
+import {footing} from './footing.js'
+import {lanePosition} from './turnoffs.js'
+import {TILE,LENGTH,rng,noise,smooth,mod,clamp,route} from './route.js'
 
 const step=.4
 const cols=47,rows=TILE/step
 export const PATCHES=2*cols*rows
 
-export function swardData(id,ground){
+export function swardData(id,ground,line){
   const {uv,p,veil,state,verge}=ground
   const start=TILE*id,mid=mod(start+TILE*.5,LENGTH)
   if(mid>=10940+TILE*.5&&mid<=31560-TILE*.5)return new Uint32Array()
@@ -62,6 +64,33 @@ export function swardData(id,ground){
         values[idx+1]=groundY
         values[idx+2]=-s
         words[idx+3]=tilt(grade)|(tilt(slope)<<6)|(Math.round(height*63)<<12)|
+          (Math.round(tint*31)<<18)|(Math.floor(random()*512)<<23)
+      }
+    }
+  }
+  // The outside verge belongs to the spur, which diverges from the
+  // constant-Z pasture grid. Seat each patch on the final triangles,
+  // following the crossfall past the sign and the mature lakeside oak.
+  if(line?.turn.id==='harbour'&&line.from>=start&&line.from<start+TILE){
+    const seat=footing(ground,id)
+    for(let j=0;j<204;j++){
+      const point=line.at(7+j*step)
+      for(let k=0;k<12;k++){
+        const q=lanePosition(point,4.162+step*(k+random()))
+        const s=q.s+.34*(random()-.5),centre=route(s).x
+        const off=q.x-centre
+        const {x,y}=seat(s,off)
+        const grade=(seat(s,off+.08).y-y)/.08
+        const slope=(seat(s-.08,x-route(s-.08).x).y-y)/.08
+        if(Math.abs(grade)>.72||Math.abs(slope)>.72)continue
+        const cover=noise(.72*x,(s-line.from)*.43)
+        const height=clamp(.14+.48*cover+.3*random())
+        const tint=clamp(.76+.19*cover+.14*random())
+        const i=4*count++
+        values[i]=x
+        values[i+1]=y
+        values[i+2]=start-s
+        words[i+3]=tilt(grade)|(tilt(slope)<<6)|(Math.round(height*63)<<12)|
           (Math.round(tint*31)<<18)|(Math.floor(random()*512)<<23)
       }
     }

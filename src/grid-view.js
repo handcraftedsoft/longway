@@ -2,6 +2,7 @@
 // foreground and water grids are rebuilt directly into the head for
 // the current lens. The shadow pass retains its own static index copy.
 import * as T from 'three/webgpu'
+import {stripRange} from './strip-range.js'
 import {countIndirect,gpuAttribute,indirect,makeBuffer} from './gpu.js'
 import {waterRows} from './water-visibility.js'
 
@@ -63,7 +64,7 @@ export function gridView(renderer){
   const data=new Float32Array(28)
   const direct=new Uint32Array([0,1,0,0,0])
   const input=new WeakMap()
-  const pending=[]
+  const pending=[],cut={start:0,count:0}
   const vp=new T.Matrix4(),frustum=new T.Frustum()
   const projected=new Float32Array(36)
   let halfHeight=0
@@ -99,7 +100,8 @@ export function gridView(renderer){
   function submit(mesh,dz,tier=0){
     const set=prepare(mesh)
     const {args,view}=set
-    const coarse=tier&&mesh.geometry.userData.lod[tier]
+    let coarse=tier&&mesh.geometry.userData.lod[tier]
+    if(coarse?.strips)coarse=stripRange(coarse.strips,frustum,0,dz,cut)
     direct[0]=coarse?coarse.count:0
     direct[2]=coarse?coarse.start:0
     device.queue.writeBuffer(args,0,direct)
@@ -114,7 +116,7 @@ export function gridView(renderer){
       waterBounds.expandByScalar(1.48)
       if(!frustum.intersectsBox(waterBounds))return
     }
-    const rows=mesh.userData.water&&mesh.userData.id===0&&mesh.userData.rows!==false?halfHeight:0
+    const rows=mesh.userData.water&&mesh.userData.rows?halfHeight:0
     const clip=rows?projected:data
     for(let i=0;i<6;i++){
       const p=frustum.planes[i]

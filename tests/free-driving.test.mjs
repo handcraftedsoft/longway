@@ -4,7 +4,7 @@ import {PerspectiveCamera,Vector3,Ray,Group} from 'three/webgpu'
 import {PlayerDrive} from '../src/player-drive.js'
 import {STEP} from '../src/drive.js'
 import {groundContact} from '../src/offroad.js'
-import {mountainFloor,groundMesh} from '../src/terrain-contact.js'
+import {mountainFloor,groundMesh,terrainContact} from '../src/terrain-contact.js'
 import {outerGround,outerPatch,outskirts,rim} from '../src/hinterland.js'
 import {frame,LENGTH,LANE,TILE} from '../src/route.js'
 import {Director} from '../src/director.js'
@@ -191,5 +191,28 @@ test('The verge handoff never cuts an exterior arm in either direction, even in 
     assert.ok(groundContact(v,d.road,STEP,()=>h))
     assert.equal(v.ground,null)
     assert.ok(shoot().distanceTo(off)<.15)
+  }
+})
+
+test('Entering deep water across either end of the sea mesh cannot teleport a car up to its surface',()=>{
+  for(const direction of [1,-1]){
+    const s=direction===1?18799.996:1700.004
+    const d=new PlayerDrive(s),v=d.state
+    d.terrain=terrainContact(new Map(),new Uint16Array(),1)
+    const x=-rim-30
+    Object.assign(v,{offset:x-d.road.x,steer:-d.road.yaw,speed:2,longitudinal:2*direction,parked:false})
+    assert.ok(groundContact(v,d.road,STEP,d.terrain))
+    assert.ok(v.ground.base< -45&&v.ground.depth===0)
+    for(let j=0;j<480;j++){
+      const h=v.ground.base
+      d.step({})
+      assert.ok(v.ground&&v.ground.immersed===1)
+      assert.ok(Math.abs(v.ground.base-h)<.01,'abrupt change at '+v.s+' by '+(v.ground.base-h))
+      assert.equal(v.ground.tread,0)
+    }
+    assert.ok((v.s-s)*direction>0)
+    near(v.ground.x,x,.1)
+    assert.equal(v.recoveries,0)
+    assert.ok(!v.assistance)
   }
 })

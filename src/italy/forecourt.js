@@ -1,3 +1,4 @@
+import {parking,parkedSize} from './street-sites.js'
 // Crushed firn on the path to each door. Let the edges and a few
 // patches in the centre dip back through the actual terrain triangles.
 import {footing} from '../footing.js'
@@ -206,8 +207,7 @@ export function forecourt(m,tile,rnd,line){
     return (r<<16)|(g<<8)|bl
   }
   function parkedCar(bodyCol,style,hasSkis){
-    const L=style===1?4.30:style===2?3.86:4.02
-    const W=style===2?1.64:1.58,hw=W*.5,hl=L*.5
+    const {length:L,width:W}=parkedSize(style),hw=W*.5,hl=L*.5
     const dark=0x1c2024,glassBot=0x36495c,glassTop=0x6b8296,chrome=0xc8cac4,snowCap=0xedf1f4
     const belt=style===2?.90:.80,roofH=style===2?1.52:1.30
     // Grounded underbody shadow + 4 tucked cylindrical 8-sided winter tyres (clear of fender skin)
@@ -395,15 +395,7 @@ export function forecourt(m,tile,rnd,line){
   // 7 smoothly curved period winter cars in varied glossy alpine paints
   // (glacier white, metallic silver, warm ochre, burgundy, slate blue, pine green,
   // pale ivory — cleanly separated across the forecourt & snug to Rifugio le Torri).
-  for(const [u,off,yawOff,col,style,skis] of [
-    [1331.5,10.4,.54,0xebeae4,0,true],
-    [1336.5,12.6,.50,0xc0c7ce,1,true],
-    [1341.8,14.8,.46,0x912d26,0,true],
-    [1347.2,17.0,.42,0x496177,2,false],
-    [1334.5,16.8,.48,0xc99c4a,0,true],
-    [1340.5,19.0,.44,0x4c6252,1,true],
-    [1347.0,21.2,.40,0xdfd6c3,2,true]
-  ]){
+  for(const [u,off,yawOff,col,style,skis] of parking){
     placeAt(u,off,yawOff)
     parkedCar(col,style,skis)
   }

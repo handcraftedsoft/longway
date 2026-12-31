@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
-import {positionLocal,normalLocal,positionWorld,cameraPosition,cameraViewMatrix,normalView,screenCoordinate,output,attribute,varying,texture,mix,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn} from 'three/tsl'
-import {air} from '../light.js'
+import {positionLocal,normalLocal,positionWorld,cameraPosition,normalView,screenCoordinate,output,attribute,varying,texture,mix,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn} from 'three/tsl'
+import {shoreAir} from '../light.js'
 import {lightCanopy} from './lamina.js'
 import {berths,pavement} from './berths.js'
 import {windows} from './rooms.js'
@@ -315,7 +315,7 @@ export function district(maps,l,cube){
     const aerialSign=cameraPosition.y.smoothstep(180,280).mul(positionWorld.distance(cameraPosition).smoothstep(520,760))
       .mul(slot.equal(0).or(slot.equal(P.porto)).or(slot.equal(P.portExit)).or(slot.equal(P.pole)))
     const surface=mix(rawSurf,vec3(.012,.020,.014),aerialSign.mul(.96))
-    material.outputNode=vec4(air(surface,positionWorld,cameraPosition,l.dir,l.gold),output.a)
+    material.outputNode=vec4(shoreAir(surface,positionWorld,cameraPosition,l.dir,l.gold,l.lario??0),output.a)
     return material
   }
   const splitOpaque=!maps.compact&&!maps.powder
@@ -391,7 +391,6 @@ export function district(maps,l,cube){
     canopy.colorNode=vec4(albedoCol,1)
     // Tilt each blade independently before bending the shading normal
     // up toward the sky. The lower atlas half uses volume slices.
-    const upView=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
     const relief=maps['fronde-n']
     let blade=normalView
     if(relief){
@@ -401,7 +400,7 @@ export function district(maps,l,cube){
       const turned=normalMap(leafNormals,vec2(1.34,-1.34))
       blade=volume.select(normalView,turned)
     }
-    canopy.normalNode=blade.mul(.72).add(upView.mul(.28)).normalize()
+    canopy.normalNode=blade
     // Waxy Mediterranean leaf cuticle sheen (flowers remain soft matte petals).
     canopy.roughnessNode=isFlower.select(float(.72),mix(.64,.42,pigLum.smoothstep(.04,.22)))
     // Subtle deterministic tip-weighted breeze flutter on near twigs/flowers (paused t=0).

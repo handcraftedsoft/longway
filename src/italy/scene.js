@@ -7,6 +7,7 @@ import {marina} from './marina.js'
 import {promenade} from './promenade.js'
 import {palazzi,mountainside} from './palazzi.js'
 import {guardrail,signBack} from './guardrail.js'
+import {forkPaint,portSign} from './turnoff.js'
 import {cutbank,outcrops} from './cutbank.js'
 import {railCount} from '../turnoffs.js'
 import {lakeWalls} from './berths.js'
@@ -34,7 +35,8 @@ function wayfinding(m,{line,pass}){
   // A paired advance and gore sign; the latter sits on the outside
   // of the chosen lane where both roads are easy to distinguish.
   panel(m,frame(line.from-150),5.95,1.35,3.16,1.35,pass?P.torri:P.porto,-.19)
-  panel(m,line.at(20),5.46,1.32,2.87,1.16,pass?P.passExit:P.portExit,-.29)
+  if(pass)panel(m,line.at(20),5.46,1.32,2.87,1.16,P.passExit,-.29)
+  else portSign(m,line)
   if(!pass){
     panel(m,line.at(351),5.97,1.41,2.83,.74,P.arrival,-.18)
     panel(m,line.at(817),-5.3,1.45,2.8,.72,P.arrival,Math.PI+.18)
@@ -184,6 +186,7 @@ export function scene(grade,compact,tile){
   }
   else{
     const ground=footing(tile.ground,tile.id)
+    if(m.owns(grade.line.from)||m.owns(grade.line.to))forkPaint(grade,tile)
     palazzi(m,grade.line,ground)
     gardens(m,grade.line,ground,tile)
     promenade(m,grade.line)

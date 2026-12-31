@@ -7,10 +7,14 @@ export function stoneShadowIndices(geometry){
   const {position}=geometry.attributes
   if(!source||position.itemSize!==3||position.isInterleavedBufferAttribute||
     !(position.array instanceof Float32Array))return
-  const {array}=position
+  return shadowPositions(position.array,source)
+}
+
+// Also used on the tile worker, after masonry strips are in draw order.
+export function shadowPositions(array,source){
   const bits=new Uint32Array(array.buffer,array.byteOffset,array.length)
   const first=new Map()
-  const remap=new Int32Array(position.count).fill(-1)
+  const remap=new Int32Array(array.length/3).fill(-1)
   let shadow
   for(let j=0;j<source.length;j++){
     const id=source[j]

@@ -104,6 +104,9 @@ export function terrainContact(tiles,heights,pitch){
   function sample(x,s,ceiling=Infinity){
     const field=tiles.get(floor(s/TILE))?.field
     const local=field?.(x,s,ceiling)??-Infinity
+    // Distinguish leaving the detailed mesh from driving into its
+    // vertical face. A coarse valley floor can lie far below the latter.
+    if(local===-Infinity&&field&&Number.isFinite(ceiling)&&field(x,s)>ceiling)return -Infinity
     const far=mountains(x,s)
     const y=max(local,far<=ceiling?far:-Infinity)
     if(Number.isFinite(y))return y

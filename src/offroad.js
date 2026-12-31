@@ -1,9 +1,9 @@
-import {bridgeCentre,channelEdge,deckEdge,footwayTop} from './bridge-profile.js'
+import {bridgeCentre,channelEdge,deckEdge,footwayTop,narrowing} from './bridge-profile.js'
 // A four-point ground plane in world coordinates. Navigation can still
 // track the nearest station, but exerts no force and imposes no boundary.
 import dimensions from './coachwork.json' with {type:'json'}
-import {route,section} from './route.js'
-import {lanePosition,portKerb} from './turnoffs.js'
+import {route,section,frame} from './route.js'
+import {lanePosition,portKerb,turnById,forkSeam} from './turnoffs.js'
 import {surface,roadLip,tyreSurface,pavingTransition} from './road-contact.js'
 import {sealHeight,crossfall} from './road-profile.js'
 import {stance} from './stance.js'
@@ -37,13 +37,21 @@ export function contactLimit(v,r,compact){
 // Resolve rock ledges from below as walls. A drop is a ballistic flight
 // until the contact plane catches the body, never a cut back to the road.
 export function groundContact(v,r,dt,terrain=bareGround,departure,resume){
+  if(fitGround(v,r,dt,terrain,departure,resume))return true
+  // A landing can widen the tyre footprint onto the face of a rock.
+  // Try the same proposed motion on the last supported footprint
+  // before treating that change of contact as a rigid collision.
+  return !!v.ground&&fitGround(v,r,dt,terrain,departure,resume,v.ground)
+}
+
+function fitGround(v,r,dt,terrain,departure,resume,footprint){
   const prior=v.ground
   const distance=abs(v.offset)
   const at=lanePosition(r,v.offset),yaw=r.yaw+v.steer
   const height=prior?.base??resume?.level
   const separated=height<r.h-1.1||height>r.h+1.1&&!prior?.air
   const limit=contactLimit(v,r,terrain.compact)
-  if(distance<limit&&!separated&&!prior?.air){
+  if(distance<limit&&!separated&&!prior?.air&&!prior?.rocking){
     v.ground=null
     return true
   }
@@ -53,20 +61,34 @@ export function groundContact(v,r,dt,terrain=bareGround,departure,resume){
   // wheelbase. A horizontal first sample can miss the upper shelf and
   // hit the valley floor underneath one axle.
   const plane=prior??resume
-  const width=cos(plane?.bank||0),length=cos(plane?.pitch||0)
+  // On a steep shelf a centimetre of footprint rotation can move a
+  // stationary wheel from one face of the shelf to another and back.
+  // Hold the settled footprint until the car starts rolling again.
+  if(prior&&!prior.air&&v.speed<.12&&min(prior.length,prior.width)<.9)footprint=prior
+  const width=footprint?.width??cos(plane?.bank||0)
+  const length=footprint?.length??cos(plane?.pitch||0)
   const row=r.branch?route(at.s):r
   const level=waterLevel(row,at.x-row.x)
   const ceiling=height!==undefined?height+1.56+v.speed*dt*1.37:Infinity
   const dry=.925-.125*v.screen.wet-.072*v.screen.snow
-  // Fade the kerb load out of the individual springs and into the
-  // chassis attitude over the same 45 cm of travel, coming or going.
-  const fit=!separated&&r.branch==='harbour'?
-    smooth(limit,limit+.45,distance):1
+  // Transfer the load from the outer springs to the body across a
+  // half track on graded shoulders, or the shorter bevel on the quay.
+  // Keep a deck independent of the bed beneath and preserve free fall.
+  const shoulder=!r.branch&&!prior?.air
+  const travel=r.branch==='harbour'?.45:
+    shoulder?.5*max(frontTrack,rearTrack)*(1-smooth(0,.42,narrowing(r.crossing,r.d))):0
+  const fit=!separated&&travel?smooth(limit,limit+travel,distance):1
   const crown=fit<1&&stance(r,v.offset,v.steer,v.chassis)
   // Even at the wide pass turnout one tyre can overlap the apron
   // while the body is still outside the surveyed strip. Join the
   // graded terrain before the navigation coordinates change.
-  const apron=r.branch==='pass'?1-smooth(.18,.94,distance-roadLip(r,v.offset)):1
+  const turn=r.branch&&turnById(r.branch)
+  const stem=turn?min(row.d-turn.from,turn.to-row.d):Infinity
+  // At the two fork mouths the paved surveys overlap. Leave the
+  // branch's crown by the outer edge of its approach strip.
+  const taper=1-smooth(74,92,stem)
+  const branchWeight=1-taper*smooth(3.47,4.08,distance)
+  const apron=r.branch==='pass'?branchWeight*(1-smooth(.18,.94,distance-roadLip(r,v.offset))):branchWeight
   let loose=0,kerb=0
   for(let i=0;i<4;i++){
     const front=i%2===0,t=v.tyres[i]
@@ -82,21 +104,28 @@ export function groundContact(v,r,dt,terrain=bareGround,departure,resume){
     const shoulder=roadLip(r,off,terrain.compact,alongRoad)
     const paving=pavingTransition(r,alongRoad)
     const verge=smooth(shoulder-.29,shoulder-.067,abs(off))
-    const soil=separated?1:r.branch?mix(smooth(3.47,3.7,abs(off)),verge,paving):verge
+    // Only the right edge of the summit lay-by widens. Its seal
+    // continues under the tyres all the way to the gravel margin.
+    const bay=r.branch==='pass'&&off>0?shoulder-4.2:0
+    const soil=separated?1:r.branch?mix(smooth(3.47,3.7,abs(off)-bay),verge,paving):verge
     const roadWt=separated?0:apron*(1-smooth(shoulder-.23,shoulder+.46,abs(off)))
     const rise=Math.tan(r.pitch)*alongRoad/(r.branch?1:cos(r.yaw))
     // Without a resident terrain provider, keep the side road's grade
     // on its verge. The main survey can lie a full valley below it.
     const incline=resume?.pitch===undefined?0:along*sin(resume.pitch)+w*sin(resume.bank)*length
+    // Losing speed reduces the clearance for an approaching ledge.
+    // A tyre already resting against it must retain its last support,
+    // including when retrying the last pose after a blocked step.
+    const roof=max(ceiling+max(0,incline),prior?t.support??-Infinity:-Infinity)
     let y=roadWt===1?0:terrain===bareGround&&r.branch?
-      r.h+rise+surface(r,off,alongRoad):terrain(x,s,ceiling+max(0,incline))
+      r.h+rise+surface(r,off,alongRoad):terrain(x,s,roof)
     // A wider replacement tyre can be just inside a wall. Retain
     // that corner of the last support plane while parked. Subsequent
     // ticks still test the real wall before allowing any motion.
     if(!Number.isFinite(y)&&Number.isFinite(resume?.level))y=resume.level+incline+.003
     if(!Number.isFinite(y))return false
     if(roadWt>0){
-      const contact=tyreSurface(r,off,alongRoad,sin(v.steer),rollingRadius)
+      const contact=tyreSurface(r,off,alongRoad,sin(v.steer),rollingRadius,c)
       y=mix(y,r.h+rise+contact,roadWt)
     }
     // The raised walking path is outside the traffic lane. Only tyres
@@ -126,6 +155,18 @@ export function groundContact(v,r,dt,terrain=bareGround,departure,resume){
     pitch=mix(crown.pitch,pitch,fit)
     bank=mix(crown.bank,bank,fit)
   }
+  // Approach the through road on its own crossfall at the painted
+  // seam. Never project an airborne car or a higher switchback onto it.
+  const mainOffset=at.x-row.x
+  if(taper&&v.offset<0&&!separated&&!prior?.air&&!prior?.rocking&&
+    mainOffset>=forkSeam&&mainOffset<forkSeam+1.5&&abs(row.h-r.h)<1.1){
+    const main=frame(at.s)
+    const seal=stance(main,mainOffset,yaw-main.yaw,v.chassis)
+    const weight=taper*(1-smooth(forkSeam,forkSeam+1.5,mainOffset))
+    target=mix(target,seal.base,weight)
+    pitch=mix(pitch,seal.pitch,weight)
+    bank=mix(bank,seal.bank,weight)
+  }
   let base=target,vertical=0,air=0,landing=0,tilt=pitch,roll=bank,rocking=false
   // At a lip there may be no grounded off-road sample yet. Carry
   // departure height and vertical velocity into the very first fall.
@@ -145,21 +186,25 @@ export function groundContact(v,r,dt,terrain=bareGround,departure,resume){
     // the centre reaches the fitted plane. Rotate around that contact
     // as the other axle falls. An instantaneous change of pitch would
     // extend the wheelbase on the ground and kick the car up the bank.
-    const nose=.5*wheelbase*abs(up/wheelbase-sin(flight.pitch))
-    const side=.5*max(frontTrack,rearTrack)*abs(right-sin(flight.bank)*cos(flight.pitch))
+    // Displacement is bounded by rotation about the contact patch.
+    // Terrain slope, unlike suspension travel, can approach infinity.
+    const nose=.5*wheelbase*abs(sin(pitch)-sin(flight.pitch))
+    const side=.5*max(frontTrack,rearTrack)*abs(sin(bank)*cos(pitch)-sin(flight.bank)*cos(flight.pitch))
     const reach=nose+side
-    if(flight.air&&reach>.024&&free<target+reach){
+    if((flight.air||flight.rocking)&&reach>.024&&free<target+reach){
       const dp=pitch-flight.pitch,db=bank-flight.bank
       const fraction=min(1,(target+reach-free)/reach,5.6*dt/hypot(dp,db))
       tilt=flight.pitch+dp*fraction
       roll=flight.bank+db*fraction
-      air=(1-fraction)*reach
+      // A single wheel touching an outcrop can rotate the car, but
+      // cannot lift its centre above the ballistic path in one tick.
+      air=min((1-fraction)*reach,max(0,free-target))
       base=target+air
       vertical=max(falling,min(0,(base-flight.base)/dt))
       // Include the remaining fall of the centre of mass as the
       // suspension takes weight on the second axle.
       landing=flight.rocking?0:min(1,.083*Math.sqrt(min(falling,0)**2+2*gravity*air))
-      rocking=air>0
+      rocking=fraction<1
     }else if(free>target+.012||flight.air&&free>target){
       base=free
       air=base-target
@@ -180,8 +225,16 @@ export function groundContact(v,r,dt,terrain=bareGround,departure,resume){
   // hands. Keep the body in the water even if the bed drops out of sight.
   const immersed=smooth(.09,.64,depth)
   if(depth===.68){
-    base=level-depth
-    air=vertical=0
+    // A finite water mesh can begin high above a dry depression.
+    // Do not use the new waterline as an instantaneous height correction.
+    // Bound upward acceleration and terminal rise, retaining bed support
+    // and the immersion of a parked car when its wheelbase changes.
+    const surface=level-depth
+    const last=flight?.base??resume?.level??surface
+    const rise=min(1.34,max(0,flight?.vertical??0)+3.6*dt)
+    base=min(surface,max(target,last+rise*dt))
+    vertical=base<surface?rise:0
+    air=0
   }
   const tread=air?0:1-immersed
   for(let i=0;i<4;i++){
@@ -196,8 +249,9 @@ export function groundContact(v,r,dt,terrain=bareGround,departure,resume){
       const rise=Math.tan(r.pitch)*(axle*cos(v.steer)+w*sin(v.steer))
       const slope=-crossfall*Math.sign(v.offset)
       const spring=t.height-r.h-rise-sealHeight(v.offset)-slope*(t.offset-v.offset)
-      t.bump=mix(spring,t.bump,fit)
+      t.bump=mix(r.branch?spring:clamp(spring,-.094,.11),t.bump,fit)
     }
+    t.support=t.height
     t.soil*=tread
     t.grip*=tread
   }

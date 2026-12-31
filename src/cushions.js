@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {wgslFn,texture,attribute,varying,positionGeometry,positionWorld,cameraPosition,vec3} from 'three/tsl'
-import {air} from './light.js'
+import {shoreAir} from './light.js'
 import {deltaSurface,surveyBlocks} from './floodplain.js'
 import {rng,smooth,noise} from './math.js'
 import daylight from './daylight.json' with {type:'json'}
@@ -162,7 +162,7 @@ fn cushion(v:vec3f,c:vec4f,r:vec4f,d:f32)->vec3f{
   return c.xyz+v*r.xyz*(.991+.103*cut)*fade;
 }`)
 const shrub=wgslFn(`
-fn thicket(habit:vec3f,hue:f32,tex:vec3f,p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32)->vec3f{
+fn thicket(habit:vec3f,hue:f32,tex:vec3f,p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,basin:f32)->vec3f{
   let h=smoothstep(-.42,.971,habit.y);
   let signal=tex.g-.496+.43*(tex.r-.54);
   let n=normalize(habit+vec3f(signal,.23+.348*signal,.273*signal));
@@ -176,8 +176,8 @@ fn thicket(habit:vec3f,hue:f32,tex:vec3f,p:vec3f,eye:vec3f,sun:vec3f,radiance:ve
   let direct=radiance*(max(0.,dot(n,sun)+.74*signal)+tips)*(.521+.74*h);
   let fill=upland*(.376+.312*h)*vec3f(.366,.329,.294);
   let value=leaf*(base+fill+direct)+vec3f(.161,.132,.113)*smoothstep(.062,.24,signal)*direct;
-  return aerial(value,p,eye,sun,gold);
-}`,[air])
+  return shoreAir(value,p,eye,sun,gold,basin);
+}`,[shoreAir])
 function thicket(scene,a,l,field,center,label){
   const {sites,size}=field
   const geo=mound()
@@ -191,7 +191,7 @@ function thicket(scene,a,l,field,center,label){
   const p=l.ridgePoint(positionWorld)
   const leaves=texture(a.pasture,p.xz.add(p.y.mul(.569)).mul(.026)).bias(l.sampleBias.sub(.924))
   mat.colorNode=shrub(varying(positionGeometry),varying(site.w),leaves.rgb,positionWorld,cameraPosition,
-    l.dir,l.sunColor.mul(l.direct(positionWorld)),l.gold)
+    l.dir,l.sunColor.mul(l.direct(positionWorld)),l.gold,l.lario)
   const mesh=new T.Mesh(geo,mat)
   mesh.name=label
   const box=new T.Box3(),point=new T.Vector3()

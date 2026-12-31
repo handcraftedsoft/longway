@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group} from 'three/webgpu'
+import {Director} from '../src/director.js'
+import {frameCar} from '../src/lens.js'
+import {Group,PerspectiveCamera,Vector3} from 'three/webgpu'
 import {PlayerDrive} from '../src/player-drive.js'
+import {canPreselectFirst,transmission} from '../src/gearbox.js'
 import {chassis} from '../src/automobile.js'
 import {vehicleFrame} from '../src/turnoffs.js'
 import {originAt} from '../src/route.js'
@@ -10,7 +13,7 @@ import {Quads,weatherBudget} from '../src/traces.js'
 import standard from '../src/coachwork.json' with {type:'json'}
 import spyder from '../src/valdora.json' with {type:'json'}
 
-function launch(spec,gas=1,dirt=false,compact=false){
+function launch(spec,gas=1,dirt=false,compact=false,inspect){
   const d=new PlayerDrive(40,spec),v=d.state
   const shell=new Group()
   for(const name of ['wheel','upright'])for(const corner of ['LF','LB','RF','RB']){
@@ -50,6 +53,7 @@ function launch(spec,gas=1,dirt=false,compact=false){
     assert.ok(Math.abs(lf+v.rolling/roll.rollingRadius)<1e-5)
     g.begin(budget,v.origin)
     fx.update(v,r,car,v.time,1/24,g)
+    inspect?.(v,fx)
     if(v.wheelspin>.5){
       steps++
       assert.ok(v.rearSpeed>v.longitudinal+.48&&lr<lf)
@@ -134,5 +138,105 @@ test('Revving during the move to neutral cannot release the parking hold on a st
       spin=Math.max(spin,v.wheelspin)
     }
     assert.ok(v.u>at+.3&&spin>4)
+  }
+})
+
+test('Full revs while N is shown accept the first tap into first before the hand returns',()=>{
+  for(const spec of [undefined,spyder])for(const direct of [false,true]){
+    const d=new PlayerDrive(40,spec),v=d.state
+    assert.ok(d.shift(-1))
+    assert.equal(d.shift(1),false)
+    for(let i=0;i<(spec?21:22);i++)d.tick(1/24,{throttle:1})
+    assert.equal(v.gear,0)
+    assert.ok(v.rpm>(spec?.redline??5800)*.995&&v.shift<1)
+    assert.ok(canPreselectFirst(v))
+    assert.ok(direct?d.select(1):d.shift(1))
+    assert.equal(canPreselectFirst(v),false)
+    assert.equal(d.shift(1),false)
+    assert.equal(v.shiftId,1)
+    let peak=0
+    for(let i=0;i<60;i++){
+      d.tick(1/24,{throttle:1})
+      peak=Math.max(peak,v.wheelspin)
+    }
+    assert.ok(peak>6&&peak<12)
+    assert.equal(v.gear,1)
+    assert.equal(v.shiftId,2)
+    assert.equal(v.firstPending,false)
+  }
+})
+
+test('A pending first gear respects speed and direction changes, reset and control handover',()=>{
+  for(const event of ['reverse','fast','reset','auto','cruise']){
+    const d=new PlayerDrive(40),v=d.state
+    assert.ok(d.select(0))
+    for(let i=0;i<22;i++)d.tick(1/24,{throttle:1})
+    assert.ok(d.shift(1))
+    if(event==='reset')d.recover()
+    else if(event==='auto')d.setAutomatic(true)
+    else if(event==='cruise')assert.ok(d.pilot(true))
+    else{
+      v.longitudinal=event==='fast'?19:-3
+      v.speed=Math.abs(v.longitudinal)
+      for(let i=0;i<30;i++)transmission(v,1/120,0,0,0,0,true)
+      assert.equal(v.gear,0)
+      assert.equal(v.shiftId,1)
+    }
+    assert.equal(v.firstPending,false)
+    assert.equal(v.wheelspin,0)
+  }
+})
+
+test('Keeping the clutch open through a neutral drop waits for the pedal and transfers momentum once',()=>{
+  for(const spec of [undefined,spyder])for(const gas of [1,.5]){
+    const d=new PlayerDrive(40,spec),v=d.state
+    assert.ok(d.select(0))
+    for(let i=0;i<68;i++)d.tick(1/24,{throttle:gas,clutch:1})
+    assert.ok(d.select(1))
+    for(let i=0;i<60;i++)d.tick(1/24,{throttle:gas,clutch:1})
+    assert.equal(v.gear,1)
+    assert.equal(v.speed,0)
+    assert.equal(v.s,40)
+    assert.equal(v.wheelspin,0)
+    const peak=()=>{
+      let spin=0
+      for(let i=0;i<60;i++){
+        d.tick(1/24,{throttle:gas})
+        spin=Math.max(spin,v.wheelspin)
+      }
+      return spin
+    }
+    const first=peak()
+    assert.ok(gas===1?first>5&&first<13:first===0,String(first))
+    assert.equal(v.delayedBite,0)
+    assert.equal(v.wheelspin,0)
+    assert.equal(peak(),0)
+    assert.equal(v.recoveries,0)
+  }
+})
+
+test('Chase leaves the paired launch prints above the controls as the car clears the smoke',()=>{
+  for(const spec of [undefined,spyder]){
+    const camera=new PerspectiveCamera(38,16/9,.035,41000)
+    const director=new Director(1)
+    let frames=0
+    launch(spec,1,false,false,(v,fx)=>{
+      frameCar(camera,v,director.frame(v,1/24).shot)
+      if(v.travel<43||v.travel>44.2)return
+      const marks=fx.contacts.slice(0,fx.n).filter(q=>q.strength>.6)
+      assert.ok(marks.length>6)
+      const project=p=>new Vector3(p.x,p.y,p.z+v.origin).project(camera)
+      for(const mark of marks){
+        const l=project(mark.left),r=project(mark.right)
+        for(const point of [l,r]){
+          assert.ok(point.z<1&&point.z>0&&Math.abs(point.x)<.8)
+          assert.ok(point.y>-.69&&point.y<0,'Mark projects into the driving controls')
+        }
+        assert.ok(r.x-l.x>.27)
+      }
+      frames++
+    })
+    assert.ok(frames>=4)
+    assert.ok(director.pullAway<.01)
   }
 })

@@ -16,7 +16,7 @@ try{
   await page.goto(URL_BASE+'?lab&w='+width+'&h='+height)
   await page.waitForFunction(()=>window.ready!=null,null,{timeout:60000})
   await page.evaluate(()=>window.ready)
-  const result=await page.evaluate(async ({n,delta,branch})=>{
+  const result=await page.evaluate(async ({n,delta,branch,planar})=>{
     const [{frame,originAt},{frameCar}]=await Promise.all([import('/src/route.js'),import('/src/lens.js')])
     const {renderer,scene,camera,peaks,light}=lab.world
     const [{initial,Drive},{Director},{halton}]=await Promise.all([import('/src/drive.js'),import('/src/director.js'),import('/src/develop.js')])
@@ -26,6 +26,9 @@ try{
     const {device}=renderer.backend
     const a=lab.temporal.image.clone(),b=a.clone()
     a.textures.length=b.textures.length=1
+    // Exercise the same stride-two grid as the 1120-wide reflection.
+    // Compare at the full resolution to expose even subpixel holes.
+    if(planar)a.isPlanar=b.isPlanar=true
     for(const obj of scene.children)obj.visible=obj===peaks.mesh
     scene.onBeforeRender=()=>{
       const enc=device.createCommandEncoder()
@@ -105,7 +108,7 @@ try{
       if(missing||i%64===0)console.log('Survey '+[i,s.toFixed(2),before/3,after/3,hits,changed,missing,sky].join(' '))
     }
     return sums
-  },{n:+N,delta:process.env.DELTA==='1',branch:process.env.SIGHT_BRANCH})
+  },{n:+N,delta:process.env.DELTA==='1',branch:process.env.SIGHT_BRANCH,planar:process.env.PLANAR==='1'})
   console.log(JSON.stringify(result))
   if(errors||!result.total||result.clipped>=result.drawn||result.missing||process.env.DELTA==='1'&&result.changed)throw Error('Survey comparison failed')
 }finally{await browser.close()}

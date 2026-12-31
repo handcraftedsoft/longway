@@ -1,10 +1,43 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {basinData,lakes} from '../src/basin.js'
-import {streamRocks} from '../src/current.js'
+import {streamRocks,riverFlow} from '../src/current.js'
 import {bend,LENGTH,TILE,route,section,crossings} from '../src/route.js'
 
 const gorge=crossings.find(c=>c.gorge)
+
+test('The inlet sheds local wakes at exposed and submerged upstream shoals on successive laps',()=>{
+  const c=crossings.find(c=>c.braided&&!c.outwash)
+  const id=lakes.findIndex(q=>q[4]===c.water)
+  let emerged=0,submerged=0
+  for(const lap of [0,1,3,5]){
+    const centre=lap*LENGTH+(c.from+c.to)*.5
+    const rocks=[]
+    for(let i=Math.floor((centre-115)/TILE);i<=Math.floor((centre+115)/TILE);i++){
+      for(const [x,y,z,,h] of streamRocks(i)){
+        const r=route(-z),off=x-r.x
+        if(off> -12||off< -145)continue
+        const bed=section(r,off).y
+        if(c.water-bed<1.4||y+h<c.water-.41)continue
+        assert.ok(y<bed)
+        rocks.push([x,z+lap*LENGTH,h])
+        if(y+h>c.water)emerged++
+        else submerged++
+      }
+    }
+    const {uv,p,depth,current}=basinData(id,lap)
+    let wake=0,wet=0,atRock=0
+    for(let i=0;i<depth.length;i++){
+      if(depth[i]<.6||uv[i*2]> -12||uv[i*2]< -145)continue
+      wet++
+      if(current[i*4+2]<=.31)continue
+      wake++
+      if(rocks.some(([x,z,h])=>Math.hypot(p[3*i]-x,p[3*i+2]-z)<2.5*h))atRock++
+    }
+    assert.ok(atRock>=5&&wake<wet*.15,'localised foam on lap '+lap)
+  }
+  assert.ok(emerged>5&&submerged>5)
+})
 
 test('Outwash bars break the current on both sides without blocking the deep run',()=>{
   const c=crossings.find(c=>c.outwash)
@@ -74,4 +107,77 @@ test('Gorge obstacle positions and aeration repeat exactly when streamed again',
   assert.deepEqual(first.current,second.current)
   assert.deepEqual(first.depth,second.depth)
   for(let k=2;k<first.current.length;k+=4)assert.ok(first.current[k]>=0&&first.current[k]<=1)
+})
+
+test('Whitewater travels behind the surveyed boulders and is stopped by an intervening dry bar',()=>{
+  const c=crossings.find(c=>c.outwash)
+  const id=Math.floor(c.from/TILE)
+  let wakes=0
+  for(const [x,y,z,w,h] of streamRocks(id)){
+    const r=route(-z),off=x-r.x
+    if(y+h<c.water-.25||w<2.6||Math.abs(off)<14||Math.abs(off)>80||section(r,off).y>c.water-1)continue
+    // Isolate the obstacle response from shallow-water aeration.
+    const s=-z-bend(off,c.from)
+    const steps=Array.from({length:17},(_,i)=>off+i-8)
+    const bed=new Float32Array(steps.length*9).fill(2)
+    const sample=()=>riverFlow(s-1,s+1,0,steps,8,0,c.flow,0,bed,c.water)
+    const k=4*steps.length+8,flow=sample()
+    const wake=d=>flow[4*(k+d)+2]
+    if(wake(-4)>.01)continue
+    assert.ok(wake(2)>wake(-2)+.32&&wake(4)>wake(-4)+.15,'symmetric foam around '+r.s)
+    assert.ok(wake(6)<wake(2))
+    for(let i=0;i<9;i++)bed[i*steps.length+12]=-.8
+    const blocked=sample()
+    assert.equal(blocked[4*(k+4)+2],0)
+    assert.ok(blocked[4*(k+6)+2]<.5*wake(6))
+    wakes++
+  }
+  assert.ok(wakes>=3)
+})
+
+test('Rock instances and flow can reuse a survey without aliasing another lap or growing without bound',()=>{
+  const id=Math.floor(crossings[0].from/TILE)
+  const first=streamRocks(id)
+  assert.strictEqual(streamRocks(id),first)
+  for(let lap=1;lap<=10;lap++){
+    const more=streamRocks(id+LENGTH/TILE*lap)
+    assert.ok(more.length)
+    for(const [,,z] of more)assert.equal(Math.floor(-z/TILE),id+LENGTH/TILE*lap)
+  }
+  const again=streamRocks(id)
+  assert.notStrictEqual(again,first)
+  assert.deepEqual(again,first)
+})
+
+test('Gorge outcrops sit on the displaced bank while the hydraulic obstacles keep their surveyed pose',async()=>{
+  const {makeTile}=await import('../src/tiles.js')
+  const {placements}=await import('../src/placement.js')
+  const {footing}=await import('../src/footing.js')
+  for(const id of [94,98]){
+    const tile=makeTile(id,true)
+    const placed=placements(tile)
+    const seat=footing(tile.ground,id)
+    const rows=new Map()
+    for(const [name,data] of Object.entries(placed)){
+      if(!name.startsWith('stone'))continue
+      for(let i=0;i<data.length;i+=20)rows.set(data[i+14],data.subarray(i+12,i+15))
+    }
+    let moved=0,wet=0
+    for(const [x,y,z,w,h,d] of streamRocks(id)){
+      const r=route(-z),off=x-r.x
+      if(Math.abs(off)<30)continue
+      const p=rows.get(Math.fround(z+tile.base))
+      assert.ok(p,'missing surveyed boulder at '+(-z))
+      if(y<=r.crossing.water+.85){
+        assert.equal(p[0],Math.fround(x))
+        assert.equal(p[1],Math.fround(y))
+        wet++
+      }else{
+        const bank=seat(-z,off)
+        assert.ok(Math.abs(p[0]-bank.x)<.001&&p[1]<bank.y-.38*h,'floating slab at '+(-z))
+        if(Math.abs(bank.x-x)>1)moved++
+      }
+    }
+    assert.ok(moved>30&&wet>20)
+  }
 })

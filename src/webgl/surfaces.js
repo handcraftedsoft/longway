@@ -139,7 +139,7 @@ vec4 alpsLake(vec3 p,vec3 eye,vec4 sun,float t,sampler2D wave,float layer,vec4 c
     float eddy=texture(wave,st*.29).g-.5;
     float waves=texture(wave,st+vec2(eddy*.28,t/128.)).r;
     float broken=texture(wave,st*2.+vec2(t/8.,-eddy)).g;
-    float rapid=.29*(1.-smoothstep(.06,1.37,current.z))+max(0.,current.w);
+    float rapid=smoothstep(.136,.692,current.w)*smoothstep(.02,.21,current.z);
     float head=smoothstep(.39,.76,waves*.7+broken*.46);
     vec3 river=mix(vec3(.241,.373,.323),vec3(.032,.166,.211),smoothstep(.047,1.562,current.z));
     c=mix(river,c,.093+.481*silver)+vec3(.091,.14,.146)*(waves-.5);

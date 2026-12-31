@@ -1,6 +1,8 @@
 import {focusSelector} from './platform.js'
+import {touchButton} from './input.js'
 import {ribbon,routeTemplate} from './ribbon.js'
-import {junction} from './turnoffs.js'
+import {junctionAhead} from './turnoffs.js'
+import {canPreselectFirst} from './gearbox.js'
 import {lenses} from './director.js'
 import {garage} from './garage.js'
 import {swatches,available} from './paint.js'
@@ -57,6 +59,11 @@ const touchHelp=`
       <li>${icon('pin')}<span>Drag along the route or tap a dot to travel. Tap the anchor or flag to preview a side road. Tap the steering icon to let Scenic Cruise drive, then tap a sign to take a turn.</span></li>
     </ul>
   </section>`
+const gamepadHelp=`
+  <p>Gamepad</p>
+  <div class="copy">Steer with the left stick. Use RT for gas, LT for the brake, A for the handbrake and B for the clutch. Tap X for the camera or Y for Scenic Cruise.</div>
+  <div class="copy">Shift up or down with the D-pad. From first, tap Down for N, hold RT to full revs and tap Up to spin the rear wheels. Tap Left for automatic shifting or Right to signal for a fork.</div>
+  <div class="copy">LB and RB signal. Click the left stick to flash the lights or the right stick to honk. Press Menu to pause or View to reset the car.</div>`
 const template=`
   <header>
     <h1 class="signature">Endless Road</h1>
@@ -167,12 +174,11 @@ const template=`
       ${mobile?touchHelp:shortcutText+`
       <p>Five-speed manual</p>
       <div class="copy">Start in first. Press Q to shift down, E to shift up. Stop and shift down past neutral for reverse. To spin the rear wheels, select 0, hold W to full revs and press 1. The driver works the clutch unless you hold X. Press V for automatic shifting. Steer through forks yourself, or press R for Scenic Cruise.</div>
-      <p>Gamepad</p>
-      <div class="copy">Steer with the left stick, accelerate with RT and brake with LT. A pulls the handbrake. Use the D-pad to shift up or down, left for automatic and right to signal for a fork. For a fast start from first, tap Down, hold RT to full revs and tap Up. LB and RB signal, the right stick click honks, and View resets the car.</div>
       <p>Look around</p>
       <div class="copy">Drag to orbit the car or turn your head. Release to centre the view. Pause to hold a view and press Esc to reset it.</div>
       <p>Drive with the mouse</p>
       <div class="copy">Hold Shift and drag sideways to steer, up to accelerate and down to brake. Let go to coast.</div>`}
+      ${gamepadHelp}
       <button type="button" id="back">${mobile?'Open settings':'Back to settings'}</button>
       <footer>
         <a href="./CREDITS.txt" target="_blank" rel="noopener">Credits</a>
@@ -276,7 +282,7 @@ export function hud(app,claimFollow){
     autoHide()
   }
   function teach(){
-    if(!mobile||taught||locked||app.paused||!drive.state.branch&&junction(drive.state.s))return
+    if(!mobile||taught||locked||app.paused||note.classList.contains('show')||junctionAhead(drive.state))return
     taught=true
     // Leave an always-visible boundary and controls after the one-time
     // guide fades. Private browsing may deny storage.
@@ -318,6 +324,12 @@ export function hud(app,claimFollow){
   }
   const notice=(text,symbol='')=>{
     if(locked||arrival&&symbol==='radio')return
+    // A controller can trigger a notice without a touch on the HUD.
+    // The hint and notice share screen space on a narrow phone.
+    if(!hint.hidden){
+      dismissHint()
+      hint.hidden=true
+    }
     note.replaceChildren()
     if(symbol)note.innerHTML=icon(symbol)
     note.append(document.createTextNode(text))
@@ -419,7 +431,7 @@ export function hud(app,claimFollow){
       e.handbrake.classList.toggle('engaged',v.handbrake>.05)
       e.rescue.classList.toggle('offroad',v.loose>.4||Math.cos(v.steer)<Math.cos(.56))
     }
-    const stopped=!v.assistance&&v.speed<.3&&v.shift===1&&v.pedal<.1&&v.throttle>.24
+    const stopped=!v.assistance&&!v.firstPending&&v.speed<.3&&v.shift===1&&v.pedal<.1&&v.throttle>.24
     const wrongGear=stopped&&(!v.gear||v.gear>2)
     if(wrongGear&&!needsFirst)notice(v.gear?'Shift down to first':'Select first gear')
     needsFirst=wrongGear
@@ -436,7 +448,8 @@ export function hud(app,claimFollow){
       if(speed.textContent!==kmh)speed.textContent=kmh
     }
     const openRoof=app.requestedRoof??v.open
-    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.automatic,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,want,
+    const canRaise=!v.firstPending&&(v.shift===1||canPreselectFirst(v))
+    const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.automatic,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,canRaise,want,
       sound.enabled,sound.radio,sound.title,!!document.fullscreenElement].join('/')
     if(id===displayed)return
     displayed=id
@@ -461,7 +474,7 @@ export function hud(app,claimFollow){
     if(e.gear.textContent!==gear)e.gear.textContent=gear
     e.lower.hidden=e.higher.hidden=v.assistance
     e.lower.disabled=app.paused||v.shift<1||v.gear===-1
-    e.higher.disabled=app.paused||v.shift<1||v.gear===5
+    e.higher.disabled=app.paused||!canRaise||v.gear===5
     const view=director.active(v)
     lens.textContent=lenses[view]
     e.centre.textContent=app.paused?(mobile?'Reselect to centre':'Esc to centre'):'Release to centre'
@@ -502,23 +515,10 @@ export function hud(app,claimFollow){
     guide:()=>active===panel&&!e.help.hidden?close():open(panel,true)
   }
   for(const [key,fn] of Object.entries(click))e[key].onclick=fn
-  // A second finger rarely synthesises a click. Handle the contact
-  // directly, suppressing a matching compatibility click if present.
   for(const key of ['lower','higher','leftLamp','rightLamp','wipe','honk','rescue','gearbox','playing','pilot','lens']){
-    let touched=false
-    e[key].onpointerdown=ev=>{
-      touched=ev.pointerType==='touch'&&!ev.isPrimary&&!e[key].disabled
-      if(touched){
-        ev.preventDefault()
-        click[key]()
-      }
-    }
-    e[key].onclick=ev=>{
-      if(!touched||!ev.detail)click[key]()
-      touched=false
-    }
+    touchButton(e[key],click[key])
   }
-  for(const b of bar.querySelectorAll('[data-view]'))b.onclick=()=>{app.camera(+b.dataset.view);close()}
+  for(const b of bar.querySelectorAll('[data-view]'))touchButton(b,()=>{app.camera(+b.dataset.view);close()},true)
   for(const b of bar.querySelectorAll('[data-colour]'))b.onclick=()=>app.action('paint',+b.dataset.colour)
   e.about.ontoggle=()=>{if(e.about.open)e.about.scrollIntoView({block:'nearest'})}
   for(const b of bar.querySelectorAll('[data-quality]'))b.onclick=()=>app.preset(b.dataset.quality)

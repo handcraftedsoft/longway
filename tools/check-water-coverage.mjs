@@ -3,6 +3,7 @@
 // animation sample and subpixel lens shift. Test the built preview too.
 import {chromium} from 'playwright'
 import {watchGPU} from './browser-checks.mjs'
+import {lakes} from '../src/water-bounds.js'
 const {URL_BASE='http://localhost:4178/',N=8}=process.env
 const browser=await chromium.launch({channel:'chrome'})
 try{
@@ -18,7 +19,7 @@ try{
   await page.goto(URL_BASE+'?lab&w=1920&h=1080&quality=high')
   await page.waitForFunction(()=>window.ready!=null,null,{timeout:120000})
   await page.evaluate(()=>window.ready)
-  const result=await page.evaluate(async n=>{
+  const result=await page.evaluate(async ({n,basins})=>{
     const {renderer,scene,camera,reflection}=lab.world
     const {device}=renderer.backend
     const a=lab.temporal.image.clone(),b=a.clone()
@@ -47,14 +48,22 @@ try{
     const view=t=>renderer.backend.get(t.depthTexture).texture.createView({mipLevelCount:1})
     let bind
     const sums={views:0,drawn:0,clipped:0,total:0,changed:0,missing:0,sky:0}
-    const stations=[2610,2770,2895,3599,4150,5420,6530,8038,8176,8288,8520,9800,11004,2770+32400]
+    const stations=[2610,2770,2895,3599,4150,5420,6530,8038,8176,8288,8520,9800,11004,2770+32400].map(s=>[s,0])
+    for(const [id,[from,to,sign]] of basins.entries()){
+      if(sign)continue
+      for(const s of [from-1180,from-97,(from+to)/2,to+112,to+1160])stations.push([s,id])
+    }
+    const coverage=new Map()
     const normal=scene.onBeforeRender
-    for(const s of stations){
+    for(const [s,id] of stations){
       await lab.stream(s)
       const shot={back:8,side:2,height:1.8,tilt:.02,fov:35}
       await lab.render({s,speed:18,time:s/18,travel:s,offset:1.63,color:0},shot,1/24,true,true)
-      const lake=reflection.group.children.find(o=>o.userData.id===0)
-      if(!lake)throw Error('Missing lake at '+s)
+      const lake=reflection.group.children.find(o=>o.userData.id===id)
+      if(!lake||!lake.userData.rows)throw Error('Missing water grid '+id+' at '+s)
+      const {index,attributes}=lake.geometry
+      if((attributes.position.count<=65535)!==(index.array instanceof Uint16Array))
+        throw Error('Unexpected index width for water grid '+id)
       const states=[...scene.children,...reflection.group.children].map(o=>[o,o.visible])
       scene.onBeforeRender=function(...args){
         reflection.group.visible=true
@@ -99,6 +108,7 @@ try{
         if(!before&&hits)throw Error('An unrelated surface entered the lake depth pass at '+s)
         sums.drawn+=before/3;sums.clipped+=after/3
         sums.changed+=changed;sums.missing+=missing;sums.sky+=sky;sums.total+=hits
+        coverage.set(id,(coverage.get(id)||0)+hits)
         sums.views++
         if(changed||i===0)console.log('Lake '+[s,i,before/3,after/3,hits,changed,missing,sky].join(' '))
       }
@@ -107,8 +117,9 @@ try{
       for(const [o,v] of states)o.visible=v
       camera.clearViewOffset()
     }
-    return sums
-  },+N)
+    for(const [id,samples] of coverage)if(!samples)throw Error('Empty depth test on grid '+id)
+    return {...sums,byBasin:Object.fromEntries(coverage)}
+  },{n:+N,basins:lakes})
   console.log(JSON.stringify(result))
   if(errors.length||!result.total||result.clipped>=result.drawn||result.changed){
     console.error(errors.slice(0,4))

@@ -30,32 +30,86 @@ export function levels({p,idx,uv}){
       if(Math.abs(at)<6||dist>=across||Math.abs(at)>33&&dist>=across*.67)xs.push(j)
     }
     xs.push(cols-1)
-    for(let row=0;row<last;row+=step){
-      const next=Math.min(last,row+step)
-      for(let col=1;col<xs.length;col++){
-        const x=xs[col-1],y=xs[col]
-        const a=row*cols+x,b=row*cols+y,c=next*cols+x,d=next*cols+y
-        if(row===0){
-          for(let j=a;j<b;j++)extra.push(j,j+1,c)
-        }else extra.push(a,b,c)
-        if(next===last){
-          for(let j=c;j<d;j++)extra.push(b,j+1,j)
-        }else extra.push(b,d,c)
+    const sections=[]
+    // Keep adjacent columns together when they occupy the same
+    // worker box. Wide cells spanning a box boundary stand alone.
+    // Reorder complete columns only. All diagonals remain unchanged.
+    for(let left=0,right=0;left<xs.length-1;left=right){
+      const begin=idx.length+extra.length
+      const edge=(Math.floor(xs[left]/8)+1)*8
+      right=left+1
+      while(right+1<xs.length&&xs[right+1]<=edge)right++
+      for(let row=0;row<last;row+=step){
+        const next=Math.min(last,row+step)
+        for(let col=left+1;col<=right;col++){
+          const x=xs[col-1],y=xs[col]
+          const a=row*cols+x,b=row*cols+y,c=next*cols+x,d=next*cols+y
+          if(row===0){
+            for(let j=a;j<b;j++)extra.push(j,j+1,c)
+          }else extra.push(a,b,c)
+          if(next===last){
+            for(let j=c;j<d;j++)extra.push(b,j+1,j)
+          }else extra.push(b,d,c)
+        }
       }
+      sections.push([xs[left],xs[right],begin,idx.length+extra.length])
     }
-    lod.push({start:idx.length+start,count:extra.length-start})
+    lod.push({start:idx.length+start,count:extra.length-start,sections})
   }
   const index=new Uint16Array(idx.length+extra.length)
   index.set(idx)
   index.set(extra,idx.length)
-  const layout={lod,index}
+  const layout={lod,index,across:Math.ceil((cols-1)/8)}
   layouts.set(p.length,layout)
   return layout
 }
 
-export function terrainLayer(mesh,buf,compact=false){
+// Coarse strips run across nearly four kilometres of hillside. A
+// compact range of columns can cover a narrow reflection or the sun.
+// Reuse the 8×16 grid boxes computed on the worker, including both
+// edges of the variable-width fans at tile boundaries.
+export function terrainBands(layout,cells){
+  const {lod,across}=layout
+  if(!cells)return lod
+  const span=8*across
+  const columns=new Float32Array(span)
+  for(let j=0;j<span;j+=8){
+    for(let k=0;k<3;k++){
+      let lo=Infinity,hi=-Infinity
+      for(let i=j;i<cells.length;i+=span){
+        lo=Math.min(lo,cells[i+k]-cells[i+4+k])
+        hi=Math.max(hi,cells[i+k]+cells[i+4+k])
+      }
+      columns[j+k]=lo
+      columns[j+k+3]=hi
+    }
+  }
+  return lod.map(level=>{
+    if(!level.sections)return level
+    const {start,count,sections}=level
+    const strips=new Float32Array(sections.length*8)
+    for(let i=0;i<sections.length;i++){
+      const [x,y,begin,end]=sections[i]
+      const first=Math.floor(x/8)*8,last=Math.ceil(y/8)*8
+      for(let k=0;k<3;k++){
+        let min=Infinity,max=-Infinity
+        for(let j=first;j<last;j+=8){
+          min=Math.min(min,columns[j+k])
+          max=Math.max(max,columns[j+3+k])
+        }
+        strips[i*8+k]=min
+        strips[i*8+k+3]=max
+      }
+      strips[i*8+6]=begin
+      strips[i*8+7]=end
+    }
+    return {start,count,strips}
+  })
+}
+
+export function terrainLayer(mesh,buf){
   const layout=levels(buf)
-  const {lod,index}=layout
+  const {index}=layout
   const geo=mesh.geometry
   // A tile owns its culled GPU output, but all tiles of this shape
   // start from exactly the same read-only CPU topology. Retain all LODs
@@ -63,10 +117,9 @@ export function terrainLayer(mesh,buf,compact=false){
   layout.shadow??=index
   geo.userData.shadowIndices=layout.shadow
   geo.userData.cells=buf.cells
-  const topology=compact?index:(layout.initial??=new Uint32Array(index))
-  geo.setIndex(new T.StorageBufferAttribute(topology,1))
+  geo.setIndex(new T.StorageBufferAttribute(index,1))
   mesh.name='Valley floor'
-  geo.userData.lod=lod
+  geo.userData.lod=terrainBands(layout,buf.cells)
   if(!geo.boundingBox)geo.computeBoundingBox()
   return mesh
 }

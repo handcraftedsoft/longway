@@ -1,7 +1,7 @@
 import {lastMatch} from './platform.js'
 // Static lenses and travelling shots use the same rig as the film.
-import {vehicleFrame,path,lanePosition} from './turnoffs.js'
-import {mod,clamp,mix,smooth,relax,LENGTH,hash,tunnels,band} from './route.js'
+import {vehicleFrame,path,lanePosition,forkSeam} from './turnoffs.js'
+import {mod,clamp,mix,smooth,relax,LENGTH,hash,tunnels,band,harbourRange,frame} from './route.js'
 import {flight,Look,windowSeat} from './camera-rig.js'
 import {VIEW_PROFILES,fovFromFocal,focalFromFov,stepSpring,cameraMotion} from './camera-pipeline.js'
 export const lenses=['Cinema','Chase','Driver','Bonnet','Touring','Portrait','Drone']
@@ -172,6 +172,8 @@ export class Director {
     this.lag=0
     this.rise=0
     this.nose=0
+    this.launch=0
+    this.pullAway=0
     this.latSpring={x:0,v:0}
     this.speedSpring={x:0,v:0}
     this.pitchSpring={x:0,v:0}
@@ -261,7 +263,18 @@ export class Director {
       this.pitchSpring.x=this.nose;this.pitchSpring.v=0
       this.yawSpring.x=v.steer||0;this.yawSpring.v=0
     }
+    const grove=(active===4||v.player&&!v.assistance)&&!r.ground?band(-118,20,142,247,r.d-harbourRange.from):0
     if(shot.drone){
+      // Follow the gap below the chestnut canopy. Transform the arm
+      // into the slip-road frame as it branches off the through road.
+      if(grove){
+        const p=lanePosition(r,v.offset),q=frame(p.s)
+        const d=v.branch?(q.yaw-r.yaw)*(1-smooth(forkSeam,8,p.x-q.x)):0
+        shot.side=mix(shot.side,.33*Math.cos(d)+15*Math.sin(d),grove)
+        shot.back=mix(shot.back,15*Math.cos(d)-.33*Math.sin(d),grove)
+        shot.height=mix(shot.height,3.72,grove)
+        shot.focusY=mix(shot.focusY,1.69,grove)
+      }
       driverState.cockpit=v.cockpit=false
       this.look.apply(shot,v,r,dt,aspect)
       shot.view=active
@@ -276,8 +289,16 @@ export class Director {
       // In the manual chase view the instruments stay on screen. Aim
       // below the horizon to leave both tyre contacts clear of them.
       if(active===1&&v.player&&!v.assistance&&!rack){
-        shot.tilt+=.039+.019*smooth(.79,1.51,aspect)
-        shot.back+=.97
+        // Let the car pull away from the camera as the rear tyres
+        // break loose. Hold the extra space until both prints have
+        // cleared the haze, then settle back into the usual framing.
+        const slip=smooth(1.2,6.2,v.wheelspin||0)*smooth(11,5,v.speed)
+        this.launch=Math.max(slip,this.launch-dt*.61)
+        this.pullAway=relax(this.pullAway,smooth(.02,.52,this.launch),this.launch>this.pullAway?4.5:2.8,dt)
+        const gap=this.pullAway*smooth(.55,1.56,aspect)
+        shot.tilt+=.039+.019*smooth(.79,1.51,aspect)+.032*gap
+        shot.back+=.97+1.47*gap
+        shot.fov+=2.2*gap
       }
       const forward=shot.back>0
       const lag=clamp(this.lag-v.offset,-.69,.69)
@@ -302,6 +323,16 @@ export class Director {
       shot.height=Math.min(shot.height,shot.boom?8.3:4.26-r.lamps*1.17)-this.nose*shot.back*.79
       shot.back+=(forward?1:-1)*clamp((this.rise-18)*.066,-.48,.61)+(v.surge||0)*1.4
       shot.tilt-=this.nose*.79
+      if(active===1&&!rack&&!r.ground){
+        // Rise before the lane choice so both exit lines stay visible
+        // over the roof cases. Follow the same arc on both roads.
+        const fork=band(-104,-21,46,147,r.d-harbourRange.from)
+        shot.height+=1.03*fork
+        shot.tilt+=.148*fork
+        shot.side-=.32*fork
+        shot.aim-=.296*fork
+        shot.back+=.30*fork
+      }
       if(forward&&v.branch==='pass'&&!shot.tracking){
         // The top of the spire reaches the high windscreen well before
         // the summit. Pan up with it, keeping the rear tyres in frame
@@ -383,6 +414,10 @@ export class Director {
       shot.fov-=watch*40
       shot.tilt+=watch*.159
       shot.turn+=watch*(.065+.249*smooth(29,2,gap))
+    }
+    if(active===4&&grove){
+      shot.height-=.59*grove
+      shot.tilt-=.59*grove/shot.back
     }
     driverState.cockpit=v.cockpit=!!shot.cockpit
     this.look.apply(shot,v,r,dt,aspect)

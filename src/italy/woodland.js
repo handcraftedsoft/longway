@@ -1,7 +1,7 @@
 // Worker-side coppice on the two banks of the Lario bypass. Roots live
 // in survey space. Keep both road corridors clear even where the slip
 // turns back across a row of the main-road terrain grid.
-import {route,rng} from '../route.js'
+import {route,rng,band,mod,LENGTH,harbourRange} from '../route.js'
 import {pattern as P} from './patterns.js'
 import {dim} from './kit.js'
 import {groveTree,spray} from './boughs.js'
@@ -32,7 +32,11 @@ export function hillsideTree(m,clearance,site,id,h,width,yaw,col){
   if(dist<Math.min(23,6.8+h*.92))return
   const w=min(width,(dist-5.6)/(id===2?.91:.79))
   if(w<.6*h)return
-  groveTree(m,site,id,h,w,yaw,col)
+  // Scrub stays low on the wind-exposed bluff where the road forks.
+  // Thin only the outside slope, keeping the wooded median intact.
+  const d=mod(site.s,LENGTH)-harbourRange.from
+  const shelf=band(13,35,86,143,d)*band(16,23,48,65,site.x-route(site.s).x)
+  groveTree(m,site,id,h*(1-.52*shelf),w*(1-.46*shelf),yaw,col)
 }
 
 // A young holm oak in three dimensions. Buds are attached to the tips

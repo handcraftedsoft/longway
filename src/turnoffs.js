@@ -50,6 +50,12 @@ export function junction(s,reach=advanceSign){
   const d=mod(s,LENGTH)
   return turns.find(t=>d<=t.from&&t.from-d<=reach)
 }
+// A shared station can be kilometres from the carriageway. Only
+// announce a turn while approaching it from the through road.
+export function junctionAhead(v){
+  if(v.branch||v.ground||v.gear<0||v.longitudinal<-.05||Math.cos(v.steer)<.4)return
+  return junction(v.s)
+}
 export function beside(s,before=0,after=0){
   const d=mod(s,LENGTH)
   return turns.find(t=>d>=t.from-before&&d<=t.to+after)

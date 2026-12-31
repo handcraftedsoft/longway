@@ -13,7 +13,7 @@ export const deckEdge=2.335
 export const kerbTop=.177
 export const footwayTop=.216
 export const throatLength=52
-export const wingLength=32
+export const wingLength=44
 export const giveWay=39
 
 export function narrowing(c,d){

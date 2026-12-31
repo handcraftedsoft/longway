@@ -1,4 +1,4 @@
-import {borghi,spit,ridge} from './borghi.js'
+import {borghi,spit,ridge,oppositeBank} from './borghi.js'
 import {cipressi,residence,terraceTop} from './cipressi.js'
 import {tetto} from './tetti.js'
 import {terraces} from './terrazze.js'
@@ -670,5 +670,8 @@ export function palazzi(m,line,ground){
 }
 
 export function mountainside(m,ground){
-  if(!m.compact)borghi(m,ground,ridge,roof)
+  if(!m.compact){
+    oppositeBank(m,roof)
+    borghi(m,ground,ridge,roof)
+  }
 }

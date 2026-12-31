@@ -16,6 +16,10 @@ export function openingModels(spyder){
 export const coachTextures=spyder=>spyder?['valdora-walnut','valdora-saddle']:[]
 const textures=['chip','chip-n','seal','foam','powder','scree','scree-n','talus','beds','splits','asphalt','asphalt-n','grass','meadow','pasture','rock','rock-n','ground','shale','shale-n','hide','flora','scrub','contact','clouds','cirrus']
 const desktopTextures=['impostor-albedo','impostor-surface']
+// Decode scenery in the approach corridor. TextureLoader can leave the
+// first full WebP decode until WebGPU copies from an HTMLImageElement.
+const townMaps=new Set(['borghi','intonaco','intonaco-n','saloni','fronde','fronde-n','botteghe',
+  'ormeggi','lario-impostor-albedo','lario-impostor-surface','albergo'])
 const terrain=[...surveyMaps,'bars','soundings','karst','gorge']
 const inflate=blob=>new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 
@@ -83,8 +87,9 @@ export async function assets({progress,film,compact,renderer,compression,manager
     const path=(relief?'terrain/':'textures/')+asset+(relief&&name!=='horizon'&&name!=='soundings'?'.jpg':'.webp')
     const file=compact?compactPath(path):streaming&&!upgrade?previewPath(path):path
     return [file,async blob=>{
+      const district=background&&townMaps.has(name)
       const t=background&&relief&&strips?await terrainTexture(blob,name,signal):
-        await texture(blob,compact&&relief||!relief&&surfaceMaps.includes(name))
+        await texture(blob,district||compact&&relief||!relief&&surfaceMaps.includes(name))
       t.wrapS=t.wrapT=T.RepeatWrapping
       const paving=name.startsWith('asphalt')||name.startsWith('chip')||name==='seal'
       const crowns=['flora','scrub','sprays'].includes(name)||name.includes('impostor-')
@@ -92,7 +97,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
       t.flipY=!relief&&name!=='contact'&&!name.includes('impostor-')
       if(name==='contact'||name.includes('impostor-'))t.wrapS=t.wrapT=T.ClampToEdgeWrapping
       t.name=name
-      if((compact||upgrade)&&t.image.close)t.onUpdate=releaseBitmap
+      if((district||compact||upgrade)&&t.image.close)t.onUpdate=releaseBitmap
       return t
     }]
   }

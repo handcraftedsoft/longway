@@ -3,7 +3,7 @@ import {jointHeight,bridgeCentre} from './bridge-profile.js'
 // tyres travel further across a traverse. Keep the odometer and gauges in
 // metres along the actual driven path, independently of the chapter clock.
 import {CRUISE,LANE,clamp,mix,relax,frame,noise,gravelBay} from './route.js'
-import {junction,path,roadFrame,layby} from './turnoffs.js'
+import {junctionAhead,path,roadFrame,layby} from './turnoffs.js'
 import {curvature,gripLimit,steeringRatio,wheelbase} from './steering.js'
 import {Screen} from './weather.js'
 import {Gestures} from './gestures.js'
@@ -60,8 +60,8 @@ export class Drive {
   // Both navigation controls and the right indicator arm this turnout.
   // Continue driving the main road until the front of the taper.
   choose(id,on){
-    const v=this.state,turn=junction(v.s)
-    if(v.branch||!turn||id&&id!==turn.id)return false
+    const v=this.state,turn=junctionAhead(v)
+    if(!turn||id&&id!==turn.id)return false
     v.choice=(on??!v.choice)?turn.id:null
     v.hands.split=!!v.choice
     v.hands.indicate(v.choice?1:0)
@@ -70,7 +70,7 @@ export class Drive {
   }
   signal(side){
     const v=this.state,dir=v.hands.want===side?0:side
-    if(!v.branch&&junction(v.s)&&(dir===1||v.choice)){
+    if(junctionAhead(v)&&(dir===1||v.choice)){
       this.choose(null,dir===1)
       if(dir!==-1)return
     }

@@ -84,13 +84,18 @@ export function mountainGrid(heights,detail,pitch=1){
 // when seen from the approach. Cache height bounds for each group of
 // 4 x 4 cells there. All 25 posts count, including the shared outside row.
 // Each stitched edge folds odd posts back inside the same 4-cell interval.
-export function deltaRanges(heights,boxes){
-  const packed=[]
+export function deltaRanges(heights,boxes,allSlopes=false){
+  // The main camera also uses these for tight frustum tests at the
+  // edges of steep slopes. Only the fine delta supports subpixel
+  // scanline rejection. Negative offsets select frustum tests only.
+  const packed=new Uint32Array(boxes.length/8*128)
+  let next=0
   for(let i=0;i<boxes.length;i+=8){
     const start=i/8*BLOCK
     const s=-boxes[i+2]
-    if(s<=8600||s>=11200||heights[start+2]>2)continue
-    boxes[i+7]=packed.length+1
+    const bar=s>8600&&s<11200&&heights[start+2]<=2
+    if(!bar&&!allSlopes)continue
+    boxes[i+7]=bar?next+1:-(next+1)
     for(let z=0;z<V;z+=4)for(let x=0;x<U;x+=4){
       let low=65535,high=0
       for(let j=z;j<=z+4;j++){
@@ -101,10 +106,10 @@ export function deltaRanges(heights,boxes){
           high=Math.max(high,h)
         }
       }
-      packed.push(low|(high<<16))
+      packed[next++]=low|(high<<16)
     }
   }
-  return new Uint32Array(packed)
+  return packed.subarray(0,next)
 }
 
 // One row per eye volume. Each bit marks 8 x 8 cells hidden behind

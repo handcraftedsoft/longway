@@ -321,7 +321,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     sounds.stop()
     sound.pause(true)
     controls.clear()
-    let unavailable=false
+    let unavailable=false,arrived=false
     try{
       await rt.suspend()
       while(wanted!==undefined){
@@ -352,7 +352,9 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
         const {shot}=director.frame(v,0,profile.width/profile.height)
         await coveredArrival(shot)
         if(stopped)return
+        arrived=true
       }
+      if(arrived&&!v.assistance)v.awaitRelease=controls.resume()
       priorCruise=v.cruise
       rt.resume(v.s)
       ui.wake();ui.update()

@@ -1,0 +1,179 @@
+// Static people on the pedestrian quay. The origin is on the walking
+// surface between the shoes. +Z is forward, with distances in metres.
+import {dim,besideLane} from './kit.js'
+import {pattern as P} from './patterns.js'
+import {seatHeight} from './terrace.js'
+
+const {cos,sin,PI}=Math
+const tan=0xb47c5f,calf=0xc18f6c,espresso=0x30251f
+export const walkers=[
+  // Station, signed offset, facing, shirt, bottoms, head, pose, stature, hat
+  [478.7,6.40,PI+.066,0xf2e8d2,0xe6dbc6,0x422c21,2,.947,0xd9bd8d],
+  [479.1,7.34,PI-.082,0xc6bfb7,0x243144,0x37271e,3,1.064,0],
+  [482.2,-4.65,PI+.194,0xefe2d4,0xe5d7c1,0x291b15,2,.979,0],
+  [490.8,5.32,PI+.34,0xd6ccba,0xd6ccba,0x523824,2,.93,0xcfb990],
+  [496.3,4.82,PI+.16,0xb6c4ce,0x3d4a56,0x34261e,0,1.00,0],
+  [494.5,-4.9,.24,0xd4c4ae,0x6e523e,0x442d1e,0,.94,0],
+  [502.4,-4.8,2.92,0xc4b8a4,0x3a4754,0x35281e,0,.98,0],
+  [505.5,5.9,.28,0xd2c0a4,0x384a58,0x36281e,0,1.00,0],
+  [516.5,7.0,.18,0xcabaa0,0x344658,0x3b2c22,0,1.00,0],
+  [516.3,7.96,-.22,0xd8d0c0,0xc6baa6,0x523624,2,.94,0xcfb990],
+  [529.0,8.2,1.28,0x466070,0xb4a58c,0x2d241e,1,.98,0],
+  [544.5,6.8,3.04,0x486250,0x36383c,0x442e20,0,1.01,0],
+  [546.2,6.0,3.18,0xc49852,0x3a4858,0x2a201b,2,.94,0xcab68e],
+  [562.5,7.4,.18,0xb6624a,0x35404a,0x4a3424,0,.98,0xcab68e]
+]
+
+// The profiles change width, depth and centre along a joint. Tessellate
+// creases into cloth silhouettes so they also appear on the pavement.
+function form(m,col,s,x,z,rows,n=8,slot=0,pleats=0){
+  m.rings(rows.length-1,n,slot,1,(t,a)=>{
+    const [y,rx,rz,shift=0,c=col,lean=0]=rows[Math.round(t*(rows.length-1))]
+    const wave=sin(5*a+t*1.39)+.47*sin(3*a-t*2.84)
+    const fold=1+wave*pleats
+    return [(x+lean+rx*cos(a)*fold)*s,y*s,(z+shift+rz*sin(a)*fold)*s,
+      pleats?dim(c,1+wave*pleats*1.38):c]
+  })
+}
+function loafer(m,s,x,z,col,sandal){
+  const sole=dim(col,.61)
+  form(m,col,s,x,z,[
+    [0,.05,.118,.047,sole],[.018,.055,.128,.047,sole],
+    [.03,.053,.126,.049],[.052,.05,.108,.036,sandal?calf:col],
+    [.078,.041,.067,.002],[.084,.026,.048]
+  ],8)
+}
+function head(m,s,x,y,z,tone,cap,straw,bun){
+  // Jaw, temples and nape. Keep the hat brim off the eyeline.
+  const r=(dx,dy,dz)=>[(x+dx)*s,(y+dy)*s,(z+dz)*s]
+  m.pipe([r(0,-.074,-.027),r(0,.061,-.003)],.054*s,tone,6)
+  m.rings(6,10,0,1,(t,a)=>{
+    const radius=[.041,.069,.081,.086,.087,.071,0][Math.round(6*t)]
+    const cover=t>.65||sin(a)<.06&&t>.16
+    return [...r(radius*cos(a),.228*t,.016-.028*t+radius*sin(a)*1.16),
+      cover?cap:dim(tone,.83+.22*t)]
+  })
+  for(const sign of [-1,1])m.pipe([r(sign*.074,.081,.002),r(sign*.078,.13,-.002)],.016*s,tone,5)
+  if(straw){
+    const brim=(y+.17)*s
+    m.lathe(s*x,brim,z*s,[[.186*s,0],[.201*s,.013*s],[.114*s,.025*s],
+      [.107*s,.030*s,espresso],[.101*s,.054*s,espresso],[.097*s,.056*s],
+      [.085*s,.109*s],[0,.113*s]],straw,14,P.plaster)
+  }else if(bun){
+    form(m,cap,s,x,z-.093,[[y+.094,.014,.012],[y+.123,.054,.053],
+      [y+.172,.05,.041],[y+.192,0,0]],7)
+  }
+}
+
+function walk(m,shirt,pants,cap,pose,s,straw,basket,phase){
+  const dress=pose===2,shorts=pose===3,standing=pose===1
+  const skin=dress?calf:tan
+  const stride=standing?0:phase*.218
+  const shoe=dress?0x835133:0x463126
+  for(const side of [-1,1]){
+    const step=-side*stride,x=side*.092
+    loafer(m,s,x,step,shoe,dress)
+    const c=dress||shorts?skin:pants
+    form(m,c,s,x,0,[
+      [.046,.034,.038,step],[.121,.035,.04,.88*step],
+      [.256,.052,.062,.62*step-.007],[.36,.047,.057,.51*step+.018],
+      [.44,.052,.061,.43*step+.042],[.55,.064,.068,.36*step+.021],
+      [.745,.078,.091,.12*step],[.827,.074,.095]
+    ],7)
+    if(shorts)form(m,pants,s,x,0,[[.466,.083,.085,.38*step+.03],
+      [.482,.086,.087,.38*step+.028],[.71,.09,.106,step*.21],[.849,.089,.105]],8,P.plaster,.032)
+  }
+  if(dress){
+    form(m,pants,s,0,0,[
+      [.305,.263,.224,-.014],[.344,.261,.216,-.006],[.548,.213,.161],
+      [.769,.174,.123],[.891,.144,.103],[1.012,.117,.082]
+    ],16,P.plaster,.069)
+    form(m,shirt,s,0,0,[
+      [.97,.122,.086],[1.029,.119,.083],[1.158,.144,.103,.019],
+      [1.252,.158,.107,.026],[1.30,.156,.078,.014],[1.32,.142,.059]
+    ],10,P.plaster,.028)
+    form(m,skin,s,0,0,[[1.278,.143,.064],[1.335,.163,.075],[1.378,.116,.061],[1.40,.052,.044]],10)
+    for(const a of [-1,1])m.pipe([[s*a*.101,s*1.28,s*-.064],[s*a*.104,s*1.374,0],[s*a*.10,s*1.27,s*.09]],.012*s,shirt,4)
+  }else{
+    form(m,shirt,s,0,0,[
+      [.772,.161,.113,-.019],[.798,.169,.118,-.013],[.876,.154,.112,-.019],
+      [1.032,.145,.105],[1.212,.181,.118,.021],[1.304,.205,.10,.016],
+      [1.346,.178,.088],[1.40,.069,.065,0,dim(shirt,.87)]
+    ],12,P.plaster,.037)
+    m.lathe(0,1.359*s,0,[[.102*s,0],[.073*s,.064*s],[.05*s,.057*s]],shirt,9,P.plaster)
+  }
+  head(m,s,0,1.415,.047,skin,cap,straw,dress)
+  for(const side of [-1,1]){
+    const point=(x,y,z,r)=>[x*side*s,y*s,z*s,r*s]
+    const swing=standing?.105:side*stride
+    const upper=point(dress?.159:.194,1.305,0,dress?.041:.064)
+    const elbow=point(dress?.188:.214,1.063,swing*.57,.037)
+    const wrist=point(basket&&side===-1?.235:.189,standing?1.003:.831,
+      standing?.267:basket&&side===-1?.05:swing+.047,.023)
+    if(!dress)m.pipe([upper,point(.22,1.196,.22*swing,.061),point(.217,1.13,.39*swing,.063),
+      point(.217,1.119,.4*swing,.055)],.054*s,shirt,7,P.plaster)
+    const palm=[wrist[0],wrist[1]-.073*s,wrist[2]+.017*s,.036*s]
+    const tips=[palm[0]-.012*s*side,palm[1]-.056*s,palm[2]+.012*s,.014*s]
+    m.pipe([dress?upper:point(.215,1.18,.32*swing,.044),elbow,point(.211,standing?1.027:.987,
+      standing?.173:.76*swing+.024,.041),wrist,palm,tips],.037*s,skin,7)
+    if(basket&&side===-1){
+      form(m,0xb08250,s,-.255,.05,[[.405,.067,.109],[.434,.077,.122],
+        [.649,.084,.153],[.664,.086,.155,0,0x815b38],[.664,.06,.138,0,0x563521]],10,P.plaster)
+      for(const x of [-.29,-.222])m.pipe([[s*x,.64*s,-.033*s],[s*x,.75*s,.005*s],
+        [s*-.237,.779*s,.06*s],[s*x,.743*s,.119*s],[s*x,.641*s,.147*s]],.009*s,0x96683a,5)
+    }
+  }
+}
+
+const patrons=[
+  [0xc6bca6,0x3a4856,0x36261c,.97,0],
+  [0xd4c2b2,0x564036,0x503624,.92,0xcfb990],
+  [0x4a6070,0x343940,0x2c221c,.99,0],
+  [0xd2ccbe,0x70503c,0x442e20,.93,0],
+  [0xa05742,0x675544,0x56483c,1.02,0],
+  [0xf5ebcb,0x435c72,0x594237,.94,0]
+]
+
+export function guest(m,frame,id){
+  m.origin(frame)
+  const [shirt,trousers,cap,s,hat]=patrons[id%patrons.length]
+  const hip=seatHeight+.068*s
+  const lean=id%2?.037:.112
+  for(const side of [-1,1]){
+    const x=side*.079*s,z=.299*s
+    const seat=[x,hip,.014,.068*s]
+    const knee=[x,hip-.018,z,.058*s]
+    const ankle=[x*1.23,.058,z-.069,.037*s]
+    m.pipe([seat,[x,hip+.008,z*.67,.066*s],knee,[x,.302,z-.026,.048*s],ankle],.062*s,trousers,7)
+    loafer(m,s,side*.097,ankle[2]/s,espresso,false)
+  }
+  // Sit at the full-size seat plane, regardless of stature.
+  m.rings(6,10,P.plaster,1,(t,a)=>{
+    const sh=t>.80?1-(t-.8)*2.8:1
+    const rx=(.136+.055*sin(t*PI*.82))*sh*s,rz=(.091+.022*sin(t*PI*.82))*sh*s
+    return [cos(a)*rx,seatHeight+.58*t*s,-.015+lean*t+sin(a)*rz,
+      t<.15?trousers:dim(shirt,.84+.16*t)]
+  })
+  const y=seatHeight+.63*s
+  head(m,s,0,y/s,lean/s+.035,tan,cap,hat,false)
+  for(const side of [-1,1]){
+    const reach=side===1&&id%3===0
+    const elbow=[side*.20,reach?.85:.778,.17+lean*.57]
+    m.pipe([[side*.155*s,y-.119,lean],elbow],.047*s,shirt,6,P.plaster)
+    m.pipe([elbow,[side*.14,.834,.286],[side*.101,reach?.962:.84,reach?.221:.365]],.031*s,calf,5)
+  }
+}
+export function strollers(m,line,chairs,pavementHeight){
+  if(m.compact)return
+  const original=m.layer
+  m.layer='detail'
+  for(const [i,[u,off,yaw,...wardrobe]] of walkers.entries()){
+    const p=line.at(u)
+    if(!m.owns(p.s))continue
+    const y=pavementHeight(u,off)
+    m.origin(besideLane(p,off,y,yaw))
+    walk(m,...wardrobe,i===0,i%2===0?1:-.74)
+  }
+  for(const [frame,id] of chairs)guest(m,frame,id)
+  m.layer=original
+}

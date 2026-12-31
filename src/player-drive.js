@@ -88,6 +88,7 @@ export class PlayerDrive extends Drive {
     // Cruise always chooses its own ratios. This switch sets the
     // transmission to use once the player takes the wheel again.
     v.automatic=on
+    if(on)v.firstPending=false
     if(on&&v.gear===-1)super.select(1)
     return true
   }
@@ -99,6 +100,7 @@ export class PlayerDrive extends Drive {
       if(atPassage(this.road)&&!aligned(v))return false
       if(v.ground||abs(v.offset)+.96>roadLip(this.road,v.offset)||v.gear<0||v.shiftTo<0||v.longitudinal<-.45||v.speed>speedLimit||cos(v.steer)<cos(.38)||abs(v.offset)>2.4)return false
       v.steer=Math.atan2(sin(v.steer),cos(v.steer))
+      v.firstPending=false
       v.loose=v.kerb=v.frontSlip=v.rearSlip=v.wheelspin=0
       v.parked=false
       v.handbrake=0

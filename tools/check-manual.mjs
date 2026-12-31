@@ -42,12 +42,16 @@ try{
     const blocked=await page.evaluate(()=>{
       const selectors=['#playing','#pilot','#lens','#lower','#higher','#gearbox','#leftLamp','#rightLamp',
         '#wipe','#honk','#handbrake','#rescue','[data-pedal="throttle"]','[data-pedal="brake"]']
+      if(document.querySelector('.touch')&&innerHeight<=490)selectors.push('[data-spur="harbour"]','[data-spur="pass"]')
       const clipped=[]
       for(const s of selectors){
         const e=document.querySelector(s)
         if(!e.offsetWidth)continue
         const {x,y,width:w,height:h}=e.getBoundingClientRect()
         const found=document.elementFromPoint(x+w*.5,y+h*.5)
+        const note=document.querySelector('#notice.show')?.getBoundingClientRect()
+        if(note&&note.right>x&&note.left<x+w&&note.bottom>y&&note.top<y+h)
+          clipped.push({s,x,y,w,h,by:'notice'})
         if(!e.contains(found)||x<0||x+w>innerWidth||y<0||y+h>innerHeight)clipped.push({s,x,y,w,h,by:found?.outerHTML.slice(0,100)})
       }
       if(!document.querySelector('#zones').hidden){
@@ -174,17 +178,42 @@ try{
       await ui()
     }
     const cdp=await page.context().newCDPSession(page)
+    // A non-empty CDP touchEnd identifies the finger being lifted.
+    // Empty ends the whole gesture. Keep the first thumb on the gas.
     const dispatch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
     const middle=async(selector,id)=>{
       const {x,y,width,height}=await page.locator(selector).boundingBox()
       return {x:x+width*.5,y:y+height*.5,id}
+    }
+    async function chooseWhileMoving(i){
+      const gas=await middle('[data-pedal="throttle"]',17)
+      const lens=await middle('#lens',18)
+      await dispatch('touchStart',gas)
+      await advance(.34)
+      await dispatch('touchStart',lens)
+      await dispatch('touchEnd',lens)
+      await page.locator('#views').waitFor({state:'visible'})
+      await advance(.3)
+      const view=await middle('#views [data-view="'+i+'"]',19)
+      await dispatch('touchStart',view)
+      await dispatch('touchEnd',view)
+      await focus(i)
+      const changed=await shot('driving-view-'+i)
+      assert.ok(changed.view===i&&changed.speed>.1&&changed.throttle>.6&&!changed.assistance)
+      assert.ok(await page.locator('#views').isHidden())
+      await dispatch('touchEnd')
+      await advance(.5)
+      assert.ok((await reading()).throttle<.02)
+      await page.locator('#rescue').tap()
+      await advance(.22)
+      assert.equal((await reading()).speed,0)
     }
     // Cross the dividing line from both sides with two fingers down.
     // Neither role is allowed to switch when the fingers travel.
     const steerPad=await middle('#steer-pad',7)
     const gaze={id:8,x:225,y:287}
     await dispatch('touchStart',steerPad)
-    await dispatch('touchStart',steerPad,gaze)
+    await dispatch('touchStart',gaze)
     await dispatch('touchMove',{...steerPad,x:steerPad.x-36,y:314},{...gaze,x:251,y:540})
     await advance(.47)
     const cross=await shot('cross')
@@ -197,7 +226,7 @@ try{
     const start={id:1,x:75,y:455}
     const wheel={...start,x:97}
     await dispatch('touchStart',start)
-    await dispatch('touchStart',start,gas)
+    await dispatch('touchStart',gas)
     await dispatch('touchMove',wheel,{...gas,y:gas.y+20})
     await advance(.58)
     const touch=await shot('touch')
@@ -205,9 +234,10 @@ try{
     await dispatch('touchMove',start,{...gas,y:gas.y-30})
     await advance(1.2)
     const shift=await middle('#higher',3)
-    await dispatch('touchStart',start,gas,shift)
-    await dispatch('touchEnd',start,gas)
+    await dispatch('touchStart',shift)
+    await dispatch('touchEnd',shift)
     await gear(2)
+    assert.ok((await reading()).throttle>.8)
     await dispatch('touchEnd')
     await advance(.48)
     assert.ok((await reading()).throttle<.02)
@@ -217,8 +247,15 @@ try{
     for(const [width,height] of [[320,568],[844,390],[956,440],[568,320],[390,844]]){
       await page.setViewportSize({width,height})
       await advance(.75)
+      if(width===956){
+        await page.locator('#rescue').tap()
+        await page.locator('#notice.show').waitFor()
+        await advance(.42)
+      }
       await ui()
       await shot('layout-'+width)
+      if(width===844)await chooseWhileMoving(2)
+      if(width===390)await chooseWhileMoving(1)
     }
     await page.locator('#gearbox').tap()
     assert.ok((await reading()).automatic)

@@ -47,7 +47,11 @@ fn bladeLighting(tex:vec4f,st:vec2f,b:vec4f,sun:vec3f,light:vec3f,p:vec3f,eye:ve
   let shade=mix(.193,.89,ao);
   let mature=mix(color*.82,vec3f(.658,.543,.232),smoothstep(.297,.882,tex.r)*.442);
   let glints=smoothstep(.361,.758,tex.b);
-  let seedhead=mix(mature,vec3f(.759,.68,.37),glints*.37);
+  // Above one, the moisture channel describes the green meadow
+  // at the lake edge. Retain dry seed heads among the shaded blades.
+  let fresh=smoothstep(1.,1.93,b.w)*forest;
+  let damp=vec3f(.147,.202,.059)*(.74+.44*seed);
+  let seedhead=mix(mix(mature,damp,fresh*.91),vec3f(.759,.68,.37),glints*(.37-.32*fresh));
   let chaff=mix(fescue(b,tex.r),vec3f(.693,.571,.304),glints*glints*.341);
   let bract=mix(seedhead,chaff,alpine);
   let reed=bract*mix(.56+.171*alpine,1.,ao)*(.243+.06*alpine+2.23*tex.g*tex.g+glints*.207);

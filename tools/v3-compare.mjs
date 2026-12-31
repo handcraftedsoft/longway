@@ -1,3 +1,4 @@
+import {measureViews} from './v3-detail.mjs'
 import {captureSet} from './v3-witness.mjs'
 import sharp from 'sharp'
 import {mkdirSync,existsSync} from 'node:fs'
@@ -13,8 +14,9 @@ const DENIS_REF='/Users/digital_den_agent/bb_prompts/denis_feedback'
 mkdirSync(OUT,{recursive:true})
 mkdirSync(COMP,{recursive:true})
 
-// Fixed 19-camera 1920x1080 High suite paired like-for-like against real photographs + Denis targets.
+// Fixed 20-camera 1920x1080 High suite paired against photographs and Denis's targets.
 const ALL_SHOTS=[
+  {id:'porto-lario-turnoff',color:0,open:false,query:'car=targa&color=0&branch=harbour&u=22&view=1',ref:DENIS_REF+'/2026-12-30-porto-lario-turnoff-TARGET.png',label:'Porto Lario / Y junction, Chase',refLabel:'Denis Target / Porto Lario turn-off'},
   // Sheet 1: Porto Lario (5 views, lake-vista + drone views first)
   {id:'lake-vista',    query:'car=spyder&branch=harbour&u=565&view=6', override:{side:350,height:15,back:24,target:[-55,82,0],fov:48}, ref:REF+'/italy/Varenna_view_from_Lake_Como.jpg', label:'Porto Lario / Town & Mountain from Lake', refLabel:'Photo / Varenna from Lake Como'},
   {id:'quay-drone',    query:'car=spyder&branch=harbour&u=565&view=6', override:{side:-46,height:82,back:22,target:[16,2,-4],fov:50}, ref:REF+'/italy/Varenna_elevated_from_Vezio.jpg', label:'Porto Lario / Quay Drone', refLabel:'Photo / Varenna Elevated Waterfront'},
@@ -82,4 +84,6 @@ async function sheet(name,ids){
 await sheet('village',['lake-vista','quay-drone','hillside','quay-street','harbour-water'])
 await sheet('pass-forest',['hairpin','summit-refuge','tower-closeup','forest'])
 await sheet('cabins',['spyder-cabin','targa-cabin','glove-closeup','wood-closeup'])
-await sheet('targets',['porto-lario-chase','quay-street-chase','quay-drone-target','dolomites-pass-target','dolomites-road-chase-target','kea-rack-target'])
+await sheet('targets',['porto-lario-turnoff','porto-lario-chase','quay-street-chase','quay-drone-target','dolomites-pass-target','dolomites-road-chase-target','kea-rack-target'])
+await sheet('turnoff',['porto-lario-turnoff'])
+await measureViews(shots,TAG,PREVIOUS,'.cache/v3/views',COMP+'/'+TAG+'-detail')

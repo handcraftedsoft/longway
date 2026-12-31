@@ -5,7 +5,7 @@ import {marineVeil} from './marine.js'
 import {countIndirect,gpuAttribute,computeKernel,makeBuffer,indirect,generatedIndex,staticVertices} from './gpu.js'
 import * as T from 'three/webgpu'
 import {texture,positionWorld,positionGeometry,cameraPosition,vec2,varying,wgslFn} from 'three/tsl'
-import {air,clearAir} from './light.js'
+import {air,clearAir,foothillVeil} from './light.js'
 import {limestone} from './limestone.js'
 import {moraineShrubs,postShadows} from './cushions.js'
 import {LENGTH,smooth} from './route.js'
@@ -97,7 +97,7 @@ fn mountainWeights(p:vec3f,eye:vec3f,sun:vec3f,h:f32)->vec3f{
 }`)
 const shade=wgslFn(`
 fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec3f,mask:vec3f,occluder:f32,fine:vec3f,veins:vec3f,textureN:vec3f,weather:vec3f,rockN:vec3f,breakup:vec3f,scrub:vec3f,land:vec3f,ortho:vec3f,chips:vec3f,leaves:vec3f,bank:vec3f,shoal:vec3f,runoff:vec3f,
-  bars:vec4f,courses:f32,silt:vec3f,braid:vec3f,canopy:f32,atmosphere:f32)->vec3f{
+  bars:vec4f,courses:f32,silt:vec3f,braid:vec3f,canopy:f32,atmosphere:f32,larioView:f32)->vec3f{
   let xz=nrm.rg*2.-1.;
   let base=vec3f(xz.x,sqrt(max(.002,1.-dot(xz,xz))),xz.y);
   let z=dot(fine,vec3f(.35,.46,.19));
@@ -534,14 +534,10 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
   // The shallow wash and damp littoral continue under the survey.
   // Above the first bench its actual scree and scrub take precedence.
   let shore=mix(delta,developed,moraine*smoothstep(4.32,19.,p.y));
-  // When viewing from Porto Lario bay (eyeStation 5480..6560), swap the harsh
-  // snow-capped Southern Alps peaks in the background for soft wooded Lake Como
-  // pre-Alpine shoulders with a luminous ribbon of mid-valley mist (leaving
-  // targa-cabin at s=5400 and Tasman Valley / Lake Pukaki 100% untouched).
-  let eyeStation=32400.*fract((chart-eye.z)/32400.);
-  let larioView=smoothstep(5480.,5620.,eyeStation)*(1.-smoothstep(6390.,6560.,eyeStation));
+  // The turn-off overlooks the same limestone shore as the town.
+  // Bring the wood up before the Y without moving the surveyed bank.
   var finalShore=shore;
-  var airWeight=atmosphere;
+  var airWeight=vec3f(atmosphere);
   if(larioView>.001){
     let eyeDist=length(eye-p);
     // Tighten near ramp (380..820 m) so elevated hillside views never leak bare
@@ -569,25 +565,47 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
     let preForest=mix(forestDark,forestMid,woodHue)*microCanopy;
     let cliffBand=smoothstep(.56,.88,1.-base.y+.22*(fissure-.08));
     let preLime=mix(vec3f(.054,.062,.070),vec3f(.116,.126,.136),smoothstep(.25,.82,sediment+.25*breakup.r))*(.72+.45*fissure);
-    let preAlbedo=mix(preForest,preLime,cliffBand*.26);
+    let outcrop=clamp((.62-base.y)*1.66+(sediment-.39)*.82+(fissure-.34)*.57,0.,1.);
+    let cliffWeight=mix(.76*outcrop+.16*cliffBand,cliffBand*.26,westMassif);
+    let preAlbedo=mix(preForest,preLime,cliffWeight);
     let preLight=(sky*.96+vec3f(.028,.044,.064))*(mix(.34,.54,westMassif)+mix(.66,.46,westMassif)*ravineAO)+radiance*spurSun*(mix(.98,.82,westMassif)-.18*gully);
-    let preShaded=preAlbedo*preLight;
+    // Broad planes of shadow still receive a cooler, broken sky
+    // through the canopy. Ripples of scrub should remain legible
+    // above the eastern shore, including at grazing light.
+    let foothill=(1.-westMassif)*(1.-smoothstep(2450.,3490.,eyeDist));
+    let foliageAO=clamp(.58+.84*ravineAO+.61*(microCanopy-.64)+.32*grit,.36,1.82);
+    let returning=vec3f(.104,.121,.093)*smoothstep(.32,.91,base.y);
+    // The west-facing shores are mostly in their own shade. The
+    // ridges catch the last light on exposed limestone and the edge
+    // of the forest. Resolve breaks in the tree line in metres.
+    let aspect=saturate(.38+.56*spurNorm.x-.33*spurNorm.z+.46*spurNorm.y);
+    let crownEdge=smoothstep(.27,.72,aspect+.46*(microCanopy-.73)-.62*gully);
+    let scar=smoothstep(.48,.844,1.-base.y+.21*ravine+.18*weather.g-.082*scrub.g);
+    let shelfLight=preShadow*max(0.,dot(warpBase,sun)+.41*crownEdge);
+    let rim=foothill*(.063+.74*crownEdge)*shelfLight;
+    let bluff=mix(preAlbedo,preLime*1.21,scar*foothill*.294);
+    let preShaded=bluff*(mix(preLight,(preLight+returning)*foliageAO,foothill)+
+       radiance*rim*vec3f(1.26,1.42,1.01));
     let hiAir=smoothstep(140.,280.,eye.y);
     let nearStart=mix(1750.,760.,westMassif);
     let nearEnd=mix(3400.,2650.,westMassif);
-    let layer1=smoothstep(mix(nearStart,2100.,hiAir),mix(nearEnd,4600.,hiAir),eyeDist);
+    let bench=smoothstep(0.,220.,p.x)*(1.-smoothstep(500.,820.,p.x))*smoothstep(275.,445.,p.y);
+    let layer1=smoothstep(mix(nearStart,2100.,hiAir),mix(nearEnd,4600.,hiAir),eyeDist)*(1.-.44*bench);
     let layer2=smoothstep(2400.,5400.,eyeDist);
     let valleyMist=smoothstep(165.,340.,p.y)*(1.-smoothstep(420.,900.,p.y))*smoothstep(mix(1850.,1250.,westMassif),3200.,eyeDist)*(1.-.78*hiAir);
     let mistWave=.72+.28*sin(p.z*.0012+p.x*.0008+weather.r*2.4);
     let mistTone=mix(vec3f(.106,.162,.234),vec3f(.142,.206,.288),layer2);
     let ribbonTone=vec3f(.172,.230,.310);
     let mistAmt=saturate(mix(mix(.04,.10,westMassif),.02,hiAir)+mix(.46,.14,hiAir)*layer1+mix(.26,.12,hiAir)*layer2);
-    let preRidge=mix(mix(preShaded,mistTone,mistAmt),ribbonTone,valleyMist*mistWave*.20);
+    let east=(1.-westMassif)*(1.-hiAir);
+    let nearVeil=mistAmt*(1.-east*.44*(1.-smoothstep(4400.,6500.,eyeDist)));
+    let preRidge=mix(mix(preShaded,mistTone,nearVeil),ribbonTone,valleyMist*mistWave*.20);
     finalShore=mix(shore,preRidge,backMask);
-    airWeight=atmosphere*(1.-mix(.28,.68,hiAir)*backMask);
+    let ridge=mix(.476,.68,hiAir)*backMask;
+    airWeight=atmosphere*min(vec3f(1.-ridge),foothillVeil(p,eye,larioView));
   }
   return mix(finalShore,aerial(finalShore,p,eye,sun,gold),airWeight);
-}`,[air,alluvium])
+}`,[air,alluvium,foothillVeil])
 // Relief nodes at 7–56 m, with 7 m slope and ice samples. The
 // longitudinal border wraps through a coastal saddle, behind the next range.
 export function massif(scene,assets,l,renderer,small=false){
@@ -636,7 +654,7 @@ export function massif(scene,assets,l,renderer,small=false){
     tri(assets.scree,429/LENGTH),tri(assets.pasture,282/LENGTH),
     tri(assets.talus,145/LENGTH),tri(assets.talus,63/LENGTH),
     packed?wash.rga:wash.rgb,
-    bed.bars,bed.channels,bed.broad,bed.braid,scrub.shade,l.aerial)
+    bed.bars,bed.channels,bed.broad,bed.braid,scrub.shade,l.aerial,l.lario)
   const cull=computeKernel(renderer.backend.device,'Massif / cluster culling',cullShader)
   const main=compact(scene,renderer,assets.massif,mat,l,cull,false,assets.sight,scrub.field,small?2:1)
   // All levels have identical coordinates and formats. Rebind only the
@@ -712,14 +730,19 @@ fn address(x:u32,y:u32,mask:u32,span:u32,stride:u32)->u32{
 }
 // Bound y/w over a 4-cell patch. A flat bar may be several pixels wide
 // but pass entirely between two rows. Test the actual jittered projection.
-fn coversRow(box:Box,o:vec3f,lane:u32)->bool{
-  let bounds=minmax[u32(box.extent.w)-1u+lane];
+fn inView(box:Box,o:vec3f,lane:u32)->bool{
+  let bounds=minmax[u32(abs(box.extent.w))-1u+lane];
   let low=larioFloor(f32(bounds&65535u)/16.-128.);
   let high=f32(bounds>>16u)/16.-128.;
   let h=vec3f(box.extent.x/8.,(high-low)*.5,box.extent.z/16.);
   let c=vec4f(o.x+(2.*f32(lane%8u)-7.)*h.x,(low+high)*.5,
               o.z-(2.*f32(lane/8u)-15.)*h.z,1.);
   let extent=h+vec3f(.0625);
+  for(var j=0u;j<6u;j++){
+    let p=frame.planes[j];
+    if(dot(p,c)+dot(abs(p.xyz),extent)<0.){return false;}
+  }
+  if(box.extent.w<0.||frame.halfHeight<=0.){return true;}
   let w=dot(frame.rowW,c);
   let nearest=w-dot(abs(frame.rowW.xyz),extent);
   if(nearest<1000.){return true;}
@@ -736,7 +759,13 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
   o.z-=floor((frame.station+o.z)/32400.+.5)*32400.;
   var ext=data.extent.xyz;
   let stride=frame.step;let count=2048u/(stride*stride);let span=32u/stride;
-  let fine=frame.halfHeight>0.&&data.extent.w>0.&&abs(frame.station+o.z)+ext.z<12950.;
+  // A 4x4 block holds sixteen cells in the eye, four in a half
+  // resolution reflection. Both start on even post coordinates,
+  // keeping every stitched edge inside its bounds. Stride four
+  // cannot use these bounds because a folded edge can cross one.
+  let edge=4u/stride;
+  let perBlock=edge*edge;
+  let fine=frame.halfHeight!=0.&&stride<=2u&&data.extent.w!=0.&&abs(frame.station+o.z)+ext.z<12950.;
   if(lane==0u){
     var keep=true;
     let lower=o.y-ext.y;
@@ -768,11 +797,11 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
   if(fine){
     // One lane tests one block. Keep its exact triangles and diagonals.
     let bit=1u<<((lane%8u)/2u+(lane/16u)*4u);
-    if((hidden&bit)==0u&&coversRow(data,o,lane)){
+    if((hidden&bit)==0u&&inView(data,o,lane)){
       blocks[atomicAdd(&kept,1u)]=lane;
     }
     workgroupBarrier();
-    cells=atomicLoad(&kept)*16u;
+    cells=atomicLoad(&kept)*perBlock;
     if(lane==0u&&cells>0u){cursor=atomicAdd(&args[0],6u*cells);}
     workgroupBarrier();
   }
@@ -786,9 +815,9 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
     var x=i%span;var y=i/span;
     var outCell=i;
     if(fine){
-      let blockId=blocks[i/16u];
-      x=(blockId%8u)*4u+i%4u;
-      y=(blockId/8u)*4u+(i/4u)%4u;
+      let blockId=blocks[i/perBlock];
+      x=(blockId%8u)*edge+i%edge;
+      y=(blockId/8u)*edge+(i/edge)%edge;
     }else if(hidden!=0u){
       let blockId=i/64u;
       let bit=1u<<blockId;
@@ -823,7 +852,7 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
   const idx=generatedIndex(renderer,count)
   geo.setIndex(idx)
   const args=indirect(renderer,geo,0,1)
-  const rows=detail||pitch>1?null:deltaRanges(heights,boxes)
+  const rows=detail||pitch>1?null:deltaRanges(heights,boxes,true)
   const minmax=makeBuffer(device,rows?.byteLength||4)
   if(rows?.length)device.queue.writeBuffer(minmax,0,rows)
   const ranges=makeBuffer(device,boxes.byteLength)
@@ -894,7 +923,9 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
       ?cover.offset(eye.x,eye.y,l.chart.value-eye.z):-1
     // Single-sample, full-height targets only. The sun projection
     // has a different scan conversion contract.
-    params[28]=0
+    // A negative height enables just the frustum checks. This
+    // includes planar captures with no baked primary eye volume.
+    params[28]=rows&&mesh.userData.visibility!==false&&integers[26]<=2?-1:0
     const d=l.chart.value-l.axle.value.z
     params[29]=d>=21181&&d<=29029?1470+1020*smooth(28800,30000,d):0
     params[30]=l.axle.value.x

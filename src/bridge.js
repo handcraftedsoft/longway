@@ -5,6 +5,7 @@ import {TILE,LENGTH,crossings,route,hash,mix,smooth} from './route.js'
 import {masonry,dim} from './italy/kit.js'
 import {sealHeight} from './road-profile.js'
 import {approaches} from './bridge-hardware.js'
+import {shadowPositions} from './stone-shadows.js'
 import {columnOffset,columnRadius,columnSeat,padAcross,padAlong,pierOutline,bridgeCentre,deckEdge,channelEdge,wingLength,throatLength,guide,bridgeKerb,kerbTop,footwayTop,parapet,bridgePlan,jointProfile} from './bridge-profile.js'
 
 const {abs,ceil,floor,min,max,hypot,sin,cos,asin}=Math
@@ -23,6 +24,16 @@ export function bridges(id,compact=false){
   const wall=c.gorge?0x857f72:c.water>10?0x98948b:0xa39781
   const m=masonry({start},compact)
   m.layer='bridge'
+  function finish(){
+    const parts=m.finish()
+    // Opaque casters need the same triangles but can share positions
+    // across hard edges, mortar, UV seams and painted steel faces.
+    if(!compact)for(const {data} of parts){
+      const shadow=shadowPositions(data.p,data.idx)
+      if(shadow)data.shadowIndices=shadow
+    }
+    return parts
+  }
   const owns=s=>m.owns(s+base)
   approaches(m,c,base,owns)
   m.origin({x:0,h:0,s:start,yaw:0})
@@ -85,42 +96,69 @@ export function bridges(id,compact=false){
   // Approach wings and the low double rail share a contact survey.
   // Bend a rolled W profile along the two-metre chords. Show the posts,
   // return on the top of the beam and retroreflectors from both banks.
-  const galvanized=0xbcc1bf,concrete=0xb5afa7
+  const concrete=0xb5afa7
   const profile=compact?[[.076,.409],[0,.556],[.064,.724]]:
     [[.116,.414],[.051,.414],[0,.471],[.067,.561],[0,.645],[.061,.722],[.13,.722]]
-  for(let a=c.from-wingLength;a<c.to+wingLength;a+=2){
+  const approach=c.from-wingLength,exit=c.to+wingLength
+  // Roll the galvanised sheet back around the post. The nose stops at
+  // the end of the same 230 mm wide beam used by the collision survey.
+  function terminal(rail,s,k,dir){
+    const edge=(along,x,y)=>rail(s+dir*along,x,y)
+    const bend=[[.425,0],[.115,0],[.041,.024],[0,.088],[0,.142],[.041,.206],[.115,.23],[.316,.23]]
+    if(dir*k<0)bend.reverse()
+    const cap=edge(.192,.115,.751)
+    for(let i=1;i<bend.length;i++){
+      const a=bend[i-1],b=bend[i]
+      const p=edge(...a,.751),q=edge(...b,.751)
+      face(edge(...a,.385),edge(...b,.385),q,p,0xb2b9b9,METAL,1,1,.72)
+      face(p,q,cap,null,0xc4c8c7,METAL)
+    }
+    // Amber retroreflector on the flat face of the folded end.
+    const [x,y,z]=edge(.006,.115,.581)
+    m.box(x,y,z,.071,.194,.024,0xffb035,GLASS)
+  }
+  function post(rail,s,k,on,marker){
+    const foot=rail(s,.154,on?.093:-.79)
+    m.beam(foot,rail(s,.154,on?.82:.778),.131,on?0xc5c2b6:0x786b5c,on?METAL:DRESS,.163)
+    if(!compact){
+      const [x,y,z]=rail(s,.154,on?.19:.734)
+      m.box(x,y,z,on?.249:.148,.037,on?.242:.181,0xa2a4a2,METAL)
+      const bolt=rail(s,-.009,on?.767:.561)
+      m.box(...bolt,.033,.044,.044,0x656256,METAL)
+    }
+    if(marker){
+      const [x,y,z]=rail(s,.115,.799)
+      m.box(x,y,z,.112,.198,.075,0xf9f8e9,5)
+      m.box(x,y+.02,z,.09,.086,.081,k>0?0xf2f0da:0xd0231c,GLASS)
+    }
+  }
+  for(let a=approach;a<exit;a+=2){
     const on=a>=c.from&&a<c.to
     if(!owns(a)||on&&c.arches)continue
     const b=a+2
     for(const k of [-1,1]){
       const rail=(s,d,y)=>at(s,guide(c,s,k)-bridgeCentre+k*d,y)
-      const [p,q]=k>0?[b,a]:[a,b]
       if(!on){
+        const start=a===approach?a+.16:a,end=b===exit?b-.16:b
+        const [p,q]=k>0?[end,start]:[start,end]
         for(let j=1;j<profile.length;j++){
           const [dx,y]=profile[j-1],[xx,yy]=profile[j]
           const col=j%2?0xc2c8c9:0xa9adb1
           face(rail(p,dx,y),rail(q,dx,y),rail(q,xx,yy),rail(p,xx,yy),col,METAL)
         }
         face(rail(q,.134,.414),rail(p,.134,.414),rail(p,.134,.722),rail(q,.134,.722),0x939996,METAL)
+        // The outer supports belong to the final two-metre chord,
+        // including when a tile ends at the terminal.
+        if(a===approach||b===exit){
+          const dir=a===approach?1:-1,s=dir>0?a:b
+          terminal(rail,s,k,dir)
+          post(rail,s+dir*.323,k,false,false)
+        }
       }else{
         m.beam(rail(a,.061,.767),rail(b,.061,.767),.13,0xe4e1d4,METAL,.112)
         m.beam(rail(a,.053,.454),rail(b,.053,.454),.101,0xd2d1c7,METAL,.096)
       }
-      if((a-c.from)%4===0||!compact&&on){
-        const foot=rail(a,.154,on?.093:-.79)
-        m.beam(foot,rail(a,.154,on?.82:.778),.131,on?0xc5c2b6:galvanized,METAL,.163)
-        if(!compact){
-          const [x,y,z]=rail(a,.154,on?.19:.734)
-          m.box(x,y,z,.249,.037,.242,0xa2a4a2,METAL)
-          const bolt=rail(a,-.009,on?.767:.561)
-          m.box(...bolt,.033,.044,.044,0x656256,METAL)
-        }
-        if((a-c.from)%12===0){
-          const [x,y,z]=rail(a,.115,.799)
-          m.box(x,y,z,.112,.198,.075,0xf9f8e9,5)
-          m.box(x,y+.02,z,.09,.086,.081,k>0?0xf2f0da:0xd0231c,GLASS)
-        }
-      }
+      if(a!==approach&&((a-c.from)%4===0||!compact&&on))post(rail,a,k,on,(a-c.from)%12===0)
     }
     if(!on)continue
     const end=a===c.from||b===c.to
@@ -150,13 +188,19 @@ export function bridges(id,compact=false){
             course(s-padAlong,s+padAlong,d-padAcross,d+padAcross,
               level-4,seat-centre(s).h,0x928c80,DRESS,.58)
           }
-          m.frustum(x,y,z,.551,columnRadius,-level+2.23,1,0x9c9789,DRESS,compact?8:14)
-          m.frustum(x,y,z,.594,.651,4.31,1,0x595c4f,DRESS,compact?8:14)
-          m.frustum(x,y+4.28,z,.593,.651,.236,.937,0x77746b,DRESS,compact?8:14)
+          // Smooth the column round its circumference, but keep the
+          // concrete collar and the wet foundation as separate courses.
+          const shaft=(base,w,d,h,scale,tint)=>m.rings(1,compact?8:14,DRESS,3,(j,a)=>{
+            const r=mix(1,scale,j)
+            return [x-w*r*sin(a),base+h*j,z+d*r*cos(a),j?tint:dim(tint,.75)]
+          })
+          shaft(y,.551,columnRadius,-level+2.23,1,0x9c9789)
+          shaft(y,.594,.651,4.31,1,0x595c4f)
+          shaft(y+4.28,.593,.651,.236,.937,0x77746b)
         }
       }
     }
-    return m.finish()
+    return finish()
   }
   // Each reinforced deck sits in a thin course of projecting limestone.
   // The kerb and the inside of the parapet are the collision survey.
@@ -288,5 +332,5 @@ export function bridges(id,compact=false){
     }
     course(s-pier-.117,s+pier+.117,left-.11,right+.11,-.965,-.575,0xb3a78d)
   }
-  return m.finish()
+  return finish()
 }
