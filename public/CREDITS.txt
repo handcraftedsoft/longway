@@ -192,3 +192,17 @@ and smoke are generated in the game from the rear wheel contacts.
 
 Three.js and meshoptimizer are distributed under the MIT license.
 See THIRD-PARTY.txt beside this file for the copyright and license texts.
+
+## Drop Zone - FX
+
+Unmarked airliner, fighter, helicopter and supersonic meshes were adapted
+from CC0 models by mgg8 / Aviation Gazetteer. Liveries, registrations and
+insignia were removed, textures stripped, and the meshes simplified and
+meshopt-compressed for this chapter.
+
+Generic rockets, ram-air parachute, hot-air balloon, stratospheric balloon,
+eagles, rotor blur, particles and synthesized wind, breath, heartbeat and
+flyby audio are original procedural work for Drop Zone. Hot-air balloon,
+bird and weather-balloon downloads listed in the reference pack were not
+available, so those flyers are procedural. KTX2 encoding was not available
+on this machine; shipped models use meshopt GLB with untextured materials.
