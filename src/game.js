@@ -27,6 +27,7 @@ import spyderSize from './valdora.json' with {type:'json'}
 import {garageLink} from './garage.js'
 import {mobile,compactGraphics} from './picture.js'
 import {parkedNotice,startingDrive,watchParkedDrive} from './mobile-tabs.js'
+import {wantsDropZone} from './dropzone/core/params.js'
 
 export async function game(canvas,params,loading,{realtime,dimensions}){
   const start=performance.now()
@@ -38,7 +39,9 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   const resumeCabin=loading.resume==='key'||loading.resume==='running'
   const cruise=params.get('cruise')==='1'
   const view=resumeCabin?2:params.has('view')?clamp(Math.floor(+params.get('view')||0),0,lenses.length-1):cruise?0:1
-  if(loading.car.id==='spyder')loading.coach=await import('./spyder.js')
+  const dropzone=wantsDropZone(params)
+  if(dropzone)loading.dropzone=true
+  if(!dropzone&&loading.car.id==='spyder')loading.coach=await import('./spyder.js')
   const drive=new PlayerDrive(loading.start,loading.coach?.spec,{
     cruise,rolling:params.has('rolling'),automatic:params.has('auto')?params.get('auto')==='1':!!prefs.automatic
   })
@@ -53,7 +56,13 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   director.cameraFX=fxParams.enabled
   const cadence=new Cadence()
   const paint=paintwork(v,gl?{...prefs,wishes:false}:prefs,window)
-  v.open=!!v.chassis||!!prefs.open
+  const savedPaint=dropzone?paint.prefs():null
+  const savedOpen=prefs.open
+  if(dropzone){
+    v.wishes=false
+    v.color=0
+  }
+  v.open=!!v.chassis||!!prefs.open||dropzone
   let carId=loading.car.id
   let cameraFXEnabled=fxParams.enabled
   const app={started:false,paused:params.has('paused'),drive,director,sound,quality,action,redraw,camera,preset,seek,cadence,
@@ -77,11 +86,18 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   window.addEventListener('pagehide',follow.save)
   if(params.has('debug'))ui.debug()
   function save(){
-    try{localStorage.setItem('longway.prefs',JSON.stringify({...paint.prefs(),car:carId,
-      open:v.chassis?!!prefs.open:(app.requestedRoof??v.open),quality:gl?prefs.quality:loading?.quality??app.quality,
-      encounters:gl?prefs.encounters:v.visits?.enabled??prefs.encounters,
-      ...(gl&&prefs.wishes?{wishes:true,color:prefs.color}:{}),
-      automatic:v.automatic,gain:sound.gain,nature:sound.nature,level:sound.level,shake:v.shake,muted:sound.ctx?!sound.enabled:prefs.muted}))}catch{}
+    try{
+      const stored=paint.prefs()
+      localStorage.setItem('longway.prefs',JSON.stringify({
+        ...(savedPaint?{...stored,wishes:savedPaint.wishes,color:savedPaint.color,ordinaryColor:savedPaint.ordinaryColor}:stored),
+        car:carId,
+        open:dropzone?!!savedOpen:(v.chassis?!!prefs.open:(app.requestedRoof??v.open)),
+        quality:gl?prefs.quality:loading?.quality??app.quality,
+        encounters:gl?prefs.encounters:v.visits?.enabled??prefs.encounters,
+        ...(gl&&prefs.wishes?{wishes:true,color:prefs.color}:{}),
+        automatic:v.automatic,gain:sound.gain,nature:sound.nature,level:sound.level,shake:v.shake,muted:sound.ctx?!sound.enabled:prefs.muted
+      }))
+    }catch{}
   }
   window.addEventListener('pagehide',save)
   const dims=dimensions(quality)
@@ -116,13 +132,25 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     offerRestart(v.s,graphicsDetail(info),preference,returnToCar(carId))
   }
   loading.onDeviceLost=disconnect
-  const rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
+  let rt
+  if(dropzone){
+    if(gl)throw new Error('Drop Zone needs WebGPU. Open the normal driving game at /.')
+    const {playDropZone}=await import('./dropzone/core/index.js')
+    rt=app.rt=await playDropZone({canvas,params,loading,sound,drive,director,quality})
+    const chosen=canvas.dropzone?.getState?.().chosenCar
+    if(chosen==='spyder'||chosen==='targa'){
+      carId=chosen
+      loading.car={id:chosen,label:chosen==='spyder'?'Valdora Spyder':'912 Targa'}
+    }
+  }else{
+    rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
+  }
   rt.setCameraFX?.(cameraFXEnabled)
   rt.setTonemap?.(fxParams.tonemap)
   rt.setPinEv?.(fxParams.pinEv)
   const {world,profile}=rt
   drive.terrain=world.floor
-  const {auto}=world
+  const auto=world.auto
   // A tab can leave Safari's shared GPU process alive for the next page.
   // Release our device on departure, preserving back/forward snapshots.
   window.addEventListener('pagehide',event=>{
@@ -696,7 +724,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     applyPicture()
     const first=director.frame(v,0,profile.width/profile.height).shot
     await rt.preflight({...v},first,loading.view(v.s,first))
-    if(parked){
+    if(parked&&!dropzone){
       drive.parkHere(parked)
       director.reset()
     }
