@@ -6,8 +6,9 @@ import {gardens} from '../src/italy/gardens.js'
 import {district} from '../src/italy/district.js'
 import {masonry} from '../src/italy/kit.js'
 import {path} from '../src/turnoffs.js'
-import {TILE} from '../src/route.js'
+import {TILE,route} from '../src/route.js'
 import {berths} from '../src/italy/berths.js'
+import {pattern as P} from '../src/italy/patterns.js'
 import {METER_EV_MIN} from '../src/stock.js'
 import {radiance} from '../src/irradiance.js'
 import {uniform} from 'three/tsl'
@@ -108,4 +109,40 @@ test('gardens keeps Mediterranean approach corridor open at u=772/791 with overa
     }
   }
   assert.ok(canopyVerts>1000,'expected airy plane trees and foliage along harbour tiles 33..34')
+})
+
+test('harbour branch tiles emit zero generic rural highway fences',()=>{
+  for(const id of [31,32,33,34]){
+    const grade=earthworks(id,false)
+    const tile=makeTile(id,true,undefined,false,grade)
+    assert.equal(tile.fences.length,0,`expected zero floating fences on harbour tile ${id}, got ${tile.fences.length}`)
+  }
+})
+
+test('coastal shoulder drops past u=825 and northern approach villas emit 3D louvre shutters with 313 P.lime plates',()=>{
+  const line=path('harbour',berths.s)
+  const grade=earthworks(34,false)
+  const p=line.at(835)
+  const main=route(p.s)
+  const q12={y:p.h,wet:0,rock:0,grove:0}
+  grade.grade(main,(p.x-main.x)+12,q12,0)
+  const q22={y:p.h,wet:0,rock:0,grove:0}
+  grade.grade(main,(p.x-main.x)+22,q22,0)
+  assert.ok(q12.y<4.0,`expected lake-side coastal shoulder at u=835, off=+12 below Lake Como surface (<4.0 m), got ${q12.y}`)
+  assert.ok(q22.y<0,`expected lake-side coastal shoulder at u=835, off=+22 submerged (<0 m), got ${q22.y}`)
+  let louvreVerts=0,limePlates=0
+  for(const id of [31,32,33,34]){
+    const m=masonry({start:id*TILE})
+    palazzi(m,line,()=>({y:6.3}))
+    for(const {layer,data:{ink,idx}} of m.finish()){
+      if(layer!=='structure')continue
+      for(let i=0;i<idx.length;i+=3){
+        const slot=ink[idx[i]*4+3]
+        if(slot===P.louvre)louvreVerts++
+        if(slot===P.lime){limePlates++;i+=3}
+      }
+    }
+  }
+  assert.ok(louvreVerts>500,`expected 3D P.louvre shutter geometry on roadside/approach villas, got ${louvreVerts}`)
+  assert.equal(limePlates,313,'exact P.lime lightmap plate count must remain 313')
 })

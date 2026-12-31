@@ -39,7 +39,7 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let wet=weather.x*smoothstep(.32,.69,noise0.g+local.r*.144);
   let roadAge=clamp(.79+.354*noise0.r+.091*noise0.b+.31*(local.r-.5),.713,1.27);
   let gravel=mix(vec3f(.115,.139,.152),vec3f(.143,.159,.173),smoothstep(.306,.744,noise0.b));
-  let mineral=mix(gravel,gravel*vec3f(.86,.85,.83),town);
+  let mineral=mix(gravel,vec3f(.148,.144,.137),town);
   let bloom=1.-smoothstep(.29,.394,local.r+.108*(grit.g-.51)+.203*(local.a-.51));
   let scuff=bloom*(1.-smoothstep(.108,.283,wheel))*(.5+.409*abrasion);
   let macadam=mineral*fleck*chips*roadAge*(1.-tire*mix(.217,.32,town)+.437*(local.r-.5))*(1.-wet*.526)*(1.-.34*scuff);
@@ -63,7 +63,7 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let centreOil=town*(1.-smoothstep(.08,.62,abs(x-1.64)))*(.16+.16*noise0.r);
   let channel=town*smoothstep(2.55,3.52,x+warp*3.1+.28*(local.a-.511)+.28*(grit.g-.51));
   let soot=vec3f(1.)-vec3f(.34,.36,.38)*channel;
-  let patched=macadam*(1.-.22*townPatch-centreOil*.65)*(1.-.38*tarSeam-.34*crackLine);
+  let patched=macadam*(1.-.22*townPatch-centreOil*.65)*(1.-.38*tarSeam-.44*crackLine);
   let asphalt=patched*(1.-local.g*.687)*(1.-local.b*.39)*soot;
   let along=max(.026,.5*fwidth(v.y));
   let dash=(marking(v.y+.06+along,10.,3.)-marking(v.y+.06-along,10.,3.))/(2.*along);
@@ -78,7 +78,8 @@ fn highway(v:vec2f,weather:vec4f,p:vec3f,eye:vec3f,tex0:vec3f,chip:vec3f,noise0:
   let aerialRoad=smoothstep(220.,440.,d)*smoothstep(160.,280.,eye.y)*(1.-town);
   let markings=1.-saturate(-weather.w);
   let line=paint.x*dash*markings;
-  let edge=paint.y*markings;
+  let harbourEdge=town*step(0.,v.x)*smoothstep(732.,748.,v.y)*.88;
+  let edge=paint.y*max(markings,harbourEdge);
   let pavement=mix(asphalt,white,max(edge,line)*(.26+.74*worn)*(1.-.24*bloom)*(1.-aerialRoad));
   let dust=markings*smoothstep(3.377,3.642,x+widening+warp*8.14+(local.a-.5)*.437+(noise0.g-.5)*.374+.277*(grit.g-.531));
   let ballast=dot(grit,vec3f(.26,.577,.163));

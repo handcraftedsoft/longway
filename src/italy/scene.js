@@ -90,7 +90,7 @@ function guard(m,line,pass){
   }
   m.layer='trim'
   const segments=pass?[[87,511,-1],[539,864,1],[902,1301,-1],[1430,1886,-1],[1920,2242,1],[2305,line.length-86,-1]]:
-    [[98,343,1],[807,line.length-97,1]]
+    [[98,343,1],[910,line.length-97,1]]
   for(const [start,stop,sign] of segments){
     const n=Math.ceil((stop-start)/(m.winter?2.77:4.86))
     let a=line.at(start)

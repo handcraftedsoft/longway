@@ -224,50 +224,97 @@ function waterfrontMasonry(m,line){
     m.box(.25,-1.08,3.95,3.0,.14,.84,0x6e5138,P.timber,1.5,.72,'u')
     m.layer='structure'
   }
-  // 3. Tall wooded northern lakeside villa headland (u=754..814) — Villa Cipressi /
-  //    Villa Monastero style tiered stone promontory rising +3.2 m above quay level
-  //    and jutting 18 m into Lake Como beneath a dense crown of cypresses & holm oaks.
-  const north=line.at(778)
+  // 3. Compact wooded northern lakeside villa headland (u=757..785) — Villa Cipressi /
+  //    Villa Monastero style tiered stone promontory rising +3.2 m above quay level,
+  //    ending cleanly before u=788 so Lake Como opens around the bend past u=790.
+  const north=line.at(771)
   if(m.owns(north.s)){
     m.origin(besideLane(north,14.8,0,half-.12))
     // Lower massive battered warm Lombardy rubble-stone retaining cliff + dark tidal footing
-    m.box(0,-1.05,.6,42.0,3.6,16.8,0xb5a996,P.wall,2.6,.84,'u')
-    m.box(0,-2.65,.8,42.8,1.90,17.6,tidalStone,P.tidal,2.6,.68,'u')
+    m.box(0,-1.05,.6,28.0,3.6,16.8,0xaba08d,P.wall,2.6,.84,'u')
+    m.box(0,-2.65,.8,28.8,1.90,17.6,tidalStone,P.tidal,2.6,.68,'u')
     // Raised upper villa garden bastion (+3.15 m above quay) + tiered retaining wall
-    m.box(0,1.65,-.6,35.6,3.1,13.6,0xc0b49e,P.wall,2.5,.86,'u')
-    m.box(0,3.22,-.6,36.0,.26,13.8,stone,P.paving,3.0,.86,'u')
-    m.box(0,3.72,6.05,36.2,.84,.48,0xd2c0a2,P.plaster,2.4,.86,'u')
-    m.box(0,4.18,6.05,36.6,.12,.58,coping,P.plaster,2.4,.90,'u')
-    // Grounded stepped stone bench & plinth flush against the road-facing bastion corner
-    // (u≈761..768) plus a flowering rose/hydrangea cluster cascading near the lamp.
-    m.box(-14.1,.42,-7.85,6.2,.58,.95,0xb8ac98,P.wall,2.2,.84,'u')
-    m.box(-14.1,.75,-7.85,6.4,.12,1.06,0xcbc0ae,P.paving,2.4,.90,'u')
+    m.box(0,1.65,-.6,23.8,3.1,13.6,0xb6ab96,P.wall,2.5,.86,'u')
+    m.box(0,3.22,-.6,24.2,.26,13.8,stone,P.paving,3.0,.86,'u')
+    m.box(0,3.72,6.05,24.4,.84,.48,0xd2c0a2,P.plaster,2.4,.86,'u')
+    m.box(0,4.18,6.05,24.8,.12,.58,coping,P.plaster,2.4,.90,'u')
+    // Grounded stepped mossy stone bench & plinth flush against the road-facing bastion corner
+    // (u≈759..766), sunken storm drain grate at kerb, plus cascading rose/hydrangea cluster.
+    m.box(-8.4,.42,-7.55,5.6,.58,.95,0xa49b89,P.wall,2.2,.84,'u')
+    m.box(-8.4,.75,-7.55,5.8,.12,1.06,0xbfb5a3,P.paving,2.4,.90,'u')
+    m.box(-10.2,.04,-9.65,.62,.05,.46,0x28292b,0,0,.62,'u')
     const nr=rng(77814)
-    puff(m,nr,2,-17.3,2.75,-7.55,1.25,1.15,0xa6b894,7)
-    for(let k=0;k<6;k++){
+    puff(m,nr,2,-11.5,2.65,-7.45,1.35,1.25,0x9cb08c,9)
+    for(let k=0;k<8;k++){
       const a=k*2.399
-      spray(m,7,-17.3+Math.cos(a)*.26,2.85+(nr()-.4)*.32,-7.75-Math.abs(Math.sin(a))*.22,
-        .48+nr()*.24,.42+nr()*.22,Math.PI+(nr()-.5)*1.4,.45+nr()*.6,(nr()-.5)*.8,0xefc0c8,.88)
+      spray(m,7,-11.5+Math.cos(a)*.28,2.78+(nr()-.4)*.36,-7.65-Math.abs(Math.sin(a))*.24,
+        .50+nr()*.26,.44+nr()*.24,Math.PI+(nr()-.5)*1.4,.45+nr()*.6,(nr()-.5)*.8,k%2?0xefc0c8:0xedf3e0,.88)
     }
     // Stone garden pilasters along the raised lakefront balustrade
-    for(let sx=-16;sx<=16;sx+=4){
+    for(let sx=-10;sx<=10;sx+=4){
       m.box(sx,3.82,6.05,.54,1.14,.62,coping,P.plaster,1.5,.88,'u')
     }
     // Mid-level hanging garden terrace shelf & stone parapet stepping down to the lake
-    m.box(0,.82,7.6,32.0,.26,3.2,stone,P.paving,2.6,.82,'u')
-    m.box(0,1.26,9.02,32.2,.74,.42,0xbca98e,P.plaster,2.2,.82,'u')
-    m.box(0,1.68,9.02,32.6,.11,.50,coping,P.plaster,2.2,.88,'u')
+    m.box(0,.82,7.6,22.0,.26,3.2,stone,P.paving,2.6,.82,'u')
+    m.box(0,1.26,9.02,22.2,.74,.42,0xbca98e,P.plaster,2.2,.82,'u')
+    m.box(0,1.68,9.02,22.6,.11,.50,coping,P.plaster,2.2,.88,'u')
     // Lower stepped stone water terrace + 3 deep vaulted lakeside boathouse arches
-    m.box(0,-1.55,9.6,25.0,2.7,3.4,ashlar,P.wall,2.2,.76,'u')
-    m.box(0,-.16,9.6,25.4,.14,3.6,coping,P.paving,2.4,.86,'u')
-    for(const sx of [-7.5,0,7.5]){
-      m.front(sx,-1.72,11.34,3.3,2.45,darkVault,0,1,1,.30)
-      m.box(sx,-.30,11.22,3.8,.44,.64,ashlar,P.wall,1.6,.80,'u')
-      for(const s of [-1,1])m.box(sx+s*1.90,-1.58,11.25,.64,2.75,.70,tidalStone,P.tidal,1.6,.72,'u')
+    m.box(0,-1.55,9.6,20.0,2.7,3.4,ashlar,P.wall,2.2,.76,'u')
+    m.box(0,-.16,9.6,20.4,.14,3.6,coping,P.paving,2.4,.86,'u')
+    for(const sx of [-6.0,0,6.0]){
+      m.front(sx,-1.72,11.34,3.1,2.45,darkVault,0,1,1,.30)
+      m.box(sx,-.30,11.22,3.6,.44,.64,ashlar,P.wall,1.6,.80,'u')
+      for(const s of [-1,1])m.box(sx+s*1.80,-1.58,11.25,.60,2.75,.70,tidalStone,P.tidal,1.6,.72,'u')
     }
     // Sweeping stone garden stair flights descending the cliff face to the water
     for(let i=0;i<11;i++){
-      m.box(-14.2+i*.40,3.02-i*.28,6.6+i*.26,1.65,.28,.48,coping,P.paving,1.5,.85,'u')
+      m.box(-8.6+i*.40,3.02-i*.28,6.6+i*.26,1.65,.28,.48,coping,P.paving,1.5,.85,'u')
+    }
+  }
+  // 3b. Lake Como stone-curb + dark wrought-iron lakeside parapet (u=788..910)
+  //     replacing motorway W-beam along the open bend, plus grounded left stone
+  //     garden wall & ringhiera (u=786..816) with olive/hydrangea shrub accents.
+  if(!m.compact){
+    const ironRail=0x262d2a
+    for(let u=788;u<910;u+=2.4){
+      const a=line.at(u),b=line.at(Math.min(910,u+2.4))
+      if(!m.owns((a.s+b.s)*.5))continue
+      const span=Math.hypot(b.x-a.x,b.s-a.s)+.04
+      m.origin(besideLane(a,4.45,0,0))
+      m.box(0,-.19,-span*.5,.36,1.22,span,0xa59b8a,P.wall,1.8,.78,'bu')
+      m.box(0,.44,-span*.5,.44,.08,span+.02,0xbcb3a1,P.paving,1.8,.86,'bu')
+      m.box(0,1.08,-span*.5,.055,.045,span,ironRail,0,0,.78,'u')
+      m.box(0,.68,-span*.5,.038,.032,span,ironRail,0,0,.78,'u')
+      m.box(0,.48,-span*.5,.034,.028,span,ironRail,0,0,.78,'u')
+      m.box(0,.78,0,.048,.66,.048,ironRail,0,0,.78,'u')
+      for(let pk=.48;pk<span-.1;pk+=.48){
+        m.box(0,.78,-pk,.022,.60,.022,ironRail,0,0,.78,'u')
+      }
+    }
+    const leftRng=rng(786816)
+    for(let u=786;u<816;u+=2.5){
+      const a=line.at(u),b=line.at(Math.min(816,u+2.5))
+      if(!m.owns((a.s+b.s)*.5))continue
+      const span=Math.hypot(b.x-a.x,b.s-a.s)+.04
+      m.origin(besideLane(a,-4.55,0,0))
+      m.box(0,.10,-span*.5,.38,1.84,span,0xa49988,P.wall,1.9,.78,'bu')
+      m.box(0,1.05,-span*.5,.46,.10,span+.02,0xbdb3a0,P.paving,1.9,.88,'bu')
+      m.box(0,1.64,-span*.5,.048,.042,span,ironRail,0,0,.78,'u')
+      m.box(0,1.24,-span*.5,.034,.030,span,ironRail,0,0,.78,'u')
+      m.box(0,1.38,0,.048,.62,.048,ironRail,0,0,.78,'u')
+      for(let pk=.45;pk<span-.1;pk+=.45){
+        m.box(0,1.44,-pk,.022,.42,.022,ironRail,0,0,.78,'u')
+      }
+      if(leftRng()<.85){
+        puff(m,leftRng,2,-.42,1.12,-span*.48,1.28,1.18,dim(0x9eb28e,.82+leftRng()*.22),8)
+      }
+      if(leftRng()<.55){
+        const fc=leftRng()<.5?0xedf3e0:0xf0bcc4
+        for(let k=0;k<4;k++){
+          spray(m,7,-.16+(leftRng()-.5)*.2,1.18+leftRng()*.42,-span*.45+(leftRng()-.5)*.8,
+            .46+leftRng()*.20,.42+leftRng()*.18,leftRng()*6,.45+leftRng()*.6,(leftRng()-.5)*.8,fc,.88)
+        }
+      }
     }
   }
   // 4. Southern cypress rocky headland terrace (u=342..374) framing the bay entry.
@@ -665,34 +712,52 @@ function strollers(m,line){
   m.layer='detail'
   function walker(topCol,bottomCol,hairCol,pose,scale=1,hatCol=0){
     const s=scale,skin=0xd4a482,shoe=0x3a2e26
-    // Striding legs & summer shoes
+    const dress=pose===2
+    // Striding legs & summer shoes (slightly slimmer ankle taper)
     const stride=pose===1?0:.11*s
-    for(const [sx,dz] of [[-.10*s,stride],[.10*s,-stride]]){
-      m.rings(3,6,0,1,(t,a)=>{
-        const r=(t<.16?.075:.068-.010*t)*s
-        return [sx+Math.cos(a)*r,t*.84*s,dz*(1-t*.7)+Math.sin(a)*r*(t<.16?1.35:1),t<.16?shoe:bottomCol]
+    for(const [sx,dz] of [[-.085*s,stride],[.085*s,-stride]]){
+      m.rings(4,8,0,1,(t,a)=>{
+        const r=(t<.12?.062:.048+.016*t)*s
+        const c=t<.12?shoe:(dress&&t<.65?skin:bottomCol)
+        return [sx+Math.cos(a)*r,t*.82*s,dz*(1-t*.7)+Math.sin(a)*r*(t<.12?1.45:1),c]
       })
     }
-    // Shirt / sundress torso
-    m.rings(4,7,0,1,(t,a)=>{
-      const rx=(.15+.048*Math.sin(t*Math.PI))*s,rz=(.095+.032*Math.sin(t*Math.PI))*s
-      return [Math.cos(a)*rx,(.80+t*.60)*s,Math.sin(a)*rz,dim(topCol,.88+.16*t)]
-    })
-    // Head + hair / straw sunhat
-    m.rings(3,7,0,1,(t,a)=>{
-      const r=.098*Math.sin((.15+.75*t)*Math.PI)*s
-      return [Math.cos(a)*r,(1.42+t*.22)*s,Math.sin(a)*r,t>.52?hairCol:skin]
-    })
-    if(hatCol)m.frustum(0,1.59*s,0,.19*s,.19*s,.045*s,.55,hatCol,0,8)
-    // Natural arms (pose 0=walking, 1=leaning toward water rail, 2=holding small bag)
-    const armC=dim(topCol,.92)
-    if(pose===1){
-      m.pipe([[-.18*s,1.32*s,0],[-.21*s,1.08*s,.12*s],[-.16*s,1.02*s,.28*s]],.042*s,armC,5)
-      m.pipe([[.18*s,1.32*s,0],[.21*s,1.08*s,.12*s],[.16*s,1.02*s,.28*s]],.042*s,armC,5)
+    // Flared summer sundress skirt or tailored linen shirt & waist
+    if(dress){
+      m.rings(5,8,0,1,(t,a)=>{
+        const rx=(.22-.09*t+.04*Math.sin(t*Math.PI))*s
+        const rz=(.17-.07*t+.025*Math.sin(t*Math.PI))*s
+        return [Math.cos(a)*rx,(.48+t*.56)*s,Math.sin(a)*rz,dim(topCol,.86+.18*t)]
+      })
+      m.rings(4,8,0,1,(t,a)=>{
+        const rx=(.125+.04*Math.sin(t*Math.PI))*s,rz=(.082+.022*Math.sin(t*Math.PI))*s
+        return [Math.cos(a)*rx,(1.02+t*.36)*s,Math.sin(a)*rz,dim(topCol,.94+.10*t)]
+      })
     }else{
-      m.pipe([[-.18*s,1.32*s,0],[-.22*s,1.06*s,-stride*.7],[-.19*s,.84*s,-stride]],.042*s,armC,5)
-      m.pipe([[.18*s,1.32*s,0],[.22*s,1.06*s,stride*.7],[.19*s,.84*s,stride]],.042*s,armC,5)
-      if(pose===2)m.box(.23*s,.72*s,stride,.11*s,.24*s,.22*s,0x6e472c,0,0,.8,'u')
+      m.rings(6,8,0,1,(t,a)=>{
+        const rx=(.135+.05*Math.sin(t*Math.PI*.92))*s,rz=(.086+.028*Math.sin(t*Math.PI*.92))*s
+        return [Math.cos(a)*rx,(.80+t*.60)*s,Math.sin(a)*rz,dim(topCol,.88+.16*t)]
+      })
+    }
+    // Neck + smooth head + hair / straw sunhat
+    m.rings(2,8,0,1,(t,a)=>{
+      const r=.044*s
+      return [Math.cos(a)*r,(1.37+t*.09)*s,Math.sin(a)*r,skin]
+    })
+    m.rings(4,8,0,1,(t,a)=>{
+      const r=.094*Math.sin((.12+.80*t)*Math.PI)*s
+      return [Math.cos(a)*r,(1.44+t*.22)*s,Math.sin(a)*r,t>.50?hairCol:skin]
+    })
+    if(hatCol)m.frustum(0,1.60*s,0,.21*s,.21*s,.042*s,.52,hatCol,0,10)
+    // Natural slim arms (pose 0=walking, 1=leaning toward water rail, 2=sundress + woven tote)
+    const armC=dress?skin:dim(topCol,.92)
+    if(pose===1){
+      m.pipe([[-.165*s,1.33*s,0],[-.19*s,1.08*s,.12*s],[-.14*s,1.02*s,.28*s]],.036*s,armC,6)
+      m.pipe([[.165*s,1.33*s,0],[.19*s,1.08*s,.12*s],[.14*s,1.02*s,.28*s]],.036*s,armC,6)
+    }else{
+      m.pipe([[-.165*s,1.33*s,0],[-.195*s,1.06*s,-stride*.7],[-.17*s,.84*s,-stride]],.036*s,armC,6)
+      m.pipe([[.165*s,1.33*s,0],[.195*s,1.06*s,stride*.7],[.17*s,.84*s,stride]],.036*s,armC,6)
+      if(pose===2)m.box(.22*s,.70*s,stride,.095*s,.25*s,.23*s,0xb89662,0,0,.8,'u')
     }
   }
   for(const [u,off,yawOff,topC,botC,hairC,pose,sc,hatC] of [

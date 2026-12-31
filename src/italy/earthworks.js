@@ -96,7 +96,7 @@ function shore(main,off,bank,q){
   const width=max(1,bank.x-main.x)
   const side=(off-width)*bank.nx
   const approach=band(0,77,902,980,main.d-5460)
-  const waterfront=band(318,394,715,792,bank.u)
+  const waterfront=band(318,394,715,788,bank.u)
   const grade=smooth(max(8,width-Math.min(32,(width-6)*.45)),6,off)
   const regular=mix(bank.h-.31,main.h-.29,grade)
   const rock=(noise(main.s*.041,off*.053)-.56)*5.3+(noise(main.s*.217,off*.13)-.49)*1.69
@@ -114,18 +114,20 @@ function shore(main,off,bank,q){
     band(26,64,92,130,-side)*band(220,340,780,900,bank.u)*smooth(9,28,off)
   const comb=14.5+5.0*Math.sin(bank.u*.038+1.42)+8.2*noise(main.s*.015,off*.034)
   const spur=comb*band(52,88,108,142,-side)*band(240,365,765,885,bank.u)*smooth(14,44,off)
-  // Projecting wooded rocky headlands: tall Villa Cipressi promontory at the
-  // northern point (u=742..828) + cypress bluff at the southern point (u=320..386),
-  // kept snug beneath their tree crowns so no bare pale rock nose sticks out.
-  const northPoint=band(742,764,804,828,bank.u)*smooth(5.8,11.5,side)*smooth(26,17,side)
+  // Projecting wooded rocky headlands: compact Villa Cipressi promontory at the
+  // northern point (u=742..796, clearing Lake Como vista past u=796) + cypress bluff
+  // at the southern point (u=320..386), kept snug beneath their tree crowns.
+  const northPoint=band(742,758,782,796,bank.u)*smooth(5.8,11.5,side)*smooth(26,17,side)
   const southPoint=band(320,342,368,386,bank.u)*smooth(5.5,10.5,side)*smooth(19,13,side)
   const headlandCover=max(northPoint,southPoint)
+  const vistaDrop=band(790,812,905,945,bank.u)*smooth(4.0,9.5,side)
   q.grove=max(band(18,38,132,172,-side)*band(180,305,800,925,bank.u)*smooth(8,22,off),headlandCover*.90)
   const fill=mix(max(raw,bank.h-.56),terrace,waterfront*smooth(-88,-64,side))+grove+spur
   const outer=5+waterfront*3.15+northPoint*16.0+southPoint*8.5
   const bed=mix(bank.h-.37,-5,smooth(outer,outer+max(8,(bank.h-4.1)*1.68),side))
   const headlandH=bank.h+1.15+northPoint*(4.8+1.8*noise(main.s*.055,off*.055))+southPoint*(1.6+1.0*noise(main.s*.08,off*.08))
-  const h=max(mix(fill,bed,smooth(-5,4,side)),mix(-5,headlandH,headlandCover))
+  const baseH=max(mix(fill,bed,smooth(-5,4,side)),mix(-5,headlandH,headlandCover))
+  const h=mix(baseH,-5,vistaDrop)
   const wet=smooth(5.47,2.5,h)
   q.wet=mix(q.wet,wet,approach)
   q.rock=mix(q.rock,.18,headlandCover*.85)
@@ -278,7 +280,7 @@ export function earthworks(id,compact=false){
       const wall=pad+clamp(y-pad,-face,face)
       y=mix(y,wall,t)
       if(!pass&&near.side>0){
-        const port=band(370,398,768,794,near.u)
+        const port=band(370,398,900,935,near.u)
         y=mix(y,min(y,near.h-.32-smooth(5.8,10.43,e)*5.31),port)
         q.wet=max(q.wet,smooth(5.53,3.7,y)*port)
       }

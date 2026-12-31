@@ -64,11 +64,11 @@ function shrub(m,site,seed,height){
   const r=rng(seed),tint=laurel[Math.floor(r()*laurel.length)]
   m.origin(site)
   const width=height*(.496+.44*r())
-  foliage(m,r,tint,0,-height*.345,0,m.compact?height*1.127:height*.78,m.compact?width*.681:width*.42,false,height<2.7)
   if(!m.compact){
-    puff(m,r,seed%3?2:3,0,-height*.093,0,width,height,0xd8e2c7,15)
+    puff(m,r,seed%3?2:3,0,-height*.08,0,width*1.08,height*1.05,0xc2d0b4,18)
     return
   }
+  foliage(m,r,tint,0,-height*.345,0,height*1.127,width*.681,false,height<2.7)
   for(let i=0;i<6;i++){
     const a=i*2.399,d=width*(.18+.672*r())
     const h=height*(1.036+.41*r()-.234*d/width)
@@ -250,14 +250,12 @@ export function gardens(m,line,seat,tile){
     planeTree(m,place,u*661)
   }
   // Open airy overarching plane trees flanking the curving 0.8 km northern approach
-  // (clear of the angled retaining wall!) casting dappled afternoon shadows across tarmac.
+  // (clear of the angled retaining wall & lake vista!) casting dappled afternoon shadows.
   if(!m.compact){
-    for(const [u,off] of [[772,5.55],[791,6.45]]){
+    for(const [u,off] of [[768,5.25],[784,5.65],[774,-5.85]]){
       const p=line.at(u)
       if(m.owns(p.s))planeTree(m,besideLane(p,off,.132),u*661)
     }
-    const leftPt=line.at(770)
-    if(m.owns(leftPt.s))holmOak(m,ground(leftPt,-9.2),77009,11.2)
   }
   m.layer='trim'
   for(const u of [413,439,456,479,514,536,546,583,617,651,680,711,729]){
@@ -283,23 +281,27 @@ export function gardens(m,line,seat,tile){
       if(i%10===0)cypress(m,site,u*19+i,7.5+shoreRng()*4.5)
       else shrub(m,site,u*37+i,1.35+shoreRng()*1.75)
     }
-    // Tall dense wooded cypress & holm-oak crown clothing the raised northern
-    // headland (u=744..824) so the right end of Porto Lario terminates in a
-    // lush, towering dark-green Villa Cipressi promontory over Lake Como.
+    // Tall dense wooded cypress & holm-oak crown clothing the compact northern
+    // headland (u=744..786), plus 3 spaced slender cypress spires framing the
+    // open Lake Como bend (u=812, 834, 858) below the stone/iron parapet.
     const headRng=rng(819437)
     for(const [u,d,h,yLift] of [
       [746,9.5,18.5,1.2],[749,13.5,22.0,2.2],[752,17.8,20.4,2.8],[755,10.6,24.2,3.4],
       [758,15.5,26.5,3.5],[761,20.2,22.8,2.8],[763,11.2,27.4,3.5],[766,18.8,24.6,3.2],
       [768,21.6,21.5,2.2],[771,22.6,19.8,1.8],[775,22.8,18.8,1.8],[783,22.4,20.4,1.9],
-      [786,21.0,23.8,2.4],[788,18.8,26.4,3.3],[790,14.8,28.2,3.5],[792,20.4,23.2,2.6],
-      [794,11.6,26.6,3.4],[796,17.6,24.8,3.2],[799,13.8,25.5,3.0],[802,18.6,22.6,2.4],
-      [805,12.4,23.4,2.3],[808,16.2,21.8,1.8],[812,11.2,20.5,1.4],[816,14.4,18.5,1.2],
-      [759,8.4,21.2,2.5],[766,8.2,22.6,3.0],[791,8.5,23.2,3.0],[797,8.8,21.8,2.4],[803,8.4,20.4,1.8]
+      [786,21.0,23.8,2.4],[759,8.4,21.2,2.5],[766,8.2,22.6,3.0]
     ]){
       const p=line.at(u)
       if(!m.owns(p.s))continue
       const site=besideLane(p,d,yLift)
       cypress(m,site,u*131+Math.round(d*10),h)
+    }
+    for(const [u,d,h] of [[812,6.2,12.2],[834,6.4,13.6],[858,6.5,13.0]]){
+      const p=line.at(u)
+      if(!m.owns(p.s))continue
+      const site=ground(p,d)
+      site.h-=.6
+      cypress(m,site,u*193+Math.round(d*10),h)
     }
     // Broad dense 3D holm-oak & stone-pine crowns billowing over the northern promontory
     // (pure crisp 3D canopy in cool olive-slate matching Monte di Vezio impostors!)
@@ -307,8 +309,7 @@ export function gardens(m,line,seat,tile){
     const headTints=[0x394840,0x425148,0x34433c,0x48564b]
     for(const [u,d,h,yLift,id] of [
       [750,12.2,17.5,2.8,1],[754,16.4,19.2,3.3,0],[759,15.2,21.4,3.5,1],[764,19.8,18.8,2.8,2],
-      [769,21.5,17.2,2.0,1],[776,22.0,16.4,1.8,0],[784,21.2,18.2,2.2,0],[789,16.6,21.8,3.4,1],
-      [793,14.4,20.6,3.3,0],[798,16.2,19.8,2.8,1],[803,14.2,18.4,2.2,2],[808,15.0,17.4,1.8,1]
+      [769,21.5,17.2,2.0,1],[776,22.0,16.4,1.8,0],[784,21.2,18.2,2.2,0]
     ]){
       const p=line.at(u)
       if(!m.owns(p.s))continue
@@ -316,14 +317,13 @@ export function gardens(m,line,seat,tile){
       groveTree(m,site,id,h,h*1.12,(u*1.7)%6.28,headTints[id%3])
     }
     for(let i=0;i<44;i++){
-      const u=742+headGroveRng()*112
-      const dMin=u<808?14.0:8.5
-      const d=dMin+headGroveRng()*(24.9-dMin)
-      if(u>769&&u<787&&d>9.4&&d<18.6)continue
+      const u=742+headGroveRng()*44
+      const d=13.5+headGroveRng()*(24.9-13.5)
+      if(u>769&&u<786&&d>9.4&&d<18.6)continue
       const p=line.at(u)
       if(!m.owns(p.s))continue
-      const frontVilla=u>763&&u<792&&d>15.5
-      const site=besideLane(p,d,u>756&&u<802&&d<19?2.8:1.2)
+      const frontVilla=u>763&&u<786&&d>15.5
+      const site=besideLane(p,d,u>756&&u<786&&d<19?2.8:1.2)
       const h=frontVilla?8.5+headGroveRng()*4.5:13.5+headGroveRng()*9.5
       groveTree(m,site,i%3,h,h*1.08,headGroveRng()*6.28,headTints[i%4])
     }
@@ -914,8 +914,7 @@ function hangingGardens(m,line,ground){
     const s=rng(i*11463)
     const w=.82+1.436*s(),h=w*(1.092+s()*.853)
     m.origin(a)
-    foliage(m,s,laurel[i%8],0,-h*.51,0,h*.78,w*.46,false,true)
-    puff(m,s,i%2?2:0,0,0,0,w,h,0xa9bc97,11)
+    puff(m,s,i%2?2:0,0,0,0,w,h,0xa9bc97,13)
   }
   // Umbrella pines and tall cedars behind the yellow houses.
   for(const u of [391,413,427,432,456,487,503,510,522,527,539,563,603,615,621,647,674,681,693,724,728,753]){
@@ -930,8 +929,7 @@ function hangingGardens(m,line,ground){
       const w=2.276+s()*1.754
       const x=span*cos(yaw),z=span*sin(yaw),y=h*(1.012+s()*.1)-span*.467
       limb(m,[-.229,h*(.534+j*.021),.315],[x,y,z],.112,.036,timber,5)
-      foliage(m,s,dim(0x3a4838,.86+s()*.24),x,y-w*.428,z,w*.42,w*.48,false,true)
-      puff(m,s,4,x,y-w*.214,z,w*1.271,w*.841,0x73846a,13)
+      puff(m,s,4,x,y-w*.214,z,w*1.271,w*.841,0x73846a,15)
     }
   }
   for(let i=0;i<151;i++){
@@ -942,8 +940,7 @@ function hangingGardens(m,line,ground){
     if(v<.414)continue
     const s=rng(i*782419),w=(1.24+v*2.19)*(i%2?1:1.46)
     m.origin(a)
-    foliage(m,s,0x4b6533,0,-w*.673,0,w*1.16,w*.62,false,true)
-    puff(m,s,i%7===1?3:2,0,-.232,0,w*1.177,w*1.37,0xafc2ac,13)
+    puff(m,s,i%7===1?3:2,0,-.232,0,w*1.177,w*1.37,0xafc2ac,15)
   }
   // Low clumps wrap the sides of the church court and the exposed
   // switch in the retaining wall. Keep the steps open in the centre.
@@ -955,8 +952,7 @@ function hangingGardens(m,line,ground){
       const s=rng(u0+14571*i)
       const size=(1.16+2.73*s())*(d<-18?1.47:1)
       m.origin(a)
-      foliage(m,s,dim(laurel[2+(s()*6|0)],.892),0,-size*.49,0,size*1.24,size*.64,false,true)
-      puff(m,s,i%2?2:0,0,0,0,size*1.197,size*1.491,0xb2c8b6,19)
+      puff(m,s,i%2?2:0,0,0,0,size*1.197,size*1.491,0xb2c8b6,21)
     }
   }
 }

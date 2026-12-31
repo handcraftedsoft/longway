@@ -406,7 +406,7 @@ export function makeTile(id,local=false,delta,compact=false,grade,webgl=false){
         // Keep the short interval on bridges, approaches and cuttings.
         if(r.d>=4270||r.bridge>.01||r.crossing||s%108===0)posts.push(s,side)
       }
-      if(!rail&&r.bridge<.01&&noise(s/402,side*13)>.717&&r.lake+r.coast+r.alpine<.2)fences.push(s,side)
+      if(!rail&&!grade&&r.bridge<.01&&noise(s/402,side*13)>.717&&r.lake+r.coast+r.alpine<.2)fences.push(s,side)
     }
   }
   const {fallen,blocks}=forestFloor(id,base,contact,marks,scrub,shrubs)

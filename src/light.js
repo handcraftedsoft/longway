@@ -5,7 +5,7 @@ import {shadeClouds,weatherX,weatherZ,windX,windZ} from './clouds.js'
 import * as T from 'three/webgpu'
 import {cameraProjectionMatrix,modelViewMatrix,positionGeometry,positionWorld,cameraPosition,
   uniform,wgslFn,sampler,texture,vec3} from 'three/tsl'
-import {smooth,mix,mod,surveyOrigin,coastDrop} from './route.js'
+import {band,smooth,mix,mod,surveyOrigin,coastDrop} from './route.js'
 
 // Sample the optical depths in kilometres, at wavelengths 680, 550 and
 // 440 nm. Compute once per lighting key. The height samples are quadratic
@@ -274,6 +274,10 @@ export function lighting(scene,a,renderer,quality){
     l.wind.value.set(mod(weatherX/32.4+windX*time/32400,1),mod(weatherZ/32.4+(windZ*time-l.origin.value)/32400,1))
     l.cirrus.value.set(.326*Math.sin((station*.24+time*2.8)/9754),-.574*Math.sin((station+1.2*time)/12460))
     const g=smooth(15900,26900,r.d)*smooth(32400,28400,r.d)
+    // Localized warm late-afternoon Mediterranean light strictly inside Porto Lario
+    // (0 outside r.d in 5200..6680, leaving Passo delle Torri, Forest & coast unchanged).
+    const larioGold=band(5200,5480,6380,6680,r.d)*.28
+    const warm=Math.min(1,g+larioGold*.85)
     // Follow the shoulder of the cirque into low sunlight. Hold
     // the direction across both switchbacks (station can run backwards).
     const high=smooth(10200,13320,r.d)*smooth(17560,14505,r.d)
@@ -281,21 +285,21 @@ export function lighting(scene,a,renderer,quality){
     l.highland.value=high
     const angle=mix(late,daylight.passAzimuth,high)
     const shelf=smooth(11800,13360,r.d)*smooth(15820,14505,r.d)
-    const elevation=mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g)+jitter[1]
+    const elevation=mix(mix(daylight.elevation,daylight.passElevation,shelf)-larioGold*.34,.063,g)+jitter[1]
     l.snowReturn=r.snow*(1.-r.tunnel)
     l.dir.value.set(Math.cos(angle+jitter[0])*Math.cos(elevation),Math.sin(elevation),Math.sin(angle+jitter[0])*Math.cos(elevation)).normalize()
     if(!preflight&&!jitter[0]&&!jitter[1])cloud.update(r,time,l.dir.value,l.work,high)
-    l.sunColor.value.set(1.59+.19*g,1.33-.71*g,1.1-.84*g)
+    l.sunColor.value.set(1.59+.19*warm,1.33-.56*g-.20*larioGold,1.1-.74*g-.30*larioGold)
     const fixture=bay(r,l.origin.value)
     const {light,paint}=lining(r.d)
     l.lining.value.set(...light,paint)
     if(fixture)l.fixture.value.set(fixture.x,fixture.y,fixture.z,fixture.weight)
     else l.fixture.value.set(0,0,0,0)
-    l.gold.value=g;l.t.value=time;l.shade.value=r.tunnel
+    l.gold.value=Math.max(g,larioGold*.42);l.t.value=time;l.shade.value=r.tunnel
     sun.target.position.set(r.x,r.h,l.origin.value-station)
     sun.position.copy(sun.target.position).addScaledVector(l.dir.value,70)
-    sun.color.setRGB(1,.879-.39*g,.747-.52*g)
-    sun.intensity=3.7+.25*g
+    sun.color.setRGB(1,.879-.39*g-.10*larioGold,.747-.52*g-.19*larioGold)
+    sun.intensity=3.7+.25*g+.22*larioGold
     dome.position.copy(sun.target.position)
   }
   return l

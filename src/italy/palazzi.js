@@ -138,7 +138,7 @@ function belvedere(m,w,d,seed,trim,row=0){
     if(r()<.467)m.box(x,1.60,front-.15,.376,.444,.379,dim(0x984e38,r()*.318+.762),P.plaster,1.46)
     if(r()<.766&&row<3){
       const width=.92+r()*1.28,h=width*(1.55+r()*.85)
-      const g=dim(0x9eb290,.74+r()*.24)
+      const g=dim(row===0?0x94aa86:0x9eb290,.74+r()*.24)
       puff(m,r,2,x,.32+h*.14,front-1.08,width,h,g,row>=2?6:10)
     }
   }
@@ -156,21 +156,22 @@ function belvedere(m,w,d,seed,trim,row=0){
   // Grounded multi-layered garden shrubs & rounded hydrangea/rose clusters spilling
   // organically over the coping and railing (street-level row 0 gets full blooms;
   // uphill row >= 1 stays lean to avoid unseen hillside canopy overdraw).
-  const n=1+(w/(row>=2?2.8:1.95)|0)
+  const n=1+(w/(row>=2?2.8:row===0?1.65:1.95)|0)
   for(let i=0;i<n;i++){
     const x=span*((i+.5)/n-.5)
-    if(r()<.88){
-      puff(m,r,i%2?2:3,x+(r()-.5)*.62,.86+r()*.35,front-.52+(r()-.5)*.24,
-        1.26+r()*.52,1.22+r()*.58,dim(0xa6b898,.78+r()*.26),row>=1?5:8)
+    if(r()<.92){
+      const shCol=row===0?((i%2)?0x9eb28e:0x8da27e):0xa6b898
+      puff(m,r,i%2?2:3,x+(r()-.5)*.58,.86+r()*.36,front-.48+(r()-.5)*.22,
+        1.32+r()*.56,1.26+r()*.60,dim(shCol,.80+r()*.24),row>=1?5:10)
     }
-    if(row===0&&r()<.76){
-      const flowerCol=(seed+i)%3===1?0xeeb8c0:0xe8f0dc
-      const cx=x+(r()-.5)*.58,cy=.98+r()*.52,cz=front-.10+(r()-.5)*.22
-      const blooms=5+((seed+i)%3)
+    if(row===0&&r()<.86){
+      const flowerCol=(seed+i)%3===1?0xf0bcc4:0xedf3e0
+      const cx=x+(r()-.5)*.54,cy=1.02+r()*.58,cz=front-.08+(r()-.5)*.22
+      const blooms=7+((seed+i)%3)
       for(let k=0;k<blooms;k++){
         const a=k*2.399+r()*.7
-        const ox=Math.cos(a)*(.14+r()*.18),oy=(r()-.35)*.24,oz=Math.sin(a)*.12+.06
-        spray(m,7,cx+ox,cy+oy,cz+oz,.52+r()*.26,.46+r()*.26,
+        const ox=Math.cos(a)*(.16+r()*.20),oy=(r()-.30)*.28,oz=Math.sin(a)*.14+.08
+        spray(m,7,cx+ox,Math.max(.95,cy+oy),cz+oz,.56+r()*.28,.50+r()*.28,
           (r()-.5)*1.8,.35+r()*.8,(r()-.5)*1.0,dim(flowerCol,.86+r()*.14),.88)
       }
     }
@@ -208,6 +209,7 @@ function plastered(m,{w,d,color,near,lot},H){
 
 function villa(m,origin,opts){
   const {w,d,levels,color,tint,cell,bays,cellar,seed,near,cafe}=opts
+  const detailed=near||(!!opts.roadside&&!m.compact)
   // Subtle seed-keyed storey height variation prevents uniform horizontal cornice lines.
   const floorH=m.compact?3.04:3.18+((seed%11)-5)*.028
   const H=levels*floorH+(.103+(seed%83)*.0097),r=rng(seed)
@@ -271,7 +273,7 @@ function villa(m,origin,opts){
         }
       }
     }
-    if(near&&j<3){
+    if(detailed&&j<3){
       for(const sign of [-1,1]){
         m.front(sign*(a*.5-.153),H/2,z+.018,.294,H,trim,P.plaster,.27,4)
         if(!m.compact&&j===0&&sign===1)plumbing(m,sign*(a/2-.233),z,H)
@@ -281,7 +283,7 @@ function villa(m,origin,opts){
     }
     for(let y=0;y<levels;y++)for(let col=0;col<n;col++){
       const x=(col-(n-1)/2)*pitch,h=.18+floorH*y
-      const show=near&&(m.compact?j<=1:j<3),store=y===0&&hasShop&&j===0
+      const show=detailed&&(m.compact?j<=1:j<3),store=y===0&&hasShop&&j===0
       const door=col===portal&&y===0&&!cafe
       if(door||store){
         const width=door?1.52:Math.min(pitch-.407,2.37)
@@ -296,13 +298,13 @@ function villa(m,origin,opts){
       }
       const w0=Math.min(pitch*.83,cell===P.hotel?1.455:2.011)
       const tall=y===1&&!wing&&style!==1
-      const attic=levels>=4&&y===levels-1&&(near?(!m.compact&&n>=4&&seed%2===0):(seed%3===0))
+      const attic=levels>=4&&y===levels-1&&(detailed?(!m.compact&&n>=4&&seed%2===0):(seed%3===0))
       const paneH=attic?1.04:tall?2.186:1.583
       const cy=h+(attic?1.38:tall?1.182:1.501)
       const light=.641+.396*variation()
       const relief=show&&cell!==P.hotel&&(j===0||!m.compact)&&(variation()>.167||!m.compact)
       const width=relief?w0*.503:w0
-      if(!near&&!m.compact){
+      if(!detailed&&!m.compact){
         if(j===0){
           if(n>=3&&(seed+y*7+col*11)%7===0&&!(col===0&&n===3))continue
           if(y===levels-1&&col===Math.floor(n*.5)&&seed%3===0&&w0>1.1){
@@ -324,7 +326,7 @@ function villa(m,origin,opts){
         upperWindow(m,x,cy,z,w0*.92,paneH,cell,light*.92,details,seed+y*7+col+j*13)
         continue
       }
-      if(near&&!m.compact&&j===0){
+      if(detailed&&!m.compact&&j===0){
         if(y>=2&&n>=4&&(seed+y*7+col*11)%13===0)continue
         if(y===levels-1&&col===portal&&seed%3===0&&w0>1.2){
           m.layer='trim'
@@ -589,14 +591,17 @@ export function palazzi(m,line,ground){
         const here=u+.5*w
         u+=w+1.1+edgeRng()*1.8
         const p=line.at(here)
-        const color=pick(borgo,edgeRng),tint=pick(roofs,edgeRng),cell=pick(shutters,edgeRng)
+        const warmNorth=[0xddb87e,0xd9c49a,0xd29c68,0xe0cda6]
+        const baseColor=pick(borgo,edgeRng),tint=pick(roofs,edgeRng),baseCell=pick(shutters,edgeRng)
+        const color=from===748?warmNorth[seed%warmNorth.length]:baseColor
+        const cell=from===748?P.olive:baseCell
         const lot=uphill++
         if(!m.owns(p.s))continue
         const x=besideLane(p,-setback-d*.5,0,half+spin)
         const seat=ground(x.s,x.x-route(x.s).x)
         x.h=Math.max(x.h,seat.y)+.25
         const form=['gable','stepped','dormer','hip','ridge','stepped'][seed%6]
-        villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:14.5,seed,near:false,cafe:false,form,row:0})
+        villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:14.5,seed,near:false,roadside:true,cafe:false,form,row:0})
       }
     }
     // Wooded lakeside headland villas (Villa Cipressi / Monastero style):

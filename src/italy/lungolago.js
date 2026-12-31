@@ -18,12 +18,12 @@ function basket(m,seed){
     const a=i*PI*2/3
     m.pipe([[x,2.877,0],[x+.298*cos(a),2.256,.298*sin(a)]],.009,iron,3)
   }
-  for(let i=0;i<12;i++){
-    const a=i*2.39996,b=.16+.113*r(),j=x+b*cos(a),k=b*sin(a)
-    const hue=seed%2===0?0xfffcf3:0xffd8e8
-    spray(m,2,j,2.197,k,.443,.387+r()*.201,PI*.5-a,1.22*r()+.036,.45*r()-.251,0xa8ce86)
-    spray(m,7,j,2.142,k,.409,.334+r()*.211,PI*.5-a,.979+r()*.563,.893*r()-.44,hue)
-    if(i%2===1)spray(m,5,j,2.19,k,.429,.412+.34*r(),PI*.5-a,-.898-r()*.453,.267*r(),0xb8c5ad,.844)
+  for(let i=0;i<16;i++){
+    const a=i*2.39996,b=.14+.13*r(),j=x+b*cos(a),k=b*sin(a)
+    const hue=[0xd82e2e,0xe2423a,0xee6870][(seed+i)%3]
+    spray(m,2,j,2.197,k,.455,.395+r()*.20,PI*.5-a,1.22*r()+.036,.45*r()-.251,0xa0c282)
+    spray(m,7,j,2.13,k,.46,.39+r()*.22,PI*.5-a,.96+r()*.58,.90*r()-.45,hue)
+    if(i%3===1)spray(m,5,j,2.18,k,.43,.40+.32*r(),PI*.5-a,-.90-r()*.45,.26*r(),0xb0bfa4,.844)
   }
 }
 export function lampione(m,p,off,seed){
@@ -45,7 +45,7 @@ export function lampione(m,p,off,seed){
     const a=i*PI/3,v=cos(a),w=sin(a)
     m.pipe([[x+.196*v,3.021,.196*w],[x+.271*v,3.478,.271*w]],.012,iron,4)
   }
-  if(seed%5!==1)basket(m,seed)
+  if(seed%4!==1)basket(m,seed)
 }
 export function panchina(m,p,seed){
   const wood=seed%3===0?0xb38357:0x9f6d4d
