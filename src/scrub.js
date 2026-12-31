@@ -15,10 +15,10 @@ fn copse(tex:vec4f,detail:vec3f,p:vec3f,eye:vec3f,dir:vec3f,sun:vec3f,sky:vec3f,
   let rim=pow(saturate(dot(normalize(p-eye),dir)),4.);
   let hue=smoothstep(-.48,.59,.31*sin(${phaseRate(.54)}*p.z+.13*p.x)+.317*cos(.21*p.x-${phaseRate(.069)}*p.z)+.39*detail.y);
   let twig=smoothstep(.163,.27,tex.r);
-  let moss=mix(vec3f(.009,.014,.006),vec3f(.073,.083,.021),hue);
-  let leaf=mix(moss,vec3f(.121,.151,.068),.397*tex.b);
+  let moss=mix(vec3f(.008,.014,.008),vec3f(.036,.050,.022),hue);
+  let leaf=mix(moss,vec3f(.062,.088,.048),.36*tex.b);
   let grain=clamp(.067+tex.g*tex.g*2.38,.081,1.25);
-  let tip=mix(leaf*grain,vec3f(.62,.57,.31),.38*smoothstep(.682,.93,tex.b));
+  let tip=mix(leaf*grain,vec3f(.18,.21,.10),.18*smoothstep(.72,.95,tex.b));
   let material=mix(tip,vec3f(.109,.075,.041)*tex.r,twig);
   let height=smoothstep(.0,.89,detail.z);
   let open=(.27+.73*height)*(.49+.61*shoot);

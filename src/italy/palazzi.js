@@ -8,19 +8,17 @@ import {besideLane,dim} from './kit.js'
 import {rng,route} from '../route.js'
 
 
-// Authentic Varenna plaster luminance & hue spread: chalky limewash off-whites,
-// pale butter-cream, cool weathered Lombardy stone-grey, dusty ochre/terracotta,
-// and deep faded Venetian oxblood so hillside villas break out of a uniform band.
-const borgo=[0xdfd3bc,0xc89a56,0xdec384,0xb87454,0xb0ab9c,0xc4a16e,
-  0xd8cab0,0xb47344,0xc8a66e,0x8c4434,0xd8be86,0xba886a,
-  0x96503c,0xcabca0,0x8e9482,0xbe8c4a,0xd8cbb2,0xb47c5e,0xc2a47e]
-// Mix warm aged coppi terracotta with weathered Lombardy grey-slate & pale clay.
-const roofs=[0x86644f,0x64686b,0x9b6f51,0x5f4f45,0xb28967,0x585c5f,
-  0x825942,0x746e68,0x91664a,0x665649,0xa47a5c,0x534c46]
-const shutters=[P.olive,P.olive,P.ocean,P.oxblood,P.olive,P.hotel]
-// Expanded weathered Lombardy shutter paint tones: sage, Lake Como slate-blue,
-// aged chestnut umber, deep oxblood, dark cypress, dusty teal, and worn ochre.
-const shutterTones=[0x41594a,0x455b66,0x5b4234,0x733b30,0x304438,0x556a6c,0x715a41]
+// Sun-baked Varenna Lombardy plaster palette: rich golden ochre, warm amber,
+// weathered apricot/salmon, aged sandstone cream, and dusty Venetian terracotta.
+const borgo=[0xd8bc86,0xc88e44,0xdcb368,0xbd6e48,0xc4b08e,0xc99658,
+  0xd4b986,0xb96c3c,0xcc9b58,0x984634,0xdcb872,0xc4805c,
+  0xa4543c,0xcab184,0xaa9e82,0xc58840,0xd6ba88,0xbe7750,0xc69d6a]
+// Warm golden-terracotta barrel coppi tiles mixed with occasional weathered clay/slate.
+const roofs=[0x9c5e3a,0x825438,0xae6c42,0x744d36,0xba7c4c,0x645c56,
+  0x965836,0x885c3e,0xa6663e,0x7a5038,0xb07246,0x6b5140]
+const shutters=[P.olive,P.olive,P.olive,P.oxblood,P.olive,P.hotel]
+// High-contrast dark bottle-green & cypress-green Lombardy persiane (matching target).
+const shutterTones=[0x1c3627,0x223e2e,0x284534,0x1a3023,0x2f4b39,0x243b2d,0x384636]
 const white=0xffffff,ivory=0xf5e2c2,iron=0x2d322d,pietra=0xc2b098
 const pick=(list,r)=>list[Math.floor(r()*list.length)]
 const half=Math.PI*.5
@@ -153,27 +151,26 @@ function belvedere(m,w,d,seed,trim,row=0){
       m.box(px,1.49,front-.14,.024,.50,.024,iron,0,0,.78,'u')
     }
   }
-  // Grounded multi-layered garden shrubs & rounded hydrangea/rose clusters spilling
-  // organically over the coping and railing (street-level row 0 gets full blooms;
-  // uphill row >= 1 stays lean to avoid unseen hillside canopy overdraw).
-  const n=1+(w/(row>=2?2.8:row===0?1.65:1.95)|0)
+  // Grounded multi-layered rounded olive garden shrubs & plump creamy-white /
+  // blush-pink hydrangea & rose domes spilling over the mossy rubble coping.
+  const n=1+(w/(row>=2?2.8:row===0?1.50:1.95)|0)
   for(let i=0;i<n;i++){
     const x=span*((i+.5)/n-.5)
-    if(r()<.92){
-      const shCol=row===0?((i%2)?0x9eb28e:0x8da27e):0xa6b898
-      puff(m,r,i%2?2:3,x+(r()-.5)*.58,.86+r()*.36,front-.48+(r()-.5)*.22,
-        1.32+r()*.56,1.26+r()*.60,dim(shCol,.80+r()*.24),row>=1?5:10)
+    if(r()<.95){
+      const shCol=row===0?((i%2)?0x7c9270:0x6d8462):0x96a888
+      puff(m,r,row===0?2:(i%2?2:3),x+(r()-.5)*.54,.84+r()*.36,front-.44+(r()-.5)*.22,
+        1.48+r()*.58,1.34+r()*.56,dim(shCol,.80+r()*.24),row>=1?5:12)
     }
-    if(row===0&&r()<.94){
-      const flowerCol=(seed+i)%3===1?0xf2d8de:0xdcf2de
-      const cx=x+(r()-.5)*.48,cy=1.12+r()*.56,cz=front-.04+(r()-.5)*.22
-      const blooms=11+((seed+i)%4)
+    if(row===0&&r()<.96){
+      const flowerCol=(seed+i)%3===1?0xf5c8d2:0xf8f6e8
+      const cx=x+(r()-.5)*.46,cy=1.10+r()*.58,cz=front+.02+(r()-.5)*.22
+      const blooms=13+((seed+i)%4)
       for(let k=0;k<blooms;k++){
         const a=k*2.399+r()*.55
-        const rad=.14+r()*.22
-        const ox=Math.cos(a)*rad,oy=(r()-.32)*.26,oz=Math.sin(a)*rad*.80+.08
-        spray(m,7,cx+ox,Math.max(.96,cy+oy),cz+oz,.42+r()*.14,.38+r()*.14,
-          (r()-.5)*2.0,.28+r()*.65,(r()-.5)*1.2,dim(flowerCol,.90+r()*.10),.92)
+        const rad=.16+r()*.26
+        const ox=Math.cos(a)*rad,oy=(r()-.30)*.30,oz=Math.sin(a)*rad*.85+.10
+        spray(m,7,cx+ox,Math.max(.96,cy+oy),cz+oz,.50+r()*.18,.48+r()*.18,
+          (r()-.5)*2.0,.52+r()*.68,(r()-.5)*1.2,dim(flowerCol,.94+r()*.06),.95)
       }
     }
   }
@@ -289,7 +286,7 @@ function villa(m,origin,opts){
       if(door||store){
         const width=door?1.52:Math.min(pitch-.407,2.37)
         if(near&&!m.compact){
-          shopfront(m,x,h+1.211,z,width,2.456,door,trim,seed,cafe,carpentry)
+          shopfront(m,x,h+1.211,z,width,2.456,door,trim,seed,cafe,carpentry,opts.lot===6)
           continue
         }
         m.front(x,h+1.253,z+.037,width+.18,2.683,trim)
@@ -371,11 +368,11 @@ function villa(m,origin,opts){
         m.box(0,2.998,z+.141,5.37,.86,.186,iron)
         m.front(0,2.998,z+.238,5.211,.8,white,P.cafe)
         awning(m,0,2.598,z+.119,a-.47,0x276451)
-      }else if(hasShop&&(r()>.31||opts.lot===6)){
-        const color=opts.lot===6?0x265242:r()>.53?0xaf432e:0xd79035
+      }else if(hasShop&&opts.lot!==6&&r()>.31){
+        const color=r()>.53?0xaf432e:0xd79035
         if(m.compact)awning(m,-pitch/2,2.76,z+.1,a-pitch-.21,color)
-        else if(!flowering&&(n>2||seed%2||opts.lot===6))awning(m,-pitch*.52,2.768,z+.291,a-pitch-.274,
-          opts.lot===6?0x265242:[color,0x8e3c31,0xdec8a3,0x2f5945,0x385367,0xebd7b9][seed%6])
+        else if(!flowering&&(n>2||seed%2))awning(m,-pitch*.52,2.768,z+.291,a-pitch-.274,
+          [color,0x8e3c31,0xdec8a3,0x2f5945,0x385367,0xebd7b9][seed%6])
       }
       m.layer='structure'
     }
@@ -648,5 +645,49 @@ export function palazzi(m,line,ground){
     const form=m.compact?(bays<=3&&seed%3===1?'gable':seed%3?'hip':'ridge'):
       ['gable','stepped','dormer','hip','dormer','ridge'][seed%6]
     villa(m,x,{lot,levels,w,d,color,tint,cell,bays,cellar:1.786,seed,near:true,cafe,form})
+  }
+  // Grounded distant Lake Como lakeside hamlet hugging the real dry rocky
+  // shoreline spit (Tile 36, s=6535..6635, off=+22..+42 m, strictly desktop,
+  // structure layer only & zero P.lime!) — never floating detached in open water.
+  if(!m.compact){
+    const prevL=m.layer
+    m.layer='structure'
+    const hamlet=[
+      [6540,26,9.5,6.8,10.5,0xd8bc86,0xa8643c,.18],
+      [6552,32,11.2,7.4,13.2,0xc88e44,0x965836,-.12],
+      [6564,25,9.0,6.6,12.0,0xd4b986,0xae6c42,.08],
+      [6575,38,11.8,7.8,11.6,0xbd6e48,0x825438,-.16],
+      [6586,30,10.4,7.2,14.2,0xdcb368,0xa6663e,.06],
+      [6598,40,11.4,7.6,11.0,0xc4b08e,0x8c5638,-.08],
+      [6609,32,9.8,7.0,12.6,0xc99658,0x9c5e3a,.14],
+      [6621,38,10.6,7.2,11.2,0xd8bc86,0xae6c42,-.10],
+      [6632,30,9.0,6.4,10.0,0xc4805c,0x885c3e,.05]
+    ]
+    for(const [idx,[hs,hoff,hw,hd,hh,hcol,hroof,hyaw]] of hamlet.entries()){
+      if(!m.owns(hs))continue
+      const mr=route(hs)
+      const baseH=Math.max(4.4,mr.h-1.8-(hoff-22)*.14)
+      m.origin({x:mr.x+hoff,s:hs,h:baseH,yaw:hyaw})
+      // Stepped rocky rubble-stone embankment anchoring buildings cleanly to dry shoreline
+      m.box(0,-4.4,0,hw+2.4,9.2,hd+2.4,0x7d7668,P.wall,2.8,.74,'u')
+      m.box(0,hh*.5,0,hw,hh,hd,hcol,P.plaster,3.1,.84,'ut')
+      roof(m,hw,hd,hh,2.1+(idx%3)*.50,hroof,.55)
+      const cols=Math.max(2,Math.round(hw/3.6)),rows=Math.max(2,Math.floor(hh/3.6))
+      for(let fy=0;fy<rows;fy++)for(let fx=0;fx<cols;fx++){
+        const wx=(fx-(cols-1)/2)*(hw*.70/Math.max(1,cols-1))
+        const wy=2.2+fy*3.3
+        m.front(wx,wy,hd*.5+.04,.92,1.40,0x2a3530,P.hotel)
+        m.front(wx,wy,-hd*.5-.04,.92,1.40,0x2a3530,P.hotel)
+      }
+    }
+    if(m.owns(6588)){
+      const mr=route(6588)
+      m.origin({x:mr.x+35,s:6588,h:5.2,yaw:.05})
+      m.box(0,-4.4,0,6.0,9.2,6.0,0x7a7367,P.wall,2.4,.76,'u')
+      m.box(0,10.5,0,4.0,21.0,4.0,0x8f887b,P.wall,2.6,.82,'u')
+      roof(m,4.2,4.2,21.0,3.6,0x746d64,1)
+      for(const sz of [-2.04,2.04])m.front(0,18.0,sz,1.2,2.2,0x1d1c19)
+    }
+    m.layer=prevL
   }
 }

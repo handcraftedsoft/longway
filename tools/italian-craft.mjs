@@ -34,7 +34,7 @@ async function surface(name,tint,contrast=1,retention=.3,rot=0){
 const linen=await surface('rough_linen',[224,222,216],3.71,.027)
 const boards=await surface('old_planks_02',[182,162,145],.871,.291,90)
 const door=await surface('rough_pine_door',[132,98,76],.691,.186)
-const blinds=await surface('worn_shutter',[209,211,204],.743,0)
+const blinds=await surface('worn_shutter',[166,170,162],.743,0)
 panels.push(linen,boards,door,blinds)
 const cream='#f6e9c7'
 function box(x,y,W,H,fill,stroke='none',n=1){
@@ -53,7 +53,7 @@ async function panel(drawing,x=1200,y=238,wear=.657){
   panels.push(raw)
 }
 const shops=[
-  ['FORNO','pane  e  focaccia','#33372d','#e3c887'],
+  ['FORNO','pane  e  focaccia','#221913','#f2d89b'],
   ['Gelateria','ARTIGIANALE','#f4e6c9','#8c3028'],
   ['BOTTEGA','formaggi e vini','#54202a',cream],
   ['Osteria','DEL  PESCE','#224242','#ece4c8'],

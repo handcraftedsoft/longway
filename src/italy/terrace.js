@@ -12,7 +12,7 @@ function canopy(m,brand,spin,closed,rand){
   const height=2.721+rand()*.148
   m.lathe(0,0,0,[[.312,0],[.312,.042],[.183,.058],[.077,.133],[.054,.333],[.035,.337],
     [.034,height+.038,pecan],[.054,height+.063,brass],[.038,height+.125,brass],[0,height+.156,brass]],iron,8)
-  const ecru=rand()<.43?0xfff5dc:0xffebca,solid=rand()>.53
+  const ecru=rand()<.43?0xfff5dc:0xffebca,solid=rand()>.53||!closed&&(brand===0xfff5dc)
   const main=solid?ecru:dim(brand,1.157)
   if(closed){
     m.rings(8,27,P.linen,2,(t,a)=>{
@@ -70,8 +70,8 @@ function place(m,x,z,offset,linen,rand){
   m.lathe(x,y+.013,z,[[.026,0],[.033,.006],[.043,.056],[.045,.065],[.038,.064],[.036,.058,0x6e391e],[0,.058,0x32180f]],color,10)
   m.pipe([[x+.042,y+.067,z],[x+.064,y+.064,z],[x+.061,y+.039,z],[x+.032,y+.036,z]],.0063,color,4)
 }
-function table(m,linen,rand,n){
-  const marble=rand()>.52,d=.453
+function table(m,linen,rand,n,forceCream=false){
+  const marble=!forceCream&&rand()>.52,d=.453
   m.lathe(0,.681,0,[[.068,0],[.086,.021],[.168,.055],[.432,.061],[d,.089],[d,.113],[0,.116]],
     marble?0xe5daca:0xe4b17c,15,marble?P.plaster:P.boards)
   if(!marble){
@@ -95,10 +95,10 @@ function table(m,linen,rand,n){
   for(let j=0;j<4;j++)spray(m,j%2?2:7,x,.922,z,.137,.167,j*1.67,1.015,0,0xe1f3e7)
 }
 
-export function terrace(m,brand,code,folded){
+export function terrace(m,brand,code,folded,forceCream=false){
   const rand=rng(code*21)
   m.layer='trim'
-  canopy(m,brand,rand(),folded,rand)
+  canopy(m,forceCream?0xfff5dc:brand,rand(),forceCream?false:folded,rand)
   m.layer='detail'
-  table(m,rand()<.862?0xfff2d3:dim(brand,1.23),rand,2+(rand()>.422?1:0))
+  table(m,forceCream?0xfff5df:(rand()<.862?0xfff2d3:dim(brand,1.23)),rand,2+(rand()>.422?1:0),forceCream)
 }

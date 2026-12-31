@@ -422,17 +422,17 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   // Monte di Vezio deep mottled forest floor & soft vegetated Como dolomite
   // cliff faces (smooth transition across Tile 29/30 -> zero s=5400 seam, zero
   // flat triangle faceting via smooth interpolated vezioN normal!).
-  let vezio=smoothstep(5060.,5240.,station)*(1.-smoothstep(6480.,6680.,station))*smoothstep(-4.,-22.,v.x);
+  let vezio=smoothstep(5060.,5240.,station)*(1.-smoothstep(6960.,7160.,station))*smoothstep(-4.,-22.,v.x);
   let southSpit=smoothstep(5100.,5250.,station)*(1.-smoothstep(5720.,5795.,station))*smoothstep(3.5,11.,v.x)*smoothstep(4.1,4.9,p.y);
   // Shadowed garden humus & mossy masonry on steep hillside terrain slivers
-  // peeking between stepped Porto Lario houses (eliminates cold blue-grey rock).
-  let villageBank=smoothstep(5660.,5760.,station)*(1.-smoothstep(6180.,6280.,station))*smoothstep(18.,38.,v.x)*(1.-smoothstep(118.,142.,v.x))*smoothstep(6.2,9.5,p.y);
+  // peeking between stepped Porto Lario houses & northern bay exit (u=890..1020).
+  let villageBank=smoothstep(5660.,5760.,station)*(1.-smoothstep(6440.,6600.,station))*smoothstep(12.,34.,v.x)*(1.-smoothstep(118.,142.,v.x))*smoothstep(5.4,8.5,p.y);
   // From high aerial hillside vantages (eye.y > 160 m), fold the distant beige
   // bypass road verge (s=5060..6350, |v.x|<34) seamlessly into dark woodland.
   let aerialVerge=smoothstep(220.,440.,d)*smoothstep(160.,280.,eye.y)*smoothstep(5060.,5220.,station)*(1.-smoothstep(6320.,6460.,station))*(1.-smoothstep(20.,40.,abs(v.x)))*smoothstep(4.1,4.8,p.y);
   // Warm-neutral wooded leaf-litter & olive humus across BOTH shaded bypass verges
-  // (s=5420..6500, |v.x|<26) so canopy-shaded ground never shifts indigo-blue!
-  let roadForest=smoothstep(5420.,5560.,station)*(1.-smoothstep(6360.,6500.,station))*(1.-smoothstep(14.,28.,abs(v.x)))*smoothstep(4.1,4.9,p.y);
+  // (s=5420..6640, |v.x|<28) so canopy-shaded ground never shifts indigo-blue!
+  let roadForest=smoothstep(5420.,5560.,station)*(1.-smoothstep(6480.,6640.,station))*(1.-smoothstep(14.,28.,abs(v.x)))*smoothstep(4.1,4.9,p.y);
   let vezioZone=max(max(vezio,southSpit),max(max(aerialVerge,villageBank),roadForest));
   if(vezioZone>.001){
     let lowView=1.-smoothstep(120.,240.,eye.y);

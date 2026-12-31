@@ -54,10 +54,10 @@ fn bladeLighting(tex:vec4f,st:vec2f,b:vec4f,sun:vec3f,light:vec3f,p:vec3f,eye:ve
   let crown=mix(vec3f(.038,.052,.026),vec3f(.079,.103,.053),seed);
   let leaf=mix(vec3f(.119,.096,.076)*tex.g,crown*tex.g*1.65,smoothstep(.015,.09,tex.r));
   let fir=leaf*(.41+.87*tex.b)*(.71+.45*tex.r);
-  let shrubbery=mix(vec3f(.014,.027,.008),vec3f(.059,.069,.022),seed);
+  let shrubbery=mix(vec3f(.010,.022,.010),vec3f(.038,.052,.024),seed);
   let leafLight=clamp(.089+2.57*tex.g*tex.g+.426*tex.b+.164*tex.r,.13,1.226);
   let tips=smoothstep(.421,.928,tex.b);
-  let bush=mix(shrubbery,vec3f(.247,.189,.089),tips*.279)*leafLight;
+  let bush=mix(shrubbery,vec3f(.12,.14,.065),tips*.16)*leafLight;
   let scrub=1.-step(.2,abs(b.y-6.));
   let paired=scrub>.5&&b.w<0.;
   let tint=select(b.w,-1.-b.w,paired);

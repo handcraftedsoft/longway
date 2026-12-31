@@ -56,7 +56,7 @@ export function puff(m,r,id,x,y,z,w,h,col,n,stems=false){
     const rise=r(),bank=r()-.5
     const tip=stems?.684*reach:reach
     const root=stems?.084+.46*v:v*.628-.122
-    const lift=leaf?.267+.842*v+rise*.388:v*1.274-.099+rise*.316
+    const lift=leaf?.18+.72*v+rise*.32:v*1.274-.099+rise*.316
     const yaw=PI*.5-a
     const length=h*size*(stems?.702:.764)
     const twist=leaf?w*size*.292*sin(3.79*i+a):0
@@ -121,9 +121,10 @@ export function pergola(m,r,w,z){
 
 export function boxFlowers(m,x,y,z,w,seed){
   for(let j=0;j<5;j++){
-    const X=x+w*(j-2)*.185,d=.38+.08*sin(seed+j)
-    spray(m,5,X,y-.012,z,.76,.30,j*.731-1,.22,0,0xc6d8b4,.734)
-    spray(m,7,X,y+.01,z+.065,.48,d,.36*cos(j),1.05,.152*sin(seed+j),(Math.round(seed)+j)%3===0?0xe84848:0xd82e2e,.90)
+    const X=x+w*(j-2)*.185,d=.40+.08*sin(seed+j)
+    spray(m,5,X,y-.012,z,.76,.31,j*.731-1,.22,0,0xb6ca9e,.734)
+    const c=(Math.round(seed)+j)%3===0?0xe85878:(Math.round(seed)+j)%3===1?0xf2a0b4:0xd82e2e
+    spray(m,7,X,y+.02,z+.072,.50,d,.36*cos(j),1.02,.152*sin(seed+j),c,.92)
   }
 }
 

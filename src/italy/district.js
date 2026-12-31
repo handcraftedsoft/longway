@@ -93,10 +93,10 @@ export function district(maps,l,cube){
       const roofMicro=wX.mul(1.18).sub(wZ.mul(.92)).cos().add(wX.mul(1.62).add(wZ.mul(1.24)).sin().mul(.55))
       const courseTile=wX.mul(2.15).add(wZ.mul(1.78)).sin().mul(.095).add(rgb.r.sub(.5).mul(.36))
       const coppiWave=wX.mul(13.5).add(wZ.mul(4.2)).sin().mul(.5).add(wZ.mul(13.5).sub(wX.mul(4.2)).sin().mul(.5))
-      const coppiRidge=coppiWave.mul(.16).add(.96)
-      const mossMask=roofMacro.mul(.28).add(roofMid.mul(.24)).add(roofMicro.mul(.18)).add(rgb.r.sub(.5).mul(.46)).smoothstep(.02,.56)
-      const roofHue=mix(vec3(.74,.56,.44),vec3(1.12,.92,.76),roofMacro.mul(.22).add(roofMid.mul(.16)).add(.50).clamp(0,1))
-      const tilePatch=roofMacro.mul(.11).add(roofMid.mul(.09)).add(roofMicro.mul(.06)).add(courseTile).add(.88).clamp(.56,1.16).mul(coppiRidge)
+      const coppiRidge=coppiWave.mul(.28).add(.92)
+      const mossMask=roofMacro.mul(.28).add(roofMid.mul(.26)).add(roofMicro.mul(.20)).add(rgb.r.sub(.5).mul(.54)).smoothstep(-.02,.52)
+      const roofHue=mix(vec3(.88,.54,.32),vec3(1.24,.88,.56),roofMacro.mul(.24).add(roofMid.mul(.18)).add(.50).clamp(0,1))
+      const tilePatch=roofMacro.mul(.13).add(roofMid.mul(.11)).add(roofMicro.mul(.07)).add(courseTile).add(.88).clamp(.48,1.22).mul(coppiRidge)
       const plasterWall=slot.equal(P.plaster)
       // Weathered Lombardy intonaco variation, subtle lime-mortar courses, rain-drip
       // patina, and capillary ground-contact plinth on BOTH waterfront & hillside walls.
@@ -115,39 +115,45 @@ export function district(maps,l,cube){
       const roofTone=coppi.select(mix(coppiBase,coppiBase.mul(vec3(.44,.48,.38)),mossMask.mul(.68)),plasterWall.select(agedWall,wallStone.select(agedStone,rgb.mul(tint))))
       material.colorNode=built.select(roofTone.mul(wet.mul(-.522).add(1)),material.colorNode)
       const n=built.select(bump.rg,vec2(.5))
-      const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-      material.normalNode=normalMap(vec3(n,z),coppi.select(vec2(1.88),wallStone.select(vec2(1.48),vec2(1.08))))
+      const hasOrmeggi=maps.ormeggi&&(!cutout||maps.compact||maps.powder)
+      if(!hasOrmeggi){
+        const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
+        material.normalNode=normalMap(vec3(n,z),vec2(coppi.select(2.25,wallStone.select(1.60,1.08))))
+      }
       material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).add(plasterWall.select(sidePlinth.mul(.20),0)).add(coppi.select(mossMask.mul(.10),0)).clamp(.22,.965),.768)
-      if(maps.ormeggi&&(!cutout||maps.compact||maps.powder)){
+      if(hasOrmeggi){
         const {from,to,pitch,columns,pad,inshore,outshore,across}=pavement
         const width=berths.w*4,height=berths.h*4
         const distance=uv().mul(pitch)
-        const along=distance.x.sub(from).mul(columns/(to-from))
+        // Clamp ormeggi UV & fade AO cleanly to 1.0 outside [from, to] so northern
+        // bastion/approach sidewalks (u > 780) never wrap into stale tree-pit cutouts.
+        const inSpan=distance.x.smoothstep(from,from+4).mul(distance.x.smoothstep(to,to-4))
+        const along=distance.x.clamp(from,to).sub(from).mul(columns/(to-from))
         const part=along.floor().clamp(0,columns-1)
         const x=distance.y.mul(across)
         const acrossWalk=slot.equal(P.lido).select(x.add(outshore),x.negate().add(inshore))
-        const within=along.sub(part).mul(height-2*pad).add(pad)
+        const within=along.sub(part).clamp(0,1).mul(height-2*pad).add(pad)
         const at=vec2(part.mul(width/columns).add(acrossWalk),within).div(vec2(width,height))
         const du=distance.y.mul(across/width)
         const dv=along.mul(1-2*pad/height)
         const uvGrad=vec2(du,dv)
-        const sky=texture(maps.ormeggi,at).grad(dFdx(uvGrad),dFdy(uvGrad)).a
-        const ambient=sky.pow(1.3).clamp(.36,1)
+        const rawSky=texture(maps.ormeggi,at).grad(dFdx(uvGrad),dFdy(uvGrad)).a
+        const sky=mix(float(1),rawSky,inSpan)
+        const ambient=sky.pow(1.25).clamp(.42,1)
         material.aoNode=walk.select(ambient,1)
         // Weathered Lombardy waterfront paving (P.lido alternating sawn-granite
         // trottatoi runner slabs & porphyry fan-cobble bays, P.corte stone slabs):
         // distinct stone slab joints, bold per-slab tonal variation, kerb/coping
         // grime gutters, and irregular damp rainwater/leaf-tannin stain blotches.
         const isLido=slot.equal(P.lido)
-        const stain=ambient.oneMinus().mul(bump.b.mul(.42).add(.26))
-        // Sawn Lombardy granite runner strips (kerb border, wide central walkway
-        // runner, outer balustrade strip, and 0.48 m transverse bay-divider ribs
-        // every 3.6 m along the promenade) breaking the single fan-cobble field.
-        const kerbBand=distance.y.smoothstep(.76,.66)
-        const walkBand=distance.y.sub(2.95).abs().smoothstep(.74,.62)
-        const edgeBand=distance.y.smoothstep(5.65,5.82)
+        const stain=ambient.oneMinus().mul(bump.b.mul(.38).add(.22))
+        // Sawn Lombardy granite runner strips (narrower kerb, central & outer runners
+        // so textured dark porphyry fan-cobbles carry most of the promenade width).
+        const kerbBand=distance.y.smoothstep(.58,.48)
+        const walkBand=distance.y.sub(2.95).abs().smoothstep(.54,.44)
+        const edgeBand=distance.y.smoothstep(5.72,5.88)
         const ribMod=distance.x.div(3.6).fract().sub(.5).abs()
-        const ribBand=ribMod.smoothstep(.085,.060)
+        const ribBand=ribMod.smoothstep(.075,.050)
         const graniteBand=isLido.select(kerbBand.max(walkBand).max(edgeBand).max(ribBand),0)
         // Crisp recessed granite slab mortar joints (1.2 m along runners, plus
         // transverse borders along the edges of every granite strip).
@@ -156,34 +162,36 @@ export function district(maps,l,cube){
         const slabRand=slabX.mul(17.31).add(slabY.mul(43.17)).sin().mul(43758.5453).fract()
         const bayRand=distance.x.div(3.6).floor().mul(29.73).sin().mul(43758.5453).fract()
         const jointLong=distance.x.div(1.2).fract().sub(.5).abs().smoothstep(.445,.490).mul(graniteBand)
-        const borderSeams=distance.y.sub(.71).abs().smoothstep(.065,.015)
-          .max(distance.y.sub(2.27).abs().smoothstep(.065,.015))
-          .max(distance.y.sub(3.63).abs().smoothstep(.065,.015))
-          .max(distance.y.sub(5.74).abs().smoothstep(.065,.015))
-          .max(ribMod.sub(.072).abs().smoothstep(.020,.005))
-        const joints=isLido.select(jointLong.max(borderSeams).mul(.18),distance.x.div(2.2).fract().sub(.5).abs().smoothstep(.455,.494).mul(.16))
+        const borderSeams=distance.y.sub(.53).abs().smoothstep(.055,.012)
+          .max(distance.y.sub(2.45).abs().smoothstep(.055,.012))
+          .max(distance.y.sub(3.45).abs().smoothstep(.055,.012))
+          .max(distance.y.sub(5.80).abs().smoothstep(.055,.012))
+          .max(ribMod.sub(.062).abs().smoothstep(.018,.004))
+        const joints=isLido.select(jointLong.max(borderSeams).mul(.20),distance.x.div(2.2).fract().sub(.5).abs().smoothstep(.455,.494).mul(.16))
         // Irregular organic damp rainwater/oil/tannin stain pools & kerb grime
         const flagWarp=bump.r.sub(.5).mul(2.8).add(bump.b.sub(.5).mul(1.8))
         const flagBroad=wX.mul(.27).add(wZ.mul(.19)).add(flagWarp).sin()
           .add(wX.mul(.14).sub(wZ.mul(.35)).add(flagWarp.mul(.65)).cos().mul(.78)).mul(.15)
         const grimeSpot=wX.mul(.48).add(wZ.mul(.71)).add(bump.b.mul(3.4)).sin()
-          .add(wX.mul(1.06).sub(wZ.mul(.39)).cos().mul(.88)).smoothstep(.34,1.22).mul(.26)
+          .add(wX.mul(1.06).sub(wZ.mul(.39)).cos().mul(.88)).smoothstep(.30,1.18).mul(.28)
         const kerbGrime=distance.y.smoothstep(1.35,0.).mul(.22).add(distance.y.smoothstep(5.5,7.4).mul(.20))
         const footWear=distance.y.sub(2.95).abs().smoothstep(1.6,.20).mul(.14)
         const toneVar=graniteBand.mix(bayRand.sub(.5).mul(.24),slabRand.sub(.5).mul(.28))
-        const flagstone=flagBroad.add(toneVar).add(.54)
-          .sub(grimeSpot).sub(footWear).sub(kerbGrime).sub(joints).clamp(.28,.66)
-        const mineralTint=mix(vec3(.95,.87,.77),vec3(.56,.58,.62),
+        const flagstone=flagBroad.add(toneVar).add(.33)
+          .sub(grimeSpot).sub(footWear).sub(kerbGrime).sub(joints).clamp(.18,.44)
+        const mineralTint=mix(vec3(.96,.87,.76),vec3(.56,.57,.60),
           flagBroad.mul(2.8).add(graniteBand.mix(bayRand,slabRand).mul(.62)).add(.18).clamp(0,1))
-        const patina=mineralTint.sub(stain.mul(vec3(.56,.52,.46))).max(vec3(.28)).mul(flagstone)
-        // Weathered Lombardy porphyry cobbles & darker sawn-granite runner strips
-        // (matching target RGB ~114,102,93 instead of bleached chalky pale concrete).
-        const graniteGrain=vec3(.28,.255,.23).mul(bump.r.mul(.24).add(.86)).mul(tint)
-        const walkBase=mix(material.colorNode,graniteGrain,graniteBand.mul(.56))
+        const patina=mineralTint.sub(stain.mul(vec3(.50,.46,.42))).max(vec3(.22)).mul(flagstone)
+        // Rich dark weathered Lombardy porphyry setts & warm-grey sawn granite runners
+        // (matching Denis target quay-street-chase RGB ~115,103,94 instead of bleached cream).
+        const graniteGrain=vec3(.22,.20,.185).mul(bump.r.mul(.26).add(.85)).mul(tint)
+        const walkBase=mix(material.colorNode.mul(vec3(.88,.84,.80)),graniteGrain,graniteBand.mul(.54))
         material.colorNode=walk.select(walkBase.mul(patina),material.colorNode)
-        const walkN=walk.select(mix(n,vec2(.5),graniteBand.mul(.56)),n)
+        const walkN=walk.select(mix(n,vec2(.5),graniteBand.mul(.48)),n)
         const walkZ=walkN.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-        material.normalNode=normalMap(vec3(walkN,walkZ),vec2(1.08))
+        // Single normalMap evaluation preserving P.coppi roof & P.wall stone relief + P.lido porphyry setts!
+        const normScale=coppi.select(2.25,wallStone.select(1.60,isLido.select(mix(1.88,.85,graniteBand),1.08)))
+        material.normalNode=normalMap(vec3(walkN,walkZ),vec2(normScale))
         const wetEdge=positionWorld.y.smoothstep(4.85,4.15)
         material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.5)).sub(grimeSpot.mul(.52)).sub(graniteBand.mul(.16)).add(joints.mul(.22)).clamp(.22,.94),material.roughnessNode))
       }
@@ -232,12 +240,13 @@ export function district(maps,l,cube){
         const isShelf=vY.greaterThanEqual(.75)
         const eavesShadow=wallH.smoothstep(.90,.988).mul(.46).add(wallH.smoothstep(.82,.97).mul(.10))
         const cornerGrime=wallU.sub(.5).abs().smoothstep(.38,.498).mul(.16)
-        const sillStain=runoff.pow(1.2).mul(rainWave.mul(.24).add(.12)).mul(vec3(.88,.92,.98)).mul(isShelf.select(float(.55),float(1)))
-        const blotch=broadWave.mul(.032).add(.99).clamp(.92,1.06).sub(rainWave.mul(.065))
-        const dirt=vec3(1).sub(sillStain.add(plinth.mul(vec3(.26,.28,.32))).add(cornerGrime)).max(vec3(.44)).mul(eavesShadow.mul(.62).oneMinus()).mul(blotch)
+        const sillStain=runoff.pow(1.2).mul(rainWave.mul(.28).add(.14)).mul(vec3(.88,.92,.98)).mul(isShelf.select(float(.60),float(1)))
+        // Aged sun-baked Lombardy intonaco mottling & lime spalling (0 extra trig ops).
+        const blotch=broadWave.mul(.125).add(.94).clamp(.75,1.09).sub(rainWave.mul(.115))
+        const dirt=vec3(1).sub(sillStain.add(plinth.mul(vec3(.28,.30,.34))).add(cornerGrime)).max(vec3(.38)).mul(eavesShadow.mul(.66).oneMinus()).mul(blotch)
         const agedLime=material.colorNode.mul(dirt)
-        const shelfAo=isShelf.select(light.clamp(.52,1),light.clamp(.38,1))
-        material.aoNode=lime.select(shelfAo.mul(eavesShadow.mul(.42).oneMinus()),material.aoNode)
+        const shelfAo=isShelf.select(light.clamp(.42,1),light.clamp(.28,1))
+        material.aoNode=lime.select(shelfAo.mul(eavesShadow.mul(.48).oneMinus()),material.aoNode)
         material.colorNode=lime.select(agedLime,material.colorNode)
       }
       material.roughnessNode=painted.select(.323,material.roughnessNode)
@@ -352,8 +361,12 @@ export function district(maps,l,cube){
       .add(positionWorld.z.mul(.11).sub(positionWorld.x.mul(.07)).cos().mul(.6)).mul(.28).add(.5).clamp(0,1)
     const pigLum=pigment.r.mul(.2126).add(pigment.g.mul(.7152)).add(pigment.b.mul(.0722))
     const desatAmt=isFlower.select(float(.06),volume.select(float(.26),float(.20)))
-    const creamBloom=slot.equal(7).and(tint.g.greaterThan(tint.r.mul(.80)))
-    const basePig=mix(pigment.rgb,vec3(pigLum.mul(1.24).clamp(0,1)),creamBloom.select(float(.88),float(0)))
+    // In linear space, vivid crimson geraniums (0xd82e2e) have G/R ~ 0.04, while
+    // blush-pink (0xf2d8de) has G/R ~ 0.77 and cream (0xdcf2de) has G/R > 1.0.
+    // Decode cream/blush petals via max-channel peak (never dark red pigLum!).
+    const creamBloom=slot.equal(7).and(tint.g.greaterThan(tint.r.mul(.35)))
+    const petalVal=pigment.r.max(pigment.g).max(pigment.b).mul(1.65).add(.18).clamp(0,1)
+    const basePig=mix(pigment.rgb,vec3(petalVal),creamBloom.select(float(.96),float(0)))
     const cleanPig=mix(basePig,vec3(pigLum),desatAmt).mul(isFlower.select(vec3(1,1,1),volume.select(vec3(.84,.88,.84),vec3(.88,.86,.74))))
     // Blend groveTree floor/sky-fill by camera elevation: lifted olive shadow
     // fill at low harbour waterline views (preventing RGB 6,13,8 shadow pockets

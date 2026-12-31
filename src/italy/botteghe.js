@@ -93,7 +93,7 @@ export function signwriting(m,w,z,seed,n,pitch,store,cafe,flower,r,lot){
     const size=Math.min(3.946,w*.746)
     const at=lot===6?0:seed%3?.0:-right+size*.5+.595
     m.box(at,3.087,z+.196,size+.166,.682,.192,wood,P.boards,1.018,.812,'b')
-    m.front(at,3.087,z+.296,size,.588,cream,shop)
+    m.front(at,3.087,z+.296,size,.588,lot===6?0x6e6050:cream,shop)
     m.box(at,3.439,z+.197,size+.274,.072,.334,dim(wood,1.774),P.boards,1.864)
     if(seed%2===0){
       // Suspended double-sided trade board, perpendicular to the wall.
@@ -113,9 +113,16 @@ export function signwriting(m,w,z,seed,n,pitch,store,cafe,flower,r,lot){
     m.box(a-1.103,1.963,z+.114,.288,.225,.065,0xc3ad8e)
     m.front(a-1.103,1.963,z+.151,.278,.216,cream,P.number)
   }
-  if(cafe||lot===6||store&&street%2){
+  if(lot===6){
+    // Place FORNO chalkboard prominently right beside the bakery bay facing quay-street-chase.
+    menu(m,right-1.15,.158,z+1.06)
+    kitchenGarden(m,r,-right+.72,.135,z+.86,.46)
+    kitchenGarden(m,r,right-.36,.139,z+.82,.48)
+    return
+  }
+  if(cafe||store&&street%2){
     menu(m,-right+.651,.158,z+1.106)
     kitchenGarden(m,r,-right+1.681,.135,z+.991,.642)
   }
-  if(flower||cafe||lot===6||r()<.45)kitchenGarden(m,r,right-.412,.139,z+.811,.624+r()*.42)
+  if(flower||cafe||r()<.45)kitchenGarden(m,r,right-.412,.139,z+.811,.624+r()*.42)
 }

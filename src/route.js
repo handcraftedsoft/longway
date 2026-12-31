@@ -489,13 +489,24 @@ export function section(r,off){
   let chute=0
   if(r.cataract&&off<0){
     const c=r.cataract,z=abs(r.d-c.s)
+    // Round the outer shoulder & back ridge of cataracts[0] (s=6970, seen ahead
+    // from Porto Lario 0.8 km bend) into a broad Lake Como headland while keeping
+    // the waterfall jet corridor (z<=10, a<=22) 100% bit-identical for cascade tests.
+    const larioFall=c.s<7100
     chute=smooth(49+n1*40,8+n2*12,z)*smooth(114,23,a)
     const channel=smooth(c.width*.55,c.width+5,z)
     const stream=c.height*(.29*smooth(8.24,11.72,a)+.034*smooth(11.,14.,a)+.652*smooth(15.43,20.49,a)+.033*smooth(20,24,a))
     const gutter=smooth(4.92,6.26,a)*smooth(8.7,6.2,a)
     const apron=(.48+smooth(4,6.4,z)*.58)*(.31*n3+.34*n2)*smooth(4.6,7.1,a)
-    const cliff=stream-.81*gutter+apron+smooth(7.,16.,a)*channel*(21*n2+7*n3-6)
+    const spikeGate=larioFall?(1.-smooth(10,24,z))*(1.-smooth(21,30,a)):1
+    const cliff=stream-.81*gutter+apron+smooth(7.,16.,a)*channel*(21*n2+7*n3-6)*spikeGate
     lower=mix(lower,cliff,chute)
+    if(larioFall){
+      // Gently sloping organic forested shoulder behind the s=6970 waterfall
+      // (never a flat tabletop shelf and never touching z<=10, a<=22 cascade jets).
+      const slopeRidge=smooth(20,52,a)*smooth(240,58,a)*smooth(230,36,z)*Math.max(0,66-(a-24)*.42+14*n1+9*n2)
+      lower=Math.max(lower,slopeRidge)
+    }
   }
   let rockCover=Math.max(crags,.754*hillside,rock*(1.-river*river))+.87*bankRock
   if(off>6.3&&off<37&&r.d>19565&&r.d<19901){

@@ -40,8 +40,8 @@ export function sash(m,x,y,z,w,h,trim,code,exposure){
   // Interrupt the rake of light with a shallow drip moulding.
   if(code%3!==1)m.box(x,y+h*.5+.142,z+.112,w+.386,.067,.248,trim,P.wall,2,.86,'b')
 }
-export function shopfront(m,x,y,z,w,h,door,trim,seed,cafe,r){
-  const paint=cafe?0x254c3b:[0x382e28,0x524537,olive,0x4e3325,0x57372e][seed%5]
+export function shopfront(m,x,y,z,w,h,door,trim,seed,cafe,r,warmDisplay=false){
+  const paint=warmDisplay?0x2e2118:cafe?0x254c3b:[0x382e28,0x524537,olive,0x4e3325,0x57372e][seed%5]
   const reveal=z+.146
   const sill=y-h/2
   casing(m,x,y,z+.026,w,h,dim(trim,.91),.208,.154)
@@ -63,8 +63,12 @@ export function shopfront(m,x,y,z,w,h,door,trim,seed,cafe,r){
     return
   }
   const shop=(seed*301)%8
-  const room=cafe?0:shop===3||shop===5||shop===6?2:shop===0||shop===1?0:1
-  pane(m,x,y+.072,z+.067,w,h-.156,room,.664+r()*.324)
+  const room=warmDisplay||cafe?0:shop===3||shop===5||shop===6?2:shop===0||shop===1?0:1
+  pane(m,x,y+.072,z+.067,w,h-.156,room,warmDisplay?.98:.664+r()*.324)
+  if(warmDisplay){
+    // Warm sunlit oak pastry display shelves visible inside the FORNO bay window
+    for(const sy of [sill+.72,sill+1.16])m.box(x,sy,z+.088,w-.20,.055,.14,0xca9454,P.boards,1.2,.92,'b')
+  }
   const leaves=seed%3===2?2:3
   for(let i=0;i<=leaves;i++)m.box(x+w*(i/leaves-.5),y,z+.134,
     i===0||i===leaves?.119:.066,h,.153,paint,P.timber,1.16,.77,'utb')

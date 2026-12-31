@@ -129,32 +129,53 @@ function planeTree(m,p,seed){
   foliage(m,r,col,lean,h*.707,.19,h*.396,w*.774)
 }
 
-// Branched 3D Mediterranean holm oak for foreground hillside crowns beneath
-// elevated cameras: compact, fine-scaled broadleaf leaf clusters in authentic
-// muted Mediterranean holm-oak olive tints (no solid pyramid core mesh!).
+// Branched 3D Mediterranean holm oak (Quercus ilex) for close roadside &
+// elevated crowns: curved multi-segment gnarled trunk with basal root flare,
+// crooked elbowed limbs, and dense billowing small-leaf olive clusters (slots
+// 2/3 — never sparse flat plane-tree cards or rigid straight Y-sticks!).
 function holmOak(m,site,seed,h){
-  const r=rng(seed),barkCol=0x5e4d3a
+  const r=rng(seed),barkCol=0x584a3b
   const prevLayer=m.layer
   m.origin(site)
-  const fork=h*.34
-  limb(m,[0,-1.1,0],[.15,fork,-.08],h*.042,h*.026,barkCol,5)
-  const oakTints=[0x718664,0x7e926f,0x667b5b,0x869774]
-  const boughs=6
+  const a0=r()*PI*2,lean=h*(.038+.042*r())
+  const fork=h*(.27+.07*r())
+  const rBase=h*(.044+.008*r()),rMid=rBase*.68,rTop=rBase*.48
+  const p0=[0,-1.0,0]
+  const p1=[cos(a0)*lean*.35,fork*.38,sin(a0)*lean*.35]
+  const p2=[cos(a0+.55)*lean*.82,fork*.74,sin(a0+.55)*lean*.82]
+  const p3=[cos(a0+.25)*lean,fork,sin(a0+.25)*lean]
+  // Curved gnarled 3-segment trunk with basal root buttress flare
+  limb(m,p0,p1,rBase*1.32,rMid*1.05,barkCol,7)
+  limb(m,p1,p2,rMid*1.05,rMid*.84,dim(barkCol,.94),6)
+  limb(m,p2,p3,rMid*.84,rTop,dim(barkCol,.90),6)
+  const oakTints=[0x586d4c,0x647956,0x4e6344,0x6d805c]
+  const boughs=5
   for(let i=0;i<boughs;i++){
-    const a=i*2.39996+r()*.52,reach=h*(.26+.14*r()),rise=h*(.24+.22*r())
-    const mid=[cos(a)*reach*.52,fork+rise*.56,sin(a)*reach*.52]
-    const tip=[cos(a)*reach,fork+rise,sin(a)*reach]
-    limb(m,[.1,fork-.1,-.05],mid,h*.022,h*.012,barkCol,4)
-    limb(m,mid,tip,h*.012,h*.006,barkCol,4)
+    const a=a0+i*2.39996+(r()-.5)*.48
+    const reach=h*(.28+.15*r()),rise=h*(.22+.22*r())
+    const bend=(r()-.5)*.62
+    const originPt=i<2?p2:p3
+    const startH=originPt[1]
+    const elbow=[originPt[0]+cos(a+bend)*reach*.46,startH+rise*(.44+.16*r()),originPt[2]+sin(a+bend)*reach*.46]
+    const tip=[originPt[0]+cos(a)*reach,startH+rise,originPt[2]+sin(a)*reach]
+    const subA=a+(i%2?1:-1)*(.45+.32*r())
+    const subTip=[elbow[0]+cos(subA)*reach*.46,elbow[1]+rise*(.32+.18*r()),elbow[2]+sin(subA)*reach*.46]
+    const br=rTop*(.54+.14*r())
+    limb(m,originPt,elbow,br,br*.58,barkCol,5)
+    limb(m,elbow,tip,br*.58,br*.24,dim(barkCol,.92),4)
+    limb(m,elbow,subTip,br*.44,br*.18,dim(barkCol,.88),4)
     const leafCol=oakTints[(seed+i)%4]
-    // Compact 1.4-2.1 m broadleaf twig clusters (slots 0/1/2)
-    const cw=Math.min(2.15,h*(.15+.04*r())),ch=Math.min(1.90,h*(.13+.04*r()))
-    puff(m,r,i%3,tip[0],tip[1]-ch*.25,tip[2],cw,ch,leafCol,10)
-    puff(m,r,(i+1)%3,mid[0]*1.10,mid[1]+ch*.15,mid[2]*1.10,cw*.95,ch*.90,dim(leafCol,.92),8)
+    // Dense billowing multi-angle small-leaf olive/laurel domes (slots 2 & 3)
+    // fully enveloping both the elbow forks and outer branch tips.
+    const cw=Math.min(2.65,h*(.20+.05*r())),ch=Math.min(2.35,h*(.17+.05*r()))
+    puff(m,r,i%2?2:3,tip[0],tip[1]-ch*.32,tip[2],cw,ch,leafCol,13)
+    puff(m,r,i%2?3:2,subTip[0],subTip[1]-ch*.30,subTip[2],cw*.92,ch*.88,dim(leafCol,.92),10)
+    puff(m,r,2,elbow[0],elbow[1]-ch*.14,elbow[2],cw*.90,ch*.82,dim(leafCol,.84),9)
   }
-  const topW=Math.min(2.35,h*.19),topH=Math.min(2.0,h*.16)
-  puff(m,r,0,0,fork+h*.28,0,topW,topH,0x879976,12)
-  puff(m,r,1,0,fork+h*.12,0,topW*.95,topH*.85,0x6c8060,9)
+  // Full rounded central crown cap hiding the upper trunk crotch cleanly from below
+  const topW=Math.min(2.95,h*.25),topH=Math.min(2.45,h*.20)
+  puff(m,r,2,p3[0],p3[1]+h*.24,p3[2],topW,topH,0x667a58,14)
+  puff(m,r,3,p3[0],p3[1]+h*.08,p3[2],topW*.96,topH*.84,0x4e6244,12)
   m.layer=prevLayer
 }
 
@@ -259,11 +280,11 @@ export function gardens(m,line,seat,tile){
     }
     planeTree(m,place,u*661)
   }
-  // Open airy overarching plane trees closing the u=442->492 quay gap (for
-  // dappled quay-street-chase shadows) AND framing the 0.8 km northern approach.
+  // Open airy overarching plane trees closing the u=442->492 quay gap cleanly
+  // without overlapping 5 dense canopies across u=450..500, plus 0.8 km framing.
   if(!m.compact){
     for(const [u,off] of [
-      [468,setback(468)-1.2],[474,setback(474)-1.5],[484,setback(484)-1.4],
+      [472,setback(472)-1.5],[484,setback(484)-1.4],
       [764,6.2],[774,5.4],[784,5.4],[764,-6.4],[776,-6.0]
     ]){
       const p=line.at(u)
@@ -318,6 +339,20 @@ export function gardens(m,line,seat,tile){
       const site=ground(p,d)
       site.h-=.6
       cypress(m,site,u*193+Math.round(d*10),h)
+    }
+    // Grounded olive & cypress greenery framing the Tile 36 shoreline hamlet
+    // (canopy layer only -> zero extra shrubs/structure draw batches on T36!).
+    const hamR=rng(658636)
+    for(const [hs,hoff,hh] of [
+      [6536,20,7.5],[6548,22,12.5],[6560,19,8.5],[6572,22,14.0],
+      [6584,20,9.5],[6596,24,13.5],[6610,22,12.0],[6626,24,10.5],[6636,26,8.0]
+    ]){
+      if(!m.owns(hs))continue
+      const mr=route(hs)
+      const root=seat(hs,hoff)
+      const by=Number.isFinite(root.y)?Math.max(4.5,root.y):5.0
+      m.origin({x:mr.x+hoff,s:hs,h:by,yaw:hamR()*6.28})
+      puff(m,hamR,2,0,hh*.36,0,hh*.42,hh*.88,0x485c42,10)
     }
     // Broad dense 3D holm-oak & stone-pine crowns billowing over the northern promontory
     // (pure crisp 3D canopy in cool olive-slate matching Monte di Vezio impostors!)
@@ -866,11 +901,38 @@ function bank(m,line,seat,tile,leaf,clumps){
     }
     const spread=Math.min(1,.47*(Math.abs(p.x-x)-4.06))
     if(j%3===0&&moss>.523&&spread>.61){
-      const h=(.281+1.521*r()**2)*spread*(.334+moss)
-      leaf.push(root.x,root.y-h*.38,z,h*(1.732+.592*r()),h*1.37,6,r(),moss+.116)
+      // Break up continuous uniform roadside billboard walls at u=220..330 and
+      // u=803..980: keep sparse varied dark Mediterranean scrub + extra limestone rock.
+      const nearVerge=Math.abs(p.x-x)<12.5
+      if(!m.compact&&nearVerge&&j%4!==0)continue
+      const h=(.26+1.32*r()**2)*spread*(.32+moss)
+      leaf.push(root.x,root.y-h*.38,z,h*(1.62+.52*r()),h*1.28,6,r(),.12+.36*r())
     }else if(Math.abs(p.x-x)>14.0){
       const h=(.119+.455*r()**2)*(1.373*moss+.37)*(.364+.656*spread)
       clumps.push(root.x,root.y-h*.132,z,h*(1.47+r()),h,32+(j%4),r(),moss)
+    }
+  }
+  // Scattered dark multi-lobed Mediterranean 3D maquis shrubs along the u=215..338
+  // and u=830..965 left rocky verges (replaces the removed uniform billboard row!).
+  if(!m.compact){
+    const maqR=rng(994121+tile.id)
+    for(const [u0,u1,nShrubs] of [[212,340,26],[826,968,28]]){
+      for(let k=0;k<nShrubs;k++){
+        const u=u0+(u1-u0)*(k+maqR()*.8)/nShrubs
+        const p=line.at(u)
+        if(!m.owns(p.s))continue
+        const d=-5.8-maqR()*7.4
+        const site=besideLane(p,d)
+        const off=site.x-route(site.s).x
+        if(off<5.2)continue
+        const root=seat(site.s,off)
+        if(!Number.isFinite(root.y)||root.y<4.6)continue
+        site.x=root.x;site.h=root.y
+        const sh=1.05+maqR()*1.65
+        m.origin(site)
+        puff(m,maqR,k%2?2:3,0,-sh*.06,0,sh*(.88+.36*maqR()),sh*(.92+.24*maqR()),
+          dim(k%3===0?0x586b4c:k%3===1?0x667856:0x4b5e42,.84+maqR()*.22),10)
+      }
     }
   }
 }

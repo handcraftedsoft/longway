@@ -45,7 +45,9 @@ export function lampione(m,p,off,seed){
     const a=i*PI/3,v=cos(a),w=sin(a)
     m.pipe([[x+.196*v,3.021,.196*w],[x+.271*v,3.478,.271*w]],.012,iron,4)
   }
-  if(seed%4!==1)basket(m,seed)
+  // Keep lush crimson geranium baskets along the town quay (u < 740) while
+  // leaving northern 0.8 km approach streetlamps clean wrought iron like the target.
+  if(seed%4!==1&&seed<740)basket(m,seed)
 }
 export function panchina(m,p,seed){
   const wood=seed%3===0?0xb38357:0x9f6d4d
