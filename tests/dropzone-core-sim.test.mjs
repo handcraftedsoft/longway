@@ -14,6 +14,7 @@ import {openingModels,coachTextures} from '../src/assets.js'
 import {originAt} from '../src/route.js'
 import {cameraRelativeSpherePositions,planetImpostor,earthTexturePoint,screenFacingQuaternion} from '../src/dropzone/core/globe.js'
 import {configureChapterCamera,terrainFov,nadirInFrame,DRIVE_FOV,CANOPY_FOV} from '../src/dropzone/core/camera.js'
+import {fallbackHint} from '../src/dropzone/core/overlay.js'
 import {Quaternion,Vector3,PerspectiveCamera} from 'three/webgpu'
 
 function runUntil(sim,predicate,limit=140){
@@ -338,6 +339,16 @@ test('Planet vertices stay camera-relative so Earth textures can sample',()=>{
   assert.ok(Math.abs(target[1]+38969)<1e-3)
   assert.ok(Math.abs(target[4]+(6371000+6371000+38969))<1e-2)
   assert.ok(Math.hypot(target[0],target[1],target[2])<40000)
+})
+
+test('Drop Zone fallback hint stays empty during hatch and freefall',()=>{
+  assert.equal(fallbackHint({phase:'capsule',mach:0,spin:{active:false}}),'Choose a destination')
+  assert.equal(fallbackHint({phase:'hatch',mach:0,spin:{active:false}}),'')
+  assert.equal(fallbackHint({phase:'freefall',mach:.44,spin:{active:false}}),'')
+  assert.equal(fallbackHint({phase:'freefall',mach:1.25,spin:{active:false}}),'MACH 1.25')
+  assert.equal(fallbackHint({phase:'freefall',mach:1.1,spin:{active:true,recoveryHint:'Counter-steer'}}),'Counter-steer')
+  assert.equal(fallbackHint({phase:'canopy',mach:.2,spin:{active:false}}),'Steer into a landing ring')
+  assert.equal(fallbackHint({phase:'error',loading:{error:'stream failed'}}),'stream failed')
 })
 
 test('Drop Zone loads both car bodies without changing the normal garage lists',()=>{

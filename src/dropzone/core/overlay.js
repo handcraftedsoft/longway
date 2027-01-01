@@ -1,11 +1,21 @@
 // Minimal CORE fallback HUD and controls. Disabled when the HUD module loads.
+export function fallbackHint(state){
+  if(state.phase==='error')return state.loading?.error||'Drop Zone failed'
+  if(state.phase==='capsule')return 'Choose a destination'
+  if(state.spin?.active)return state.spin.recoveryHint||''
+  if(state.phase==='canopy')return 'Steer into a landing ring'
+  if(state.phase==='driving')return 'Drive'
+  if(state.mach>=1.2)return 'MACH '+Number(state.mach).toFixed(2)
+  return ''
+}
+
 export function createFallbackOverlay(container,input,{hudAttached=false}={}){
   const root=document.createElement('div')
   root.id='dz-core-fallback'
   root.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:8;font:600 13px/1.35 ui-sans-serif,system-ui;color:#eef3ea;text-shadow:0 1px 2px #000'
   root.innerHTML=`
     <div data-telemetry style="position:absolute;left:18px;top:18px;background:#07110bcc;padding:10px 12px;border:1px solid #9dffb055;min-width:180px"></div>
-    <div data-hint style="position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#07110bcc;padding:8px 12px;border:1px solid #9dffb055"></div>
+    <div data-hint hidden style="position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#07110bcc;padding:8px 12px;border:1px solid #9dffb055;display:none"></div>
     <div data-pick style="position:absolute;right:18px;top:18px;display:flex;flex-direction:column;gap:8px;pointer-events:auto"></div>
     <div data-steer style="position:absolute;left:18px;bottom:18px;pointer-events:auto;background:#07110bcc;padding:8px 10px;min-width:120px;min-height:72px">Steer<br>WASD / arrows / left stick</div>
     <div data-look style="position:absolute;right:18px;bottom:18px;pointer-events:auto;background:#07110bcc;padding:8px 10px;min-width:120px;min-height:72px">Look<br>drag right side / right stick</div>
@@ -95,13 +105,11 @@ export function createFallbackOverlay(container,input,{hudAttached=false}={}){
       fade.style.opacity=String(state.fade||0)
       telemetry.innerHTML=`ALT ${Math.round(state.altitude)} m<br>SPD ${Math.round(state.speed*3.6)} km/h<br>MACH ${state.mach.toFixed(2)}<br>G ${state.gForce.toFixed(2)}${state.paused?'<br>PAUSED':''}`
       pick.style.display=state.phase==='capsule'?'flex':'none'
-      hint.textContent=state.phase==='error'?(state.loading.error||'Drop Zone failed')
-        :state.phase==='capsule'?'Choose a destination'
-        :state.spin.active?state.spin.recoveryHint
-        :state.phase==='canopy'?'Steer into a landing ring'
-        :state.phase==='driving'?'Drive'
-        :state.mach>=1.2?'MACH '+state.mach.toFixed(2)
-        :''
+      const text=fallbackHint(state)
+      hint.textContent=text
+      // An empty padded chip still paints a dark square at the bottom center.
+      hint.hidden=!text
+      hint.style.display=text?'block':'none'
     },
     pollGamepad(){
       if(root.hidden)return
