@@ -12,6 +12,7 @@
 - 2026-12-31 14:57 HST — **Grok 4.7 pre-build** — Hid the empty CORE fallback hint so hatch and freefall no longer show a dark square at the bottom center. Capsule still shows “Choose a destination”; canopy still shows the landing-ring hint. Tests 814/814.
 - 2026-12-31 15:00 HST — **Grok 4.7 pre-build** — Preview deploy of `4d813be` verified: capsule destination pick, hatch and freefall without the empty hint square, and normal `/` still opens the driving intro. Tests 814/814.
 - 2026-12-31 15:20 HST — **Grok 4.7 pre-build** — Merged `origin/dz-hud` at `934da68` into `dz-core`. The real HUD module now loads on `?chapter=dropzone`; FX stubs stay in place. CORE keeps the empty-hint hide and the HUD through driving. Share links with `dzSpot` no longer replay “Choose a landing site.” Local playthrough showed visor telemetry, hatch/Mach/touchdown/drive callouts, the canopy landing marker, and the delayed end card. Tests 848/848. `npm run build` succeeded.
+- 2026-12-31 15:29 HST — **Grok 4.7 pre-build** — Preview deploy of `6c98a9c` verified on `?chapter=dropzone&quality=high`: capsule destination pick, visor telemetry, hatch/Mach/canopy/touchdown/drive callouts, canopy landing marker, and the delayed end card. Share links with `dzSpot` kept the hatch callout. Normal `/` still opens the driving intro. FX stubs remain. Tests 848/848. `npm run build` succeeded.
 
 ## HUD — Grok 4.7 pre-build
 
