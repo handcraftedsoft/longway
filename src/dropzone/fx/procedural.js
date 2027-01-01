@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 
 const paint=(color,roughness=0.48,metal=0.12)=>new T.MeshStandardMaterial({
-  color,roughness,metalness:metal
+  color,roughness,metalness:metal,emissive:color,emissiveIntensity:0.28
 })
 
 function add(group,mesh,x=0,y=0,z=0){
@@ -107,7 +107,7 @@ export function makeHotAirBalloon(){
   const g=new T.Group()
   const envelope=new T.Mesh(
     new T.SphereGeometry(6.2,20,16),
-    new T.MeshStandardMaterial({color:0xc45b3a,roughness:0.62,metalness:0.02})
+    new T.MeshStandardMaterial({color:0xc45b3a,roughness:0.62,metalness:0.02,emissive:0xc45b3a,emissiveIntensity:0.42})
   )
   envelope.scale.set(1,1.18,1)
   envelope.position.y=8.4
@@ -132,7 +132,8 @@ export function makeStratosphericBalloon(){
   const skin=new T.Mesh(
     new T.LatheGeometry(points,20),
     new T.MeshStandardMaterial({
-      color:0xe8eef5,roughness:0.35,metalness:0.02,transparent:true,opacity:0.55,side:T.DoubleSide
+      color:0xe8eef5,roughness:0.35,metalness:0.02,transparent:true,opacity:0.72,side:T.DoubleSide,
+      emissive:0xd5deea,emissiveIntensity:0.55
     })
   )
   g.add(skin)
@@ -142,14 +143,15 @@ export function makeStratosphericBalloon(){
 
 export function makeEagle(){
   const g=new T.Group()
-  const feather=paint(0x3a2a1c,0.7,0.04)
-  add(g,new T.Mesh(new T.SphereGeometry(0.18,8,6),feather),0,0,0.1)
-  const wingL=new T.Mesh(new T.BoxGeometry(1.3,0.04,0.38),feather)
+  const feather=paint(0x8a6244,0.7,0.04)
+  feather.emissiveIntensity=0.7
+  add(g,new T.Mesh(new T.SphereGeometry(0.42,10,8),feather),0,0,0.1)
+  const wingL=new T.Mesh(new T.BoxGeometry(2.6,0.16,0.72),feather)
   wingL.name='dz-fx-wing-l'
-  wingL.position.set(-0.7,0,0)
+  wingL.position.set(-1.35,0,0)
   const wingR=wingL.clone()
   wingR.name='dz-fx-wing-r'
-  wingR.position.x=0.7
+  wingR.position.x=1.35
   g.add(wingL,wingR)
   add(g,new T.Mesh(new T.ConeGeometry(0.08,0.28,6),paint(0xc2a15a,0.5,0.05)),0,0,0.28).rotation.x=Math.PI/2
   return g
@@ -159,17 +161,21 @@ export function makeParachuteMesh(){
   const geometry=new T.BufferGeometry()
   const material=new T.MeshStandardMaterial({
     color:0xf7f8fa,roughness:0.58,metalness:0.02,side:T.DoubleSide,
-    emissive:0x8b929a,emissiveIntensity:0.55
+    emissive:0xf2f4f7,emissiveIntensity:1
   })
   const canopy=new T.Mesh(geometry,material)
   canopy.name='dz-fx-canopy'
   canopy.frustumCulled=false
-  const lines=new T.LineSegments(
-    new T.BufferGeometry(),
-    new T.LineBasicMaterial({color:0xf2f4f7})
+  // Hairline LineSegments vanish in the look-up frame. Give each
+  // suspension line a real radius so the canopy rig reads on screen.
+  const lines=new T.InstancedMesh(
+    new T.CylinderGeometry(0.012,0.012,1,6,1,false),
+    new T.MeshBasicMaterial({color:0xffffff}),
+    16
   )
   lines.name='dz-fx-chute-lines'
   lines.frustumCulled=false
+  lines.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const group=new T.Group()
   group.name='dz-fx-parachute'
   group.add(canopy,lines)

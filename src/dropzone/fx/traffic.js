@@ -19,14 +19,14 @@ const BANDS=[
 // CORE opens the canopy near 2.6 km AGL, so the low flyers have to
 // appear during late freefall and the cloud deck rather than below 1 km.
 const CHAPTER_BANDS=[
-  {type:'rocket',min:30000,max:40000,count:2,speed:40,duration:12},
-  {type:'stratospheric-balloon',min:21000,max:29000,count:1,speed:6,duration:10},
-  {type:'supersonic',min:15000,max:21000,count:1,speed:220,duration:7},
+  {type:'rocket',min:30000,max:40000,count:2,speed:40,duration:22},
+  {type:'stratospheric-balloon',min:21000,max:29000,count:1,speed:6,duration:16},
+  {type:'supersonic',min:15000,max:21000,count:1,speed:220,duration:12},
   {type:'airliner',min:9800,max:12800,count:2,speed:180,duration:8},
   {type:'fighter',min:6200,max:9200,count:2,speed:200,duration:7},
   {type:'helicopter',min:3400,max:5400,count:1,speed:42,duration:8},
   {type:'hot-air-balloon',min:2900,max:4000,count:1,speed:5,duration:10},
-  {type:'eagle',min:2580,max:3400,count:3,speed:16,duration:7}
+  {type:'eagle',min:2580,max:3400,count:3,speed:16,duration:8}
 ]
 
 const SAFE={
@@ -50,7 +50,7 @@ export function bandForAltitude(altitude){
 }
 
 export function trafficActive(state){
-  if(!state||state.paused)return false
+  if(!state)return false
   const chute=state.chute?.state
   if(chute==='open'||chute==='cutaway'||chute==='landed'||chute==='deploying')return false
   if(['canopy','cutaway','handoff','driving','loading','capsule','hatch'].includes(state.phase))return false
@@ -61,18 +61,21 @@ function makeActor(band,index,state,seed){
   const side=index%2===0?1:-1
   const jitter=hash(seed*17+index*9+band.type.length)
   const clearance=safeDistance(band.type)+14+jitter*18
-  const zLead=-(safeDistance(band.type)*0.28+16+index*10)
-  const yOff=band.type==='rocket'?-48-index*16:10+index*6
-  const rel=[side*clearance,yOff,zLead]
+  // CORE's default freefall camera looks toward -Z, so flybys start ahead
+  // and stay in that forward hemisphere instead of slipping behind the player.
+  const zLead=-(safeDistance(band.type)+90+index*24)
+  const yOff=band.type==='rocket'?-28-index*10:band.type==='eagle'?16+index*6:-6+index*4
+  const xOff=band.type==='eagle'?side*(clearance+46+index*12):side*clearance
+  const rel=[xOff,yOff,zLead-(band.type==='eagle'?26+index*10:0)]
   const position=[
     state.playerPosition[0]+rel[0],
     state.playerPosition[1]+rel[1],
     state.playerPosition[2]+rel[2]
   ]
-  const climb=band.type==='rocket'?36+index*6:band.type.includes('balloon')?1.2:0
-  const along=band.type==='rocket'?10:band.type.includes('balloon')?3:14
+  const climb=band.type==='rocket'?7+index*1.5:band.type.includes('balloon')?0.6:0
+  const along=band.type==='rocket'?-3:band.type.includes('balloon')?-1.2:-4
   const velocity=[
-    side*(band.type==='fighter'?-4:0),
+    side*(band.type==='fighter'?-6:band.type==='rocket'?1.5:2),
     climb,
     along
   ]
@@ -134,7 +137,23 @@ export function createTrafficDirector({seed=1,bus=null,profile='mock'}={}){
     actor.position[2]+=(actor.position[2]-player[2])*push
   }
 
+  function lockToPlayer(state){
+    const player=state?.playerPosition
+    if(!player)return
+    for(const actor of live){
+      actor.position[0]=player[0]+actor.rel[0]
+      actor.position[1]=player[1]+actor.rel[1]
+      actor.position[2]=player[2]+actor.rel[2]
+    }
+  }
+
   function update(dt,state){
+    // Pause freezes the flyby clock, but the compressed descent can still
+    // move the player during a seek. Keep actors on the current pose.
+    if(state?.paused){
+      lockToPlayer(state)
+      return live
+    }
     if(!trafficActive(state)){
       for(const actor of live){
         if(!ended.has(actor.id)){ended.add(actor.id);emit('end',actor)}

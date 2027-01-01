@@ -157,6 +157,22 @@ test('World-stream failure enters the error phase and retry is a discrete event'
   assert.deepEqual(events,['retry','replay'])
 })
 
+test('Seek advances chapter time even while the chapter is paused',async()=>{
+  const {spawnSync}=await import('node:child_process')
+  const result=spawnSync(process.execPath,['--input-type=module','-e',`
+    import {createDropZoneSimulation,SIM_DT} from ${JSON.stringify(new URL('../src/dropzone/core/simulation.js', import.meta.url).href)}
+    const sim=createDropZoneSimulation({destination:'nz',worldReady:true})
+    sim.markReady('capsule')
+    sim.input({type:'pause',paused:true})
+    const state=sim.seek(12)
+    if(!(state.time>=12-SIM_DT)||state.paused!==true||state.phase!=='freefall'){
+      console.error(JSON.stringify({time:state.time,paused:state.paused,phase:state.phase}))
+      process.exit(2)
+    }
+  `],{timeout:2000,encoding:'utf8'})
+  assert.equal(result.status,0,result.stderr||result.stdout||`seek hung or failed: ${result.error||result.signal}`)
+})
+
 test('Pause freezes chapter time until the player resumes',()=>{
   const sim=createDropZoneSimulation({destination:'nz'})
   sim.markReady('capsule')

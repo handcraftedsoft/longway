@@ -96,6 +96,16 @@ export function createParticlePool({capacity=4096,seed=1}={}){
     }
   }
 
+  function shift(dx,dy,dz){
+    if(!dx&&!dy&&!dz)return
+    for(let i=0;i<capacity;i++){
+      if(!alive[i])continue
+      positions[i*3]+=dx
+      positions[i*3+1]+=dy
+      positions[i*3+2]+=dz
+    }
+  }
+
   function writeBack(snap){
     if(!snap)return
     positions.set(snap.positions)
@@ -132,6 +142,7 @@ export function createParticlePool({capacity=4096,seed=1}={}){
     capacity,
     burst,
     step,
+    shift,
     reset,
     snapshot,
     writeBack,

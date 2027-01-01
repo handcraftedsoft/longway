@@ -24,6 +24,12 @@ export function createPlaceholderChute(scene){
   return {
     group,
     update(state,toRender){
+      // Drop Zone integration stub: fx — FX owns the canopy, and this
+      // update would otherwise re-show the placeholder every frame.
+      if(group.userData.replacedByFx){
+        group.visible=false
+        return
+      }
       const chute=state.chute
       const open=chute.state==='deploying'||chute.state==='open'||chute.state==='landed'||chute.state==='cutaway'
       group.visible=open

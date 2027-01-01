@@ -20,7 +20,9 @@ function paintUnmarked(root){
     if(!node.material)return
     const mats=Array.isArray(node.material)?node.material:[node.material]
     mats.forEach(mat=>{
-      mat.color?.setHex?.(0xc5c9ce)
+      mat.color?.setHex?.(0xd5dbe2)
+      mat.emissive?.setHex?.(0x6d7680)
+      if(mat.emissiveIntensity!=null)mat.emissiveIntensity=0.55
       mat.map=null
       mat.needsUpdate=true
     })
@@ -137,15 +139,22 @@ export async function createFxView({scene,camera,toRender,capacity=2048,demoSuit
         actor.position[1]+actor.velocity[1],
         actor.position[2]+actor.velocity[2]
       ])
-      node.lookAt(ahead.x,ahead.y,ahead.z+0.001)
+      // lookAt expects world coordinates. Planet flight rebases the
+      // chapter group, so a local ahead-point has to be lifted first.
+      const aheadWorld=new T.Vector3(ahead.x,ahead.y,ahead.z+0.001)
+      root.updateWorldMatrix(true,false)
+      root.localToWorld(aheadWorld)
+      node.lookAt(aheadWorld)
+      const readable=actor.type==='rocket'?2.6:actor.type==='eagle'?4.4:actor.type.includes('balloon')?1.8:actor.type==='supersonic'?3.4:actor.type==='helicopter'?3.2:actor.type==='fighter'?2.4:1.45
+      node.scale.setScalar(readable)
       if(actor.type==='rocket'){
         node.rotateX(Math.PI/2)
         const pressure=Math.max(80,101325*Math.exp(-actor.position[1]/8500))
         const radius=plumeRadius(actor.position[1],pressure)
         const plume=node.getObjectByName('dz-fx-plume')
         if(plume){
-          plume.scale.set(radius*0.85,1.1+radius*0.18,radius*0.85)
-          plume.material.opacity=0.28+0.22*machDiamondFade(actor.position[1],pressure)
+          plume.scale.set(Math.min(2.4,radius*0.45),1.05+radius*0.08,Math.min(2.4,radius*0.45))
+          plume.material.opacity=0.34+0.22*machDiamondFade(actor.position[1],pressure)
         }
         const fade=machDiamondFade(actor.position[1],pressure)
         for(let i=0;i<4;i++){
@@ -217,12 +226,29 @@ export async function createFxView({scene,camera,toRender,capacity=2048,demoSuit
     chute.canopy.geometry.computeVertexNormals()
     const released=state.chute.state==='cutaway'||state.chute.state==='landed'
     const harness=released?map(sim.worldPosition()):map(anchor)
-    const linePos=[]
-    pts.filter((_,i)=>i>=(rows-1)*cols).forEach(p=>{
+    // Terrain camera sits 1.6 m above the player. On the default
+    // look-down view, lines that reach the harness cross the camera.
+    // Looking up, the same lines need to fall toward the harness.
+    const lookingUp=(state.look?.[1]||0)>0.55
+    const riser={x:harness.x,y:harness.y+(released?-1.1:lookingUp?0.4:2.7),z:harness.z}
+    // A look-up camera sees the leading edge. Trailing-edge lines sit
+    // above that rim and stay hidden behind the cloth.
+    const attachments=[]
+    for(let x=0;x<cols;x++)attachments.push(pts[x],pts[(rows-1)*cols+x])
+    const up=new T.Vector3(0,1,0)
+    const dir=new T.Vector3()
+    attachments.forEach((p,i)=>{
       const r=map(p)
-      linePos.push(r.x,r.y,r.z,harness.x,harness.y+(released?-1.1:0.4),harness.z)
+      dir.set(riser.x-r.x,riser.y-r.y,riser.z-r.z)
+      const len=dir.length()||1e-4
+      dummy.position.set((r.x+riser.x)/2,(r.y+riser.y)/2,(r.z+riser.z)/2)
+      dummy.quaternion.setFromUnitVectors(up,dir.multiplyScalar(1/len))
+      dummy.scale.set(1,len,1)
+      dummy.updateMatrix()
+      chute.lines.setMatrixAt(i,dummy.matrix)
     })
-    chute.lines.geometry.setAttribute('position',new T.Float32BufferAttribute(linePos,3))
+    chute.lines.count=attachments.length
+    chute.lines.instanceMatrix.needsUpdate=true
   }
 
   function syncSuit(state){

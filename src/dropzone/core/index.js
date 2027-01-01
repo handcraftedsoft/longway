@@ -201,8 +201,15 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     context.globeScreen=globe.globeScreen
     context.parachuteAnchor=chute.group
     modules=await loadOptionalModules(context)
+    // Drop Zone integration stub: fx — expose the live FX handle for chapter capture.
+    canvas.dropzone=sim
+    canvas.dropzoneFx=modules.fx
     if(modules.hud)overlay.setHudAttached(true)
-    if(modules.fx)chute.group.visible=false
+    // Drop Zone integration stub: fx — placeholder update must stay hidden.
+    if(modules.fx){
+      chute.group.userData.replacedByFx=true
+      chute.group.visible=false
+    }
     audioWrap.ensure()
     // Drop Zone integration stub: fx — bind wind/flyby audio once the context exists.
     sim.bus.emit('audio-ready',{audio:audioWrap.audio})

@@ -46,6 +46,35 @@ test('The director spawns two rockets, two fighters and the rest of the cast wit
   assert.ok(minClearance>50)
 })
 
+test('Paused freefall keeps live traffic instead of clearing the flybys',()=>{
+  const director=createTrafficDirector({seed:5})
+  director.seek(14,sampleMockState(14,5))
+  const live=director.actors().map(actor=>actor.id).sort().join(',')
+  assert.ok(live.length>0)
+  const paused={...sampleMockState(14,5),paused:true}
+  director.update(0,paused)
+  assert.equal(director.actors().map(actor=>actor.id).sort().join(','),live)
+})
+
+test('Paused traffic stays locked to the current player pose',()=>{
+  const director=createTrafficDirector({seed:5})
+  const flying=sampleMockState(54,5)
+  director.seek(54,flying)
+  const actor=director.actors().find(item=>item.type==='fighter')
+  assert.ok(actor,'fighter should be live at t=54')
+  const fallen={
+    ...flying,
+    paused:true,
+    playerPosition:[flying.playerPosition[0],flying.playerPosition[1]-36,flying.playerPosition[2]]
+  }
+  director.update(0,fallen)
+  const locked=director.actors().find(item=>item.id===actor.id)
+  assert.ok(locked,'pause must keep the fighter')
+  assert.equal(locked.position[1],fallen.playerPosition[1]+locked.rel[1])
+  assert.equal(locked.position[0],fallen.playerPosition[0]+locked.rel[0])
+  assert.equal(locked.position[2],fallen.playerPosition[2]+locked.rel[2])
+})
+
 test('Traffic shuts off after the canopy opens and seek rebuilds the same flybys',()=>{
   const director=createTrafficDirector({seed:5})
   director.seek(20,sampleMockState(20,5))

@@ -73,6 +73,7 @@ export async function createFx(context){
   const suitObject=context.suit||view?.suit||(!chapter?makeDemoSuit():null)
   const flaps=createSuitFlap(suitObject)
   let clock=0
+  let lastPlayer=null
   let audioBound=!!context.audio?.context
   let sampleState=typeof context.sampleState==='function'?context.sampleState:null
   if(!sampleState&&chapter)sampleState=await coreSampler(bus)
@@ -110,11 +111,19 @@ export async function createFx(context){
         pool.burst('plume',
           [actor.position[0],actor.position[1]-10,actor.position[2]],
           [actor.velocity[0],actor.velocity[1]-36,actor.velocity[2]],
-          {count:10,altitude:actor.position[1],pressure:Math.max(80,101325*Math.exp(-actor.position[1]/8500)),life:1.35,size:radius*2.4})
+          {count:16,altitude:actor.position[1],pressure:Math.max(80,101325*Math.exp(-actor.position[1]/8500)),life:1.15,size:Math.min(3.4,radius*0.72)})
       }
       if(actor.contrail){
-        pool.burst('contrail',actor.position,[-actor.velocity[0],0,-actor.velocity[2]],
-          {count:4,altitude:actor.position[1],pressure:22000,life:5.5,size:7})
+        const speed=Math.hypot(actor.velocity[0],actor.velocity[1],actor.velocity[2])||1
+        const back=[-actor.velocity[0]/speed,-actor.velocity[1]/speed,-actor.velocity[2]/speed]
+        for(let step=1;step<=7;step++){
+          pool.burst('contrail',[
+            actor.position[0]+back[0]*step*14,
+            actor.position[1]+back[1]*step*14,
+            actor.position[2]+back[2]*step*14
+          ],[-actor.velocity[0]*0.15,0,-actor.velocity[2]*0.15],
+          {count:2,altitude:actor.position[1],pressure:22000,life:3.6,size:2.2})
+        }
       }
       if(actor.vapor&&state.mach>0.4){
         pool.burst('vapor',actor.position,actor.velocity,{count:3,altitude:actor.position[1],pressure:35000,life:0.7,size:4.2})
@@ -128,9 +137,18 @@ export async function createFx(context){
     }
   }
 
+  function followPlayer(state){
+    const next=state?.playerPosition
+    if(lastPlayer&&next){
+      pool.shift(next[0]-lastPlayer[0],next[1]-lastPlayer[1],next[2]-lastPlayer[2])
+    }
+    if(next)lastPlayer=next.slice()
+  }
+
   function integrate(step,state){
     const env={airDensity:state.airDensity,wind:[2,0,0]}
     if(gpu?.ready())pool.writeBack(gpu.snapshot(pool))
+    followPlayer(state)
     emitPlumes(director.actors(),state)
     if(gpu){
       gpu.step(pool,step,env)
@@ -150,6 +168,7 @@ export async function createFx(context){
     director.update(step,state)
     const actors=director.actors()
     if(step>0)integrate(step,state)
+    else followPlayer(state)
     chute.update(step||1/24,state,{anchor:state.playerPosition})
     flaps.update(step,state)
     audio.update(step,state,actors)
@@ -171,6 +190,7 @@ export async function createFx(context){
   function seek(time,state){
     clock=time
     pool.reset()
+    lastPlayer=null
     const sample=sampleState
     if(typeof sample==='function'){
       director.reset()
@@ -180,6 +200,7 @@ export async function createFx(context){
         const snap=sample(t)
         director.update(dt,snap)
         if(t>=particleFrom){
+          followPlayer(snap)
           emitPlumes(director.actors(),snap)
           pool.step(dt,{airDensity:snap.airDensity,wind:[2,0,0]})
         }
@@ -187,6 +208,7 @@ export async function createFx(context){
       director.update(0,state)
     }else{
       director.seek(time,state)
+      followPlayer(state)
       emitPlumes(director.actors(),state)
       for(let i=0;i<18;i++)pool.step(1/24,{airDensity:state.airDensity,wind:[2,0,0]})
     }

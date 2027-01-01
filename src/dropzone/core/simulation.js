@@ -374,6 +374,10 @@ export function createDropZoneSimulation(options={}){
 
   function seek(target){
     const goal=Math.max(0,target)
+    // Drop Zone integration stub: fx — step() ignores time while paused,
+    // so a seek during pause would spin forever. Advance, then restore.
+    const held=bus.getState().paused
+    if(held)bus.patch({paused:false})
     time=0
     frame=0
     hatch=0
@@ -393,6 +397,7 @@ export function createDropZoneSimulation(options={}){
     }else phase='capsule'
     bus.emit('seek',{time:goal,reset:true})
     while(time<goal&&phase!=='driving')step(DT)
+    if(held)bus.patch({paused:true})
     return bus.getState()
   }
 

@@ -42,7 +42,9 @@ export function createParachute({cols=8,rows=6,seed=1}={}){
   function solve(anchor,amount,dt,wind){
     const width=mix(0.5,7.4,amount)
     const depth=mix(0.35,4.6,amount)
-    const lift=mix(1.2,6.8,amount)+jolt*1.4
+    // Terrain look-up sits about 1.6 m above the player. Keep the open
+    // wing and its lines above that camera so the cloth and lines read.
+    const lift=mix(1.2,9.4,amount)+jolt*1.4
     for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){
       const i=idx(x,z)
       const vx=(pos[i][0]-prev[i][0])*0.92
@@ -71,7 +73,7 @@ export function createParachute({cols=8,rows=6,seed=1}={}){
           pos[nose][2]=mix(pos[nose][2],anchor[2]-depth*0.55,0.34)
           const tail=idx(x,nz-1)
           pos[tail][0]=mix(pos[tail][0],anchor[0]+u*trail,0.4)
-          pos[tail][1]=mix(pos[tail][1],anchor[1]+0.55+arc*0.2,0.28)
+          pos[tail][1]=mix(pos[tail][1],anchor[1]+mix(0.55,4.6,amount)+arc*0.25,0.28)
           pos[tail][2]=mix(pos[tail][2],anchor[2]+depth*0.28,0.34)
         }
       }
