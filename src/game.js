@@ -294,14 +294,26 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     ui.notice('Passengers unavailable. Try the switch again.')
     redraw()
   }
+  let waitingForDriver=false
   function camera(i=director.next(v)){
     director.set(i)
+    waitingForDriver=false
     const label=lenses[director.mode]
     ui.notice(label,'camera')
     // Director.set schedules a cut. A moving camera can stay on the
     // previous pose while shaders finish, without blocking the clock.
     if(app.paused)redraw()
     else ui.update()
+  }
+  function cameraFrame(dt){
+    const view=director.frame(v,dt,profile.width/profile.height,rt.waitForCamera)
+    // Keep the last live shot while a cold device finishes its first
+    // cockpit. Reuse the small camera notice, including on a paused cut.
+    if(director.mode===2&&!!view.pending!==waitingForDriver){
+      waitingForDriver=!!view.pending
+      ui.notice(waitingForDriver?'Preparing Driver…':lenses[2],'camera')
+    }
+    return view
   }
   function pause(on=!app.paused){
     if(on===app.paused)return
@@ -631,7 +643,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     }
     dt+=unseen
     unseen=0
-    const {shot,cut}=director.frame(v,dt,profile.width/profile.height,rt.waitForCamera)
+    const {shot,cut}=cameraFrame(dt)
     const reset=cut||dirty
     const version=epoch
     dirty=false
@@ -699,7 +711,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
         if(busy)return // a gamepad reset may have started a relocation
         if(!app.paused)cadence.step(t,drive,sample,draw)
         else if(!renderingStill&&!queue.length){
-          const next=dirty?director.frame(v,0,profile.width/profile.height,rt.waitForCamera):null
+          const next=dirty?cameraFrame(0):null
           if(!next?.pending)stillFrame(next?.shot)?.catch(fail)
         }
       }

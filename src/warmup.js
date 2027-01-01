@@ -111,8 +111,8 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart,shared=fals
   }
   function expedite(){
     if(standby){
-      // A slow phone waits for a camera or roof request. Give the car
-      // priority without enrolling all the queued scenery in that cut.
+      // The first retired exposure or an earlier manual request releases
+      // the cold car. Distant scenery must not join that camera barrier.
       const later=jobs.splice(0)
       vehicle(standby)
       standby=null
@@ -126,6 +126,17 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart,shared=fals
       schedule(0)
     }
     return true
+  }
+  // A compact renderer shares the mirror and main colour layouts. Once
+  // the first driving frame retires, use its idle gap for the hidden car.
+  // A 17 ms poll alone can repeatedly miss this window on a busy phone.
+  function afterFrame(){
+    if(!shared||!enabled||active||visitors.size||signal.aborted)return
+    if(!expedited){expedite();return}
+    if(!throughCar)return
+    clearTimeout(timer)
+    timer=null
+    schedule(0)
   }
   // A direct link or a seek can land a metre before a new material
   // appears. Cover only that narrow window during the arrival, with
@@ -177,13 +188,19 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart,shared=fals
     const spare=room()
     if(!expedited&&!spare&&skips++<3)return schedule()
     skips=0
-    const limit=canStart?(expedited?Math.min(throughCar,2):1):
+    // Bound a shared-layout batch even under promotion. Keep the existing
+    // frame admission check and yield between asynchronous compilations.
+    const batchSize=shared?(spare?10:4):2
+    const limit=canStart?(expedited?Math.min(throughCar,batchSize):1):
       expedited?Math.min(throughCar,6):spare?2:1
     const list=slice(jobs,limit)
+    // A manual request can insert the cold car while an unrelated batch
+    // is in flight. Only retire work that belonged to the original prefix.
+    const prefix=Math.min(list.length,throughCar)
     active=run(list).catch(e=>{
       if(!signal.aborted)onError(e)
     }).finally(()=>{
-      throughCar=Math.max(0,throughCar-list.length)
+      throughCar=Math.max(0,throughCar-prefix)
       if(!throughCar)expedited=false
       active=null
       schedule()
@@ -233,7 +250,7 @@ export function warmup(prepare,signal,onError,room=()=>true,canStart,shared=fals
     return visitors.size?Promise.allSettled([active,...visitors]):active
   }
   signal.addEventListener('abort',suspend,{once:true})
-  return {enqueue,leading,vehicle,expedite,arrival,suspend,visitor,invalidate,resume(){
+  return {enqueue,leading,vehicle,expedite,afterFrame,arrival,suspend,visitor,invalidate,resume(){
     enabled=true
     ready.resolve()
     schedule(1600)

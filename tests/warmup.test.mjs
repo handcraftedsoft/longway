@@ -176,6 +176,88 @@ test('A slow compiler leaves unused car views dormant while the upcoming road re
   assert.deepEqual(seen,[bridge,gauge,trees])
 })
 
+test('The first retired phone frame prepares a hidden cabin before any view request',async t=>{
+  const seen=[],car=new Group(),dash={group:new Group(),handset:{group:new Group()}}
+  const body=new Mesh(),dial=new Mesh(),seat=new Mesh(),later=new Mesh()
+  car.add(body,dash.group,seat)
+  dash.group.add(dial)
+  dial.visible=false
+  let blocked=true
+  const {q,drain,errors}=queue(t,(root,mode)=>{
+    assert.equal(mode,1)
+    for(const mesh of root.children){
+      assert.ok(mesh.visible)
+      seen.push(mesh)
+    }
+  },()=>true,promoted=>promoted&&!blocked,true)
+  q.vehicle({car,dash},true)
+  q.enqueue(later)
+  q.resume()
+  t.mock.timers.tick(40)
+  assert.deepEqual(seen,[])
+  q.afterFrame()
+  t.mock.timers.tick(40)
+  assert.deepEqual(seen,[])
+  blocked=false
+  q.afterFrame()
+  t.mock.timers.tick(1)
+  await q.active
+  assert.deepEqual(seen,[body,dial,seat])
+  assert.equal(dial.visible,false)
+  assert.equal(q.expedite(),false)
+  assert.equal(q.pending,1)
+  assert.deepEqual(errors,[])
+  await q.suspend()
+  q.afterFrame()
+  await drain()
+  assert.deepEqual(seen,[body,dial,seat])
+})
+
+test('Retiring unrelated scenery cannot consume a cold camera request made during compilation',async t=>{
+  const gate=Promise.withResolvers(),seen=[]
+  const {q}=queue(t,async root=>{
+    seen.push(...root.children)
+    if(seen.length===1)await gate.promise
+  },()=>true,()=>true,true)
+  const car=new Group(),dash={group:new Group(),handset:{group:new Group()}}
+  const tree=new Mesh(),wheel=new Mesh()
+  car.add(dash.group)
+  dash.group.add(wheel)
+  q.vehicle({car,dash},true)
+  q.enqueue(tree)
+  q.resume()
+  t.mock.timers.tick(1601)
+  assert.deepEqual(seen,[tree])
+  assert.ok(q.expedite())
+  gate.resolve()
+  await q.active
+  assert.ok(q.expedite())
+  t.mock.timers.tick(10)
+  await q.active
+  assert.equal(q.expedite(),false)
+  assert.deepEqual(seen,[tree,wheel])
+})
+
+test('Compact prewarming yields between slices and cancels the remaining car on a seek',async t=>{
+  const parts=Array.from({length:17},()=>new Mesh()),seen=[]
+  const car=new Group(),dash={group:new Group(),handset:{group:new Group()}}
+  car.add(...parts)
+  const {q}=queue(t,root=>seen.push(...root.children),()=>false,()=>true,true)
+  q.vehicle({car,dash})
+  q.resume()
+  q.afterFrame()
+  t.mock.timers.tick(1)
+  await q.active
+  assert.ok(seen.length>0&&seen.length<parts.length)
+  assert.deepEqual(seen,parts.slice(0,seen.length))
+  const n=seen.length
+  await q.suspend()
+  q.afterFrame()
+  t.mock.timers.tick(3000)
+  assert.equal(seen.length,n)
+  assert.equal(q.pending,0)
+})
+
 test('A manual view change promotes only the car and its immediate surroundings through both passes',async t=>{
   const gate=Promise.withResolvers(),seen=[]
   const {q,drain}=queue(t,async(root,mode)=>{

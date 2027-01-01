@@ -591,11 +591,33 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   return aerial(delta,p,eye,sun,gold);
 }`,[air,fissures,rockFace,alluvium])
 
+function projectionWeights(n){
+  const q=n.abs().pow(4)
+  return q.div(q.x.add(q.y).add(q.z).max(.0001))
+}
+
+// The two fracture surveys have long seams across U. Run them up the
+// buttresses and rotate their packed tangent slopes (GB) with the scan.
+// Keep the plan view on snow shelves. The low-frequency displacement
+// comes from the same world-space sample as the drifts.
+export function cliffJoints(p,n,drift,bias=0){
+  const w=projectionWeights(n)
+  const shift=drift.sub(.5).mul(21)
+  const height=p.y.mul(.54).add(shift.g)
+  return (map,scale,lean)=>{
+    const sample=st=>texture(map,st.mul(scale)).bias(bias).rgb
+    const shear=p.y.mul(lean)
+    const x=sample(vec2(height,p.z.add(shift.r).add(shear))).rbg
+    const z=sample(vec2(height,p.x.add(shift.b).sub(shear))).rbg
+    const top=sample(p.xz)
+    return x.mul(w.x).add(top.mul(w.y)).add(z.mul(w.z))
+  }
+}
+
 // Blend the three world projections by the fourth power of the geometric
 // normal. Rotate normal-map gradients into a common frame before blending.
 export function planes(p,n,bias=0){
-  const q=n.abs().pow(4)
-  const w=q.div(q.x.add(q.y).add(q.z).max(.0001))
+  const w=projectionWeights(n)
   const tri=(map,f,normal=false)=>{
     const sample=st=>bias?texture(map,st.mul(f)).bias(bias).rgb:texture(map,st.mul(f)).rgb
     const x=sample(p.zy)

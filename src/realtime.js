@@ -294,7 +294,11 @@ function createView(world,width,height,initialQuality='high'){
       profile.gpu=gpu
       presented++
       return {frame:primary,ms,cpu,gpu}
-    }finally{pendingFrames--}
+    }finally{
+      pendingFrames--
+      if(!pendingFrames&&travelling&&!preflight&&!v.intro&&!still&&world.views.compact)
+        preparation.afterFrame()
+    }
   }
   async function freeze(v,shot,index,count){
     if(index===1){

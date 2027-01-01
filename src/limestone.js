@@ -2,7 +2,7 @@
 // from the same surface as the silhouette (tools/dolomites.py).
 import * as T from 'three/webgpu'
 import {texture,positionWorld,cameraPosition,uv,wgslFn,vec2,mix} from 'three/tsl'
-import {planes} from './materials.js'
+import {cliffJoints,planes} from './materials.js'
 import {fissures} from './fissures.js'
 import {air} from './light.js'
 import {setBounds} from './relief.js'
@@ -11,21 +11,17 @@ const cliff=wgslFn(`
 fn dolomite(p:vec3f,eye:vec3f,n:vec3f,sky:vec2f,marble:vec3f,granite:vec3f,face:vec3f,rib:vec3f,
   cloud:vec3f,fine:vec3f,bed:vec3f,joint:vec3f,gravel:vec3f,light:vec3f,sun:vec3f,gold:f32)->vec3f{
   let grit=1.04*(granite.r-.414)+.931*(marble.r-.546)+.646*(fine.b-.431);
-  let weather=weathering(p*.109,marble,granite,cloud,1.);
+  let weather=weathering(p*vec3f(.105,.043,.105),marble,granite,cloud,1.);
   let faceNormal=normalize(cross(dpdx(p),dpdy(p)));
   let facet=faceNormal*sign(dot(faceNormal,n));
   let rock=normalize(mix(n,facet,.319));
   let chamber=smoothstep(.227,.757,sky.r+.187*grit);
-  let border=p.y*.137+.0212*p.x-.013*p.z+2.*fine.r+.5*marble.g;
-  let bands=.5+.5*sin(border+.52*sin(border*2.1));
+  // Cavity and mineral colour follow the fractured slabs. An elevation
+  // stripe would cross every face at the same height on the skyline.
+  let slabs=bed.r-.50;
   let limestone=mix(vec3f(.042,.044,.053),vec3f(.288,.262,.242),
-    saturate(.189+1.21*grit+.645*(cloud.g-.42)+.24*bands))*mix(.54,1.,chamber)*weather;
-  // Horizontal bedding survives even where the steepest faces only
-  // occupy a thin strip of the plan-view survey. The joint map follows
-  // the local tangent plane and breaks up the last vertical smears.
-  let dipping=p.y+.084*p.x-.043*p.z+1.75*(fine.g-.48)+11.*(cloud.r-.45);
-  let bench=.202*sin(.786*dipping-1.394*granite.r)+.139*sin(.139*dipping+.419*marble.g);
-  let planes=clamp(1.21*(bed.r-.516)+1.96*(joint.r-.496)+.592*(gravel.g-.45)+bench,-.75,.85);
+    saturate(.309+1.21*grit+.645*(cloud.g-.42)+.52*slabs))*mix(.54,1.,chamber)*weather;
+  let planes=clamp(1.37*slabs+1.78*(joint.r-.496)+.592*(gravel.g-.45),-.75,.85);
   let plates=vec3f(.522*(joint.g-.5),.734*(bed.b-.5)+.694*(joint.b-.5),.28*(bed.g-.46));
   let relief=1.19*face+1.04*rib+plates;
   let edge=relief-dot(relief,rock)*rock;
@@ -62,10 +58,11 @@ export function limestone(a,l){
   const n=texture(a.karst,st).bias(-.51).rgb.mul(2).sub(1).normalize()
   const sky=texture(a.gorge,st)
   const horizon=vec2(sky.r,mix(sky.g,a.gorge.isCompressedTexture?sky.a:sky.b,l.highland))
-  const tri=planes(p,n)
+  const tri=planes(p,n),fine=tri(a.clouds,.0041)
+  const joint=cliffJoints(p,n,fine,-.25)
   mat.colorNode=cliff(p,l.ridgePoint(cameraPosition),n,horizon,tri(a.rock,.0032),tri(a.shale,.0061),
     tri(a['rock-n'],.0032,true),tri(a['shale-n'],.0061,true),
-    tri(a.clouds,.00062),tri(a.clouds,.0041),tri(a.beds,.027),tri(a.splits,.056),tri(a.scree,.021),
+    tri(a.clouds,.00062),fine,joint(a.beds,.0091,.105),joint(a.splits,.0217,-.17),tri(a.scree,.021),
     l.sunColor.mul(l.direct(positionWorld)),l.dir,l.gold)
   return mat
 }
