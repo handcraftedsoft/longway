@@ -1,8 +1,7 @@
+import {trimPanel} from './cabin-trim.js'
 import * as T from 'three/webgpu'
-import {vec3,texture,positionGeometry} from 'three/tsl'
 import {piece,block,sweep,consolidate} from './automobile.js'
-import {basketweave} from './switches.js'
-import {turned,vinyl,emboss,die} from './trim.js'
+import {turned,die} from './trim.js'
 
 const {PI,sin,cos}=Math
 // The padded vertical pull widens where it turns into the armrest.
@@ -90,7 +89,7 @@ export function door(parent,s,trim){
   face.position.set(s*.654,.606,0)
   face.rotation.y=-s*PI/2
   parent.add(face)
-  block(face,pad,s*.011,0,.001,1.069,.46,.007,.0034)
+  block(face,trim.card??pad,s*.011,0,.001,1.069,.46,.007,.0034)
   block(face,woven,s*.046,.051,.005,.778,.267,.006,.0027)
   for(const x of [-.343,.435])block(face,edge,s*x,.049,.008,.0024,.255,.003,.0011)
   block(face,hide,s*.071,.199,.012,.936,.058,.034,.016)
@@ -168,31 +167,24 @@ function pillar(parent,s,{pad,edge,cord,chrome}){
 
 export function upholstery(dash,a,light,materials){
   const {pad,bakelite:black,metal:chrome}=materials
-  const hide=vinyl(a,light,0x241f1b,.504,6)
-  const edge=vinyl(a,light,0x0d0d0c,.427,6)
+  const hide=trimPanel('pockets',light,0xac6340,.54)
+  const edge=new T.MeshStandardMaterial({color:0x111110,roughness:.427})
   const cord=new T.MeshStandardMaterial({color:0x746452,roughness:.846})
-  const trim={hide,pad,black,chrome,edge,cord,woven:basketweave(light,true)}
+  const trim={hide,pad,black,chrome,edge,cord,
+    card:trimPanel('cards',light,0xaa6741,.58),woven:trimPanel('insert',light,0xaa6741,.63)}
   for(const s of [-1,1]){
     door(dash,s,trim)
     pillar(dash,s,trim)
     visor(dash,s,trim)
   }
   // A fine woven backing with individually bound transverse seams.
-  const felt=new T.MeshStandardNodeMaterial({roughness:.919})
-  const st=positionGeometry.xz.mul(3.51)
-  const fabric=texture(a.hide,st)
-  const wool=texture(a.grass,st.mul(1.44)).g
-  const grain=fabric.r.add(wool).sub(1)
-  felt.colorNode=vec3(.019,.018,.0162).mul(grain.mul(1.41).add(1))
-  felt.normalNode=emboss(grain.mul(.00041))
-  const roofLight=positionGeometry.y.smoothstep(.31,.92)
-  const bounce=light.bounce
-  const shadow=bounce.dot(vec3(.22,.7,.08)).mul(vec3(.94,.9,.827))
-  felt.emissiveNode=roofLight.mix(shadow.mul(.002),bounce.mul(.029)).mul(grain.mul(1.37).add(1))
+  const felt=trimPanel('carpet',light,0x312d28,.94)
+  const coco=trimPanel('coir',light,0x895e3a,.86)
+  const rubber=trimPanel('heel',light,0x272321,.72)
   block(dash,felt,0,.22,-.242,1.264,.041,1.12,.014)
   for(const side of [-1,1]){
-    block(dash,felt,.336*side,.25,-.37,.483,.014,.66,.006)
-    block(dash,edge,.336*side,.252,-.457,.354,.012,.254,.0059)
+    block(dash,coco,.336*side,.25,-.37,.483,.014,.66,.006)
+    block(dash,rubber,.336*side,.252,-.457,.354,.012,.254,.0059)
     for(let i=0;i<35;i++)block(dash,black,.336*side+(i-17)*.0096,.259,-.457,.003,.002,.237,.001)
     sweep(dash,edge,[[.578*side,.263,-.68],[.578*side,.258,-.375],[.578*side,.258,-.056]],.0033,16)
   }
@@ -208,7 +200,7 @@ export function upholstery(dash,a,light,materials){
     points.setXYZ(j,x,contour(x,z),z)
   }
   roof.computeVertexNormals()
-  piece(lining,roof,felt,0,0,0)
+  piece(lining,roof,trimPanel('lining',light,0xd0bda1,.89),0,0,0)
   for(let z of [.061,.206,.349,.496,.607]){
     const curve=Array.from({length:31},(_,j)=>{
       const t=j/15-1

@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
-import {cubeTexture,mix,reflectVector,texture,uniform,vec2,vec3,vec4,positionGeometry} from 'three/tsl'
+import {cubeTexture,mix,reflectVector,uniform,vec3,vec4} from 'three/tsl'
 import {piece,block,consolidate} from './automobile.js'
-import {bright,turned,vinyl,die,emboss} from './trim.js'
+import {bright,turned,vinyl,die} from './trim.js'
 import {lock} from './intro/grasp.js'
 import {ease,contacts} from './intro/timeline.js'
 
@@ -91,23 +91,15 @@ export function ignition(dash,a,light,bakelite,cube){
   // bindings so only the key sees the later close-up exposure.
   reflection.mergeable=false
   let interior
-  // Cross-grain from the rolled blank, fine scuffing across the bow,
-  // a clean skim of sky on the rolled edges and a darker recessed face.
   const nickel=bright(light,0x8b8a83,.216,.078)
   nickel.metalness=.984
-  const p=positionGeometry
-  const scratch=texture(a.hide,vec2(p.y.add(p.x.mul(.84)),p.z.sub(p.y.mul(.16))).mul(vec2(6.6,53))).r.sub(.5)
-  const wear=texture(a.hide,p.xy.add(p.z.mul(.44)).mul(13)).g.sub(.5)
-  const streak=scratch.add(wear.mul(.74))
-  nickel.normalNode=emboss(streak.mul(.000032))
-  nickel.roughnessNode=streak.mul(.35).add(.219).clamp(.128,.442)
   const skylight=light.polish(1.17,.11,.67)
   const polished=reflection.rgb.mul(vec3(.93,.903,.81)).add(light.bounce.mul(.022))
     .add(light.polish(2.1,.026,.18))
-  nickel.emissiveNode=mix(skylight,polished,local).mul(streak.mul(1.57).add(1))
+  nickel.emissiveNode=mix(skylight,polished,local)
   const brass=bright(light,0xbda06a,.318,.101)
-  const bezel=vinyl(a,light,0x222222,.387,11)
-  const hide=vinyl(a,light,0x5e2c16,.47,13)
+  const bezel=vinyl(light,0x222222,.387)
+  const hide=vinyl(light,0x5e2c16,.47)
   turned(dash,bakelite,x,y,z,[[0,-54],[30.6,-54],[30.6,-48],[29.7,-47.2],[0,-47.2]],72)
   turned(dash,bezel,x,y,z,[[28.9,-49],[29.7,-46.5],[26.5,-27.4],[25.5,-23],[24,-20.7],[21,-20],[9.6,-22],[9.3,-24],[0,-24]],72)
   turned(assembly,nickel,0,0,0,[[8.4,-23],[8.92,-21],[8.89,-19.52],[8.3,-19],[7.8,-19.3],[7.7,-20],[7.74,-23]])

@@ -1,9 +1,8 @@
+import {trimPanel} from '../cabin-trim.js'
 import * as T from 'three/webgpu'
-import {uv,texture,positionGeometry,vec3,vec2} from 'three/tsl'
 import {piece,block,sweep,consolidate} from '../automobile.js'
-import {turned,emboss} from '../trim.js'
+import {turned} from '../trim.js'
 import {pivot,length,radius} from '../selector.js'
-import {hide} from './upholstery.js'
 
 // The selector is cranked towards the driver. The ring stays fixed to
 // the tunnel. Only the neck follows the polished shaft through the gate.
@@ -97,26 +96,12 @@ export function gaiter(dash,a,light,{metal,black,cord,bakelite,seam,lean}){
   boot.name='Shift gaiter'
   boot.matrixAutoUpdate=false
   const {geo,dart}=folds()
-  const leather=hide(a,light,0xdb9147,.406,1.692)
-  const openness=uv().y
-  const creases=openness.smoothstep(.43,.95)
-  const shine=light.polish(4.94,.021,.168)
-  leather.colorNode=leather.colorNode.mul(openness)
-  leather.emissiveNode=leather.emissiveNode.mul(openness).add(shine.mul(creases))
+  const leather=trimPanel('gaiter',light,0xe3bf8e,.48)
   piece(boot,geo,leather,0,0,0)
   sweep(boot,cord,dart,.000398,69)
   piece(boot,new T.TorusGeometry(.01197,.00033,6,36),seam,0,.0792,0).rotation.x=-PI*.5
-  // The handle's top is stippled phenolic, the stem is polished
-  // smooth. positionGeometry lies in the handle frame after turning.
-  const resin=new T.MeshStandardNodeMaterial({metalness:.012})
-  const p=positionGeometry
-  const grain=texture(a['valdora-saddle'],vec2(p.x.add(p.z.mul(.56)),p.y).mul(5.43))
-  const cap=p.z.smoothstep(.0047,.0085)
-  const press=grain.r.sub(.5).mul(2.023).add(grain.b.sub(.5).mul(1.13)).mul(cap)
-  resin.colorNode=vec3(.009,.0071,.0067).mul(press.mul(2.11).add(1).add(cap.mul(.575)))
-  resin.normalNode=emboss(press.mul(.000286))
-  resin.roughnessNode=cap.mul(.336).add(.215).add(press.mul(.26))
-  resin.emissiveNode=light.polish(2.41,.036,.137).mul(cap.mul(-.59).add(.91)).mul(press.add(1))
+  const resin=trimPanel('knob',light,0x8c4d1f,.21)
+  resin.emissiveNode=light.polish(1.32,.032,.29)
   function handle(joint){
     const grip=new T.Group()
     grip.position.y=length

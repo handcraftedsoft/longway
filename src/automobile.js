@@ -1,3 +1,5 @@
+import {placeCut} from './cabin-maps.js'
+import {dressPanel,fitPanels} from './cabin-trim.js'
 import {linkage} from './windscreen.js'
 import {compactGraphics} from './picture.js'
 import {lanePosition} from './turnoffs.js'
@@ -357,13 +359,18 @@ export function automobile(scene,a,cube,light,views,coach) {
   const {car,body,wheels,position}=chassis(scene,original,spec)
   const finish=finishes(a,cube,light,body.matrixWorld,coach)
   const {mat,ivory,braking,beam}=finish
+  // The packed body shares a few material slots with glass surrounds
+  // and exterior details. Apply the new finish only to named cut meshes.
+  const upholstery=a.cabinUV&&dressPanel(new T.MeshStandardNodeMaterial({
+    side:T.FrontSide,roughness:.56,metalness:.012
+  }),a,finish.occlusion)
   const wipers=linkage(original,!!coach)
   const raiseLights=coach?.linkHeadlamps(original)
   car.traverse(o=>{
     if(o.isMesh){
       const m=mat[o.material.name]
       if(!m)throw new Error('Unknown finish '+o.material.name)
-      o.material=m
+      o.material=placeCut(o,a.cabinUV,o.name)?upholstery:m
       o.receiveShadow=true;o.castShadow=!m.transparent
       if(m.transparent)o.renderOrder=14
     }
@@ -394,6 +401,7 @@ export function automobile(scene,a,cube,light,views,coach) {
     body.add(deck)
   }
   const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias,views,coach,cell)
+  fitPanels(body,a)
   coach?.fitDriver(a.coat.getObjectByName('Coat'))
   const occupant=driver(a,cell,original,cube)
   // One membership list for both motion vectors and the car's shadow.

@@ -81,7 +81,6 @@ function print(c,index){
   }else if(kind==='clock'){
     for(let k=0;k<60;k++)tick(k*6,k%5?207:190,229,k%5?3.2:6.9)
     for(let k=3;k<=12;k+=3)number(k,k*30,159,34)
-    type('KIENZLE',0,116,12)
   }else{
     const temp=kind==='oil'
     // A stepped opening in the outer stamping exposes the narrow scale,
@@ -223,9 +222,9 @@ export function warningLamps(state){
   return [ease(contacts.fire+.24,contacts.fire+.11,t)*supply,
     ease(contacts.fire+.75,contacts.fire+.61,t)*supply,ease(14.71,14.55,t)*supply]
 }
-export function instruments(group,metal,bakelite,cube,sampleBias,light){
+export function instruments(group,metal,bakelite,cube,sampleBias,light,print){
   const dials=new T.MeshBasicNodeMaterial()
-  const art=texture(dialFaces())
+  const art=texture(print??dialFaces())
   const distance=uniform(new T.Vector2()),lamps=uniform(new T.Vector4()),turn=uniform(0)
   const reflection=cubeTexture(cube,reflectVector,3.4).rgb
   dials.colorNode=instrument(art,sampler(art),uv(),distance,positionViewDirection,reflection,sampleBias,lamps,turn)

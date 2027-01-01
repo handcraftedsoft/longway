@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {vec2,vec3,wgslFn,normalViewGeometry,positionGeometry,positionView,texture,uniform} from 'three/tsl'
+import {wgslFn,normalViewGeometry,positionView} from 'three/tsl'
 import {piece} from './automobile.js'
 import {compactGraphics} from './picture.js'
 
@@ -12,19 +12,11 @@ fn impress(n:vec3f,p:vec3f,h:f32)->vec3f{
   return normalize(n-slope*min(.88,.48/max(length(slope),.001)));
 }`)
 export const emboss=height=>relief(normalViewGeometry,positionView,height)
-export function vinyl(a,light,color,roughness=.54,pitch=5){
-  const skin=new T.MeshStandardNodeMaterial({color,roughness})
-  const p=positionGeometry
-  const grain=texture(a.hide,vec2(p.x.add(p.z.mul(.67)),p.y.sub(p.z.mul(.71))).mul(uniform(pitch)))
-  const fleck=grain.r.add(grain.g).sub(1)
-  // Deepen recessed lower dash/footwell areas and give the pebble grain crisp micro-relief.
-  const ao=p.y.smoothstep(.46,.78).mul(.38).add(.62)
-  skin.colorNode=uniform(skin.color).mul(vec3(1.12,1.06,.86)).mul(fleck.mul(.88).add(1)).mul(ao)
-  skin.normalNode=emboss(fleck.mul(.00028))
-  skin.roughnessNode=uniform(roughness).sub(fleck.mul(.26)).clamp(.24,.88)
-  skin.emissiveNode=light.polish(roughness*6.1,.0042,.068).mul(vec3(1.07,1,.89)).add(light.bounce.mul(.0042).mul(ao))
-    .mul(fleck.mul(.66).add(1))
-  return skin
+// Solid rubber for the switch collars and ignition fittings.
+export function vinyl(light,color,roughness){
+  const rubber=new T.MeshStandardNodeMaterial({color,roughness})
+  rubber.emissiveNode=light.polish(roughness*6,.004,.068)
+  return rubber
 }
 export function bright(light,color=0xb4a997,roughness=.201,base=.19){
   const metal=new T.MeshStandardNodeMaterial({color,metalness:.827,roughness})

@@ -1,7 +1,9 @@
+import {slottedSpoke} from '../rim.js'
+import {placeCut} from '../cabin-maps.js'
 import * as T from 'three/webgpu'
 import {glslFn,uniform,positionWorld,cameraPosition,normalWorld,texture,varying,
   attribute,positionGeometry,float,vec4,vec3} from 'three/tsl'
-import {chassis,luggage,numberPlate,piece} from '../automobile.js'
+import {chassis,luggage,numberPlate,piece,consolidate} from '../automobile.js'
 import {deckCarrier} from '../deck.js'
 import {swatches} from '../paint.js'
 import {dialFaces,layout,dialSeat,instrumentPod,revAngle} from '../instruments.js'
@@ -148,13 +150,13 @@ function print(map){
   map.colorSpace=T.NoColorSpace
   return surfaceMaterial(texture(map),T.FrontSide)
 }
-function cockpit(body,mount,trim){
-  const pod=instrumentPod(),faces=print(dialFaces()),pivots=[]
+function cockpit(body,mount,trim,dials,panel){
+  const pod=instrumentPod(),faces=print(dials??dialFaces()),pivots=[]
   body.add(pod)
   const orange=surfaceMaterial(vec4(.956,.284,.106,1))
   const dashboard=new T.Group()
   body.add(dashboard)
-  piece(dashboard,new T.BoxGeometry(1.296,.111,.184),trim.black,0,.771,-.388)
+  panel(piece(dashboard,new T.BoxGeometry(1.296,.111,.184),trim.black,0,.771,-.388),'front')
   piece(dashboard,new T.BoxGeometry(.29,.084,.084),trim.black,.063,.67,-.329)
   piece(dashboard,new T.BoxGeometry(.147,.026,.005),trim.rim,.049,.666,-.284)
   for(const x of [-.631,-.028,.12])piece(dashboard,new T.CylinderGeometry(.018,.021,.042,16),
@@ -179,12 +181,64 @@ function cockpit(body,mount,trim){
   }}
 }
 
+// Keep the small shell's steering pivot. Flat drilled blades and a single
+// batch of printed dials use the same cuts as the full dished wheel.
+function smallWheel(mount,trim,coach,panel){
+  const wheel=new T.Group()
+  mount.add(wheel)
+  wheel.rotation.x=-Math.atan(.46)
+  panel(piece(wheel,new T.TorusGeometry(.184,coach?.01255:.01124,12,56),trim.walnut,0,0,0),'rim')
+  const cap=coach?[[32,20],[35,23],[35,37],[33,42],[30,44],[25,45.4],[18,46.6],[10,47.3],[0,47.6]]:
+    [[36,22],[38,25],[38,33],[36,38],[31,40],[16,41.6],[0,42]]
+  const lathe=new T.LatheGeometry(cap.map(([r,h])=>new T.Vector2(r/1000,h/1000)),24)
+  panel(piece(wheel,lathe.rotateX(Math.PI/2),trim.black,0,0,0),'horn')
+  const lean=coach?.086:.137
+  for(const [i,angle] of [lean,Math.PI-lean,-Math.PI/2].entries()){
+    const blade=new T.ShapeGeometry(coach?coach.spokeProfile():slottedSpoke(),5)
+    const p=blade.attributes.position
+    for(let j=0;j<p.count;j++)p.setZ(j,.023*(.18-p.getX(j))/.157)
+    blade.computeVertexNormals()
+    const spoke=piece(wheel,blade,trim.alloy,0,0,.002)
+    spoke.rotation.z=angle
+    panel(spoke,'blade'+i)
+  }
+  consolidate(wheel)
+  return wheel
+}
+
+function roadster(cell,mount,trim,coach,dials,panel){
+  const fixed=new T.Group()
+  cell.add(fixed)
+  panel(piece(fixed,new T.BoxGeometry(1.438,.202,.167),trim.black,.039,.801,-.411),'front')
+  const ink=print(dials),hand=surfaceMaterial(vec4(.91,.84,.7,1))
+  const pivots=[],angles=new Float32Array(10)
+  for(const [i,[x,y,z,R]] of coach.bank.entries()){
+    const r=R*.001
+    piece(fixed,new T.CylinderGeometry(r+.004,r+.005,.052,32),trim.black,x,y,z-.026).rotation.x=Math.PI/2
+    piece(fixed,coach.dialDisk(i,r,36),ink,x,y,z+.001)
+    piece(fixed,new T.TorusGeometry(r+.0009,.0016,5,32),trim.chrome,x,y,z+.003)
+    const pivot=new T.Group()
+    pivot.position.set(x,y,z+.002)
+    piece(pivot,new T.BoxGeometry(.0016,r*.88,.001),hand,0,r*.31,0)
+    cell.add(pivot)
+    pivots.push(pivot)
+  }
+  consolidate(fixed)
+  return {mount,update(v){
+    coach.readings(v,angles)
+    for(let i=0;i<pivots.length;i++)pivots[i].rotation.z=angles[i]
+  }}
+}
+
 export function targa(scene,a,light,coach){
   const {sun,layers,shadeNode=float(1),envMix=float(0),enhanced=false}=light
   const spec=coach?.spec??dimensions
   const palette=spec.palette??swatches
   const original=coach?a.valdora:a.targa
   const {body,car,position,wheels}=chassis(scene,original,spec)
+  if(a.cabinUV)car.traverse(o=>{
+    if(o.isMesh)placeCut(o,a.cabinUV,o.name)
+  })
   const {map:cavityMap}=bakeVertexColorsToTexture(car)
   const aoBase=uniform(0,'int').onObjectUpdate(({object})=>object.userData.aoOffset??-1)
   const ivory=uniform(color(palette[0].rgb)),lamps=uniform(new T.Vector4())
@@ -199,12 +253,24 @@ export function targa(scene,a,light,coach){
     if(alpha<1){m.transparent=true;m.depthWrite=false;m.side=T.DoubleSide;m.forceSinglePass=true}
     return m
   }
+  // The light path here is display-referred. Use exactly the same
+  // physical cuts as WebGPU without introducing any vertex colours.
+  let upholstery
+  if(a.cabinDye){
+    const grain=texture(a.cabinNap)
+    const pigment=texture(a.cabinDye).rgb.mul(grain.a.mul(.32).add(.68))
+    const gloss=grain.b.oneMinus().mul(.14)
+    const pass=varnish(positionWorld,cameraPosition,normalWorld,sun,pigment,baked,vec3(gloss,1,0),
+      lamps,layers,shadeNode,vec3(0),float(0))
+    upholstery=surfaceMaterial(pass,T.FrontSide)
+    upholstery.userData.cabinUV=true
+  }
   const library=new Map()
   car.traverse(o=>{
     if(!o.isMesh)return
     const key=o.material.name
     if(!library.has(key))library.set(key,coating(key,baked))
-    o.material=library.get(key)
+    o.material=o.geometry.userData.cabinUV?upholstery:library.get(key)
   })
   const trim={}
   for(const key of ['chrome','rim','rubber','black','brass','walnut','alloy'])trim[key]=library.get(key)||coating(key,baked)
@@ -237,12 +303,23 @@ export function targa(scene,a,light,coach){
   if(wheel){
     wheel.position.sub(hub)
     mount.add(wheel)
-  }else{
+  }else if(!coach||!a.cabinUV){
     piece(mount,new T.TorusGeometry(.184,.0136,14,48),trim.walnut,0,0,0)
     piece(mount,new T.CylinderGeometry(.04,.042,.032,20),trim.black,0,0,0).rotation.x=Math.PI/2
   }
   cell.add(mount)
-  const dash=coach?{mount,update(){}}:cockpit(body,mount,trim)
+  const panelFinish=(mesh,key)=>{
+    if(!a.cabinUV)return
+    if(!placeCut(mesh,a.cabinUV,key))throw Error('Missing compact trim cut '+key)
+    mesh.material=upholstery
+  }
+  if(lever&&a.cabinUV){
+    panelFinish(lever.boot,'gaiter')
+    panelFinish(lever.ball,'knob')
+  }
+  const trimmed=a.cabinUV&&smallWheel(mount,trim,coach,panelFinish)
+  const dash=coach?(a.cabinUV?roadster(cell,mount,trim,coach,a.cabinDials,panelFinish):
+    {mount,update(){}}):cockpit(body,mount,trim,a.cabinDials,panelFinish)
   dash.lever=lever
   const jacket=a.coat.getObjectByName('Coat'),look=new T.Group()
   coach?.fitDriver(jacket)
@@ -296,6 +373,10 @@ export function targa(scene,a,light,coach){
     look.rotation.y=.029+.159*v.wheel
     turn(pose,mount.quaternion,v.wheel||0,v.cockpit,v)
     if(v.cockpit)mount.quaternion.premultiply(align)
+    if(wheel&&trimmed){
+      wheel.visible=!v.cockpit
+      trimmed.visible=!!v.cockpit
+    }
     mount.position.copy(v.cockpit?cockpitHub:hub)
     lever?.update(v)
     dash.update(v)

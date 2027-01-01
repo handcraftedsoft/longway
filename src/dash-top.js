@@ -1,8 +1,8 @@
+import {trimPanel} from './cabin-trim.js'
 import * as T from 'three/webgpu'
-import {texture,positionGeometry,vec2,vec3,normalMap} from 'three/tsl'
+import {positionGeometry,vec2} from 'three/tsl'
 import {piece,block,sweep} from './automobile.js'
 import {layout} from './instruments.js'
-import {vinyl} from './trim.js'
 
 const half=Math.PI/2
 function rounded(x,y,w,h,r){
@@ -19,13 +19,7 @@ function rounded(x,y,w,h,r){
 // The padded top, radio speaker and the demister outlets all meet
 // on the same leather skin. Dimensions in metres, including the inset.
 export function dashTop(dash,a,bakelite,light){
-  const pad=new T.MeshPhysicalNodeMaterial({roughness:.683,specularIntensity:.267})
-  // Set the grain in dashboard space, including the radius at its lip.
-  const p=positionGeometry
-  const st=vec2(p.x,p.z.sub(p.y.mul(.68))).mul(3.2)
-  const pebble=texture(a.hide,st).rgb
-  pad.colorNode=vec3(new T.Color(0x171c22)).mul(pebble.r.mul(.95).add(.525))
-  pad.normalNode=normalMap(pebble,vec2(.51))
+  const pad=trimPanel('dashboard',light,0x1e1e1c,.66)
   pad.emissiveNode=light.polish(5.13,.0089,.026)
   const body=block(dash,pad,0,.828,-.508,1.312,.172,.36,.04)
   // Retain the compound radius and the underside of the pad. Replace
@@ -57,7 +51,7 @@ export function dashTop(dash,a,bakelite,light){
   lip.holes.push(rounded(x,0,.264,.177,.0325))
   const bevel=new T.ExtrudeGeometry(lip,{depth:.0032,bevelThickness:.0011,bevelSize:.00074,
     bevelSegments:3,curveSegments:9})
-  piece(dash,bevel,pad,0,.9101,-.529).rotation.x=-half
+  piece(dash,bevel,bakelite,0,.9101,-.529).rotation.x=-half
   const plate=rounded(x,0,.257,.17,.029)
   // A punched oval of round holes. Their open centres see the actual
   // black backing, also at the oblique angle from the passenger side.
@@ -65,7 +59,15 @@ export function dashTop(dash,a,bakelite,light){
     const dx=i*.0104,dy=j*.0085
     if((dx/.102)**2+(dy/.069)**2>1)continue
     const hole=new T.Path()
-    hole.absarc(x+dx,dy,.00267,0,Math.PI*2,true)
+    // Clock the punches off-axis. Parallel bevels on a grid produce
+    // slivers between holes when the face is quantized into the atlas.
+    for(let j=0;j<10;j++){
+      const a=.133-j*Math.PI/5
+      const px=x+dx+.00267*Math.cos(a),py=dy+.00267*Math.sin(a)
+      if(j)hole.lineTo(px,py)
+      else hole.moveTo(px,py)
+    }
+    hole.closePath()
     plate.holes.push(hole)
   }
   surface(plate,pad,.9124,5)
@@ -81,7 +83,7 @@ export function dashTop(dash,a,bakelite,light){
   surface(skin,pad,.914)
 }
 
-// Sections through the rolled edge above the VDO cups. Sweep them along
+// Sections through the rolled edge above the gauge cups. Sweep them along
 // the curved instrument panel in its own plane. Keeping the section axes
 // in XY and Z avoids corkscrewing the ends of the return into the doors.
 export function instrumentHood(pod,a,light,bakelite){
@@ -95,7 +97,7 @@ export function instrumentHood(pod,a,light,bakelite){
     [1,19],[6.8,18.7],[8,18.1],[9,18.1],[10.5,18.3],[14,17],[17.9,14],
     [20.6,9],[22.6,2],[24,-8],[25,-27],[26,-49],[28,-83],[26,-114]]
   const count=108
-  const skin=vinyl(a,light,0x1d1c1a,.48,6.4)
+  const skin=trimPanel('binnacle',light,0x1d1c1a,.48)
   const face=new T.Shape(),rows=[],welt=[],st=[],idx=[]
   for(let j=0;j<=count;j++){
     const u=j/count
@@ -122,7 +124,7 @@ export function instrumentHood(pod,a,light,bakelite){
   sweep(pod,bakelite,welt,.00055,117)
   face.closePath()
   const backing=new T.ExtrudeGeometry(face,{depth:.06,bevelSize:.004,bevelThickness:.002,bevelSegments:3})
-  const recessed=vinyl(a,light,0x151616,.622,4.7)
+  const recessed=trimPanel('recess',light,0x151616,.622)
   const p=positionGeometry
   let shade=p.y.negate().smoothstep(-.057,-.014).mul(.61).add(.39)
   for(const [x,r] of layout){

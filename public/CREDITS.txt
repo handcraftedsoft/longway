@@ -65,6 +65,12 @@ The unmarked Valdora Spyder was modelled from scratch using lofted
 transverse sections, with individual wire spokes, saddle upholstery
 and an instrument panel built for the open cockpit.
 
+Cabin finishes were painted for this game using BB Imagine (OpenAI).
+The two upholstery cuts, timber, dial enamel, fabric and metal studies
+were fitted to the original models. Instrument scales and lettering
+are original artwork. The surface plates include baked mesh occlusion
+and use the open car's existing CC0 grain scans for micro-roughness.
+
 The two cases use Creative Commons Attribution 4.0 models from
 Sketchfab via Objaverse. They were cleaned, resized, compressed,
 relit and mounted with new hardware, straps and stitching.

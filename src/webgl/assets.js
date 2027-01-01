@@ -1,3 +1,4 @@
+import {cabinLibrary} from '../cabin-maps.js'
 import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
@@ -6,12 +7,14 @@ import {media,mediaSize,compactPath,previewPath} from '../media.js'
 // Use the existing content-addressed cache, including the small mobile
 // atlases on compatible Low and 1536px mountain survey previews on enhanced
 // WebGL 2 (Pixel 10 PowerVR D-series). The unpacked survey works without DecompressionStream.
-export async function assets(loading,enhanced=false){
+export async function assets(loading,enhanced=false,renderer){
   const gltf=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const spyder=loading.car?.id==='spyder'
   const files=[]
   function add(name,path,decode){files.push({name,path,decode,bytes:0})}
   add('heights','terrain/massif.bin',async blob=>new Uint16Array(await blob.arrayBuffer()))
+  const trim=cabinLibrary(renderer,spyder,true,true)
+  for(const [name,[path,decode]] of Object.entries(trim.sources))add(name,path,decode)
   const models=spyder?['valdora','coat','portrait']:['targa','coat','portrait','claret','honey']
   for(const name of models){
     const path=name==='targa'||name==='valdora'?'models/webgl/'+name+'.glb':compactPath('models/'+name+'.glb')
@@ -49,6 +52,6 @@ export async function assets(loading,enhanced=false){
       loading.download(progress)
     }
   }
-  await Promise.all([next(),next(),next()])
+  await Promise.all([next(),next(),next()]).finally(trim.dispose)
   return result
 }

@@ -99,8 +99,6 @@ function imprint(c,i){
     c.fillText(unit,0,large?-85:127)
   }
   if(large){
-    c.font='500 11px Arial'
-    c.fillText('I T A L I A',0,169)
     c.fillStyle='#726553'
     c.fillRect(-62,125,124,1.3)
     c.fillRect(-64,126,128,1)
@@ -123,7 +121,7 @@ function imprint(c,i){
   }
 }
 
-function letterpress(){
+export function letterpress(){
   return artwork(width,height,c=>{
     c.fillStyle='#0c0b0a'
     c.fillRect(0,0,width,height)
@@ -191,10 +189,21 @@ export function readings(v,target){
   return target
 }
 
-export function instruments(dash,interior,{metal,bakelite,pad},light){
+// Both renderers address the same eight printed areas on the sheet.
+export function dialDisk(i,r,n){
+  const big=i<2
+  const disk=new T.CircleGeometry(r,n),st=disk.attributes.uv
+  const span=big?640:210
+  for(let j=0;j<st.count;j++){
+    st.setXY(j,(st.getX(j)+(big?i:i-2))*span/width,1-((big?0:640)+(1-st.getY(j))*span)/height)
+  }
+  return disk
+}
+
+export function instruments(dash,interior,{metal,bakelite,pad},light,print){
   const ink=new T.MeshBasicNodeMaterial()
   const signal=uniform(0),km=uniform(new T.Vector2())
-  const map=texture(letterpress())
+  const map=texture(print??letterpress())
   ink.colorNode=countersAndBulbs(map,sampler(map),uv(),km,signal)
     .add(light.polish(2.21,.0023,.041))
   const rim=new T.MeshStandardNodeMaterial({color:0x181819,roughness:.239,metalness:.52})
@@ -220,11 +229,7 @@ export function instruments(dash,interior,{metal,bakelite,pad},light){
     turned(cup,bakelite,0,0,0,[[R+3,-9],[R+4.1,-6],[R+4.3,7],[R+3,9],[R+.3,9],[R,0]],n)
     turned(cup,rim,0,0,0,[[R+3.7,5],[R+5,8],[R+5,13],[R+4.1,15],
       [R+2.1,15.3],[R+.71,14.9],[R-.3,13.8],[R-.5,12],[R+.7,1]],n)
-    const disk=new T.CircleGeometry(r,n),st=disk.attributes.uv
-    const span=big?640:210
-    for(let j=0;j<st.count;j++){
-      st.setXY(j,(st.getX(j)+(big?i:i-2))*span/width,1-((big?0:640)+(1-st.getY(j))*span)/height)
-    }
+    const disk=dialDisk(i,r,n)
     piece(cup,disk,ink,0,0,.0011)
     const lens=new T.RingGeometry(0,r-.00042,n,7),pts=lens.attributes.position
     for(let j=0;j<pts.count;j++){

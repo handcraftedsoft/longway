@@ -1,8 +1,8 @@
+import {trimPanel} from './cabin-trim.js'
 import * as T from 'three/webgpu'
 import {texture} from 'three/tsl'
 import {artwork,turned} from './trim.js'
 import {piece,block} from './automobile.js'
-import {basketweave} from './switches.js'
 
 // The radio glass sits proud of its silk-screened scale and the AM/FM
 // buttons carry their own tiny plated letters.
@@ -97,8 +97,10 @@ function air(dash,{bakelite,satin,metal,pad,diamond}){
 }
 
 export function fascia(dash,materials,light){
-  const {pad,metal,bakelite}=materials
-  const cloth=basketweave(light)
+  const {metal,bakelite}=materials
+  const cloth=trimPanel('fascia',light,0xb4aea4,.38,.72)
+  cloth.emissiveNode=light.polish(2.4,.089,.177)
+  const pad=trimPanel('roll',light,0x231f1d,.52)
   const disc=(m,x,y,z,r,d)=>{
     const o=piece(dash,new T.CylinderGeometry(r,r,d,32),m,x,y,z)
     o.rotation.x=Math.PI/2

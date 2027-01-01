@@ -1,6 +1,6 @@
 import {rear as standard,wing as standardWing,outsideMirror,sightlines} from './rearview.js'
 import * as T from 'three/webgpu'
-import {texture,uv,vec3,cubeTexture,reflectVector,float,positionGeometry,vec2} from 'three/tsl'
+import {texture,uv,vec3,cubeTexture,reflectVector,float} from 'three/tsl'
 import {piece,block,sweep,consolidate} from './automobile.js'
 import {instrumentPod,instruments} from './instruments.js'
 import {cockpitHub,columnTilt} from './grip.js'
@@ -10,6 +10,7 @@ import {fascia} from './fascia.js'
 import {phone} from './intro/phone.js'
 import {ignition} from './ignition.js'
 import {switches} from './switches.js'
+import {trimPanel} from './cabin-trim.js'
 import {bright,vinyl} from './trim.js'
 import {upholstery,rearGlass} from './upholstery.js'
 import {cabinLight} from './cabin-light.js'
@@ -30,17 +31,14 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const handset=phone(light,views)
   const interior=coach?cell:group
   interior.add(handset.group)
-  const pad=vinyl(a,light,0x1b1c1d,.582)
+  const pad=trimPanel('padding',light,0x1b1c1d,.582)
   const thread=new T.MeshStandardMaterial({color:0x928775,roughness:.942})
   const bakelite=new T.MeshStandardMaterial({color:0x191816,roughness:.39})
   const metal=bright(light)
-  const satin=new T.MeshStandardNodeMaterial({metalness:.669,roughness:.462})
-  const brush=texture(a.hide,positionGeometry.xy.mul(vec2(.44,9.8))).r
-  const sheen=brush.sub(.5).mul(2.1).add(1)
-  satin.colorNode=vec3(new T.Color(0x8c867b)).mul(sheen)
+  const satin=trimPanel('radio',light,0x8c867b,.462,.669)
   const skylight=cubeTexture(cube,vec3(0,1,0),6.6).rgb.dot(vec3(.37,.48,.15))
   satin.emissiveNode=cubeTexture(cube,reflectVector,4.92).rgb.mul(.154)
-    .add(skylight.mul(vec3(.095,.091,.08))).mul(sheen)
+    .add(skylight.mul(vec3(.095,.091,.08)))
   const diamond=new T.MeshStandardMaterial({color:0x761d0e,roughness:.41,emissive:0x270502})
   const trim={satin,pad,metal,bakelite,diamond,thread}
   const {wheel,dials,tuner,lining,stalks,selector}=(coach?.fascia??targaDash)(dashboard,interior,a,trim,light,cube,sampleBias)
@@ -58,7 +56,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const face=new T.MeshBasicNodeMaterial({fog:false})
   face.receiverNode=float(-1)
   face.colorNode=texture(image.texture,uv().mul(-1).add(1)).rgb.mul(.86)
-  const mirror=rearGlass(group,face,{black:bakelite,chrome:metal,rubber:pad})
+  const mirror=rearGlass(group,face,{black:bakelite,chrome:metal,rubber:vinyl(light,0x1b1c1d,.582)})
   if(coach){
     mirror.parent.position.fromArray(coach.mirror.mount)
     mirror.parent.rotation.set(coach.mirror.pitch,coach.mirror.yaw,0,'YXZ')
@@ -129,7 +127,7 @@ function targaDash(dashboard,group,a,trim,light,cube,sampleBias){
   const wheel=wheelAssembly(a,{bakelite},light)
   const pod=instrumentPod()
   instrumentHood(pod,a,light,bakelite)
-  const dials=instruments(pod,metal,bakelite,cube,sampleBias,light)
+  const dials=instruments(pod,metal,bakelite,cube,sampleBias,light,a.cabinDials)
   consolidate(pod)
   pod.add(...dials.pivots)
   group.add(pod)

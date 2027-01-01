@@ -97,7 +97,7 @@ export async function realtime(canvas,width,height,loading,initialQuality='low')
   }
   light=daylight(scene,{enhanced,...tier})
   try{
-    const a=await assets(loading,enhanced)
+    const a=await assets(loading,enhanced,renderer)
     check()
     await loading.stage('landscape')
     terrain=valley(scene,a,light)

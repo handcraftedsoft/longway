@@ -1,3 +1,4 @@
+import {cabinLibrary} from './cabin-maps.js'
 import {allocationFailure} from './gpu-allocation.js'
 import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -12,7 +13,7 @@ export function openingModels(spyder){
   const body=spyder?['valdora']:['targa','honey','claret']
   return [...body,'coat','portrait','gravel','basalt','granite']
 }
-// Only the open roadster uses the fine upholstery and laminated rim.
+// Source swatches for the GT bake. The game loads only the packed cuts.
 export const coachTextures=spyder=>spyder?['valdora-walnut','valdora-saddle']:[]
 const textures=['chip','chip-n','seal','foam','powder','scree','scree-n','talus','beds','splits','asphalt','asphalt-n','grass','meadow','pasture','rock','rock-n','ground','shale','shale-n','hide','flora','scrub','contact','clouds','cirrus']
 const desktopTextures=['impostor-albedo','impostor-surface']
@@ -42,6 +43,7 @@ export function releaseBitmap(map){
 
 export async function assets({progress,film,compact,renderer,compression,manager,onSurvey,start,spyder=false}){
   const models=openingModels(spyder)
+  const trim=cabinLibrary(renderer,spyder,compact)
   const {signal:lifetime}=manager.abortController
   const loader=new T.TextureLoader(manager),gltf=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
   const streaming=start!==undefined
@@ -75,6 +77,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
     }
   }
   function source(name,upgrade,background,signal){
+    if(Object.hasOwn(trim.sources,name))return trim.sources[name]
     if(name==='massif'||name==='needles')return ['terrain/packed/'+name+'.bin',async blob=>
       unpackPosts(new Uint8Array(await inflate(blob)),name==='massif'?1:3)]
     if(name==='sight')return ['terrain/sight.bin',inflate]
@@ -162,13 +165,13 @@ export async function assets({progress,film,compact,renderer,compression,manager
   }
   const early=streaming?regionsAt(start,compact?0:streamLead):Object.keys(regional)
   // The occlusion table is valid only at the full survey pitch.
-  const opening=['massif',...models,...textures,...coachTextures(spyder),...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
+  const opening=['massif',...models,...textures,...Object.keys(trim.sources),...surveyMaps,'bars','soundings',...early.flatMap(k=>regional[k])]
   if(!compact)opening.push('sight',...desktopTextures)
   // The live title uses a second survey. Quote the size of the exact
   // variant it will request without adding it to the first-frame meter.
   const lakeBytes=early.includes('cirque')?0:regional.cirque.reduce((sum,name)=>
     sum+mediaSize(source(name,false,true,lifetime)[0]),0)
-  const maps=await batch(opening,progress)
+  const maps=await batch(opening,progress).finally(trim.dispose)
   return {maps,load:(names,notify)=>batch(names,notify,false,streaming),
     upgrade:streaming&&!compact?names=>batch(names,null,true,true):null}
 }

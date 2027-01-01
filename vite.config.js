@@ -129,7 +129,7 @@ export default defineConfig(async({command,isPreview})=>{
         server.middlewares.use((req,res,next)=>{
           const path=req.url.slice(1).split('?')[0]
           if(!variants.has(path))return next()
-          res.setHeader('Content-Type',path.endsWith('.bin')?'application/octet-stream':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.jpg')?'image/jpeg':'image/webp')
+          res.setHeader('Content-Type',path.endsWith('.ktx2')?'image/ktx2':path.endsWith('.bin')?'application/octet-stream':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.jpg')?'image/jpeg':'image/webp')
           res.setHeader('Cache-Control','no-cache')
           res.end(variants.get(path))
         })

@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {ProbeMetal} from '../probe-metal.js'
-import {wgslFn,positionWorld,reflectVector,vec3,positionGeometry,mix,uniform} from 'three/tsl'
+import {wgslFn,positionWorld,reflectVector,vec3,mix,uniform} from 'three/tsl'
 
 // At the base of the shifter the chrome sees the cabin right up close.
 // Intersect the reflected ray with the two seats, tunnel, doors, toe
@@ -106,28 +106,5 @@ export function plated(light,lean){
   const sky=light.polish(.56,.831,.152).mul(opening.mul(.82).add(.18))
   const cabin=interior.mul(incident).mul(opening.oneMinus()).mul(1.849)
   m.emissiveNode=mix(sky.add(cabin),trim.rgb.mul(incident).mul(1.62),trim.a)
-  return m
-}
-
-// A deeply dished blank button under a crown of polished resin. Shade
-// the blue pigment *through* the lens. Only the dome receives the hard
-// reflection, so the outside edge can fall into the black retaining lip.
-export function hornCap(light){
-  const m=new T.MeshPhysicalNodeMaterial({
-    metalness:.19,roughness:.296,clearcoat:1,clearcoatRoughness:.091
-  })
-  const p=positionGeometry.xy.mul(1000)
-  const radius=p.length()
-  const glow=radius.smoothstep(11,23.7).oneMinus().mul(.728).add(.272)
-  const turned=radius.mul(9.612).sin().mul(.054).add(.974)
-  const sky=p.y.negate().add(22).mul(1/44).clamp()
-  const colour=mix(vec3(.0012,.0087,.0165),vec3(.0031,.091,.158),sky)
-  const edge=radius.smoothstep(22.08,22.28).sub(radius.smoothstep(22.58,22.76))
-  const pigment=colour.mul(glow).mul(turned)
-  m.colorNode=pigment.add(edge.mul(vec3(.281,.253,.192)))
-  const bright=light.polish(.331,.053,.318)
-  const inside=reflectedTrim(positionWorld,reflectVector,light.frame)
-  const cabin=inside.mul(light.window.oneMinus()).mul(light.bounce)
-  m.emissiveNode=bright.add(cabin.mul(.116)).add(light.bounce.mul(pigment).mul(.599))
   return m
 }

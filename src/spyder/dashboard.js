@@ -1,57 +1,17 @@
+import {trimPanel} from '../cabin-trim.js'
 import * as T from 'three/webgpu'
-import {positionGeometry,vec2,texture,vec3} from 'three/tsl'
+import {vec3} from 'three/tsl'
 import {block,piece,sweep} from '../automobile.js'
-import {turned,artwork,bright} from '../trim.js'
-import {bank} from './instruments.js'
+import {turned,bright} from '../trim.js'
 import {plated} from './plating.js'
-import {hide} from './upholstery.js'
 
 const {PI,cos,sin}=Math
 const center=.039
-// Soft contacts on the fitted hide. The rounded rings have deep
-// screws into the panel. The top rail excludes most of the skylight.
-function recess(skin){
-  const map=artwork(1728,512,c=>{
-    c.fillStyle='#efebe7'
-    c.fillRect(0,0,1728,512)
-    c.translate(864,0)
-    c.scale(1120,1120)
-    c.translate(-center,.94)
-    const fade=c.createLinearGradient(0,-.925,0,-.567)
-    for(const [x,v] of [[0,'#231f1d'],[.14,'#6c5c50'],[.24,'#c2b2a0'],[.44,'#fff7ee'],[.80,'#e8dfd4'],[1,'#8f7767']])fade.addColorStop(x,v)
-    c.fillStyle=fade
-    c.fillRect(-.74,-.95,1.56,.55)
-    function spot(x,y,r,weight=.81){
-      const g=c.createRadialGradient(x,-y,r*.713,x,-y,1.59*r)
-      for(const [k,a] of [[0,1],[.38,.81],[.497,.38],[.63,.156],[1,0]])
-        g.addColorStop(k,'rgba(18,12,9,'+a*weight+')')
-      c.fillStyle=g
-      c.fillRect(x-r*1.6,-y-r*1.6,3.2*r,3.2*r)
-    }
-    for(const [x,y,z,r] of bank)spot(x,y-.001,r*.001+.005)
-    for(const s of [-1,1]){
-      spot(center+s*.064,.6845,.047)
-      spot(center+s*.096,.759,.014)
-      spot(center+s*.031,.76,.018,.47)
-    }
-    spot(-.548,.667,.026)
-    spot(-.322,.716,.051)
-    spot(.281,.823,.022)
-    spot(.651,.823,.022)
-  })
-  const p=positionGeometry
-  const point=vec2(p.x.sub(center).mul(1120/1728).add(.5),p.y.sub(.94).mul(1120/512).add(1))
-  const ao=texture(map,point).rgb
-  const skinColour=skin.colorNode
-  skin.colorNode=skinColour.mul(ao.mul(.928).add(.072))
-  skin.emissiveNode=skin.emissiveNode.mul(ao)
-}
-
 export function furniture(a,light,trim){
-  const saddle=hide(a,light,0xcf8e43,.569)
-  const upholstery=hide(a,light,0xd6934e,.513,.946)
-  const cord=hide(a,light,0x794627,.71)
-  const pad=hide(a,light,0x121213,.927,1.29)
+  const saddle=trimPanel('fascia',light,0xe4c29a,.55)
+  const upholstery=trimPanel('glovebox',light,0xd6ae7a,.49)
+  const cord=new T.MeshStandardMaterial({color:0x966d45,roughness:.72})
+  const pad=trimPanel('dashboard',light,0x593521,.88)
   const black=new T.MeshStandardMaterial({color:0x080808,roughness:.94})
   const seam=new T.MeshStandardMaterial({color:0xead2a8,roughness:.72})
   const alloy=bright(light,0xd2cfc5,.372,.207)
@@ -60,12 +20,7 @@ export function furniture(a,light,trim){
   // up their warm light even when the direct image misses the opening.
   const broad=light.bounce.dot(vec3(.314,.579,.107))
   alloy.emissiveNode=alloy.emissiveNode.mul(.734).add(broad.mul(vec3(.741,.654,.551)))
-  const brushed=texture(a.hide,positionGeometry.xy.mul(vec2(.29,13.1)))
-  const centre=positionGeometry.xy.length().smoothstep(.037,.064).mul(.411).add(.589)
-  alloy.colorNode=vec3(new T.Color(0xcac8c1)).mul(brushed.g.sub(.5).mul(2.01).add(1)).mul(centre)
-  alloy.emissiveNode=alloy.emissiveNode.mul(centre)
-  alloy.roughnessNode=brushed.g.sub(.5).mul(.5).add(.338).clamp(.226,.5)
-  recess(saddle)
+  alloy.name='cabin/alloy'
   const lean=new T.Vector2()
   return {...trim,metal:plated(light,lean),saddle,upholstery,cord,pad,black,seam,alloy,lean}
 }
@@ -141,7 +96,7 @@ function crashPad(dash,{pad,black,bakelite}){
 // Keep the grab handle clear of the last auxiliary instrument.
 function glovebox(dash,{saddle,upholstery,cord,metal,bakelite,black,seam}){
   block(dash,black,.462,.718,-.329,.453,.115,.018,.009)
-  block(dash,upholstery,.462,.718,-.322,.449,.112,.014,.007)
+  block(dash,upholstery,.462,.718,-.322,.449,.112,.014,.0067)
   block(dash,cord,.462,.682,-.316,.449,.032,.007,.003)
   block(dash,upholstery,.462,.68,-.312,.451,.039,.023,.011)
   threadLine(dash,seam,[.245,.675,-.3008],[.68,.675,-.3008])
@@ -210,4 +165,26 @@ export function dashboard(dash,trim){
   crashPad(dash,trim)
   keys(dash,trim)
   glovebox(dash,trim)
+  mapPocket(dash,trim)
+}
+// An elasticated opening below the passenger armrest, turned in at
+// the ends. U runs along the lip, V from the bottom seam to the lip.
+function mapPocket(dash,{cord,seam}){
+  const cloth=trimPanel('pouch',null,0xd9ad77,.56)
+  const shape=new T.PlaneGeometry(1,1,54,12)
+  const {position,uv}=shape.attributes
+  const edge=[]
+  for(let i=0;i<position.count;i++){
+    const u=uv.getX(i),v=uv.getY(i)
+    const rise=sin(PI*u)**.44
+    const gather=sin(26*PI*u+.31*sin(9*PI*u)+1.6*v)
+    const fold=rise*(.005+.032*v+.014*sin(PI*v)+.0035*gather*v)
+    const y=.48+.111*v-.007*rise*v
+    position.setXYZ(i,.663-fold,y,-.152+.516*u)
+    if(v===1)edge.push([.661-fold,y+.001,-.152+.516*u])
+  }
+  shape.computeVertexNormals()
+  piece(dash,shape,cloth,0,0,0)
+  sweep(dash,cord,edge,.0038,60)
+  sweep(dash,seam,edge.map(([x,y,z])=>[x-.002,y-.005,z]),.0006,60)
 }

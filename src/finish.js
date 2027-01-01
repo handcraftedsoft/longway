@@ -413,8 +413,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   mat.grilleSilver.outputNode=vec4(mix(output.rgb,oxidised,blades).mul(bridge.mul(-.71).add(1)),output.a)
   if(spec){
     // Rolled saddle leather with a lighter welt around each bolster.
-    const tan=metal('tan',0xd79447,.017,.51,.0136)
-    coach.dress(tan,a,relative,light,body)
+    metal('tan',0xd79447,.017,.51,.0136)
     const welt=metal('welt',0xebb776,.025,.41,.015,true)
     // At 2 mm radius the cord sees warm reflected light on both sides
     // of the return, even when the two folded edges mask the sky.
@@ -627,5 +626,5 @@ export function finishes(a,cube,light,bodyMatrix,coach){
     shell.receiverNode.value=paint.ink??.75
     lowered.value=wishes?1:0
   }
-  return {mat,ivory,braking,beam,indicator,inside,livery,rain,roadBasis}
+  return {mat,ivory,braking,beam,indicator,inside,livery,rain,roadBasis,occlusion}
 }

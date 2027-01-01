@@ -1,3 +1,4 @@
+import {trimPanel} from './cabin-trim.js'
 // Loaded only with the open GT. All dimensions within the cockpit are
 // expressed relative to the seated driver. Exterior stations are in the
 // axle-midpoint frame used by the coachbuilder and the tyre solver.
@@ -5,11 +6,10 @@ import * as T from 'three/webgpu'
 import {tunnel} from './spyder/tunnel.js'
 import {gaiter} from './spyder/gaiter.js'
 import {instruments} from './spyder/instruments.js'
-import {hornCap} from './spyder/plating.js'
-import {walnut} from './spyder/upholstery.js'
+import {hornCap,woodRim} from './rim.js'
 import {dashboard,furniture} from './spyder/dashboard.js'
 export {wireScreen,lacquer,cover,tailGlass,chromium,carcass,silvered} from './spyder/brightwork.js'
-export {aperture,dress,laminate} from './spyder/upholstery.js'
+export {aperture,laminate} from './spyder/upholstery.js'
 import chassis from './valdora.json' with {type:'json'}
 import {piece,consolidate} from './automobile.js'
 import {turned,die} from './trim.js'
@@ -61,36 +61,32 @@ export function fitDriver(coat){
   }
 }
 
-function timberWheel(a,trim,light){
-  const wheel=new T.Group()
-  const {metal,bakelite,alloy:satin}=trim
-  const wood=walnut(a,light)
-  const rim=new T.TorusGeometry(.184,.01365,22,208)
-  // Scallops on the reverse of the wood follow the fingertips.
-  const rings=rim.attributes.position
-  for(let i=0;i<rings.count;i++){
-    const a=Math.atan2(rings.getY(i),rings.getX(i))
-    const z=rings.getZ(i)
-    if(z<0)rings.setZ(i,z*(1+.105*sin(a*42)))
+export {bank,readings,dialDisk} from './spyder/instruments.js'
+export function spokeProfile(){
+  const shape=new T.Shape()
+  shape.moveTo(.023,.0248)
+  shape.lineTo(.139,.0167)
+  shape.quadraticCurveTo(.159,.0162,.179,.022)
+  shape.lineTo(.179,-.022)
+  shape.quadraticCurveTo(.159,-.0162,.139,-.0167)
+  shape.lineTo(.023,-.0248)
+  shape.closePath()
+  for(const [x,r] of [[.066,.01135],[.098,.00947],[.125,.00753],[.148,.00584]]){
+    const hole=new T.Path()
+    hole.absarc(x,0,r,0,2*PI,true)
+    shape.holes.push(hole)
   }
-  rim.computeVertexNormals()
-  piece(wheel,rim,wood,0,0,0)
-  piece(wheel,new T.TorusGeometry(.19738,.00043,6,160),trim.cord,0,0,0)
+  return shape
+}
+
+function timberWheel(trim,light){
+  const wheel=new T.Group()
+  const {metal,bakelite}=trim
+  woodRim(wheel,light,.184,.01255)
+  const satin=trimPanel('spokes',light,0xd4cfc3,.32,.74)
+  satin.emissiveNode=light.polish(1.96,.124,.283)
   for(const angle of [.086,PI-.086,-PI/2]){
-    const shape=new T.Shape()
-    shape.moveTo(.023,.0248)
-    shape.lineTo(.139,.0167)
-    shape.quadraticCurveTo(.159,.0162,.179,.022)
-    shape.lineTo(.179,-.022)
-    shape.quadraticCurveTo(.159,-.0162,.139,-.0167)
-    shape.lineTo(.023,-.0248)
-    shape.closePath()
-    for(const [x,r] of [[.066,.01135],[.098,.00947],[.125,.00753],[.148,.00584]]){
-      const hole=new T.Path()
-      hole.absarc(x,0,r,0,2*PI,true)
-      shape.holes.push(hole)
-    }
-    const plate=die(shape,.003,.000727)
+    const plate=die(spokeProfile(),.003,.000727)
     const pos=plate.attributes.position
     for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)+.015*(.178-pos.getX(i))/.155)
     plate.computeVertexNormals()
@@ -104,16 +100,9 @@ function timberWheel(a,trim,light){
   // is held in its own sprung sleeve, with a recessed black annulus.
   turned(wheel,bakelite,0,0,0,[[29,-42],[34,-36],[38,-17],[41,8],[46,11],[46,15.2],[0,15.2]])
   turned(wheel,metal,0,0,0,[[45,14],[46.9,15],[47,17.1],[45,18.3],[43,18.3]])
-  turned(wheel,satin,0,0,0,[[32,14],[45,16],[45,21.4],[44,22],[32,22],[29,17]],72)
-  turned(wheel,bakelite,0,0,0,[[26,19],[36.6,21],[36.6,24.1],[35,24.7],[0,24.7]])
-  turned(wheel,satin,0,0,0,[[30,22],[36.6,25],[36.2,26],[35.8,38],[34,40.2],[27,40.6]],72)
-  turned(wheel,metal,0,0,0,[[35,36],[36,38.9],[35.9,40.4],[34.6,41.5],
-    [33,41.9],[30,41.9],[29,40.8],[28,39],[0,37]],72)
-  turned(wheel,bakelite,0,0,0,[[27,39],[30,40],[30,42],[29,46.3],[27,47.2],[23,47.3],[0,45]],64)
-  turned(wheel,metal,0,0,0,[[22,45],[25.2,46.1],[25.9,47.7],[25.3,48.5],
-    [24.7,48.75],[24.4,48.1],[23.4,47.6]],72)
-  turned(wheel,hornCap(light),0,0,0,[[24.42,46],[24.6,48.3],[24,49.36],
-    [22,50.29],[19,51.32],[15,52.31],[10.3,53.14],[5,53.51],[0,53.69]],72)
+  turned(wheel,metal,0,0,0,[[32,14],[45,16],[45,21.4],[44,22],[32,22],[29,17]],72)
+  turned(wheel,hornCap(light),0,0,0,[[32,20],[35,23],[35,37],[33,42],
+    [30,44],[25,45.4],[18,46.6],[10,47.3],[0,47.6]],72)
   for(let j=0;j<6;j++){
     const x=.04*cos(j*PI/3),y=.04*sin(j*PI/3)
     turned(wheel,metal,x,y,0,[[3,21],[3.2,22],[2.7,23.5],[1.7,23.5]],12)
@@ -125,12 +114,12 @@ function timberWheel(a,trim,light){
 
 export function fascia(dash,interior,a,trim,light){
   trim=furniture(a,light,trim)
-  const {pad,metal,bakelite}=trim
+  const {metal,bakelite}=trim
   dashboard(dash,trim)
   tunnel(dash,a,trim)
-  const wheel=timberWheel(a,trim,light)
+  const wheel=timberWheel(trim,light)
   const tuner=consoleStack(dash,trim,light)
-  const dials=instruments(dash,interior,trim,light)
-  const stalks=column(dash,metal,bakelite,pad)
+  const dials=instruments(dash,interior,trim,light,a.cabinDials)
+  const stalks=column(dash,metal,bakelite,trim.black)
   return {wheel,dials,tuner,stalks,selector:gaiter(dash,a,light,trim)}
 }

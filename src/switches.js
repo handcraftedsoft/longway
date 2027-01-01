@@ -1,43 +1,7 @@
 import * as T from 'three/webgpu'
-import {positionGeometry,vec3,wgslFn,float} from 'three/tsl'
 import {piece,block,consolidate} from './automobile.js'
-import {artwork,emboss,turned,vinyl} from './trim.js'
+import {artwork,turned,vinyl} from './trim.js'
 
-// Interlaced embossed vinyl, about 32 rows in the 84 mm insert. Filter
-// off the print and the normal together when a row is sub-pixel.
-const warp=wgslFn(`
-fn basket(p:vec3f,door:f32)->vec3f{
-  let q=mix(p.xy,p.zy*.78,door)*vec2f(243.,381.);
-  let strip=fract(q.y);
-  let u=fract(q.x+.5*(floor(q.y)%2.));
-  let width=abs(2.*strip-1.);
-  let crown=1.-smoothstep(.71,1.,width);
-  let weave=.47+.47*cos((u-.32)*6.283185);
-  let tooth=max(0.,1.-2.37*abs(2.*u-1.));
-  let d=(.47*crown+.53)*(weave*crown+.18*tooth);
-  let fade=1.-smoothstep(.28,.86,max(fwidth(q).x,fwidth(q).y));
-  let hem=smoothstep(.0,.018,.046-abs(p.y-.658));
-  let barrel=smoothstep(.029,.046,distance(p.xy,vec2f(-.548,.667)));
-  let hazard=smoothstep(.014,.024,distance(p.xy,vec2f(-.594,.667)));
-  let pull=smoothstep(.013,.024,distance(p.xy,vec2f(-.631,.667)));
-  var shade=(.39+.61*min(barrel,min(pull,hazard)))*(.36+.64*hem);
-  if(door>.5){
-    let edge=smoothstep(.0,.03,min(.785-p.y,p.y-.533));
-    let hub=smoothstep(.019,.047,distance(p.zy,vec2f(-.163,.691)));
-    let grip=smoothstep(.011,.052,abs(p.z-.022-.14*(p.y-.57)));
-    shade=(.37+.63*edge)*(.38+.62*min(hub,grip));
-  }
-  return vec3f(mix(.93,.37+d*1.24,fade)*shade,.00035*fade*d,shade);
-}`)
-export function basketweave(light,door=false){
-  const mat=new T.MeshStandardNodeMaterial({roughness:.516,metalness:.078})
-  const woven=warp(positionGeometry,float(door?1:0)).toVar()
-  mat.colorNode=(door?vec3(.013,.012,.011):vec3(.022,.021,.021)).mul(woven.x)
-  mat.normalNode=emboss(woven.y)
-  mat.aoNode=woven.z
-  mat.emissiveNode=light.polish(3.9,door?.009:.021,.051).mul(woven.x)
-  return mat
-}
 const pi=Math.PI
 function markings(){
   const map=artwork(1280,256,c=>{
@@ -79,7 +43,7 @@ function markings(){
 }
 
 export function switches(dash,a,light,metal,bakelite){
-  const rubber=vinyl(a,light,0x292726,.46,15)
+  const rubber=vinyl(light,0x292726,.46)
   const labels=markings()
   const y=.667
   function sign(x,y,z,r,i){

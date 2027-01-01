@@ -1,24 +1,10 @@
+import {trimPanel} from '../cabin-trim.js'
 import * as T from 'three/webgpu'
-import {positionGeometry,texture,vec2,vec3} from 'three/tsl'
 import {block,piece,sweep} from '../automobile.js'
-import {turned,emboss} from '../trim.js'
+import {turned} from '../trim.js'
 import {threadLine} from './dashboard.js'
 
 const centre=.039
-function moquette(a){
-  const m=new T.MeshStandardNodeMaterial({roughness:.962})
-  const p=positionGeometry
-  const uv=vec2(p.x.add(p.z.mul(.51)),p.z.sub(p.y.mul(.82)))
-  const pile=texture(a['valdora-saddle'],uv.mul(3.9))
-  const grain=pile.r.sub(.5).mul(2.4).add(pile.b.sub(.5).mul(.465))
-  const edge=p.x.sub(centre).abs().sub(.401).abs().smoothstep(.167,.286)
-  const shade=p.z.smoothstep(-.629,.048).mul(.59).add(.332)
-  m.colorNode=vec3(new T.Color(0xab7939)).mul(grain.add(1)).mul(shade).mul(edge.mul(-.393).add(1))
-  m.emissiveNode=m.colorNode.mul(.096)
-  m.normalNode=emboss(grain.mul(.00094))
-  return m
-}
-
 function pedals(parent,{metal,bakelite,black}){
   for(const [x,w,h] of [[-.422,.071,.099],[-.315,.071,.099],[-.229,.042,.152]]){
     const frame=new T.Group()
@@ -67,22 +53,23 @@ function brake(dash,{metal,cord,bakelite,upholstery}){
 
 export function tunnel(dash,a,trim){
   const {black,cord,upholstery,seam,bakelite,metal}=trim
-  const rug=moquette(a)
+  const rug=trimPanel('carpet',null,0xb8a186,.94)
+  const mat=trimPanel('heel',null,0xaf8d65,.82)
   for(const side of [-1,1]){
     const x=centre+.398*side
     // Bind the carpet at both sides of the toe board and turn the
     // leather over the lip of the footwell below the dashboard.
-    block(dash,rug,x,.393,-.351,.544,.022,.681,.011)
+    block(dash,rug,x,.406,-.351,.553,.022,.681,.0104)
     block(dash,rug,x,.528,-.651,.543,.298,.051,.024).rotation.x=-.289
-    block(dash,rug,centre+.721*side,.466,-.431,.045,.173,.526,.024)
+    block(dash,rug,centre+.721*side,.466,-.431,.045,.173,.526,.0212)
     block(dash,rug,centre+.118*side,.454,-.493,.038,.165,.414,.017)
     block(dash,upholstery,centre+.139*side,.54,-.414,.021,.311,.344,.01)
     const start=centre+side*.158,end=centre+side*.619
-    sweep(dash,cord,[[start,.405,-.038],[start,.405,-.546],[start+side*.033,.405,-.603],
-      [end-side*.033,.405,-.604],[end,.405,-.559],[end,.405,-.026]],.0031,40)
-    block(dash,bakelite,x,.406,-.303,.349,.009,.419,.0041)
-    block(dash,black,x,.411,-.303,.339,.005,.407,.0023)
-    for(let i=-11;i<=11;i++)block(dash,bakelite,x+i*.0138,.413,-.303,.0058,.0024,.383,.001)
+    sweep(dash,cord,[[start,.419,-.038],[start,.419,-.546],[start+side*.033,.419,-.603],
+      [end-side*.033,.419,-.604],[end,.419,-.559],[end,.419,-.026]],.0031,40)
+    // A darker bound insert on the driver's side only. The passenger
+    // footwell keeps the exposed, pale wool pile of the main carpet.
+    if(side<0)block(dash,mat,x,.419,-.325,.307,.008,.257,.0039)
     const vent=new T.Group()
     vent.position.set(centre+side*.15,.582,-.468)
     vent.rotation.y=side*Math.PI*.5

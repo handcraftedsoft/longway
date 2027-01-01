@@ -1,3 +1,4 @@
+import {trimPanel} from './cabin-trim.js'
 import * as T from 'three/webgpu'
 import {piece} from './automobile.js'
 import {knobPosition,pivot,radius,length} from './selector.js'
@@ -75,6 +76,7 @@ export function shifter(body,original,bakelite,light,spec,selector){
     [.042,.034],[.051,.039],[.049,.046],[.034,.051],[.039,.055],[.034,.062],
     [.023,.068],[.012,.069],[.011,.074],[.0078,.074]],bakelite)
   if(selector)body.add(boot)
+  else if(light.bounce)boot.material=trimPanel('gaiter',light,0x191817,.58)
   boot.matrixAutoUpdate=false
   boot.matrix.setPosition(pivot)
   const metal=selector?.metal??new T.MeshStandardNodeMaterial({color:0x706a61,metalness:.91,roughness:.206})
@@ -85,7 +87,7 @@ export function shifter(body,original,bakelite,light,spec,selector){
 
   const ball=selector?selector.handle(joint):shiftBall(joint,spec,light)
   const up=new T.Vector3(0,1,0),tip=new T.Vector3()
-  return {ball,joint,update(v){
+  return {ball,joint,boot,update(v){
     joint.quaternion.setFromUnitVectors(up,knobPosition(v,tip).sub(pivot).normalize())
     if(selector)selector.pose(tip)
     else boot.matrix.makeShear(0,0,tip.x/tip.y,tip.z/tip.y,0,0).setPosition(pivot)
@@ -95,7 +97,7 @@ export function shifter(body,original,bakelite,light,spec,selector){
 
 function shiftBall(joint,spec,light){
   const gloss=light.polish(2.31,.039,.169)
-  const resin=new T.MeshStandardNodeMaterial({color:0x12110f,roughness:.202})
+  const resin=trimPanel('knob',light,0x12110f,.202)
   resin.emissiveNode=gloss
   const ball=piece(joint,new T.SphereGeometry(radius,36,24),resin,0,length,0)
   const cap=new T.RingGeometry(0,.020,48,12)
