@@ -19,18 +19,28 @@ def unpack(name):
     return dict(zip(counts, np.split(v, np.cumsum(list(counts.values()))[:-1])))
 
 
-def check(car, lite):
-    name = car + "-trim" + ("-gl" if lite else "")
+def check(car, lite, name=None):
+    name = name or car + "-trim" + ("-gl" if lite else "")
     cuts = unpack(name)
     data = read(car + ("-lite" if lite else ""))
     if lite:
         data.update(read(car + "-phone"))
+    relief = cuts.pop("seat_grain", None) if name == "targa-light" else None
+    bad = check_triangles(name, data, cuts)
+    if relief is not None:
+        key = "shell_leather"
+        bad += check_triangles("seat_grain", {key: data[key]}, {key: relief})
+    return bad
+
+
+def check_triangles(name, data, cuts):
     assert cuts.keys() == data.keys()
     count = bad = 0
     tris = []
     parts = []
     for k, (_, _, _, index) in data.items():
         v = cuts[k]
+        assert len(v) == len(data[k][0]), (name, k, "vertex count")
         assert v.min() > 0 and v.max() < 65535
         xy = v[index]
         a, b, c = xy.transpose(1, 0, 2)

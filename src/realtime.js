@@ -167,6 +167,7 @@ function createView(world,width,height,initialQuality='high'){
     renderer.updateFrame(dt)
     renderer.info.reset()
     v.cockpit=!!shot.cockpit
+    world.auto.dash.frame?.(shot)
     if(!stagingTraces&&!preflight&&!v.intro&&travelling&&
       (presented>=86||!v.gear||v.handbrake>.1||v.brake>.18||v.screen?.snow||v.offset>2.43)){
       stageTraces(group=>preparation.visitor(group,null,snowNeeded.promise)).catch(e=>{fault=e})

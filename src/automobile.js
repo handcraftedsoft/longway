@@ -1,3 +1,5 @@
+import {fitTargaWell} from './targa-fit.js'
+import {targaBake} from './targa-bake.js'
 import {placeCut} from './cabin-maps.js'
 import {dressPanel,fitPanels} from './cabin-trim.js'
 import {linkage} from './windscreen.js'
@@ -316,6 +318,7 @@ export function chassis(scene,original,spec=dimensions){
   scene.add(car)
   car.add(body)
   body.add(original)
+  if(spec===dimensions)fitTargaWell(original)
   for(const side of [-1,1])for(const d of [-1,1]){
     const steering=new T.Group(),pivot=new T.Group(),front=d<0
     const corner=(side<0?'L':'R')+(front?'F':'B')
@@ -361,7 +364,7 @@ export function automobile(scene,a,cube,light,views,coach) {
   const {mat,ivory,braking,beam}=finish
   // The packed body shares a few material slots with glass surrounds
   // and exterior details. Apply the new finish only to named cut meshes.
-  const upholstery=a.cabinUV&&dressPanel(new T.MeshStandardNodeMaterial({
+  const upholstery=a.cabinUV&&!a.trimUV1&&dressPanel(new T.MeshStandardNodeMaterial({
     side:T.FrontSide,roughness:.56,metalness:.012
   }),a,finish.occlusion)
   const wipers=linkage(original,!!coach)
@@ -370,7 +373,8 @@ export function automobile(scene,a,cube,light,views,coach) {
     if(o.isMesh){
       const m=mat[o.material.name]
       if(!m)throw new Error('Unknown finish '+o.material.name)
-      o.material=placeCut(o,a.cabinUV,o.name)?upholstery:m
+      const fitted=placeCut(o,a.cabinUV,o.name)
+      o.material=fitted&&upholstery?upholstery:m
       o.receiveShadow=true;o.castShadow=!m.transparent
       if(m.transparent)o.renderOrder=14
     }
@@ -401,7 +405,7 @@ export function automobile(scene,a,cube,light,views,coach) {
     body.add(deck)
   }
   const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias,views,coach,cell)
-  fitPanels(body,a)
+  fitPanels(body,a,a.trimUV1?targaBake(a,dash.light,light.indirect(),light.lining.rgb.mul(light.shade)):null)
   coach?.fitDriver(a.coat.getObjectByName('Coat'))
   const occupant=driver(a,cell,original,cube)
   // One membership list for both motion vectors and the car's shadow.

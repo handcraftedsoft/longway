@@ -67,8 +67,9 @@ export function cabinTexture(input,name,webgl=false){
   }
   map.flipY=false
   map.name=name
-  map.colorSpace=webgl||name==='cabinNap'?T.NoColorSpace:T.SRGBColorSpace
-  map.anisotropy=webgl?1:4
+  const transfer=name==='trimTransfer'
+  map.colorSpace=webgl||transfer||name==='seatGrain'||name==='cabinNap'?T.NoColorSpace:T.SRGBColorSpace
+  map.anisotropy=webgl||transfer?1:4
   map.needsUpdate=true
   return map
 }
@@ -98,11 +99,19 @@ export function cabinLibrary(renderer,spyder,compact,webgl=false){
   const loader=new KTX2Loader().setWorkerLimit(compact?1:2).detectSupport(support)
   const native=Object.values(loader.workerConfig).some(Boolean)
   const paths=cabinPaths(spyder,compact||!native,webgl)
+  // Only the unsimplified open car on a native compression path needs
+  // the extra vertex stream. The 512px surface plate carries a compact
+  // reduction on UV0 for both phone backends and RGBA-only adapters.
+  if(!spyder&&!compact&&!webgl&&native){
+    paths.trimUV1='textures/targa-light.bin'
+    paths.trimTransfer='textures/targa-light.ktx2'
+    paths.seatGrain='textures/targa-grain.ktx2'
+  }
   const sources={}
   for(const [name,path] of Object.entries(paths)){
     sources[name]=[path,async blob=>{
       const buffer=await blob.arrayBuffer()
-      if(name==='cabinUV')return unpackCuts(new Uint8Array(buffer))
+      if(name==='cabinUV'||name==='trimUV1')return unpackCuts(new Uint8Array(buffer))
       const texture=await new Promise((resolve,reject)=>loader.parse(buffer,resolve,reject))
       return cabinTexture(texture,name,webgl)
     }]

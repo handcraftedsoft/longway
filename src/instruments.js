@@ -1,7 +1,7 @@
 // Original dial artwork. Printed marks are one atlas. The seven pointers
 // sit between the printed layer and the curved glass, in separate pivots.
 import * as T from 'three/webgpu'
-import {uv,texture,cubeTexture,reflectVector,positionViewDirection,sampler,uniform,wgslFn} from 'three/tsl'
+import {uv,texture,cubeTexture,reflectVector,normalView,positionViewDirection,sampler,uniform,wgslFn} from 'three/tsl'
 import {clamp,TAU} from './route.js'
 import {turned} from './trim.js'
 import {contacts,ease} from './intro/timeline.js'
@@ -230,12 +230,14 @@ export function instruments(group,metal,bakelite,cube,sampleBias,light,print){
   dials.colorNode=instrument(art,sampler(art),uv(),distance,positionViewDirection,reflection,sampleBias,lamps,turn)
   const cap=new T.MeshBasicNodeMaterial()
   cap.colorNode=radial(uv(),positionViewDirection,reflection)
-  const rim=new T.MeshStandardNodeMaterial({color:0x151514,metalness:.63,roughness:.244})
-  rim.emissiveNode=light.polish(1.7,.039,.186)
+  const rim=new T.MeshStandardNodeMaterial({color:0x817972,metalness:.92,roughness:.195})
+  rim.emissiveNode=light.polish(1.49,.234,.47)
   const glass=new T.MeshBasicNodeMaterial({transparent:true,opacity:.044,depthWrite:false})
-  glass.colorNode=light.polish(1.32,.278,.729)
+  const grazing=positionViewDirection.dot(normalView).abs().saturate().oneMinus().pow(5)
+  glass.opacityNode=grazing.mul(.72).add(.043)
+  glass.colorNode=light.polish(1.41,.311,.57)
   const ivory=new T.MeshBasicMaterial({color:0x998b6c})
-  const red=new T.MeshBasicMaterial({color:0xbf2207})
+  const red=new T.MeshStandardMaterial({color:0xc02809,emissive:0x760d03,roughness:.42})
   const tail=new T.MeshBasicMaterial({color:0x25221b})
   const add=(g,m,x,y,z)=>{
     const o=new T.Mesh(g,m)
@@ -276,7 +278,7 @@ export function instruments(group,metal,bakelite,cube,sampleBias,light,print){
       hand.lineTo(w*.61,L)
       hand.lineTo(w,Math.max(0,start+r*.11))
       hand.lineTo(w*1.96,start+r*.043)
-      const g=new T.ExtrudeGeometry(hand,{bevelEnabled:false,depth:.00069})
+      const g=new T.ExtrudeGeometry(hand,{depth:.00068,bevelSegments:1,bevelThickness:.00013,bevelSize:w*.17})
       const tip=add(g,i===4&&h<2?ivory:red,x,y,z+.004+h*.0015)
       if(i<=1){
         const stem=new T.Mesh(new T.BoxGeometry(w*1.69,L*.69,.0007),tail)

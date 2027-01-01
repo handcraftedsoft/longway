@@ -12,7 +12,7 @@ import {ignition} from './ignition.js'
 import {switches} from './switches.js'
 import {trimPanel} from './cabin-trim.js'
 import {bright,vinyl} from './trim.js'
-import {upholstery,rearGlass} from './upholstery.js'
+import {upholstery,rearGlass,stitch} from './upholstery.js'
 import {cabinLight} from './cabin-light.js'
 import {shifter} from './shifter.js'
 
@@ -85,16 +85,26 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     renderer.setRenderTarget(index?roundImage:image)
     return lens
   }
-  return {group,mount,wheel,lever,stalks,mirror,image,left,roundImage,view,shell,update(state){
+  // The open car exposes the footwells and fascia to a close exterior
+  // lens. Keep the low-detail wheel for distant shots and keep live
+  // mirrors strictly on the driver's camera.
+  let near=false
+  const frame=a.trimUV1&&!coach?shot=>{
+    const distance=Math.hypot(shot.side,shot.height-.77,shot.back)
+    near=!shot.forward&&distance<3.15
+  }:null
+  return {group,mount,wheel,lever,stalks,mirror,image,left,roundImage,view,shell,light,frame,update(state){
     const on=!!state.cockpit
-    group.visible=on
-    if(oldWheel)oldWheel.visible=!on
+    const detail=on||(near&&!!state.open)
+    group.visible=detail
+    if(frame)mirror.parent.visible=left.visible=on
+    if(oldWheel)oldWheel.visible=!detail
     mirrorGlass.visible=!on
     finishes.inside.value=on?1:0
     lever.update(state)
     light.open.value=state.open?1:0
     if(!on)handset.group.visible=false
-    if(!on&&!coach)return
+    if(!detail&&!coach)return
     dials.update(state)
     wheel.rotation.z=state.wheel||0
     stalks.children[0].rotation.z=-.14*(state.hands?.lever||0)
@@ -105,7 +115,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     if(on)handset.update(state)
     starter.update(state)
   },reflect(renderer,scene,drawWing=true,drawRear=true){
-    if(!group.visible)return
+    if(!group.visible||!left.visible)return
     group.visible=false
     body.updateWorldMatrix(true,false)
     try{
@@ -134,12 +144,12 @@ function targaDash(dashboard,group,a,trim,light,cube,sampleBias){
   dashTop(dashboard,a,bakelite,light)
   const tuner=fascia(dashboard,trim,light)
   // The passenger-side seam follows the leather around the dash lip.
-  for(let i=0;i<62;i++)block(dashboard,thread,.014+i*.0096,.812,-.316,.0058,.00066,.00093,.00032)
+  for(let i=0;i<62;i++)stitch(dashboard,thread,.014+i*.0096,.812,-.316,.0058,.00066,.00093)
   const stalks=switches(dashboard,a,light,metal,bakelite)
   // The inner windscreen reveal and both A-pillars are built on the
   // glass in greenhouse.py. Stop the door cap at the actual pillar.
   for(const side of [-1,1]){
-    sweep(dashboard,pad,[[.676*side,.84,-.405],[.655*side,.839,-.29],[.651*side,.841,.09],[.654*side,.838,.31]],.027,25)
+    sweep(dashboard,pad,[[.676*side,.84,-.405],[.655*side,.839,-.29],[.651*side,.839,.12],[.653*side,.838,.51],[.665*side,.826,.565]],.025,25)
   }
   return {wheel,dials,tuner,lining,stalks}
 }

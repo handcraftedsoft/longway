@@ -565,7 +565,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     if(reset)lastCar.copy(local)
     ride.copy(local).invert().premultiply(lastCar).toArray(values,140)
     lastCar.copy(local)
-    if(auto.dash.group.visible){
+    if(auto.dash.group.visible&&left.visible){
       mirrorPlane(values,156,local.multiplyMatrices(transform,mirror.matrixWorld),mirror.geometry)
       mirrorPlane(values,168,local.multiplyMatrices(transform,left.matrixWorld),left.geometry)
     }

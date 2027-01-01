@@ -64,7 +64,7 @@ def unfold(key, P, N, U, I):
         if len(ux) * len(uy) == len(p) and len(set(zip(x, y))) == len(p):
             grid = p[np.argsort(x + y * len(ux))].reshape(len(uy), len(ux), 3)
 
-            def dist(d):
+            def dist(d, grid=grid):
                 r = np.linalg.norm(np.diff(grid, axis=d), axis=2).mean(axis=1 - d)
                 return np.r_[0, r.clip(r.sum() * min(0.008, 0.5 / len(r)) + 1e-8).cumsum()]
 
@@ -205,13 +205,13 @@ class Chart:
     h: int = 0
     rotate: bool = False
 
-    def dims(self, scale):
-        return tuple(4 * math.ceil((max(8, x * self.density * scale) + PAD * 2) / 4) for x in self.wh)
+    def dims(self, scale, padding=PAD):
+        return tuple(4 * math.ceil((max(8, x * self.density * scale) + padding * 2) / 4) for x in self.wh)
 
 
-def layout(src, gt):
+def layout(src, gt, *, palette=swatch, padding=PAD):
     charts = [
-        Chart(key, j, v, st, wh, *swatch(gt, key, j))
+        Chart(key, j, v, st, wh, *palette(gt, key, j))
         for key, data in src.items()
         for j, (v, st, wh) in enumerate(unfold(key, *data))
     ]
@@ -222,7 +222,7 @@ def layout(src, gt):
         )
         r.add_bin(S, S)
         for i, c in enumerate(charts):
-            r.add_rect(*c.dims(scale), rid=i)
+            r.add_rect(*c.dims(scale, padding), rid=i)
         r.pack()
         return r.rect_list()
 
@@ -239,11 +239,11 @@ def layout(src, gt):
     cuts = {key: np.zeros_like(U) for key, (_, _, U, _) in src.items()}
     for _, x, y, w, h, i in pts:
         c = charts[i]
-        c.x = x + PAD
-        c.y = y + PAD
-        c.w = w - 2 * PAD
-        c.h = h - 2 * PAD
-        c.rotate = c.dims(lo)[0] != w
+        c.x = x + padding
+        c.y = y + padding
+        c.w = w - 2 * padding
+        c.h = h - 2 * padding
+        c.rotate = c.dims(lo, padding)[0] != w
         occupied[y : y + h, x : x + w] += 1
         u, v = c.uv.T
         uv = np.c_[v, u] if c.rotate else np.c_[u, 1 - v]
@@ -272,7 +272,7 @@ def validate(src, cuts):
     # Recheck after quantization, including thin returns.
     count = bad = 0
     for k, v in cuts.items():
-        p, n, u, i = src[k]
+        i = src[k][3]
         assert ((v > 0) & (v < 1)).all(), (k, (v == 0).sum())
         a, b, c = np.rint(v * 65535)[i].transpose(1, 0, 2)
         z = np.abs((a - b)[:, 0] * (a - c)[:, 1] - (a - b)[:, 1] * (a - c)[:, 0])
@@ -288,7 +288,7 @@ def encode(file, cuts):
     header = json.dumps({k: len(v) for k, v in cuts.items()}, separators=(",", ":")).encode()
     header += b" " * (-len(header) % 4)
     blob = struct.pack("<I", len(header)) + header
-    for key, uv in cuts.items():
+    for uv in cuts.values():
         blob += np.rint(65535 * uv).astype("<u2").tobytes()
     file.write_bytes(gzip.compress(blob, compresslevel=9, mtime=0))
 
@@ -300,7 +300,7 @@ def reduced(src, lite, cuts):
     for k, (p, n, u, i) in lite.items():
         P, N, U, I = src[k]
         tree = cKDTree(np.c_[P, U * 0.4, N * 0.02])
-        d, ix = tree.query(np.c_[p, u * 0.4, n * 0.02])
+        _, ix = tree.query(np.c_[p, u * 0.4, n * 0.02])
         src_parts = parts(P, I)
         ids = np.zeros(len(P), np.int32)
         for j, vertices in enumerate(src_parts):
@@ -352,4 +352,4 @@ if __name__ == "__main__":
         encode(Path("build/" + car + "-trim-gl.bin"), small)
         for c in charts:
             if c.w * c.h >= 75000 or c.key in ["rim", "horn"]:
-                print("%-17s %2d %-10s %3d %3d" % (c.key, c.j, c.material, c.w, c.h))
+                print(f"{c.key:<17} {c.j:2d} {c.material:<10} {c.w:3d} {c.h:3d}")

@@ -20,3 +20,8 @@ export class ProbeLacquer extends MeshPhysicalNodeMaterial {
   static get type(){return 'ProbeLacquer'}
   setupLightingModel(){return new ProbeLighting(this.useClearcoat)}
 }
+
+export class BrushedTrim extends MeshPhysicalNodeMaterial {
+  static get type(){return 'BrushedTrim'}
+  setupLightingModel(){return new ProbeLighting(false,false,false,this.useAnisotropy)}
+}

@@ -1,6 +1,8 @@
 import {trimPanel} from './cabin-trim.js'
 import * as T from 'three/webgpu'
+import {reflectVector,vec3} from 'three/tsl'
 import {piece} from './automobile.js'
+import {ProbeMetal} from './probe-metal.js'
 import {knobPosition,pivot,radius,length} from './selector.js'
 
 function knobTex(label,gloss){
@@ -79,8 +81,20 @@ export function shifter(body,original,bakelite,light,spec,selector){
   else if(light.bounce)boot.material=trimPanel('gaiter',light,0x191817,.58)
   boot.matrixAutoUpdate=false
   boot.matrix.setPosition(pivot)
-  const metal=selector?.metal??new T.MeshStandardNodeMaterial({color:0x706a61,metalness:.91,roughness:.206})
-  if(!selector)metal.emissiveNode=light.polish(1.82,.23,.31)
+  // Omit the uniform white specular fill on the chrome stem. The two
+  // window highlights come from the road probe through the cabin glass.
+  const metal=selector?.metal??(light.bounce
+    ?new ProbeMetal({color:0xcac5b8,metalness:.97,roughness:.123})
+    :new T.MeshStandardNodeMaterial({color:0x706a61,metalness:.91,roughness:.206}))
+  if(!selector&&light.bounce){
+    // The stem looks down into the tunnel. Below the glass aperture
+    // it reflects the two bright side rails rather than open sky.
+    const flank=reflectVector.dot(light.frame.element(0).xyz).abs()
+    const strip=flank.sub(.68).abs().smoothstep(.031,.24).oneMinus()
+    const rail=vec3(1,.854,.692).mul(strip.mul(1.63).add(.143))
+    const bounce=light.bounce.dot(vec3(.26,.65,.09)).mul(rail).mul(light.window.oneMinus())
+    metal.emissiveNode=light.polish(.66,.87,.38).add(bounce)
+  }
   const foot=selector?[[.0075,selector.sleeve]]:[[.009,.035],[.008,.084]]
   lathe(joint,[...foot,[.0072,length-.048],[.010,length-.045],
     [.010,length-.033],[.014,length-.031],[.014,length-.021]],metal)

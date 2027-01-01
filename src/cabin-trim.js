@@ -28,12 +28,19 @@ export function dressPanel(m,a,shade=float(1)){
   return m
 }
 
-export function fitPanels(body,a){
+export function fitPanels(body,a,bake=null){
   if(!a.cabinUV)return
   body.traverse(o=>{
-    if(!o.isMesh||!o.material.name.startsWith('cabin/'))return
+    if(!o.isMesh)return
+    const shell=o.geometry.userData.cabinUV
+    if(shell){
+      bake?.(o,shell)
+      return
+    }
+    if(!o.material.name.startsWith('cabin/'))return
     const key=o.material.name.slice(6)
     if(!placeCut(o,a.cabinUV,key))throw Error('Missing trim cut '+key)
-    dressPanel(o.material,a)
+    if(bake)bake(o,key)
+    else dressPanel(o.material,a)
   })
 }

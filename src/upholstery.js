@@ -2,8 +2,18 @@ import {trimPanel} from './cabin-trim.js'
 import * as T from 'three/webgpu'
 import {piece,block,sweep,consolidate} from './automobile.js'
 import {turned,die} from './trim.js'
+import {ProbeMetal} from './probe-metal.js'
 
 const {PI,sin,cos}=Math
+// A saddle stitch is less than a millimetre thick. Use one rounded
+// strand and one rib section. consolidate() bakes their local scales
+// into the static batch, preserving each end without a box grid per stitch.
+const strand=new T.SphereGeometry(.5,6,3).rotateZ(PI/2)
+const rib=new T.CylinderGeometry(.5,.5,1,8).rotateX(PI/2)
+export function stitch(parent,material,x,y,z,w,h,d){
+  piece(parent,strand,material,x,y,z).scale.set(w,h,d)
+}
+
 // The padded vertical pull widens where it turns into the armrest.
 // Sweep a varying elliptical section along the handle, including the
 // flat return that fixes to the top of the door.
@@ -35,6 +45,7 @@ function pull(face,s,hide){
 function crank(face,s,{black,chrome,edge}){
   const mount=new T.Group()
   mount.position.set(s*-.163,.085,.008)
+  mount.scale.z=1/face.scale.z
   mount.rotation.z=s>0?PI+1.21:-1.88
   face.add(mount)
   turned(mount,black,0,0,0,[[0,0],[23,0],[22.5,2.5],[20,4.3],[16,5],[0,5]])
@@ -88,6 +99,8 @@ export function door(parent,s,trim){
   const face=new T.Group()
   face.position.set(s*.654,.606,0)
   face.rotation.y=-s*PI/2
+  // Keep the arm pad inside the door pocket, clear of both bolster rolls.
+  face.scale.z=.69
   parent.add(face)
   block(face,trim.card??pad,s*.011,0,.001,1.069,.46,.007,.0034)
   block(face,woven,s*.046,.051,.005,.778,.267,.006,.0027)
@@ -109,7 +122,7 @@ export function door(parent,s,trim){
     block(face,black,s*x,-.102,z-.022,w-.018,.044,.041,.014)
     block(face,chrome,s*x,-.082,z,w-.008,.005,.006,.002)
     block(face,edge,s*x,-.091,z,w-.016,.0019,.002,.0008)
-    for(let j=0;j<60;j++)block(face,cord,s*(x+(j-29.5)*w/64),-.094,z,.0031,.00079,.0007,.00031)
+    for(let j=0;j<60;j++)stitch(face,cord,s*(x+(j-29.5)*w/64),-.094,z,.0031,.00079,.0007)
   }
   block(face,chrome,s*.019,-.142,.065,.007,.127,.037,.003)
   block(face,chrome,s*.039,-.099,.086,.027,.032,.004,.002)
@@ -130,7 +143,7 @@ function visor(parent,s,{pad,black,chrome,edge,cord}){
     }
   }
   sweep(flap,edge,pipe,.0011,85,true)
-  for(let j=0;j<66;j++)block(flap,cord,j*.0051-.166,.068,.00804,.0038,.00081,.0006,.000268)
+  for(let j=0;j<66;j++)stitch(flap,cord,j*.0051-.166,.068,.00804,.0038,.00081,.0006)
   // Chromed pivot pins are fixed to the header, so the shades stay
   // on the car when its roof panel is lifted off.
   for(const side of [-1,1]){
@@ -168,12 +181,33 @@ function pillar(parent,s,{pad,edge,cord,chrome}){
 export function upholstery(dash,a,light,materials){
   const {pad,bakelite:black,metal:chrome}=materials
   const hide=trimPanel('pockets',light,0xac6340,.54)
-  const edge=new T.MeshStandardMaterial({color:0x111110,roughness:.427})
+  const edge=new ProbeMetal({color:0x191713,roughness:.64})
+  edge.emissiveNode=light.polish(5.5,.006,.041)
   const cord=new T.MeshStandardMaterial({color:0x746452,roughness:.846})
   const trim={hide,pad,black,chrome,edge,cord,
     card:trimPanel('cards',light,0xaa6741,.58),woven:trimPanel('insert',light,0xaa6741,.63)}
+  // The two ends of the shelf fall 61 mm behind the door glass. Cut
+  // the backing to that profile so no square corners poke through it.
+  const lip=[[0,.902],[.43,.902],[.546,.902],[.565,.9],[.583,.89],[.603,.874],[.626,.854],[.645,.842]]
+  const back=new T.Shape()
+  back.moveTo(-.637,.807)
+  back.lineTo(.637,.807)
+  for(const [x,y] of lip.slice(1).reverse())back.lineTo(x-.006,y-.011)
+  for(const [x,y] of lip.slice(1))back.lineTo(-x+.006,y-.011)
+  back.closePath()
+  piece(dash,die(back,.053,.008),edge,0,0,.478)
   for(const s of [-1,1]){
     door(dash,s,trim)
+    // Sill rubber and quarter-panel return. The white outer sheet
+    // continues behind these, clear of the card and glass slot.
+    block(dash,edge,.649*s,.334,-.017,.044,.087,1.134,.011)
+    block(dash,edge,.653*s,.595,.695,.055,.531,.324,.014)
+    sweep(dash,chrome,[[.64*s,.367,-.473],[.64*s,.367,.05],[.64*s,.367,.53]],.0025,12)
+    sweep(dash,edge,lip.map(([x,y])=>[s*x,y,.476]),.0075,42)
+    for(let j=0;j<63;j++){
+      const x=.004+.00935*j
+      stitch(dash,cord,s*x,.864-Math.max(0,x-.537)**2*10,.4698,.0052,.00073,.00083)
+    }
     pillar(dash,s,trim)
     visor(dash,s,trim)
   }
@@ -181,11 +215,15 @@ export function upholstery(dash,a,light,materials){
   const felt=trimPanel('carpet',light,0x312d28,.94)
   const coco=trimPanel('coir',light,0x895e3a,.86)
   const rubber=trimPanel('heel',light,0x272321,.72)
-  block(dash,felt,0,.22,-.242,1.264,.041,1.12,.014)
+  const backing=block(dash,felt,0,.2258,-.153,1.264,.041,1.298,.014)
+  // Carry the backing up over the lip of the rear floor pan.
+  const pile=backing.geometry.attributes.position
+  for(let i=0;i<pile.count;i++)if(pile.getZ(i)>.58)pile.setY(i,pile.getY(i)+.023)
+  backing.geometry.computeVertexNormals()
   for(const side of [-1,1]){
     block(dash,coco,.336*side,.25,-.37,.483,.014,.66,.006)
     block(dash,rubber,.336*side,.252,-.457,.354,.012,.254,.0059)
-    for(let i=0;i<35;i++)block(dash,black,.336*side+(i-17)*.0096,.259,-.457,.003,.002,.237,.001)
+    for(let i=0;i<35;i++)piece(dash,rib,black,.336*side+(i-17)*.0096,.259,-.457).scale.set(.003,.002,.237)
     sweep(dash,edge,[[.578*side,.263,-.68],[.578*side,.258,-.375],[.578*side,.258,-.056]],.0033,16)
   }
   const lining=new T.Group()

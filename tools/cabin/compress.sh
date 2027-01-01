@@ -4,9 +4,12 @@ b="${BASISU:-basisu}"
 for car in ${1:-targa gt};do
   for slot in ${2:-dye nap dials};do
     for size in '' -small;do
+      if [[ "$slot" = light || "$slot" = grain ]] && [ -n "$size" ];then continue;fi
       file="build/$car-$slot$size"
       flags=""
       case "$slot" in
+         grain) rate=2;flags="-linear -mip_linear" ;;
+         light) rate=.72;flags="-linear -mip_linear" ;;
          nap) rate=2.28;flags="-linear -mip_linear" ;;
          dye) rate=2.45 ;;
          dials) rate=.42 ;;

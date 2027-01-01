@@ -477,10 +477,21 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const divider=relative.y.sub(.863).mul(.110/.346).sub(.095)
   if(!spec)glass.maskNode=lowered.lessThan(.5).or(relative.x.lessThan(.5))
     .or(relative.z.lessThan(divider)).or(relative.z.greaterThan(.67))
+  // With the roof stowed the two winding panes sit a hand above
+  // the sill. Only the main pane moves, not the chrome vent window.
+  const openGlass=!spec&&!!a.trimUV1
+  let edgeLight=float(0)
+  if(openGlass){
+    const winding=relative.x.abs().greaterThan(.50).and(relative.z.greaterThan(divider))
+      .and(relative.z.lessThan(.67)).and(onDeck.greaterThan(.5))
+    const edge=relative.y.sub(relative.z.mul(.016)).sub(.987)
+    glass.maskNode=glass.maskNode.and(winding.not().or(edge.lessThan(0)))
+    edgeLight=winding.select(edge.smoothstep(-.0036,-.0012),0)
+  }
   // Colours here are radiance at the outer surface. Transmission is controlled
   // by coverage, so the interior and opposite panes remain visible.
-  const f0=fresnel.mul(.82).add(.083)
-  const trans=mix(.321,.027,inside)
+  const f0=fresnel.mul(.82).add(openGlass?.059:.083)
+  const trans=mix(openGlass?.187:.321,openGlass?.015:.027,inside)
   const pupil=uv()
   // Gate windscreen dust, wiper-arc film, and glare by actual sunlight & canopy
   // openness (not tunnel-only light.shade) so shaded forest corridors never light
@@ -501,6 +512,7 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const coverage=bead.r.mul(mix(.41,.89,inside)).add(dust.mul(inside)).add(faint.y.mul(.137)).add(faint.z.mul(skyDust))
   const trace=spec?float(0):demister(uv(),relative.z)
   glass.opacityNode=mix(f0.add(trans).add(coverage),1,trace).clamp(0,.989)
+  if(openGlass)glass.opacityNode=glass.opacityNode.max(edgeLight.mul(.79))
   // Both halves of the curved rear screen start at u=0. The middle
   // joint is continuous glass. Keep the edge tint at the seals only.
   const first=relative.z.greaterThan(.713).select(1,pupil.x)
@@ -511,11 +523,15 @@ export function finishes(a,cube,light,bodyMatrix,coach){
   const glaze=greySky.mul(vec3(.87,1.03,.958)).mul(density.mul(.59).add(.64))
   const shadeGate=mix(.22,1.,canopyOpen.mul(.5).add(sunVis.mul(.5)))
   const etched=faint.z.mul(.55).add(faint.y.mul(.0035)).mul(skyDust)
-  const pad=faint.x.mul(skyDust).mul(vec3(.0091,.0081,.0076))
-  const throughPane=mix(glaze.mul(f0).mul(.29).mul(shadeGate),pad,faint.x).add(etched)
+  const pad=faint.x.mul(skyDust).mul(openGlass?vec3(.015,.012,.0098):vec3(.0091,.0081,.0076))
+  const throughPane=mix(glaze.mul(f0).mul(openGlass?.251:.29).mul(shadeGate),pad,faint.x).add(etched)
     .add(dust.mul(.12))
   const radiance=mix(glaze.mul(f0),throughPane,inside).add(tint).add(bead.g.mul(vec3(.687,.759,.811)))
   glass.colorNode=mix(radiance,vec3(.058,.023,.011),trace).div(glass.opacityNode)
+  if(openGlass){
+    const bevel=sky.mul(vec3(.37,.46,.395)).add(vec3(.064,.082,.073))
+    glass.colorNode=mix(glass.colorNode,bevel,edgeLight)
+  }
   mat.windows=glass
   const lens=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})
   // Both optical surfaces carry the same projection onto the rim.
