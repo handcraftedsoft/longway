@@ -116,6 +116,7 @@ export async function createHud(context = {}) {
   }
 
   const globe = createGlobeUi(root, {
+    liveCore,
     onSelect(destination) {
       voice.unlock()
       context.input?.({type: 'select-destination', destination})

@@ -2,16 +2,24 @@ import * as T from 'three/webgpu'
 import {media} from '../../media.js'
 import {DROPZONE_DESTINATIONS,earthRadius} from './destinations.js'
 
+// 500 m Blue Marble crops shipped for the three landing regions.
+// Bounds are the integer crop edges of the August 2004 tiles.
+export const EARTH_PATCHES={
+  nz:{west:162.09583333333333,east:178.09583333333333,south:-51.73333333333333,north:-35.733333333333334},
+  lakes:{west:1.2833333333333334,east:17.28333333333333,south:38.012499999999996,north:54.0125},
+  dolomites:{west:4.133333333333333,east:20.133333333333333,south:38.541666666666664,north:54.541666666666664}
+}
+
 async function texture(path,srgb=true){
   return media(path,async blob=>{
     const bitmap=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
     const map=new T.Texture(bitmap)
     map.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace
-    map.generateMipmaps=false
-    map.minFilter=T.LinearFilter
+    map.generateMipmaps=true
+    map.minFilter=T.LinearMipmapLinearFilter
     map.magFilter=T.LinearFilter
+    map.anisotropy=8
     map.needsUpdate=true
-    map.anisotropy=4
     return map
   })
 }
@@ -21,7 +29,6 @@ async function texture(path,srgb=true){
 // destination helper, so the textured point has to be computed from the
 // mesh UVs or the capsule ends up over the wrong ocean.
 export function earthTexturePoint(latDeg,lonDeg,radius=1){
-  const lat=latDeg*Math.PI/180
   const u=(lonDeg+180)/360
   const phi=u*Math.PI*2
   const theta=(90-latDeg)*Math.PI/180
@@ -79,50 +86,128 @@ function placeImpostor(mesh,cameraPosition,up,altitude,extraRadius=0){
   mesh.updateMatrixWorld()
 }
 
+export function patchGeometry(bounds,segments=128){
+  const positions=[]
+  const uvs=[]
+  const indices=[]
+  const colors=[]
+  for(let iy=0;iy<=segments;iy++){
+    const v=iy/segments
+    const lat=bounds.north+(bounds.south-bounds.north)*v
+    const edgeV=Math.min(v,1-v)
+    for(let ix=0;ix<=segments;ix++){
+      const u=ix/segments
+      const lon=bounds.west+(bounds.east-bounds.west)*u
+      const point=earthTexturePoint(lat,lon,1.0015)
+      positions.push(point.x,point.y,point.z)
+      uvs.push(u,1-v)
+      const edgeU=Math.min(u,1-u)
+      const fade=.55+.45*T.MathUtils.smoothstep(Math.min(edgeU,edgeV),0,.08)
+      colors.push(fade,fade,fade)
+    }
+  }
+  const stride=segments+1
+  for(let iy=0;iy<segments;iy++){
+    for(let ix=0;ix<segments;ix++){
+      const a=iy*stride+ix
+      const b=a+1
+      const c=a+stride
+      const d=c+1
+      indices.push(a,c,b,b,c,d)
+    }
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+function earthMaterial(map){
+  return new T.MeshStandardMaterial({
+    map,
+    emissive:0xffffff,
+    emissiveMap:map,
+    emissiveIntensity:.46,
+    roughness:.92,
+    metalness:0
+  })
+}
+
 export async function createGlobe({scene,destination,root=scene}){
   const radius=earthRadius()
   const group=new T.Group()
   group.name='dz-core-globe'
-  const [dayBitmap,nightBitmap,clouds,bump]=await Promise.all([
+  const [day,night,clouds,bump]=await Promise.all([
     texture('textures/dz-core-earth-day.jpg'),
     texture('textures/dz-core-earth-night.jpg'),
     texture('textures/dz-core-earth-clouds.jpg'),
     texture('textures/dz-core-earth-bump.jpg',false)
   ])
-  const day=dayBitmap
-  const night=nightBitmap
-  // The impostor surface sits only tens of metres under the camera, so a
-  // coarse sphere stretches each triangle across the fall view.
   const earthShape=unitSphere(384,192)
-  // The cabin globe screen shows this same day map with a lit material.
-  // An unlit basic material on the impostor sampled black in WebGPU.
-  const earth=new T.Mesh(
-    earthShape.geometry,
+  const earth=new T.Mesh(earthShape.geometry,earthMaterial(day))
+  earth.name='dz-core-earth'
+  earth.frustumCulled=false
+  earth.material.bumpMap=bump
+  earth.material.bumpScale=.04
+
+  const cloudShape=unitSphere(128,96)
+  const cloudLayer=new T.Mesh(
+    cloudShape.geometry,
     new T.MeshStandardMaterial({
-      map:day,
-      emissive:0xffffff,
-      emissiveMap:day,
-      emissiveIntensity:1.05,
+      color:0xffffff,
+      alphaMap:clouds,
+      transparent:true,
+      opacity:.92,
+      depthWrite:false,
       roughness:1,
       metalness:0
     })
   )
-  earth.name='dz-core-earth'
-  earth.frustumCulled=false
-  const cloudShape=unitSphere(64,48)
-  const cloudLayer=new T.Mesh(
-    cloudShape.geometry,
-    new T.MeshStandardMaterial({
-      map:clouds,
-      transparent:true,
-      opacity:.28,
-      depthWrite:false,
-      roughness:1
-    })
-  )
   cloudLayer.name='dz-core-earth-clouds'
   cloudLayer.frustumCulled=false
-  root.add(earth,cloudLayer)
+
+  const limb=new T.Mesh(
+    new T.SphereGeometry(1,96,64),
+    new T.MeshBasicMaterial({
+      color:0x6eb6ff,
+      transparent:true,
+      opacity:.22,
+      side:T.BackSide,
+      depthWrite:false,
+      blending:T.AdditiveBlending
+    })
+  )
+  limb.name='dz-core-earth-limb'
+  limb.frustumCulled=false
+
+  const patch=new T.Mesh(
+    patchGeometry(EARTH_PATCHES[destination||'nz']),
+    new T.MeshStandardMaterial({
+      map:day,
+      emissive:0xffffff,
+      emissiveMap:day,
+      emissiveIntensity:.4,
+      roughness:.9,
+      metalness:0,
+      vertexColors:true,
+      transparent:true,
+      depthWrite:false
+    })
+  )
+  patch.name='dz-core-earth-patch'
+  patch.frustumCulled=false
+  root.add(earth,cloudLayer,limb,patch)
+
+  const patchMaps=new Map()
+  async function patchMap(id){
+    if(patchMaps.has(id))return patchMaps.get(id)
+    const map=await texture('textures/dz-core-earth-'+id+'.jpg')
+    patchMaps.set(id,map)
+    return map
+  }
 
   const markers=new T.Group()
   for(const dest of Object.values(DROPZONE_DESTINATIONS)){
@@ -138,8 +223,8 @@ export async function createGlobe({scene,destination,root=scene}){
 
   const up=new T.Vector3()
   const cameraPosition=new T.Vector3()
+  let patchId=destination||'nz'
 
-  // Place the sphere so the chosen destination sits under the capsule.
   function align(destId){
     const dest=DROPZONE_DESTINATIONS[destId]||DROPZONE_DESTINATIONS.nz
     const up=earthTexturePoint(dest.lat,dest.lon)
@@ -149,44 +234,115 @@ export async function createGlobe({scene,destination,root=scene}){
   align(destination||'nz')
   scene.add(group)
 
+  // Keep the cabin globe small enough to sit beside the hatch without
+  // covering Earth or the destination buttons.
+  const SCREEN_RADIUS=.095
+  // The cabin screen sits close to a 134° lens. Mipmaps on that sphere
+  // smeared the day map into a blue blob over the hatch Earth.
+  const screenMap=day.clone()
+  screenMap.generateMipmaps=false
+  screenMap.minFilter=T.LinearFilter
+  screenMap.magFilter=T.LinearFilter
+  screenMap.anisotropy=8
+  screenMap.needsUpdate=true
+  const screenCloudMap=clouds.clone()
+  screenCloudMap.generateMipmaps=false
+  screenCloudMap.minFilter=T.LinearFilter
+  screenCloudMap.needsUpdate=true
+  // The cabin screen has to read as a lit display. An unlit day map
+  // sat in AgX shadow, and a standard material put a hot spot on NZ.
   const screen=new T.Mesh(
-    new T.SphereGeometry(.22,32,24),
-    new T.MeshStandardMaterial({map:dayBitmap,emissive:0x1a4a32,emissiveIntensity:.9,roughness:.35})
+    new T.SphereGeometry(SCREEN_RADIUS,96,64),
+    new T.MeshBasicMaterial({map:screenMap,color:new T.Color(1.55,1.55,1.55),toneMapped:false})
   )
   screen.name='dz-core-globe-screen'
+  const screenClouds=new T.Mesh(
+    new T.SphereGeometry(SCREEN_RADIUS*1.012,64,40),
+    new T.MeshBasicMaterial({
+      color:0xf4f7fb,
+      alphaMap:screenCloudMap,
+      transparent:true,
+      opacity:.42,
+      depthWrite:false,
+      toneMapped:false
+    })
+  )
+  screenClouds.name='dz-core-globe-screen-clouds'
+  screen.add(screenClouds)
+  const screenLimb=new T.Mesh(
+    new T.SphereGeometry(SCREEN_RADIUS*1.045,48,32),
+    new T.MeshBasicMaterial({
+      color:0x7ec4ff,
+      transparent:true,
+      opacity:.18,
+      side:T.BackSide,
+      depthWrite:false,
+      blending:T.AdditiveBlending,
+      toneMapped:false
+    })
+  )
+  screenLimb.name='dz-core-globe-screen-limb'
+  screen.add(screenLimb)
   const screenMarkers=new T.Group()
   screenMarkers.name='dz-core-globe-screen-markers'
   for(const dest of Object.values(DROPZONE_DESTINATIONS)){
     const marker=new T.Mesh(
-      new T.SphereGeometry(.014,10,8),
-      new T.MeshBasicMaterial({color:dest.id===(destination||'nz')?0x9dffb0:0xf2d48a})
+      new T.SphereGeometry(.012,10,8),
+      new T.MeshBasicMaterial({color:dest.id===(destination||'nz')?0x9dffb0:0xf2d48a,toneMapped:false})
     )
-    marker.position.copy(earthTexturePoint(dest.lat,dest.lon,.236))
+    marker.position.copy(earthTexturePoint(dest.lat,dest.lon,SCREEN_RADIUS+.008))
+    marker.scale.setScalar(.7)
     marker.userData.destination=dest.id
     screenMarkers.add(marker)
   }
   screen.add(screenMarkers)
 
-  function faceScreen(id){
+  let screenDest=destination||'nz'
+  let screenEye=null
+  function faceScreen(id,eye=null){
     const dest=DROPZONE_DESTINATIONS[id]||DROPZONE_DESTINATIONS.nz
-    screen.quaternion.copy(screenFacingQuaternion(dest.lat,dest.lon))
+    screenDest=dest.id
+    if(eye)screenEye=eye.clone()
+    if(!screenEye){
+      screen.quaternion.copy(screenFacingQuaternion(dest.lat,dest.lon))
+      return
+    }
+    // The cabin screen sits off to the right of the eye, so facing +Z
+    // shows Australia. Turn the chosen site toward the camera instead.
+    const local=earthTexturePoint(dest.lat,dest.lon).normalize()
+    const toEye=screenEye.clone().sub(screen.position).normalize()
+    screen.quaternion.setFromUnitVectors(local,toEye)
   }
   faceScreen(destination||'nz')
 
   function projectDestination(id){
     const dest=DROPZONE_DESTINATIONS[id]
     if(!dest)return new T.Vector3()
-    return earthTexturePoint(dest.lat,dest.lon,.22)
+    return earthTexturePoint(dest.lat,dest.lon,SCREEN_RADIUS)
   }
+
+  async function setPatch(id){
+    const next=EARTH_PATCHES[id]?id:'nz'
+    patchId=next
+    const map=await patchMap(next)
+    if(patchId!==next)return
+    patch.geometry.dispose()
+    patch.geometry=patchGeometry(EARTH_PATCHES[next])
+    patch.material.map=map
+    patch.material.emissiveMap=map
+    patch.material.needsUpdate=true
+  }
+  setPatch(destination||'nz').catch(error=>console.warn('Drop Zone Earth patch unavailable',error))
 
   function update(camera,{altitude=0,nightSide=false}={}){
     group.updateMatrixWorld(true)
     camera.updateMatrixWorld(true)
     camera.getWorldPosition(cameraPosition)
-    // Chapter space keeps the destination under the capsule, so local up is +Y.
     up.set(0,1,0)
     earth.quaternion.copy(group.quaternion)
     cloudLayer.quaternion.copy(group.quaternion)
+    limb.quaternion.copy(group.quaternion)
+    patch.quaternion.copy(group.quaternion)
     const map=nightSide?night:day
     if(earth.material.map!==map){
       earth.material.map=map
@@ -194,18 +350,24 @@ export async function createGlobe({scene,destination,root=scene}){
       earth.material.needsUpdate=true
     }
     placeImpostor(earth,cameraPosition,up,altitude)
-    placeImpostor(cloudLayer,cameraPosition,up,altitude,1800)
+    placeImpostor(patch,cameraPosition,up,altitude,900)
+    placeImpostor(cloudLayer,cameraPosition,up,altitude,2200)
+    placeImpostor(limb,cameraPosition,up,altitude,18000)
     earth.visible=group.visible
-    cloudLayer.visible=false
+    patch.visible=group.visible&&!nightSide
+    cloudLayer.visible=group.visible&&!nightSide
+    limb.visible=group.visible
   }
 
   return {
-    group,earth,markers,screen,cloudLayer,
+    group,earth,markers,screen,cloudLayer,patch,
     align,update,
-    globeScreen:{mesh:screen,projectDestination},
+    globeScreen:{mesh:screen,projectDestination,faceScreen},
+    faceScreen,
     setDestination(id){
       align(id)
       faceScreen(id)
+      setPatch(id).catch(error=>console.warn('Drop Zone Earth patch unavailable',error))
       for(const marker of markers.children){
         marker.material.color.set(marker.userData.destination===id?0x9dffb0:0xf2d48a)
       }
@@ -215,9 +377,11 @@ export async function createGlobe({scene,destination,root=scene}){
     },
     dispose(){
       scene.remove(group)
-      root.remove(earth,cloudLayer)
+      root.remove(earth,cloudLayer,limb,patch)
       earth.geometry.dispose()
       cloudLayer.geometry.dispose()
+      limb.geometry.dispose()
+      patch.geometry.dispose()
     }
   }
 }

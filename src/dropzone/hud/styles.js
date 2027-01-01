@@ -31,7 +31,9 @@ export const HUD_CSS = `.dz-hud-root {
 .dz-hud-globe {
   position: absolute;
   left: 50%;
-  top: 54%;
+  top: auto;
+  bottom: 18px;
+  transform: translate(-50%, 0);
   transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
@@ -77,6 +79,7 @@ export const HUD_CSS = `.dz-hud-root {
   gap: 12px;
 }
 .dz-hud-globe[hidden] { display: none; }
+.dz-hud-globe-screen[hidden] { display: none; }
 .dz-hud-dest {
   min-width: 148px;
   padding: 12px 14px;

@@ -1,6 +1,6 @@
 import {CAR_LABELS, DESTINATION_LABELS, DESTINATIONS} from './constants.js'
 
-export function createGlobeUi(root, {onSelect} = {}) {
+export function createGlobeUi(root, {onSelect, liveCore = false} = {}) {
   const panel = document.createElement('div')
   panel.className = 'dz-hud-globe'
   panel.setAttribute('role', 'group')
@@ -8,6 +8,10 @@ export function createGlobeUi(root, {onSelect} = {}) {
   const screen = document.createElement('div')
   screen.className = 'dz-hud-globe-screen'
   screen.innerHTML = '<div class="dz-hud-globe-disk" aria-hidden="true"></div><p>DESTINATION</p>'
+  // Drop Zone integration stub: core globe
+  // Live CORE already draws the destination globe in the cabin, so the
+  // CSS disk stays off and the pick buttons remain.
+  if (liveCore) screen.hidden = true
   panel.append(screen)
   const row = document.createElement('div')
   row.className = 'dz-hud-dest-row'

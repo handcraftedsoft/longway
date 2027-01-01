@@ -200,9 +200,17 @@ interior and exterior scans, CC0. Agency markings were removed.
 https://www.si.edu/object/command-module-apollo-11%3Anasm_A19700102000
 
 NASA Earth Observatory, Blue Marble Next Generation day, night,
-cloud and topography maps. NASA media usage guidelines; no NASA
+cloud and topography maps, including 500 m regional crops for the
+three landing sites. NASA media usage guidelines; no NASA
 insignia is shown. Elevation also uses GEBCO and partner sources.
 https://science.nasa.gov/earth/earth-observatory/
+
+NASA Scientific Visualization Studio, LRO Moon map.
+https://science.nasa.gov/svs/cgi-moon-kit/
+
+NASA 3D Resources, astronaut glove, helmet and extravehicular suit.
+Agency markings were removed.
+https://github.com/nasa/NASA-3D-Resources
 
 Poly Haven, Clean Asphalt by Dimitrios Savva, CC0.
 https://polyhaven.com/a/clean_asphalt

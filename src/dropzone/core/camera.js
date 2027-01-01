@@ -3,7 +3,7 @@ import * as T from 'three/webgpu'
 // Driving uses the locked 36° lens. The canopy look is steep enough that
 // this lens leaves the lot under the player just past the bottom edge.
 export const DRIVE_FOV=36
-export const CANOPY_FOV=62
+export const CANOPY_FOV=86
 
 export function terrainFov(phase){
   return phase==='driving'?DRIVE_FOV:CANOPY_FOV
@@ -48,12 +48,13 @@ export function createPlanetCamera(aspect=16/9){
     const p=state.playerPosition
     setOrigin(p)
     const cabin=state.phase==='loading'||state.phase==='capsule'||state.phase==='hatch'
-    // Capsule eye sits on the cabin origin. Hatch steps toward the opening.
-    if(state.phase==='hatch')position.set(0,.06,-.95)
-    else position.set(0,cabin?.12:0,0)
     const yaw=look[0]||0,pitch=look[1]||0
     const cy=Math.cos(yaw),sy=Math.sin(yaw)
     const cp=Math.cos(pitch),sp=Math.sin(pitch)
+    // Capsule eye sits in the cabin. Hatch steps toward the opening.
+    // The cabin yaws with the look, so the eye offset has to yaw too.
+    const eye=state.phase==='hatch'?[0,.1,-1.00]:cabin?[0,.1,-.96]:[0,0,0]
+    position.set(eye[0]*cy+eye[2]*sy,eye[1],-eye[0]*sy+eye[2]*cy)
     camera.position.copy(position)
     camera.up.set(0,1,0)
     target.set(position.x-sy*cp,position.y+sp,position.z-cy*cp)
@@ -61,6 +62,12 @@ export function createPlanetCamera(aspect=16/9){
     const altitude=Math.max(2,state.altitudeAGL||state.altitude||2)
     // Cabin geometry sits inside a metre of the eye, so the orbital
     // near plane would clip the interior and the globe screen.
+    // The cabin lens keeps the Sun and Moon, about 80° apart
+    // on the jump date, inside the same hatch frame as the Earth.
+    // Capsule keeps the wide lens so the Sun and Moon share the hatch
+    // with Earth. Hatch steps to a narrower lens so the gloves and the
+    // planet stay readable instead of smearing across a 134° edge.
+    camera.fov=state.phase==='hatch'?86:cabin?134:68
     camera.near=cabin?.05:.04
     camera.far=altitude>20000?2.4e7:altitude>2000?8e5:41000
     camera.updateProjectionMatrix()

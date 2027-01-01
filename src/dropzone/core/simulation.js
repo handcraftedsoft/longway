@@ -10,14 +10,16 @@ const DT=1/24
 // Capsule pick looks at the globe screen; hatch looks out toward Earth;
 // freefall looks down at the planet.
 const LOOK={
-  capsule:[0,-0.16],
-  hatch:[0,-0.38],
+  capsule:[0,0.34],
+  hatch:[0,-0.28],
   // Look down far enough to read the ground, and high enough that the
   // curved limb and horizon stay in the upper part of the frame.
   fall:[0,-0.55],
   // Canopy starts high above the lot. A steeper look keeps the rings
   // and parked cars in frame while the valley stays ahead.
-  canopy:[0,-1.22]
+  canopy:[0,-1.02],
+  // After touchdown the lens lifts off the grass and frames the lot.
+  cutaway:[0,-0.28]
 }
 
 function quatFromYawPitch(yaw,pitch,roll=0){
@@ -114,6 +116,15 @@ export function createDropZoneSimulation(options={}){
     return sky
   }
 
+  // Aim the hatch between the Sun and the Moon so both stay in the
+  // cabin frame with the Earth limb. Pitch stays with the phase look.
+  function skyLook(pitch){
+    const sky=applyAstronomy()
+    const x=sky.sunDirection[0]+sky.moonDirection[0]
+    const z=sky.sunDirection[2]+sky.moonDirection[2]
+    return [Math.atan2(-x,-z),pitch]
+  }
+
   function publish(extra={}){
     const tel=telemetryAt(Math.max(0,time-(phase==='capsule'||phase==='loading'?0:0)))
     const park=pose()
@@ -128,11 +139,13 @@ export function createDropZoneSimulation(options={}){
       :phase==='canopy'?-Math.max(4,speed*.35):0
     const air=atmosphereAt(altitude)
     const pos=playerPosition(altitude)
-    const sky=destination?applyAstronomy():{dateTime:'',sunDirection:[0,1,0],moonDirection:[0,1,0]}
-    const coverage=phase==='clouds'?clamp((time-TIMELINE.clouds)/(TIMELINE.cloudExit-TIMELINE.clouds),0,1)
-      :cloudPassed?0:0
+    // Capsule pick happens before a destination exists, but the hatch
+    // still has to show the Sun and Moon at their real directions.
+    const sky=applyAstronomy()
+    // Stay inside a dense deck until the terrain swap. Thinning early
+    // left a clear planet, then the canopy fade snapped back to white.
     const cloudCover=phase==='clouds'
-      ?(time<(TIMELINE.clouds+TIMELINE.cloudExit)/2?coverage:1-(time-(TIMELINE.clouds+TIMELINE.cloudExit)/2)/((TIMELINE.cloudExit-TIMELINE.clouds)/2))
+      ?clamp((time-TIMELINE.clouds)/Math.max(.8,(TIMELINE.cloudExit-TIMELINE.clouds)*.55),0,1)
       :0
     bus.replace({
       ...bus.getState(),
@@ -201,7 +214,7 @@ export function createDropZoneSimulation(options={}){
     bus.emit('destination',{destination:id})
     setPhase('hatch')
     hatch=0
-    bus.patch({look:LOOK.hatch.slice()})
+    bus.patch({look:skyLook(LOOK.hatch[1])})
     bus.emit('hatch-open',{time})
     publish()
     return true
@@ -254,7 +267,7 @@ export function createDropZoneSimulation(options={}){
   function markReady(what='capsule'){
     if(phase==='loading'){
       setPhase('capsule')
-      bus.patch({look:LOOK.capsule.slice()})
+      bus.patch({look:skyLook(LOOK.capsule[1])})
     }
     bus.patch({loading:{stage:what,progress:1,error:null}})
     bus.emit('ready',{what})
@@ -369,6 +382,7 @@ export function createDropZoneSimulation(options={}){
         chute='landed'
         bus.emit('landed',{car:chosenCar,landingError,time})
         setPhase('cutaway')
+        bus.patch({look:LOOK.cutaway.slice()})
         bus.emit('cutaway',{car:chosenCar,time})
         fade=0
       }
@@ -409,10 +423,10 @@ export function createDropZoneSimulation(options={}){
     landed=false
     if(destination){
       phase='hatch'
-      bus.patch({look:LOOK.hatch.slice()})
+      bus.patch({look:skyLook(LOOK.hatch[1])})
     }else{
       phase='capsule'
-      bus.patch({look:LOOK.capsule.slice()})
+      bus.patch({look:skyLook(LOOK.capsule[1])})
     }
     bus.emit('seek',{time:goal,reset:true})
     while(time<goal&&phase!=='driving')step(DT)

@@ -51,11 +51,43 @@ export async function createCapsule({scene,globeScreen}){
     const box=new T.Box3().setFromObject(interior)
     const size=box.getSize(new T.Vector3())
     const scale=3.4/Math.max(size.x,size.y,size.z,1e-3)
-    interior.scale.setScalar(scale)
-    const centre=box.getCenter(new T.Vector3()).multiplyScalar(scale)
-    interior.position.sub(centre)
-    // The Smithsonian scan hatch opens toward +Z; face it toward the camera.
+    // Rotate before centering. A later yaw swings the already-centered
+    // cabin off the eye and leaves the camera outside the hull.
     interior.rotation.y=Math.PI
+    interior.scale.setScalar(scale)
+    interior.updateMatrixWorld(true)
+    const placed=new T.Box3().setFromObject(interior)
+    interior.position.sub(placed.getCenter(new T.Vector3()))
+    interior.traverse(node=>{
+      if(!node.isMesh)return
+      node.frustumCulled=false
+      const mats=Array.isArray(node.material)?node.material:[node.material]
+      for(const mat of mats){
+        if(!mat)continue
+        mat.side=T.DoubleSide
+        mat.roughness=Math.max(mat.roughness??.7,.92)
+        mat.metalness=Math.min(mat.metalness??0,.08)
+        if(mat.emissive){
+          mat.emissive=new T.Color(0x14110e)
+          mat.emissiveIntensity=.05
+        }
+        if(mat.color)mat.color.multiplyScalar(node.name.includes('hull')?.52:.86)
+      }
+    })
+    interior.updateMatrixWorld(true)
+    interior.traverse(node=>{
+      if(!node.isMesh)return
+      const box=new T.Box3().setFromObject(node)
+      const centre=box.getCenter(new T.Vector3())
+      // The Smithsonian hatch lip clips to a white hoop. Darken only
+      // the meshes that sit on that opening.
+      if(centre.z<-.85&&Math.hypot(centre.x,centre.y-.16)<.85){
+        const mats=Array.isArray(node.material)?node.material:[node.material]
+        for(const mat of mats){
+          if(mat?.color)mat.color.multiplyScalar(.42)
+        }
+      }
+    })
     group.add(interior)
   }catch{
     group.add(fallbackCabin())
@@ -90,6 +122,22 @@ export async function createCapsule({scene,globeScreen}){
   hatch.position.set(0,.15,-1.35)
   group.add(hatch)
 
+  // A darker collar covers the Smithsonian hatch lip, which otherwise
+  // clips to a white hoop against the orbital sky.
+  const collar=new T.Mesh(
+    new T.TorusGeometry(.505,.028,14,48),
+    new T.MeshStandardMaterial({color:0x1f1e1c,roughness:.82,metalness:.08})
+  )
+  collar.name='dz-core-hatch-collar'
+  collar.position.set(0,.17,-1.33)
+  const lip=new T.Mesh(
+    new T.TorusGeometry(.49,.014,10,40),
+    new T.MeshStandardMaterial({color:0x3a3834,roughness:.62,metalness:.18})
+  )
+  lip.name='dz-core-hatch-lip'
+  lip.position.set(0,.18,-1.36)
+  group.add(collar,lip)
+
   const step=new T.Mesh(
     new T.BoxGeometry(.7,.06,.28),
     new T.MeshStandardMaterial({color:0x6f6a64,metalness:.4,roughness:.5})
@@ -98,16 +146,47 @@ export async function createCapsule({scene,globeScreen}){
   group.add(step)
 
   if(globeScreen){
-    globeScreen.position.set(0,.04,-.7)
+    // Sit the destination globe on the left cabin console so it stays
+    // clear of the hatch Earth and the destination buttons.
+    globeScreen.position.set(-.22,.02,-1.32)
+    const bezel=new T.Mesh(
+      new T.TorusGeometry(.104,.008,12,48),
+      new T.MeshStandardMaterial({color:0x1a1c1e,roughness:.5,metalness:.28})
+    )
+    bezel.name='dz-core-globe-bezel'
+    bezel.position.copy(globeScreen.position)
+    const housing=new T.Mesh(
+      new T.CylinderGeometry(.07,.09,.05,24),
+      new T.MeshStandardMaterial({color:0x1c1e20,roughness:.7,metalness:.12})
+    )
+    housing.name='dz-core-globe-housing'
+    housing.position.set(-.22,-.08,-1.28)
+    const globeLamp=new T.PointLight(0xf4f7ff,1.2,1.4)
+    globeLamp.position.set(-.14,.08,-1.10)
+    group.add(globeLamp,bezel,housing)
     group.add(globeScreen)
   }
 
-  const hemi=new T.HemisphereLight(0xe7eef8,0x4a4036,.55)
-  const light=new T.PointLight(0xffe6c2,2.8,8)
+  // A lit inner liner keeps the player inside the cabin even where the
+  // Smithsonian scan is thin or open toward the hatch.
+  const liner=new T.Mesh(
+    new T.SphereGeometry(1.62,28,18,0,Math.PI*2,0,Math.PI*.62),
+    new T.MeshStandardMaterial({color:0x8d8680,roughness:.72,metalness:.12,side:T.BackSide})
+  )
+  liner.name='dz-core-cabin-liner'
+  // Open the shell toward the hatch on -Z so Earth stays visible.
+  liner.rotation.x=Math.PI*.72
+  liner.scale.set(1,.92,1.05)
+  group.add(liner)
+
+  const hemi=new T.HemisphereLight(0xf2f6fb,0x6a5a48,1.85)
+  const light=new T.PointLight(0xffe6c2,2.05,8)
   light.position.set(0,.72,.18)
-  const fill=new T.PointLight(0xc5dcff,1.2,6)
+  const fill=new T.PointLight(0xc5dcff,1.55,6)
   fill.position.set(-.45,.22,.42)
-  group.add(hemi,light,fill)
+  const hatchLight=new T.PointLight(0xfff4e4,.18,4)
+  hatchLight.position.set(0,.05,-.55)
+  group.add(hemi,light,fill,hatchLight)
   scene.add(group)
 
   return {
@@ -117,12 +196,25 @@ export async function createCapsule({scene,globeScreen}){
       hatch.position.x=progress*.95
       hatch.visible=progress<.18
       step.visible=progress<.18
+      // The Smithsonian hull already frames the hatch. The fallback
+      // liner stays only when that scan is missing.
+      liner.visible=!interior
+    },
+    setFacing(yaw){
+      group.rotation.y=yaw||0
     },
     setPosition(position){
       group.position.set(position[0]||0,position[1]||0,position[2]||0)
     },
     setVisible(visible){
       group.visible=visible
+    },
+    setScreenVisible(visible){
+      if(globeScreen)globeScreen.visible=!!visible
+      const bezel=group.getObjectByName('dz-core-globe-bezel')
+      const housing=group.getObjectByName('dz-core-globe-housing')
+      if(bezel)bezel.visible=!!visible
+      if(housing)housing.visible=!!visible
     },
     setExterior(visible){
       if(group.userData.exterior)group.userData.exterior.visible=!!visible

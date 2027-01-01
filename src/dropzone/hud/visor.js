@@ -111,10 +111,12 @@ export function createVisor(container) {
       const fx = visorEffects(state, facing)
 
       // Curved visor vignette.
-      const gradient = ctx.createRadialGradient(width / 2, height / 2, height * 0.28, width / 2, height / 2, height * 0.72)
+      // Drop Zone integration stub: hud
+      // The 0.72 edge crush hid the valley walls under the canopy.
+      const gradient = ctx.createRadialGradient(width / 2, height / 2, height * 0.34, width / 2, height / 2, height * 0.78)
       gradient.addColorStop(0, 'rgba(0,0,0,0)')
-      gradient.addColorStop(0.72, 'rgba(4,8,14,0.18)')
-      gradient.addColorStop(1, 'rgba(0,0,0,0.72)')
+      gradient.addColorStop(0.78, 'rgba(4,8,14,0.10)')
+      gradient.addColorStop(1, 'rgba(0,0,0,0.28)')
       ctx.fillStyle = gradient
       ctx.fillRect(0, 0, width, height)
 

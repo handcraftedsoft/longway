@@ -43,7 +43,7 @@ export function worldRenderPosition(position,station){
   return [position[0],position[1],origin+position[2]]
 }
 
-export function placeParkedCars(world,destination,chosenCar){
+export function placeParkedCars(world,destination,chosenCar,lift=0){
   if(!world?.scene||!world.assets)return
   const pose=parkingPose(destination)
   if(!pose)return
@@ -58,7 +58,7 @@ export function placeParkedCars(world,destination,chosenCar){
     const clone=source.clone(true)
     clone.name=name
     const spot=pose.cars[car]
-    clone.position.set(spot.x,spot.y,origin+spot.z)
+    clone.position.set(spot.x,spot.y+(lift||0),origin+spot.z)
     clone.rotation.y=spot.yaw
     clone.traverse(node=>{
       if(node.isMesh){

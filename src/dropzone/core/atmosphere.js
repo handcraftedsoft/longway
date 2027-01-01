@@ -12,9 +12,18 @@ function createSkyBodies(scene){
     new T.MeshBasicMaterial({color:0xfff4d2})
   )
   const moon=new T.Mesh(
-    new T.SphereGeometry(1,20,14),
+    new T.SphereGeometry(1,32,24),
     new T.MeshBasicMaterial({color:0xd5d8de})
   )
+  media('textures/dz-core-moon.jpg',async blob=>{
+    const bitmap=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
+    const map=new T.Texture(bitmap)
+    map.colorSpace=T.SRGBColorSpace
+    map.needsUpdate=true
+    moon.material.map=map
+    moon.material.color.set(0xf2f0ea)
+    moon.material.needsUpdate=true
+  }).catch(()=>{})
   sun.name='dz-core-sun'
   moon.name='dz-core-moon'
   sun.frustumCulled=false
@@ -30,11 +39,12 @@ function placeSkyBodies(bodies,state){
   const moonDir=state.moonDirection||[0,-1,0]
   bodies.sun.position.set(sunDir[0],sunDir[1],sunDir[2]).multiplyScalar(dist)
   bodies.moon.position.set(moonDir[0],moonDir[1],moonDir[2]).multiplyScalar(dist)
-  // Apparent diameters stay near half a degree at this distance.
-  bodies.sun.scale.setScalar(dist*0.00465)
-  bodies.moon.scale.setScalar(dist*0.0045)
-  bodies.sun.visible=sunDir[1]>-0.08
-  bodies.moon.visible=moonDir[1]>-0.08
+  // Real disks are only half a degree. Keep them a little larger so
+  // the wide hatch lens still shows a readable Sun and Moon.
+  bodies.sun.scale.setScalar(dist*0.036)
+  bodies.moon.scale.setScalar(dist*0.032)
+  bodies.sun.visible=sunDir[1]>-0.12
+  bodies.moon.visible=moonDir[1]>-0.12
 }
 
 function disposeSkyBodies(scene,bodies){

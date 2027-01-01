@@ -12,7 +12,7 @@ import {placeDriveAtLot,swapDrivingCar,worldRenderPosition} from '../src/dropzon
 import {wantsIntro} from '../src/intro/timeline.js'
 import {openingModels,coachTextures} from '../src/assets.js'
 import {originAt} from '../src/route.js'
-import {cameraRelativeSpherePositions,planetImpostor,earthTexturePoint,screenFacingQuaternion} from '../src/dropzone/core/globe.js'
+import {cameraRelativeSpherePositions,planetImpostor,earthTexturePoint,screenFacingQuaternion,EARTH_PATCHES,patchGeometry} from '../src/dropzone/core/globe.js'
 import {configureChapterCamera,terrainFov,nadirInFrame,DRIVE_FOV,CANOPY_FOV} from '../src/dropzone/core/camera.js'
 import {fallbackHint} from '../src/dropzone/core/overlay.js'
 import {Quaternion,Vector3,PerspectiveCamera} from 'three/webgpu'
@@ -84,6 +84,8 @@ test('Capsule camera starts above the globe and faces the globe screen',()=>{
   assert.equal(state.phase,'capsule')
   assert.ok(state.playerPosition[1]>38000)
   assert.ok(Math.abs(state.look[1])<0.35)
+  assert.ok(state.look[1]>-0.05)
+  assert.ok(Math.hypot(state.look[0],0)>0.05)
   assert.ok(state.altitude>38000)
 })
 
@@ -143,6 +145,18 @@ test('Clouds hold until the world is ready, then the chute opens automatically',
   const landed=runUntil(sim,state=>state.phase==='cutaway'||state.phase==='handoff'||state.phase==='driving',50)
   assert.ok(['cutaway','handoff','driving'].includes(landed.phase))
   assert.ok(landed.chosenCar==='targa'||landed.chosenCar==='spyder')
+  if(landed.phase==='cutaway')assert.ok(landed.look[1]>-0.5)
+})
+
+test('Cloud deck stays dense through the globe-to-terrain swap',()=>{
+  const sim=createDropZoneSimulation({destination:'nz',worldReady:true})
+  sim.markReady('capsule')
+  const before=runUntil(sim,state=>state.phase==='clouds'&&state.time>=TIMELINE.cloudExit-.15)
+  assert.equal(before.phase,'clouds')
+  assert.ok(before.cloud.coverage>.85,'deck should still hide the planet at the swap')
+  const canopy=runUntil(sim,state=>state.phase==='canopy')
+  assert.equal(canopy.sceneMode,'terrain')
+  assert.equal(canopy.cloud.passed,true)
 })
 
 test('Canopy steering can choose either car and both parking lots exist',()=>{
@@ -212,6 +226,7 @@ test('Astronomy returns unit sun and moon directions for each destination',()=>{
     assert.ok(Math.abs(sunLen-1)<1e-6)
     assert.ok(Math.abs(moonLen-1)<1e-6)
     assert.ok(sky.sunAltitude>10)
+    assert.ok(sky.moonAltitude>4, id+' day jump should keep the Moon above the horizon')
   }
   const zenith=horizonVector(0,90)
   assert.ok(Math.abs(zenith[0])<1e-12)
@@ -339,6 +354,18 @@ test('Planet vertices stay camera-relative so Earth textures can sample',()=>{
   assert.ok(Math.abs(target[1]+38969)<1e-3)
   assert.ok(Math.abs(target[4]+(6371000+6371000+38969))<1e-2)
   assert.ok(Math.hypot(target[0],target[1],target[2])<40000)
+})
+
+test('Destination Earth patches cover each landing site',()=>{
+  for(const dest of Object.values(DROPZONE_DESTINATIONS)){
+    const patch=EARTH_PATCHES[dest.id]
+    assert.ok(patch, dest.id+' needs a regional Earth patch')
+    assert.ok(dest.lon>patch.west&&dest.lon<patch.east, dest.id+' longitude sits inside the patch')
+    assert.ok(dest.lat>patch.south&&dest.lat<patch.north, dest.id+' latitude sits inside the patch')
+    const geometry=patchGeometry(patch,8)
+    assert.ok(geometry.attributes.position.count>16)
+    geometry.dispose()
+  }
 })
 
 test('Drop Zone fallback hint stays empty during hatch and freefall',()=>{

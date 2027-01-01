@@ -18,22 +18,56 @@ async function map(path,srgb=true){
   }
 }
 
+// Valley tussock blades reach about 1 m. A 0.3 m slab let grass grow
+// through the asphalt; the pad has to clear those blades.
+export const LOT_LIFT=1.08
+
 export async function createParkingLot(scene){
   const group=new T.Group()
   group.name='dz-core-parking'
   const albedo=await map('textures/dz-core-asphalt.jpg')
   const normal=await map('textures/dz-core-asphalt-n.jpg',false)
+  // A raised slab covers the valley grass. A coplanar plane let tussock
+  // grow through the asphalt and hid the parking bays.
   const lot=new T.Mesh(
-    new T.PlaneGeometry(28,18),
+    new T.BoxGeometry(38,LOT_LIFT+.18,26),
     new T.MeshStandardMaterial({
-      color:albedo?0xffffff:0x3a3a38,
-      map:albedo,normalMap:normal,roughness:.92,metalness:.02
+      color:albedo?0x6f6b64:0x5c5852,
+      map:albedo,normalMap:normal,roughness:.9,metalness:.02
     })
   )
-  lot.rotation.x=-Math.PI/2
+  lot.position.y=(LOT_LIFT+.18)/2-.18
   lot.receiveShadow=true
+  lot.castShadow=true
   lot.name='dz-core-parking-lot'
-  group.add(lot)
+  const dress=new T.Group()
+  dress.name='dz-core-parking-dress'
+  dress.add(lot)
+  const paint=new T.MeshStandardMaterial({color:0xe8e2d2,roughness:.7,metalness:.02})
+  for(const z of [-6.2,6.2]){
+    const line=new T.Mesh(new T.PlaneGeometry(12,.14),paint)
+    line.rotation.x=-Math.PI/2
+    line.position.set(0,LOT_LIFT+.012,z)
+    dress.add(line)
+  }
+  for(const x of [-8.4,8.4]){
+    const line=new T.Mesh(new T.PlaneGeometry(.14,16),paint)
+    line.rotation.x=-Math.PI/2
+    line.position.set(x,LOT_LIFT+.012,0)
+    dress.add(line)
+  }
+  const curbMat=new T.MeshStandardMaterial({color:0xb7b0a2,roughness:.82,metalness:.02})
+  for(const [x,z,w,d] of [[0,13.15,38.6,.3],[0,-13.15,38.6,.3],[19.15,0,.3,26.6],[-19.15,0,.3,26.6]]){
+    const curb=new T.Mesh(new T.BoxGeometry(w,.1,d),curbMat)
+    curb.position.set(x,LOT_LIFT+.02,z)
+    curb.name='dz-core-parking-curb'
+    dress.add(curb)
+  }
+  const lotLight=new T.PointLight(0xfff1dc,3.1,32)
+  lotLight.position.set(0,7.2,0)
+  lotLight.name='dz-core-parking-light'
+  dress.add(lotLight)
+  group.add(dress)
 
   const rings={}
   for(const car of ['targa','spyder']){
@@ -80,7 +114,7 @@ export async function createParkingLot(scene){
     update(state,toRender){
       const terrain=state.sceneMode==='terrain'
       group.visible=!!state.destination&&state.phase!=='loading'&&state.phase!=='capsule'&&state.phase!=='driving'
-      lot.visible=terrain
+      dress.visible=terrain
       if(state.destination)this.place(state.destination,toRender,terrain)
       const showCars=terrain&&(state.phase==='canopy'||state.phase==='clouds'||state.phase==='cutaway'||state.phase==='handoff')
       rings.targa.visible=rings.spyder.visible=showCars

@@ -33,8 +33,15 @@ export function dateTimeFor(destinationId,timeOfDay='day',base=new Date('2026-12
   let best=base,bestErr=Infinity
   for(let hour=0;hour<24;hour+=0.25){
     const date=new Date(base.getTime()+hour*3600000)
-    const {sunAltitude}=sunMoonAt(date,destinationId,dest.elevation||0)
-    const err=Math.abs(sunAltitude-target)+(timeOfDay==='day'&&sunAltitude<15?20:0)
+    const sky=sunMoonAt(date,destinationId,dest.elevation||0)
+    const {sunAltitude,moonAltitude}=sky
+    // Day jumps keep the Sun high and, when the date allows, the Moon
+    // above the orbital horizon so the hatch view can show both.
+    let err=Math.abs(sunAltitude-target)+(timeOfDay==='day'&&sunAltitude<15?20:0)
+    if(timeOfDay==='day'){
+      if(moonAltitude<6)err+=24+(6-moonAltitude)
+      else err-=Math.min(8,moonAltitude)*.15
+    }
     if(err<bestErr){bestErr=err;best=date}
   }
   return best
