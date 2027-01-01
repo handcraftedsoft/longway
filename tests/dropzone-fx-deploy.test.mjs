@@ -26,3 +26,14 @@ test('Vercel install can run the Takram postinstall patch',()=>{
   assert.equal(ignoredByVercel('tools/patch-takram-r188.mjs',rules),false,'preview deploy omitted the Takram postinstall patch')
   assert.equal(patchAtmosphereSource('const n = DensityProfile.layout.name'),'const n = (DensityProfile.name??DensityProfile.layout?.name)')
 })
+
+test('Vercel build can load every tools module vite.config.js imports',()=>{
+  const config=readFileSync('vite.config.js','utf8')
+  const imports=[...config.matchAll(/from ['"]\.\/(tools\/[^'"]+)['"]/g)].map(match=>match[1])
+  assert.ok(imports.includes('tools/takram-r188-plugin.mjs'))
+  const rules=readFileSync('.vercelignore','utf8').split(/\r?\n/)
+  for(const file of imports){
+    assert.equal(existsSync(file),true,file)
+    assert.equal(ignoredByVercel(file,rules),false,'preview deploy omitted '+file)
+  }
+})
