@@ -148,29 +148,20 @@ function guard(m,line,pass){
       a=b
     }
   }
-  for(let u=92;u<line.length-84;u+=pass?26:21){
+  m.layer='structure'
+}
+
+// The alpine guides are part of the plough cut (windrows.js).
+function harbourPosts(m,line){
+  m.layer='trim'
+  for(let u=92;u<line.length-84;u+=21){
     const p=line.at(u)
-    if(!m.owns(p.s)||(pass?u>1283&&u<1444:u>327&&u<824))continue
+    if(!m.owns(p.s)||(u>327&&u<824))continue
     m.origin(p)
     for(const side of [-1,1]){
-      if(pass){
-        const x=side*(m.winter?4.99+.166*Math.sin(u):4.51)
-        const height=m.winter?1.634+.089*Math.sin(u*1.81):1.978
-        if(m.winter){
-          m.frustum(x,-1.09,0,.024,.024,height+.711,.93,0xf0822f,0,6)
-          m.frustum(x,height-.619,0,.023,.023,.619,1,white,P.pole,6)
-          m.frustum(x,height,0,.025,.025,.028,0,0x402517,0,6)
-        }else{
-          for(const [b,t,dye,slot] of [[-1.237,1.054,0xe77527,0],[1.054,1.648,white,P.pole]]){
-            m.front(x,(b+t)*.5,0,.057,t-b,dye,slot)
-            m.face([x,b,-.029],[x,b,.029],[x,t,.029],[x,t,-.029],dye,slot)
-          }
-        }
-      }else{
-        m.box(4.6*side,.1,0,.125,1.67,.1,0xe3dbbe,0,0,.54,'u')
-        m.front(4.6*side,.802,.051,.123,.234,0x202126)
-        m.front(4.6*side,.81,.054,.077,.112,side>0?0xc83213:white)
-      }
+      m.box(4.6*side,.1,0,.125,1.67,.1,0xe3dbbe,0,0,.54,'u')
+      m.front(4.6*side,.802,.051,.123,.234,0x202126)
+      m.front(4.6*side,.81,.054,.077,.112,side>0?0xc83213:white)
     }
   }
   m.layer='structure'
@@ -189,6 +180,7 @@ export function scene(grade,compact,tile){
     refuge(m,grade.line,tile)
   }
   else{
+    harbourPosts(m,grade.line)
     if(m.owns(grade.line.from)||m.owns(grade.line.to))forkPaint(grade,tile)
     palazzi(m,grade.line,ground)
     gardens(m,grade.line,ground,tile)

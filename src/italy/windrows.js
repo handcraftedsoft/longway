@@ -1,8 +1,8 @@
 // The plough pushes the dirty first cut to the inside of a windrow.
 // Reuse the snow survey for the pale windward ridge and the current
 // lane position for both edges as the road doubles back on itself.
-import {noise,smooth,mix,rng} from '../math.js'
-import {route,TILE} from '../route.js'
+import {clamp,noise,smooth,mix,rng} from '../math.js'
+import {route,snowCover,TILE} from '../route.js'
 import {footing} from '../footing.js'
 import {layby,windrow} from '../turnoffs.js'
 import {dim} from './kit.js'
@@ -17,6 +17,53 @@ const sections=[
   [.414,.924,0xf3f5f7],[.74,.685,0xf5f6f7],[1.18,.385,0xf6f7f7],
   [1.76,.125,0xf6f7f7],[2.48,-.235,0xf7f8f8]
 ]
+
+// Stake both shoulders on common survey rows, including on compact.
+// Take the bend reading halfway to the next pair. Tight turns need
+// shorter sight lines than open straights (31.68 m vs 43.56 m).
+const stroke=.495,spacing=4*stroke
+export function guideRows(line,compact){
+  const guides=new Set()
+  if(line.turn.id!=='pass')return guides
+  for(let i=46;i*spacing<line.length-84;){
+    const p=line.at(i*spacing)
+    if(snowCover(p.d)>.5)guides.add(compact?i:i*4)
+    const bend=Math.abs(line.at((i+9)*spacing).k)
+    i+=22-Math.round(6*smooth(.001,.011,bend))
+  }
+  return guides
+}
+
+// A 30 mm flexible guide, with one retroreflective collar and a
+// push-on rubber cap. Lean about the snow contact, not the road axis.
+// These share the shadow-casting trim batch and add no rigid obstacle.
+function snowPole(m,{road,x,y,z,side}){
+  const r=rng(Math.round(road.u*100)*17+side*7)
+  // A deep cut can overhang the toe and hide part of the shank.
+  const h=mix(1.85+.11*r(),1.98,smooth(.12,.34,y))
+  const roll=side*(r()-.33)*.038,pitch=(r()-.5)*.05
+  const orange=0xff3d06,band=0xe4e1cd,cap=0x27221d
+  // The phone mesh keeps the full band and tapers the cap to a point.
+  const rings=m.compact?[[-.28,0xe43105]]:[[-.28,0x732004],[.104,orange]]
+  rings.push([h-.522,orange],[h-.519,band],[h-.453,band],[h-.45,orange],[h-.032,orange])
+  if(!m.compact)rings.push([h-.029,cap],[h-.004,cap])
+  rings.push([h,cap])
+  m.origin(road)
+  m.rings(rings.length-1,m.compact?4:6,P.plain,1,(t,a)=>{
+    const [d,ink]=rings[Math.round(t*(rings.length-1))]
+    const radius=t===1?0:ink===cap?.017:.015
+    return [x+roll*d+radius*Math.cos(a),y+d,z+pitch*d+radius*Math.sin(a),ink]
+  })
+  if(m.compact)return
+  // Compacted snow against the buried shank. The outer skirt cuts
+  // into the windrow and the shaded inner rim meets the tube.
+  m.rings(3,6,P.firn,1,(t,a)=>{
+    const radius=(t===1?.012:.097*(1-t*t))*(.87+.26*r())
+    const lift=t===0?-.115:t===1?.015:.012+.032*r()
+    return [x+radius*Math.cos(a),y+lift,z+radius*Math.sin(a)*1.27,
+      t===1?0x5c5550:dim(0xd4d6d7,.74+.22*r())]
+  })
+}
 
 export function windrows(m,line,tile){
   const contact=footing(tile.ground,tile.id),baseStation=tile.id*TILE
@@ -38,21 +85,28 @@ export function windrows(m,line,tile){
   // On compact displays retain both buried edges, the salt line and
   // the crown. Take a section on every fourth plough stroke.
   const ribs=m.compact?[0,2,4,6,8,10]:sections.map((_,i)=>i)
-  const step=m.compact?1.98:.495,count=Math.floor((line.length-49)/step)
+  const step=m.compact?spacing:stroke,count=Math.floor((line.length-49)/step)
+  const guides=guideRows(line,m.compact)
   m.layer='trim'
   function patch(start,end,side){
     const inner=side<0?86:117
-    let row
+    const poles=[]
+    let row,marked
     m.grid(end-start,ribs.length-1,m.compact?pocket.firn:P.firn,(i,j)=>{
       if(!j){
         const u=(start+i)*step
         row=windrow(u,side,line.length)
         row.road=line.at(u)
+        marked=guides.has(start+i)
+        // Only the blade's toe follows the paint. A melting crest can
+        // recede well past the beam. Respect the wider refuge lay-by.
+        row.bay=side>0?layby(u):0
+        row.toe=row.bay+clamp(row.x-row.bay,3.812,3.921)
         m.origin(row.road)
       }
       const k=ribs[side===1?j:ribs.length-1-j]
       const [off,v,dye]=sections[k]
-      const {u,h,x,spread,cut,cutback,drift}=row
+      const {u,h,x,spread,cut,cutback,drift,bay,toe}=row
       // Meltwater cuts into the crest in short runs. Hold the base in
       // place and vary the exposed ridge across successive plough cuts.
       const macro=noise(.16*u+3.1*inner,k*.28)
@@ -69,7 +123,8 @@ export function windrows(m,line,tile){
       // toe stays tied to the plough width while the lip recedes.
       const slump=smooth(.38,.79,noise(.222*u+inner,inner*.713)+.16*(broken-.5))
       const roll=slump*smooth(.31,.84,v)*smooth(.17,.49,h)
-      const rawLat=x+off*spread+bite*smooth(-.08,.093,off)+.069*thaw*(broken-.45)+roll*.249
+      const blade=mix(toe,x,smooth(-.032,.414,off))
+      const rawLat=blade+off*spread+bite*smooth(-.08,.093,off)+.069*thaw*(broken-.45)+roll*.249
       const lateral=k>=1&&k<=5?Math.max(3.55,rawLat):rawLat
       const churn=noise(.32*u+inner,k*.64)
       const ledge=k>=4&&k<=6?(.24*(macro-.46)+.16*(chunk-.48)+.12*(dirty-.48)+.07*flake):
@@ -85,6 +140,14 @@ export function windrows(m,line,tile){
       const taper=level-.043+.079*(chunk-.5)+.081*(dirty-.48)-.28*(1-cut)
       const skirt=mix(y,taper,merge)
       const lip=k===0?level-.104:k===sections.length-1?level-.047:Math.min(skirt,1.22)
+      const foot=marked&&k===2
+      // Shade both copies of a seam, but only the outgoing segment
+      // owns the pole. Never emit geometry inside the grid callback.
+      if(foot&&start+i<end){
+        // The cut sinks under the gravel at the thaw and the refuge.
+        const shoulder=-.041-.093*(lateral-bay-3.65)-Math.min(.09,bay*.021)
+        poles.push({road:row.road,side,x:side*lateral,y:Math.max(lip,shoulder),z:.016*seam})
+      }
       const earth=.68+.18*dirty+.14*churn
       const cutFace=mix(earth,.92+.08*chunk+.06*(churn-.5),smooth(.04,.28,v+(.52-dirty)*.14+.06*drift))
       const tint=mix(cutFace,.98+.04*(dirty-.52),smooth(.36,1.15,off))*(1.-.142*thaw*(1.-broken))
@@ -92,8 +155,9 @@ export function windrows(m,line,tile){
       const cross=lateral+(k<=6?lip:2*h-lip)*1.04+.031*dirty
       const a=u+.02*seam
       return [m.coords(side*lateral,lip,.016*seam),a*.58,
-        cross*.58,dim(dye,tint)]
+        cross*.58,dim(dye,foot?tint*(m.compact?.91:.74):tint)]
     })
+    for(const pole of poles)snowPole(m,pole)
     if(m.compact)return
     for(let i=start;i<end;i++){
       const u=(i+.5)*step

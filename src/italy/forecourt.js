@@ -150,7 +150,7 @@ export function forecourt(m,tile,rnd,line){
 
   // Lived-in alpine refuge forecourt (strictly desktop !m.compact on m.layer='detail'):
   // smooth-shaded curved vintage winter cars, varied posed hikers/skiers,
-  // prominent chunky ploughed snow mounds, ski rack, snow fence & piste poles.
+  // prominent chunky ploughed snow mounds, ski rack and snow fence.
   const placeAt=(u,off,yawOff=0)=>{
     const at=besideLane(line.at(u),off,0,yawOff)
     at.h=contact(at.s,at.x-route(at.s).x).y
@@ -253,10 +253,5 @@ export function forecourt(m,tile,rnd,line){
       m.box(.16,.88,-2.6,.05,.09,5.2,0x8f5f3c,P.timber,2,.78,'u')
       m.box(.16,.44,-2.6,.05,.09,5.2,0x8f5f3c,P.timber,2,.76,'u')
     }
-  }
-  for(const [u,off] of [[1324,8.2],[1332,14.2],[1341,19.8],[1374,14.8],[1331,-7.0],[1345,-8.4]]){
-    placeAt(u,off,0)
-    m.box(0,1.05,0,.045,2.2,.045,0xd88e2c)
-    m.box(0,1.98,0,.052,.36,.052,0xc42d22)
   }
 }
