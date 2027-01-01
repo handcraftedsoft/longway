@@ -10,3 +10,4 @@
 - 2026-12-31 14:50 HST — Grok 4.7 — Preview deploy of `cbc5a68` verified on Desktop High: capsule destination pick, NZ freefall, canopy over Tasman Valley, landing fade, and in-place driving handoff. Normal `/` and `/?s=5400&view=2&quality=high` still load. Tests 813/813.
 - 2026-12-31 14:51 HST — Grok 4.7 — Follow-up preview deploy of `bf5bd0f` verified: capsule destination pick on `quality=high`, and normal `/` still opens the driving intro.
 - 2026-12-31 14:57 HST — **Grok 4.7 pre-build** — Hid the empty CORE fallback hint so hatch and freefall no longer show a dark square at the bottom center. Capsule still shows “Choose a destination”; canopy still shows the landing-ring hint. Tests 814/814.
+- 2026-12-31 15:00 HST — **Grok 4.7 pre-build** — Preview deploy of `4d813be` verified: capsule destination pick, hatch and freefall without the empty hint square, and normal `/` still opens the driving intro. Tests 814/814.
