@@ -82,3 +82,35 @@ test('createHud reads live CORE simulation state from capsule through hatch', as
     delete globalThis.getComputedStyle
   }
 })
+
+test('createHud skips the destination callout when the site is already chosen', async () => {
+  const container = installDom()
+  const sim = createDropZoneSimulation({destination: 'nz', car: 'targa'})
+  const lines = []
+  const stop = sim.bus.on('voice', payload => {
+    if (payload?.active && payload.text) lines.push(payload.text)
+  })
+  try {
+    const hud = await createHud({
+      bus: sim.bus,
+      container,
+      input: command => sim.input(command),
+      getCamera: () => null,
+      globeScreen: {mesh: null, projectDestination() { return {x: 0, y: 0, z: 0.1} }},
+      audio: {muted: true}
+    })
+    sim.markReady('capsule')
+    hud.update(SIM_DT, sim.getState())
+    await Promise.resolve()
+    assert.equal(sim.getState().destination, 'nz')
+    assert.equal(sim.getState().phase, 'hatch')
+    assert.equal(lines.some(text => /choose a landing site/i.test(text)), false)
+    hud.dispose()
+  } finally {
+    stop?.()
+    delete globalThis.document
+    delete globalThis.window
+    delete globalThis.matchMedia
+    delete globalThis.getComputedStyle
+  }
+})

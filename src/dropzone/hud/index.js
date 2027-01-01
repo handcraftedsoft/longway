@@ -104,6 +104,12 @@ export async function createHud(context = {}) {
           if (!drivingSince) drivingSince = performance.now()
         }
         if (!liveCore && eventName === 'phase' && payload?.to && payload.to !== 'loading') still.crossfade()
+        // Share links and dzSpot already chose a site. CORE still enters
+        // capsule for one tick, and that phase event must not ask again.
+        if (eventName === 'phase' && payload?.to === 'capsule' && bus.getState?.().destination) {
+          destAsked = true
+          return
+        }
         speak(director.fromEvent(eventName, payload))
       }))
     }
