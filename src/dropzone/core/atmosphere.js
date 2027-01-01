@@ -1,7 +1,50 @@
 import * as T from 'three/webgpu'
 import {context} from 'three/tsl'
+import {Geodetic,Ellipsoid} from '@takram/three-geospatial'
 import {media} from '../../media.js'
-import {destinationById,earthRadius} from './destinations.js'
+import {destinationById} from './destinations.js'
+
+const DEG=Math.PI/180
+
+function createSkyBodies(scene){
+  const sun=new T.Mesh(
+    new T.SphereGeometry(1,20,14),
+    new T.MeshBasicMaterial({color:0xfff4d2})
+  )
+  const moon=new T.Mesh(
+    new T.SphereGeometry(1,20,14),
+    new T.MeshBasicMaterial({color:0xd5d8de})
+  )
+  sun.name='dz-core-sun'
+  moon.name='dz-core-moon'
+  sun.frustumCulled=false
+  moon.frustumCulled=false
+  scene.add(sun,moon)
+  return {sun,moon}
+}
+
+function placeSkyBodies(bodies,state){
+  if(!bodies)return
+  const dist=9e5
+  const sunDir=state.sunDirection||[0,1,0]
+  const moonDir=state.moonDirection||[0,-1,0]
+  bodies.sun.position.set(sunDir[0],sunDir[1],sunDir[2]).multiplyScalar(dist)
+  bodies.moon.position.set(moonDir[0],moonDir[1],moonDir[2]).multiplyScalar(dist)
+  // Apparent diameters stay near half a degree at this distance.
+  bodies.sun.scale.setScalar(dist*0.00465)
+  bodies.moon.scale.setScalar(dist*0.0045)
+  bodies.sun.visible=sunDir[1]>-0.08
+  bodies.moon.visible=moonDir[1]>-0.08
+}
+
+function disposeSkyBodies(scene,bodies){
+  if(!bodies)return
+  scene.remove(bodies.sun,bodies.moon)
+  bodies.sun.geometry.dispose()
+  bodies.moon.geometry.dispose()
+  bodies.sun.material.dispose()
+  bodies.moon.material.dispose()
+}
 
 function fallbackSky(scene){
   const sky=new T.Mesh(
@@ -18,6 +61,7 @@ function fallbackSky(scene){
     new T.MeshStandardMaterial({color:0xcfd3d8,roughness:1})
   )
   scene.add(moon)
+  const bodies=createSkyBodies(scene)
   return {
     mode:'fallback',
     sky,sun,moon,
@@ -27,11 +71,22 @@ function fallbackSky(scene){
       sky.material.color.setRGB(.01+.18*t,.015+.32*t,.04+.55*t)
       sun.position.set(...state.sunDirection).multiplyScalar(1000)
       moon.position.set(...state.moonDirection).multiplyScalar(3.8e6)
+      placeSkyBodies(bodies,state)
     },
     dispose(){
       scene.remove(sky,sun,moon)
+      disposeSkyBodies(scene,bodies)
     }
   }
+}
+
+function setWorldToECEF(atmosphereContext,lat,lon,altitude){
+  const ecef=new T.Vector3()
+  new Geodetic(lon*DEG,lat*DEG,altitude).toECEF(ecef)
+  const east=new T.Vector3(),north=new T.Vector3(),up=new T.Vector3()
+  Ellipsoid.WGS84.getEastNorthUpVectors(ecef,east,north,up)
+  // Chapter space is X east, Y up, Z north, with the camera near the origin.
+  atmosphereContext.matrixWorldToECEF.value.makeBasis(east,up,north).setPosition(ecef)
 }
 
 export async function createAtmosphere({renderer,scene,camera}){
@@ -41,6 +96,7 @@ export async function createAtmosphere({renderer,scene,camera}){
     const astronomy=await import('@takram/three-atmosphere')
     const atmosphereContext=new atmosphere.AtmosphereContext()
     atmosphereContext.camera=camera
+    atmosphereContext.showGround=false
     renderer.contextNode=context({
       ...renderer.contextNode?.value,
       getAtmosphere:()=>atmosphereContext
@@ -55,6 +111,7 @@ export async function createAtmosphere({renderer,scene,camera}){
     scene.backgroundNode=sky
     const sun=new T.DirectionalLight(0xffffff,2.4)
     scene.add(sun)
+    const bodies=createSkyBodies(scene)
     return {
       mode:'takram',
       atmosphereContext,
@@ -65,21 +122,17 @@ export async function createAtmosphere({renderer,scene,camera}){
         astronomy.getSunDirectionECEF(date,atmosphereContext.sunDirectionECEF.value)
         astronomy.getMoonDirectionECEF(date,atmosphereContext.moonDirectionECEF.value)
         astronomy.getECIToECEFRotationMatrix(date,atmosphereContext.matrixECIToECEF.value)
-        const lat=dest.lat*Math.PI/180,lon=dest.lon*Math.PI/180
-        const radius=earthRadius()+Math.max(2,state.altitude||0)
-        atmosphereContext.cameraPositionECEF.value.set(
-          Math.cos(lat)*Math.cos(lon)*radius,
-          Math.cos(lat)*Math.sin(lon)*radius,
-          Math.sin(lat)*radius
-        )
+        setWorldToECEF(atmosphereContext,dest.lat,dest.lon,Math.max(2,state.altitude||0))
         atmosphereContext.camera=camera
         sun.position.set(...state.sunDirection).multiplyScalar(1000)
+        placeSkyBodies(bodies,state)
       },
       dispose(){
         scene.backgroundNode=null
         renderer.contextNode=previousContext
         atmosphereContext.dispose()
         scene.remove(sun)
+        disposeSkyBodies(scene,bodies)
       }
     }
   }catch(error){

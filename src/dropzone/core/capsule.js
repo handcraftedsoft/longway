@@ -19,7 +19,7 @@ async function loadGlb(path){
 function stripMarks(root){
   root.traverse(node=>{
     const name=(node.name||'').toLowerCase()
-    if(/nasa|apollo|flag|insignia|logo|meatball/.test(name))node.visible=false
+    if(/nasa|apollo|flag|insignia|logo|meatball|graffiti/.test(name))node.visible=false
   })
 }
 
@@ -54,6 +54,8 @@ export async function createCapsule({scene,globeScreen}){
     interior.scale.setScalar(scale)
     const centre=box.getCenter(new T.Vector3()).multiplyScalar(scale)
     interior.position.sub(centre)
+    // The Smithsonian scan hatch opens toward +Z; face it toward the camera.
+    interior.rotation.y=Math.PI
     group.add(interior)
   }catch{
     group.add(fallbackCabin())
@@ -68,6 +70,7 @@ export async function createCapsule({scene,globeScreen}){
     const scale=3.9/Math.max(size.x,size.y,size.z,1e-3)
     hull.scale.setScalar(scale)
     hull.position.sub(box.getCenter(new T.Vector3()).multiplyScalar(scale))
+    hull.rotation.y=Math.PI
     hull.name='dz-core-capsule-exterior'
     hull.visible=false
     group.add(hull)
@@ -95,20 +98,28 @@ export async function createCapsule({scene,globeScreen}){
   group.add(step)
 
   if(globeScreen){
-    globeScreen.position.set(.42,.18,-.72)
+    globeScreen.position.set(0,.04,-.7)
     group.add(globeScreen)
   }
 
-  const light=new T.PointLight(0xffe6c2,1.4,6)
-  light.position.set(0,.6,.2)
-  group.add(light)
+  const hemi=new T.HemisphereLight(0xe7eef8,0x4a4036,.55)
+  const light=new T.PointLight(0xffe6c2,2.8,8)
+  light.position.set(0,.72,.18)
+  const fill=new T.PointLight(0xc5dcff,1.2,6)
+  fill.position.set(-.45,.22,.42)
+  group.add(hemi,light,fill)
   scene.add(group)
 
   return {
     group,hatch,screen:globeScreen,
     setHatch(progress){
       hatch.rotation.y=progress*1.7
-      hatch.position.x=progress*.35
+      hatch.position.x=progress*.95
+      hatch.visible=progress<.18
+      step.visible=progress<.18
+    },
+    setPosition(position){
+      group.position.set(position[0]||0,position[1]||0,position[2]||0)
     },
     setVisible(visible){
       group.visible=visible

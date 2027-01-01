@@ -1,7 +1,8 @@
 import * as T from 'three/webgpu'
 import {createDropZoneSimulation,SIM_DT} from './simulation.js'
 import {parseDropZoneParams,challengeSeed} from './params.js'
-import {createPlanetCamera,rebaseGroup} from './camera.js'
+import {createPlanetCamera,rebaseGroup,configureChapterCamera,terrainFov,DRIVE_FOV} from './camera.js'
+import {TIMELINE} from './physics.js'
 import {createAtmosphere} from './atmosphere.js'
 import {createGlobe} from './globe.js'
 import {createCapsule} from './capsule.js'
@@ -28,6 +29,9 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
   const size=dimensions(quality||loading.quality||'high')
   const boot=await bootRenderer(canvas,size.width,size.height,loading)
   const {renderer}=boot
+  // Driving tone-maps later in develop.js and expects linear output.
+  // The chapter draws straight to the canvas, so encode sRGB until handoff.
+  renderer.outputColorSpace=T.SRGBColorSpace
   const scene=new T.Scene()
   scene.name='dz-core-chapter'
   const chapter=new T.Group()
@@ -55,7 +59,7 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
 
   const audioWrap=createDropZoneAudio(sound)
   const overlay=createFallbackOverlay(loading?document.body:canvas.parentElement,command=>sim.input(command))
-  let world=null,worldJob=null,rt=null
+  let world=null,worldJob=null,rt=null,probeFrame=-99
   let atmosphere=null,globe=null,capsule=null,clouds=null,chute=null,parking=null
   let modules={fx:null,hud:null}
   let swapped=false
@@ -103,7 +107,10 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     world.camera.near=.08
     world.camera.far=41000
     world.camera.aspect=size.width/size.height
-    world.camera.updateProjectionMatrix()
+    // Widen the canopy lens so the parking lot under the player stays
+    // in frame. Driving restores the locked 36° field before realtime.
+    world.camera.fov=terrainFov(state.phase)
+    configureChapterCamera(world.camera,renderer)
     world.camera.updateMatrixWorld()
   }
 
@@ -115,10 +122,15 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     clouds?.update(state,planet.camera)
     chute?.update(state,context.toRender)
     parking?.update(state,context.toRender)
+    capsule?.setPosition(state.playerPosition)
     capsule?.setHatch(state.phase==='hatch'?Math.min(1,state.time/2.4):state.phase==='capsule'||state.phase==='loading'?0:1)
     capsule?.setVisible(state.phase==='loading'||state.phase==='capsule'||state.phase==='hatch')
-    capsule?.setExterior(state.phase==='hatch')
-    if(globe)globe.group.visible=state.sceneMode==='planet'
+    capsule?.setExterior(false)
+    if(globe){
+      globe.group.visible=state.sceneMode==='planet'
+      if(globe.screen)globe.screen.visible=state.phase==='capsule'||state.phase==='loading'
+      globe.update(planet.camera,{altitude:state.altitudeAGL||state.altitude,nightSide:state.timeOfDay==='night'})
+    }
     overlay.update(state)
     modules.fx?.update(state.paused?0:SIM_DT,state)
     modules.hud?.update(state.paused?0:SIM_DT,state)
@@ -136,13 +148,48 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
       // Keep the chapter group unshifted so parked cars, rings and the
       // chute share the same Z as the driving world.
       chapter.position.set(0,0,0)
-      hideDrivingCar(world,state.phase!=='driving')
       placeParkedCars(world,state.destination||'nz',state.phase==='driving'?state.chosenCar:null)
-      try{world.update(drive.state,state.time,0,false)}catch(error){
+      // light.update indexes jitter as [azimuth, elevation]. A bare 0
+      // makes the sun direction NaN and the valley floor draw black.
+      try{world.update(drive.state,state.time,[0,0],false)}catch(error){
         console.warn('Drop Zone terrain update failed',error)
       }
       placeTerrainCamera(state)
       clouds?.update(state,world.camera)
+      // Driving fills the roadside probe from realtime. The canopy
+      // camera never enters that loop, so shadowed valley floor stays
+      // black until the cube and bounce are captured here.
+      if(state.frame-probeFrame>=24){
+        const space=renderer.outputColorSpace
+        const chapterShown=chapter.visible
+        const parked=[]
+        // Parked clones share the driving paint, which samples the cube.
+        // Leaving them visible writes and samples the same probe texture.
+        for(const car of ['targa','spyder']){
+          const node=world.scene.getObjectByName('dz-core-parked-'+car)
+          if(!node)continue
+          parked.push([node,node.visible])
+          node.visible=false
+        }
+        try{
+          renderer.outputColorSpace=T.LinearSRGBColorSpace
+          chapter.visible=false
+          for(const lens of world.probe?.children||[]){
+            lens.coordinateSystem=renderer.coordinateSystem
+            lens._reversedDepth=true
+          }
+          world.reflect()
+        }catch(error){
+          console.warn('Drop Zone terrain probe failed',error)
+        }finally{
+          for(const [node,visible] of parked)node.visible=visible
+          chapter.visible=chapterShown
+          renderer.outputColorSpace=space
+        }
+        probeFrame=state.frame
+      }
+      // Probe capture shows the driving body again.
+      hideDrivingCar(world,state.phase!=='driving')
       renderer.render(world.scene,world.camera)
       return
     }
@@ -154,10 +201,13 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     worldJob=(async()=>{
       await prepareWorldForDropZone({loading,destination,car:'targa'})
       world=await prepare(canvas,size.width,size.height,loading,quality||'high',boot)
+      configureChapterCamera(world.camera,renderer)
       drive.terrain=world.floor
-      placeDriveAtLot(drive,destination)
       await world.requireRegion(loading.start)
       await world.stream?.(loading.start,true)
+      // Park only after the resident triangles exist. An earlier sample
+      // can land on the coarse mountain floor tens of metres below the lot.
+      placeDriveAtLot(drive,destination)
       sim.setWorldReady(true)
       sim.bus.emit('ready',{what:'world'})
       return world
@@ -183,7 +233,7 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
       loaderRoot.hidden=true
       loaderRoot.classList.add('dismissed')
     }
-    globe=await createGlobe({scene:chapter,destination:parsed.destination||'nz'})
+    globe=await createGlobe({scene:chapter,root:scene,destination:parsed.destination||'nz'})
     capsule=await createCapsule({scene:chapter,globeScreen:globe.screen})
     atmosphere=await createAtmosphere({renderer,scene,camera:planet.camera})
     clouds=createCloudDeck(chapter)
@@ -201,11 +251,16 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     sim.bus.on('replay',reload)
     sim.markReady('capsule')
 
-    if(parsed.seek!=null){
-      if(parsed.destination)sim.selectDestination(parsed.destination)
-      sim.setWorldReady(true)
-      sim.seek(parsed.seek)
+    // A seek past the cloud deck needs the streamed world. Do not mark
+    // the world ready early, or the swap can reveal an unfinished scene.
+    let pendingSeek=parsed.seek
+    const applySeek=()=>{
+      if(pendingSeek==null)return
+      if(pendingSeek>=TIMELINE.cloudExit&&!world)return
+      sim.seek(pendingSeek)
+      pendingSeek=null
     }
+    applySeek()
 
     let last=performance.now(),accum=0,running=true,hiddenPause=false
     while(running){
@@ -232,6 +287,7 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
       }
       const state=sim.getState()
       if(state.destination&&!worldJob)startWorld(state.destination).catch(error=>console.warn('Drop Zone world stream failed',error))
+      applySeek()
       if(state.phase==='clouds'&&worldJob){
         try{await Promise.race([worldJob,nextFrame()])}catch(error){
           sim.fail(error.message||String(error))
@@ -255,6 +311,10 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     hideDrivingCar(world,false)
     placeParkedCars(world,final.destination||'nz',car)
     director.set(2)
+    world.camera.fov=DRIVE_FOV
+    configureChapterCamera(world.camera,renderer)
+    renderer.outputColorSpace=T.LinearSRGBColorSpace
+    renderer.toneMapping=T.NoToneMapping
     atmosphere?.dispose()
     globe?.dispose()
     capsule?.dispose()

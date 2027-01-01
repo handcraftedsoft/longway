@@ -14,6 +14,9 @@ export function createFallbackOverlay(container,input,{hudAttached=false}={}){
   const telemetry=root.querySelector('[data-telemetry]')
   const hint=root.querySelector('[data-hint]')
   const pick=root.querySelector('[data-pick]')
+  const fade=document.createElement('div')
+  fade.style.cssText='position:absolute;inset:0;background:#000;opacity:0;pointer-events:none'
+  root.append(fade)
   let paused=false
   const destinations=[
     ['nz','1  Tasman Valley'],
@@ -89,6 +92,7 @@ export function createFallbackOverlay(container,input,{hudAttached=false}={}){
     update(state){
       paused=!!state.paused
       if(root.hidden)return
+      fade.style.opacity=String(state.fade||0)
       telemetry.innerHTML=`ALT ${Math.round(state.altitude)} m<br>SPD ${Math.round(state.speed*3.6)} km/h<br>MACH ${state.mach.toFixed(2)}<br>G ${state.gForce.toFixed(2)}${state.paused?'<br>PAUSED':''}`
       pick.style.display=state.phase==='capsule'?'flex':'none'
       hint.textContent=state.phase==='error'?(state.loading.error||'Drop Zone failed')

@@ -5,12 +5,16 @@ import {parseDropZoneParams,wantsDropZone,dropZoneShareQuery,parseChallenge,chal
 import {telemetryAt,sampleTimeline,TIMELINE,JUMP_ALTITUDE} from '../src/dropzone/core/physics.js'
 import {machNumber,atmosphereAt} from '../src/dropzone/core/atmosphere-model.js'
 import {parkingPose,destinationById,DROPZONE_DESTINATIONS} from '../src/dropzone/core/destinations.js'
+import {frame} from '../src/route.js'
 import {sunMoonAt,dateTimeFor,horizonVector} from '../src/dropzone/core/astronomy.js'
 import {patchAtmosphereSource,patchGeospatialSource} from '../tools/patch-takram-r188.mjs'
 import {placeDriveAtLot,swapDrivingCar,worldRenderPosition} from '../src/dropzone/core/handoff.js'
 import {wantsIntro} from '../src/intro/timeline.js'
 import {openingModels,coachTextures} from '../src/assets.js'
 import {originAt} from '../src/route.js'
+import {cameraRelativeSpherePositions,planetImpostor,earthTexturePoint,screenFacingQuaternion} from '../src/dropzone/core/globe.js'
+import {configureChapterCamera,terrainFov,nadirInFrame,DRIVE_FOV,CANOPY_FOV} from '../src/dropzone/core/camera.js'
+import {Quaternion,Vector3,PerspectiveCamera} from 'three/webgpu'
 
 function runUntil(sim,predicate,limit=140){
   sim.markReady('capsule')
@@ -72,6 +76,30 @@ test('Chapter waits for a destination, then opens the hatch and steps off',()=>{
   assert.deepEqual(after.playerPosition.slice(0,1),[0])
 })
 
+test('Capsule camera starts above the globe and faces the globe screen',()=>{
+  const sim=createDropZoneSimulation()
+  sim.markReady('capsule')
+  const state=sim.getState()
+  assert.equal(state.phase,'capsule')
+  assert.ok(state.playerPosition[1]>38000)
+  assert.ok(Math.abs(state.look[1])<0.35)
+  assert.ok(state.altitude>38000)
+})
+
+test('Hatch looks out toward Earth and freefall looks down',()=>{
+  const sim=createDropZoneSimulation()
+  sim.markReady('capsule')
+  sim.input({type:'select-destination',destination:'nz'})
+  assert.equal(sim.getState().phase,'hatch')
+  assert.ok(sim.getState().look[1]< -0.2)
+  assert.ok(sim.getState().destination==='nz')
+  assert.ok(Math.hypot(...sim.getState().sunDirection)>0.9)
+  assert.ok(sim.getState().sunDirection[1]>0.2)
+  const fall=runUntil(sim,state=>state.phase==='freefall')
+  assert.equal(fall.phase,'freefall')
+  assert.ok(fall.look[1]<-0.5)
+})
+
 test('Steering changes the freefall path and a flat spin recovers automatically',()=>{
   const sim=createDropZoneSimulation({destination:'nz'})
   sim.markReady('capsule')
@@ -108,6 +136,7 @@ test('Clouds hold until the world is ready, then the chute opens automatically',
   const canopy=runUntil(sim,state=>state.phase==='canopy')
   assert.equal(canopy.sceneMode,'terrain')
   assert.equal(canopy.cloud.passed,true)
+  assert.ok(canopy.look[1]<-1)
   const opened=runUntil(sim,state=>state.chute.state==='open'||state.chute.state==='landed')
   assert.ok(['deploying','open','landed'].includes(opened.chute.state)||opened.chute.state==='open')
   const landed=runUntil(sim,state=>state.phase==='cutaway'||state.phase==='handoff'||state.phase==='driving',50)
@@ -122,6 +151,8 @@ test('Canopy steering can choose either car and both parking lots exist',()=>{
     assert.ok(pose.cars.spyder)
     assert.notEqual(pose.cars.targa.x,pose.cars.spyder.x)
     assert.equal(destinationById(id).id,id)
+    // A lot far below the road puts the rings in trees or on the lake slope.
+    assert.ok(Math.abs(pose.lot.y-frame(pose.station).h)<4, id+' lot should stay beside the road')
   }
   const sim=createDropZoneSimulation({destination:'nz',car:'spyder'})
   sim.markReady('capsule')
@@ -236,6 +267,77 @@ test('Car handoff helpers park in neutral and can adopt either body',async()=>{
   assert.equal(lot[2],originAt(lakes.station)+lakes.lot.z)
   const spyder=worldRenderPosition([lakes.cars.spyder.x,lakes.cars.spyder.y,lakes.cars.spyder.z],lakes.station)
   assert.equal(spyder[2],originAt(lakes.station)+lakes.cars.spyder.z)
+})
+
+test('Earth impostor matches the planet angular size without planet-scale vertices',()=>{
+  const pose=planetImpostor(38969,400,6371000)
+  assert.ok(Math.abs(pose.distance/pose.scale-(6371000+38969)/6371000)<1e-6)
+  assert.ok(pose.scale<500)
+  assert.ok(pose.distance-pose.scale>1)
+  const runtime=planetImpostor(38969)
+  assert.equal(runtime.scale,8000)
+  assert.ok(runtime.distance-runtime.scale>1)
+  assert.ok(runtime.scale<6371000)
+})
+
+test('Earth texture point puts each destination under the capsule',()=>{
+  for(const dest of Object.values(DROPZONE_DESTINATIONS)){
+    const point=earthTexturePoint(dest.lat,dest.lon)
+    const aligned=point.clone().applyQuaternion(
+      new Quaternion().setFromUnitVectors(point,new Vector3(0,1,0))
+    )
+    assert.ok(aligned.y>0.999, dest.id+' should sit under the capsule')
+    assert.ok(Math.hypot(aligned.x,aligned.z)<1e-5)
+  }
+  const nz=earthTexturePoint(-43.734,170.096)
+  const wrong=new Vector3(
+    Math.cos(-43.734*Math.PI/180)*Math.sin(170.096*Math.PI/180),
+    Math.sin(-43.734*Math.PI/180),
+    Math.cos(-43.734*Math.PI/180)*Math.cos(170.096*Math.PI/180)
+  )
+  assert.ok(nz.distanceTo(wrong)>0.5)
+})
+
+test('Chapter cameras use reversed depth before the driving handoff',()=>{
+  const camera=configureChapterCamera(new PerspectiveCamera(36,16/9,.06,41000))
+  assert.equal(camera._reversedDepth,true)
+  assert.ok(camera.coordinateSystem)
+})
+
+test('Canopy framing keeps the lot under the player in view',()=>{
+  const sim=createDropZoneSimulation({destination:'nz'})
+  sim.markReady('capsule')
+  sim.setWorldReady(true)
+  const canopy=runUntil(sim,state=>state.phase==='canopy')
+  assert.equal(terrainFov('canopy'),CANOPY_FOV)
+  assert.equal(terrainFov('driving'),DRIVE_FOV)
+  assert.equal(DRIVE_FOV,36)
+  assert.equal(nadirInFrame(canopy.look[1],terrainFov('canopy')),true)
+  assert.equal(nadirInFrame(canopy.look[1],DRIVE_FOV),false)
+})
+
+test('Globe screen turns each destination toward the cabin camera',()=>{
+  for(const dest of Object.values(DROPZONE_DESTINATIONS)){
+    const facing=earthTexturePoint(dest.lat,dest.lon).applyQuaternion(screenFacingQuaternion(dest.lat,dest.lon))
+    assert.ok(facing.z>0.999, dest.id+' should face the cabin camera')
+    assert.ok(Math.hypot(facing.x,facing.y)<1e-5)
+  }
+})
+
+test('Planet vertices stay camera-relative so Earth textures can sample',()=>{
+  const unit=new Float32Array([0,1,0,0,-1,0])
+  const target=new Float32Array(6)
+  cameraRelativeSpherePositions(
+    unit,
+    6371000,
+    new Vector3(0,-6371000,0),
+    new Vector3(0,38969,0),
+    new Quaternion(),
+    target
+  )
+  assert.ok(Math.abs(target[1]+38969)<1e-3)
+  assert.ok(Math.abs(target[4]+(6371000+6371000+38969))<1e-2)
+  assert.ok(Math.hypot(target[0],target[1],target[2])<40000)
 })
 
 test('Drop Zone loads both car bodies without changing the normal garage lists',()=>{

@@ -42,7 +42,7 @@ for(const name of lutNames){
   copyFileSync(resolve(luts,name),resolve(root,'public/textures/dz-core-'+name.replaceAll('_','-')))
 }
 
-await jpeg(resolve(refs,'planet-day/world.topo.bathy.200408.3x5400x2700.jpg'),resolve(root,'public/textures/dz-core-earth-day.jpg'),2048)
+await jpeg(resolve(refs,'planet-day/world.topo.bathy.200408.3x5400x2700.jpg'),resolve(root,'public/textures/dz-core-earth-day.jpg'),4096)
 await jpeg(resolve(refs,'planet-night/BlackMarble_2016_3km_gray.jpg'),resolve(root,'public/textures/dz-core-earth-night.jpg'),2048)
 await jpeg(resolve(refs,'planet-clouds/cloud_combined_2048.jpg'),resolve(root,'public/textures/dz-core-earth-clouds.jpg'),2048)
 await jpeg(resolve(refs,'planet-bump/gebco_08_rev_elev_5400x2700.jpg'),resolve(root,'public/textures/dz-core-earth-bump.jpg'),2048)

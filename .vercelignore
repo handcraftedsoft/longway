@@ -28,6 +28,8 @@ tools/*
 !tools/compact-model.mjs
 !tools/brand-assets.mjs
 !tools/italian-pocket.mjs
+!tools/patch-takram-r188.mjs
+!tools/takram-r188-plugin.mjs
 test-results/
 playwright-report/
 *.log

@@ -38,7 +38,7 @@ export async function createParkingLot(scene){
   const rings={}
   for(const car of ['targa','spyder']){
     const ring=new T.Mesh(
-      new T.TorusGeometry(2.4,.08,10,36),
+      new T.TorusGeometry(12,.45,10,40),
       new T.MeshBasicMaterial({color:car==='targa'?0xe8d7a2:0xc9d7ea})
     )
     ring.rotation.x=Math.PI/2

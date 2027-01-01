@@ -7,6 +7,18 @@ import {challengeSeed} from './params.js'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const DT=1/24
+// Capsule pick looks at the globe screen; hatch looks out toward Earth;
+// freefall looks down at the planet.
+const LOOK={
+  capsule:[0,-0.16],
+  hatch:[0,-0.38],
+  // Look down far enough to read the ground, and high enough that the
+  // curved limb and horizon stay in the upper part of the frame.
+  fall:[0,-0.55],
+  // Canopy starts high above the lot. A steeper look keeps the rings
+  // and parked cars in frame while the valley stays ahead.
+  canopy:[0,-1.22]
+}
 
 function quatFromYawPitch(yaw,pitch,roll=0){
   const cy=Math.cos(yaw*.5),sy=Math.sin(yaw*.5)
@@ -27,9 +39,10 @@ export function createDropZoneSimulation(options={}){
     seed:options.seed??1,
     timeOfDay:options.timeOfDay||'day',
     weather:options.weather||'clear',
-    destination:options.destination||null
+    destination:options.destination||null,
+    look:LOOK.capsule.slice()
   })
-  const input={steer:[0,0],look:[0,0],highlightCar:options.car||null}
+  const input={steer:[0,0],look:LOOK.capsule.slice(),highlightCar:options.car||null}
   let destination=options.destination||null
   let configuredCar=options.car||null
   let phase='loading'
@@ -164,8 +177,8 @@ export function createDropZoneSimulation(options={}){
       dateTime:sky.dateTime,
       timeOfDay:bus.getState().timeOfDay,
       weather:bus.getState().weather,
-      sunDirection:sky.sun,
-      moonDirection:sky.moon,
+      sunDirection:sky.sunDirection,
+      moonDirection:sky.moonDirection,
       fade,
       landingError,
       seed:bus.getState().seed,
@@ -188,6 +201,7 @@ export function createDropZoneSimulation(options={}){
     bus.emit('destination',{destination:id})
     setPhase('hatch')
     hatch=0
+    bus.patch({look:LOOK.hatch.slice()})
     bus.emit('hatch-open',{time})
     publish()
     return true
@@ -238,7 +252,10 @@ export function createDropZoneSimulation(options={}){
   }
 
   function markReady(what='capsule'){
-    if(phase==='loading')setPhase('capsule')
+    if(phase==='loading'){
+      setPhase('capsule')
+      bus.patch({look:LOOK.capsule.slice()})
+    }
     bus.patch({loading:{stage:what,progress:1,error:null}})
     bus.emit('ready',{what})
     if(destination&&phase==='capsule')selectDestination(destination)
@@ -272,6 +289,7 @@ export function createDropZoneSimulation(options={}){
       hatch+=stepDt
       if(hatch>=TIMELINE.hatch){
         setPhase('freefall')
+        bus.patch({look:LOOK.fall.slice()})
         bus.emit('step-off',{time})
       }
     }
@@ -317,6 +335,7 @@ export function createDropZoneSimulation(options={}){
         bus.emit('cloud-exit',{time})
         bus.emit('scene-swap',{time})
         setPhase('canopy')
+        bus.patch({look:LOOK.canopy.slice()})
       }
     }
     if(phase==='canopy'){
@@ -390,7 +409,11 @@ export function createDropZoneSimulation(options={}){
     landed=false
     if(destination){
       phase='hatch'
-    }else phase='capsule'
+      bus.patch({look:LOOK.hatch.slice()})
+    }else{
+      phase='capsule'
+      bus.patch({look:LOOK.capsule.slice()})
+    }
     bus.emit('seek',{time:goal,reset:true})
     while(time<goal&&phase!=='driving')step(DT)
     return bus.getState()

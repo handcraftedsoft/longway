@@ -21,7 +21,9 @@ export const DROPZONE_DESTINATIONS={
     lon:9.2847,
     elevation:220,
     station:5388,
-    lotOffset:18
+    // Offset 18 drops about 16 m down the lake slope into trees.
+    // The inland shoulder stays level with the road.
+    lotOffset:-8
   },
   dolomites:{
     id:'dolomites',
