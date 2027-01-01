@@ -323,15 +323,34 @@ export async function playDropZone({canvas,params,loading,sound,drive,director,q
     parking?.dispose()
     overlay.dispose()
     modules.fx?.dispose()
-    modules.hud?.dispose()
+    // Drop Zone integration stub: hud
+    // Keep the HUD through driving so the end card, share link and replay
+    // stay available after CORE hands the canvas to the driving loop.
     chapter.removeFromParent()
     rt=attachRealtime(world,size.width,size.height,quality||'high')
     rt.temporal?.discard?.()
     sim.bus.emit('drive-away',{car,time:final.time})
+    if(modules.hud){
+      let hudAlive=true
+      const tickHud=()=>{
+        if(!hudAlive||!modules.hud)return
+        const state=sim.getState()
+        modules.hud.update(0,state)
+        modules.hud.render?.({state})
+        requestAnimationFrame(tickHud)
+      }
+      tickHud()
+      const disposeHud=modules.hud.dispose.bind(modules.hud)
+      modules.hud.dispose=()=>{
+        hudAlive=false
+        disposeHud()
+      }
+    }
     canvas.dropzone=sim
     return rt
   }catch(error){
     overlay.dispose()
+    modules.hud?.dispose()
     atmosphere?.dispose()
     if(world)world.dispose()
     else boot.dispose()

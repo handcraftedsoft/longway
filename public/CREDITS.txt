@@ -213,3 +213,11 @@ star catalogue are self-hosted from those packages.
 
 astronomy-engine 2.1.19, MIT.
 postprocessing 6.39.7, Zlib.
+
+## Drop Zone - HUD
+
+Original visor overlay, telemetry graphics, capsule still, landing-ring
+marker and globe-screen controls created for this chapter.
+
+Fallback mission-control callouts were synthesized locally for offline
+playback. They contain no manufacturer names or logos.
