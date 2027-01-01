@@ -16,8 +16,9 @@ export function setBounds(geo,values){
   geo.boundingSphere=new T.Sphere(box.getCenter(new T.Vector3()),values[6])
 }
 
-export function levels({p,idx,uv}){
-  if(layouts.has(p.length))return layouts.get(p.length)
+export function levels({p,idx,uv,snowRows}){
+  const key=snowRows?p.length+':'+snowRows.join(','):p.length
+  if(layouts.has(key))return layouts.get(key)
   let cols=1
   while(uv[2*cols+1]===uv[1])cols++
   const last=p.length/(3*cols)-1
@@ -41,8 +42,12 @@ export function levels({p,idx,uv}){
       const edge=(Math.floor(xs[left]/8)+1)*8
       right=left+1
       while(right+1<xs.length&&xs[right+1]<=edge)right++
-      for(let row=0;row<last;row+=step){
-        const next=Math.min(last,row+step)
+      // The 49 m and 325 m shadow passes share these indices with
+      // terrain LODs. A long chord can cast a false triangular shadow
+      // on the rounded snowbank even when all vertices are correct.
+      for(let row=0,next;row<last;row=next){
+        const survey=snowRows&&pitch<=4.32&&row+step>snowRows[0]&&row<snowRows[1]
+        next=Math.min(last,row+(survey?1:step))
         for(let col=left+1;col<=right;col++){
           const x=xs[col-1],y=xs[col]
           const a=row*cols+x,b=row*cols+y,c=next*cols+x,d=next*cols+y
@@ -62,7 +67,7 @@ export function levels({p,idx,uv}){
   index.set(idx)
   index.set(extra,idx.length)
   const layout={lod,index,across:Math.ceil((cols-1)/8)}
-  layouts.set(p.length,layout)
+  layouts.set(key,layout)
   return layout
 }
 

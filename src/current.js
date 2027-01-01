@@ -43,7 +43,7 @@ function survey(id){
   }
   const r=route((id+.5)*TILE)
   if(r.crossing?.gorge)erratics(id,r.crossing,boulders)
-  if(r.crossing?.braided)bars(id,r.crossing,boulders)
+  if(r.crossing?.braided||(r.crossing?.arches&&!r.crossing.gorge))bars(id,r.crossing,boulders)
   // Fast water scours the foot of a cutwater. Reject any large stone
   // in that trench before constructing either meshes or the flow map.
   if(r.crossing?.arches){
@@ -65,19 +65,22 @@ function bars(id,c,stones){
   const centre=origin+(c.from+c.to)*.5
   // In the inlet, sediment buries the trains beyond the bridge.
   // Confine the exposed riffles to the incoming side arms.
-  const countTrains=c.outwash?65:31
+  // The smaller arched crossings have a much narrower bed. Follow its
+  // handed bend, leaving the clear pool at the piers to the scour test.
+  const narrows=!!c.arches
+  const countTrains=narrows?20:c.outwash?65:31
   for(let i=0;i<countTrains;i++){
-    const side=(!c.outwash||random()<.5)?-1:1
-    const axis=side*(10.6+141*random()**1.49)
-    const width=(random()-.5)*63
+    const side=(narrows?i%2===0:!c.outwash||random()<.5)?-1:1
+    const axis=side*(narrows?13+50*random()**1.3:10.6+141*random()**1.49)
+    const width=(random()-.5)*(narrows?.47*(c.to-c.from):63)
     const strike=random()*1.089-.544
-    const length=5.31+7.88*random()
+    const length=narrows?3.42+4.6*random():5.31+7.88*random()
     const count=3+Math.floor(7*random())
     const level=.281+random()**2*1.654
     for(let j=0;j<count;j++){
       const along=j?(random()+random()-1)*length:0
       const off=axis+along*strike+(random()-.5)*3.71
-      const s=centre+bend(off,c.from)+width+along
+      const s=centre+bend(narrows?off*c.flow:off,c.from)+width+along
       const height=level*(j?.216+.892*random()**1.65:1)
       const theta=-strike+1.94*(random()-.5)
       const tone=.437+.389*random()
@@ -150,7 +153,7 @@ export function riverFlow(start,end,base,steps,rows,sign,mode,id,bed,level){
       // A shallow tongue crossing a tall, just-submerged boulder
       // still sheds a standing wave. Pressure depends on the depth
       // above its lip relative to the rise from the gravel bed.
-      const sill=c.braided?smooth(.51,1.6,h)*smooth(-.69,-.24,top)*smooth(-.39,.007,top/h):0
+      const sill=!c.gorge?smooth(.51,1.6,h)*smooth(-.69,-.24,top)*smooth(-.39,.007,top/h):0
       const block=Math.max(smooth(-.69,.49,top),Math.min(.685,sill))
       const ox=x-route(-z).x,along=ox*direction
       // Work in the rock's own axes, like the instance transform.

@@ -157,7 +157,7 @@ export function radiance(renderer,scene,light,cube){
   const openSky=light.shade.oneMinus()
   const bounceFloor=vec3(.056,.062,.070).mul(normalWorld.y.mul(.35).add(.65)).mul(openSky)
   sky.colorNode=cabin(light.indirect(normalWorld),positionWorld,normalWorld,
-    light.axle,light.axes,light.grade,light.cabinFill).mul(1.06).add(bounceFloor).add(direct)
+    light.axle,light.axes,light.grade,light.cabinFill).mul(light.diffuse??1.06).add(bounceFloor).add(direct)
   light.coachFill=lowOrder(table,normalWorld,light.cabinFill,light.shade)
   scene.add(sky)
   const module=device.createShaderModule({label:'Irradiance / 128 directions',code:source})

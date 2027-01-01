@@ -125,27 +125,27 @@ function upperWindow(m,x,y,z,w,h,cell,light,r,toneSeed=0){
 // on its runner. Let small sprays turn to either side of the stone.
 function ivy(m,rand,x,y,z){
   const count=2+Math.floor(rand()*3)
-  const span=.315+.727*rand()
-  const drop=.215+.418*rand()
+  const span=.442+1.09*rand()
+  const drop=.183+.541*rand()
   for(let i=0;i<count;i++){
     const t=(i+.32+.3*rand())/count-.5
     const a=x+span*t
-    const drift=.259*(rand()-.5)
+    const drift=.408*(rand()-.5)
     const end=y-Math.min(.554,drop*(.52+.62*rand()))
     const crest=[a,y+.14+rand()*.083,z+.019,.012]
     const lip=[a+drift,y+.069,z+.144,.011]
     const tip=[a+drift*3,end,z+.125,.005]
     m.pipe([[x,.05,z-.49,.019],[a,y+.209,z-.26,.014],crest,lip,tip],.012,0x645838,3,P.bark)
     for(let j=0;j<8;j++){
-      const w=.167+.104*rand(),rise=.21+.138*rand()
+      const w=.205+.143*rand(),rise=.24+.153*rand()
       const p=j<2?crest:lip,q=j<2?lip:tip
       const f=j<2?.16+j*.59:((j-2)+.75*rand())/6
       const joint=k=>p[k]+(q[k]-p[k])*f
-      const yaw=(j%2?1:-1)*(1.516+.124*rand())
+      const yaw=(j%2?1:-1)*(1.03+.858*rand())
       const angle=j<2?-.61-.23*rand():-.952-.48*rand()
       const tone=dim(j%4?0x839155:0x94a96d,.81+.36*rand())
       spray(m,j%3?3:2,joint(0),joint(1),joint(2),w,rise,yaw,angle,
-        .334*(rand()-.5),tone,.76,.031*(rand()-.5))
+        .482*(rand()-.5),tone,.76,.038*(rand()-.5),z+.302)
     }
   }
 }
@@ -223,14 +223,14 @@ function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
       continue
     }
     const width=1.04+.48*r(),height=(.82+.84*r())*(apron?1.287:1)
-    const shCol=apron?(i%3?0x778958:0x637654):i%3?0x9baa75:0x7a9165
+    const shCol=apron?(i%3?0x5d7047:0x546447):i%3?0x9baa75:0x7a9165
     puff(m,r,i%3?2:3,x,top-.23,front-.57,width,height,dim(shCol,.82+r()*.18),15,false,1,hedge)
     if(roadside){
       // A second, scattered row closes the spaces between the shrubs
       // at the level of the rail. Stagger light and dark flower heads.
       const bud=rng(seed*89+i*541)
       const lift=top+.56+.33*bud()+(apron?.211:0)
-      puff(m,bud,3,x-.19,top+.03,front-.68,.91+bud()*.38,(apron?1.064:.82)+bud()*.31,0x97aa77,10,false,1,hedge)
+      puff(m,bud,3,x-.19,top+.03,front-.68,.91+bud()*.38,(apron?1.064:.82)+bud()*.31,apron?0x65744b:0x97aa77,10,false,1,hedge)
       if(bud()<.78)hydrangea(m,bud,x+.19,lift,front-.38,.92+.35*bud(),
         bud()<.31?0xf59898:0xffefd3,8)
     }
@@ -239,21 +239,27 @@ function belvedere(m,w,d,seed,trim,row=0,roadside=false,apron=0){
       // tier of glossy laurel deeper in the bed and let a few sprays
       // hang over the coping, against the wall rather than the street.
       const trail=rng(seed*17+i*74)
-      const reach=1.72+2.09*trail()
-      puff(m,trail,i%3?3:2,x,top-.19,front-1.43,1.23+trail()*.52,reach,0x718a53,13,false,1,hedge)
+      // A low skirt in shadow, then shorter sprays along each high
+      // leader. Stretching one layer to the full height magnifies
+      // the individual laurel leaves into conspicuous green blades.
+      const reach=1.75+1.54*trail()
+      const spread=1.36+trail()*.517
+      puff(m,trail,i%3?3:2,x,top-.19,front-1.43,spread,1.58,0x445537,7,false,1,hedge)
+      puff(m,trail,i%2?2:3,x-.167,top+.866,front-1.33,spread*.85,reach-.86,0x596e45,6,false,1,hedge)
       // A bank of glossy leaves and heavy round heads leans through
       // the ironwork. Stagger the heights so the eye can still read
       // the base of the wall and the shutters above the bed.
       const base=x+.481*trail()-.229
       const h=.86+1.124*trail(),size=.87+.569*trail()
-      puff(m,trail,i%2?2:3,base,top-.147,front-.16,size,h,dim(0x899763,.74+.169*trail()),18,false,1,hedge)
-      if((i+seed)%4!==2){
+      puff(m,trail,i%2?2:3,base,top-.147,front-.16,size,h,dim(0x687948,.71+.201*trail()),18,false,1,hedge)
+      // Beds are planted in uneven drifts with foliage in the gaps.
+      if(Math.sin(seed*.461+i*1.67)>.06){
         const blush=(seed+2*i)%7===0
-        const pigment=blush?0xe9a599:i%2?0xfff2d4:0xfff5e3
+        const pigment=blush?0xe3a998:i%2?0xeee4ca:0xe2dfc8
         hydrangea(m,trail,base,top+h*.691,front-.053,.826+.397*trail(),pigment,14,0,hedge)
         hydrangea(m,trail,base+.276,top+h*.403,front-.083,.72,pigment,8,0,hedge)
       }
-      if(trail()<.84)ivy(m,trail,x+.771*trail()-.386,top,front)
+      if(trail()<.91)ivy(m,trail,x+.771*trail()-.386,top,front)
     }
     if(r()<.46){
       // Trail over the lip of the stone without reaching the driving lane.
@@ -777,10 +783,10 @@ export function palazzi(m,line,ground){
     // break the line of equal cornices beside the ferry landing. Keep
     // the same parcel, doorway and baked façade address at street level.
     const extra=lot===3||lot===8||lot===10?-1:lot===4?1:0
-    const profile=lot===8?'stepped':lot===4?'hip':lot===10?'ridge':form
-    const lime=lot===8?0xe0af65:lot===10?0xd69a75:lot===4?0xdbb17a:color
+    const profile=lot===8?'stepped':lot===4?'gable':lot===10?'ridge':form
+    const lime=lot===8?0xe0af65:lot===10?0xd69a75:lot===4?0xdbaa62:color
     villa(m,x,{lot,levels:levels+(m.compact?0:extra),w,d,color:m.compact?color:lime,
-      tint,cell,bays,cellar:1.786,seed,near:true,cafe,form:m.compact?form:profile})
+      tint,cell:lot===5&&!m.compact?P.olive:cell,bays,cellar:1.786,seed,near:true,cafe,form:m.compact?form:profile})
   }
   if(!m.compact)borghi(m,ground,spit,roof)
 }

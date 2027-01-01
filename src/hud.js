@@ -8,7 +8,7 @@ import {garage} from './garage.js'
 import {swatches,available} from './paint.js'
 import {icon} from './icons.js'
 import {mobile} from './picture.js'
-import {webgl} from './render-path.js'
+import {webgl,enhancedWebGL} from './render-path.js'
 import './style.css'
 import './ribbon.css'
 import './driving.css'
@@ -41,7 +41,7 @@ const gestures=`<div class="gestures">
   <span>${icon('up')}Accelerate</span>
   <span>${icon('down')}Brake</span>
 </div>`
-const touchHelp=`
+const touchHelp=allowPresets=>`
   <section class="touch-help">
     <p>Steer in the lower half</p>
     ${gestures}
@@ -55,7 +55,7 @@ const touchHelp=`
       <li>${icon('horn')}<span>Tap the horn or the steering wheel centre to honk. Use the circular arrow to reset the car.</span></li>
       <li>${icon('sound')}<span>Turn all sound on or off.</span></li>
       <li>${icon('radio')}<span>Tap the waves to pause the radio. In Driver view, turn your phone sideways and tap either end of the radio scale to tune.</span></li>
-      <li>${icon('settings')}<span>Skip a song, adjust volume, ${webgl?'':'change picture quality '}or open the roof.</span></li>
+      <li>${icon('settings')}<span>Skip a song, adjust volume, ${allowPresets?'change picture quality ':''}or open the roof.</span></li>
       <li>${icon('pin')}<span>Drag along the route or tap a dot to travel. Tap the anchor or flag to preview a side road. Tap the steering icon to let Scenic Cruise drive, then tap a sign to take a turn.</span></li>
     </ul>
   </section>`
@@ -64,7 +64,7 @@ const gamepadHelp=`
   <div class="copy">Steer with the left stick. Use RT for gas, LT for the brake, A for the handbrake and B for the clutch. Tap X for the camera or Y for Scenic Cruise.</div>
   <div class="copy">Shift up or down with the D-pad. From first, tap Down for N, hold RT to full revs and tap Up to spin the rear wheels. Tap Left for automatic shifting or Right to signal for a fork.</div>
   <div class="copy">LB and RB signal. Click the left stick to flash the lights or the right stick to honk. Press Menu to pause or View to reset the car.</div>`
-const template=`
+const buildTemplate=allowPresets=>`
   <header>
     <h1 class="signature">Endless Road</h1>
     <nav aria-label="Drive settings">
@@ -171,7 +171,7 @@ const template=`
     </div>
     <a id="subscribe" ${profileLink} title="Open @NekDenis on X in a new tab">Subscribe for updates ${icon('up')}</a>
     <div id="help" hidden>
-      ${mobile?touchHelp:shortcutText+`
+      ${mobile?touchHelp(allowPresets):shortcutText+`
       <p>Five-speed manual</p>
       <div class="copy">Start in first. Press Q to shift down, E to shift up. Stop and shift down past neutral for reverse. To spin the rear wheels, select 0, hold W to full revs and press 1. The driver works the clutch unless you hold X. Press V for automatic shifting. Steer through forks yourself, or press R for Scenic Cruise.</div>
       <p>Look around</p>
@@ -196,8 +196,9 @@ function glyph(b,id,label){
 }
 export function hud(app,claimFollow){
   const {drive,director,sound}=app
+  const allowPresets=!webgl||enhancedWebGL
   const bar=document.createElement('div'),note=document.createElement('div'),debug=document.createElement('output')
-  bar.id='ui';bar.innerHTML=template
+  bar.id='ui';bar.innerHTML=buildTemplate(allowPresets)
   const car=drive.state.chassis
   bar.querySelector('.swatches').innerHTML=colours(car?.palette??swatches)
   bar.querySelector('#top').hidden=!!car
@@ -229,7 +230,10 @@ export function hud(app,claimFollow){
   const get=selector=>bar.querySelector(selector)
   const e=Object.fromEntries([...bar.querySelectorAll('[id]')].map(o=>[o.id,o]))
   const {views,panel}=e
-  if(webgl)e.wishes.hidden=e.visitors.hidden=get('.presets:not(.garage)').hidden=true
+  if(webgl){
+    e.wishes.hidden=e.visitors.hidden=true
+    if(!enhancedWebGL)get('.presets:not(.garage)').hidden=true
+  }
   const hint=e['touch-hint'],point=e['touch-point']
   if(mobile){
     bar.classList.add('touch')
@@ -492,7 +496,9 @@ export function hud(app,claimFollow){
       tag.textContent=tag.hidden?'':i===director.mode?'Next cruise':'Cruise'
     }
     select('[data-quality]','quality',app.quality)
-    e['quality-caption'].textContent=webgl?'WebGL 2 · Low quality for this browser':qualityCaption[app.quality]
+    e['quality-caption'].textContent=webgl?
+      (enhancedWebGL?'WebGL 2 · '+qualityCaption[app.quality]:'WebGL 2 · Low quality for this browser'):
+      qualityCaption[app.quality]
     glyph(e.sound,sound.enabled?'sound':'mute',(sound.enabled?'Mute':'Sound on')+' (M)')
     e.now.hidden=!sound.enabled
     get('#song span').textContent=sound.title
@@ -580,6 +586,13 @@ export function hud(app,claimFollow){
     ].join('\n')
   }
   return {notice,wake,toggleLock,close,update,resumeHud,diagnostics,gesture,dismissHint,
+    dispose(){
+      clearTimeout(arrival)
+      clearTimeout(hideTimer)
+      clearTimeout(noteTimer)
+      clearTimeout(hintTimer)
+      for(const el of [bar,note,debug,whisper,signal])el.remove()
+    },
     cover(){
       clearTimeout(arrival)
       arrival=null

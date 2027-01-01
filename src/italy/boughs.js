@@ -156,14 +156,17 @@ export function boxFlowers(m,x,y,z,w,seed,riva=false){
   for(let j=0;j<5;j++){
     const X=x+w*(j-2)*.185,d=.40+.08*sin(seed+j)
     spray(m,5,X,y-.012,z,.81,.48,j*.731-1,.22,0,0x93ac74,.734)
-    const c=(Math.round(seed)+j)%3===0?0xe85878:(Math.round(seed)+j)%3===1?0xf2a0b4:0xd82e2e
-    const rise=j%3===2?-.61+.27*sin(seed):.79+.48*sin(seed*7+j*2.4)
-    spray(m,7,X,y+.016,z+.072,.53+.074*cos(seed-j),d+.18,.36*cos(j),rise,.23*sin(seed+j),c,.92)
+    const c=(Math.round(seed)+j)%3===0?0xd53944:(Math.round(seed)+j)%3===1?0xf07c7b:0xce272b
+    // The balcony is usually seen along the street. Fan the heads
+    // across the rail so some look down the street, others inland.
+    const rise=j%3===2?-.57+.22*sin(seed):1.08+.28*sin(seed*7+j*2.4)
+    const flowerAngle=1.23*sin(j*2.31+seed*.916)
+    spray(m,7,X,y+.016,z+.072,.431+.067*cos(seed-j),d+.087,flowerAngle,rise,.32*sin(seed+j),c,.92)
     if(!riva)continue
     // Lobelia tumbling over the iron, away from the flat rail.
     const drop=.66+.23*cos(j*1.8+seed)
     spray(m,5,X,y+.061,z+.094,.71,drop,.52*sin(j),-1.26,.46*sin(j+seed),0x769958,.719)
-    spray(m,7,X,y+.112,z+.191,.49,drop*.72,.67*sin(j),-1.01,.36*cos(j+seed),j%2?c:0xda3d32,.93)
+    spray(m,7,X,y+.112,z+.191,.49,drop*.67,.98*sin(j+.23*seed),-1.057,.36*cos(j+seed),j%2?c:0xda3d32,.93)
   }
 }
 

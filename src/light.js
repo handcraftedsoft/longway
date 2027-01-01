@@ -198,7 +198,7 @@ fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, highland:f32, t:f32, adv
   // Above the inversion the overhead path has less aerosol. Keep
   // horizon scatter and the colour of the sun, thinning only the sky.
   let thin=highland*(1.-gold)*smoothstep(.028,.324,dir.y)*(1.-smoothstep(.836,.998,mu));
-  color*=mix(vec3f(1.),vec3f(.397,.587,.803),thin);
+  color*=mix(vec3f(1.),vec3f(.281,.464,.712),thin);
   let denom=max(.025,dir.y);
   let xy=(dir.xz/denom*(3200.-eye.y)+eye.xz)/32400.+advection;
   let q=textureSample(clouds,cl,xy);
@@ -222,7 +222,12 @@ fn skyRadiance(p:vec3f, eye:vec3f, sun:vec3f, gold:f32, highland:f32, t:f32, adv
     next=column(dir,field,cloudSampler,atlas.y,atlas.w,shiftB,eye.y*.001);
   }
   let border=smoothstep(.04,.111,dir.y)*(1.-smoothstep(.691,.821,dir.y));
-  let volume=mix(prev,next,atlas.z)*border*(1.-.38*thin);
+  let cloudDeck=mix(prev,next,atlas.z);
+  // Ice crystals gather in streaks above the ridge. Keep a strong
+  // core in the thicker bands with clean sky between them.
+  let clearGap=highland*(1.-gold)*smoothstep(.05,.21,dir.y);
+  let opacity=mix(1.,.37+.77*smoothstep(.12,.77,cloudDeck.a),clearGap);
+  let volume=cloudDeck*border*(1.-.38*thin)*opacity;
   let cloud=volume.a;
   let phase=.835+.253*mu*mu+.948*pow(max(0.,mu),12.);
   let rim=mix(vec3f(1.831,1.816,1.801),vec3f(1.929,.632,.239),gold);
@@ -254,10 +259,19 @@ export function solarArc(d,jitter=[0,0]){
   const late=mix(daylight.azimuth,-2.12,smooth(16400,25200,d)*smooth(32400,28600,d))
   // Look down the harbour street obliquely. The sun passes between
   // the boathouses and the hill instead of hiding behind the villas.
-  const angle=mix(mix(late,daylight.passAzimuth,high),-1.05+.286*fork,lario)+jitter[0]
+  // On the quay the sun looks along the gap between the two rows
+  // of houses. Follow the turn slowly enough for individual shadows
+  // to travel continuously, using the same sky on both roads.
+  const street=band(5658,5805,6155,6320,d)
+  const quay=band(5667,5820,5920,6110,d)
+  const azimuth=-1.05+.286*fork-.076*street-.112*quay
+  const angle=mix(mix(late,daylight.passAzimuth,high),azimuth,lario)+jitter[0]
   const shelf=smooth(11800,13360,d)*smooth(15820,14505,d)
-  const elevation=mix(mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g),.43-.087*fork,lario)+jitter[1]
-  return {g,larioGold,warm,high,angle,elevation}
+  const elevation=mix(mix(mix(daylight.elevation,daylight.passElevation,shelf),.063,g),.43-.087*fork-.041*quay,lario)+jitter[1]
+  // The sky probe tracks the open road. Its broad diffuse lobe
+  // overestimates the sky visible under the deep arcades and trees.
+  const diffuse=1.06-.293*street
+  return {g,larioGold,warm,high,angle,elevation,diffuse,street}
 }
 
 export function lighting(scene,a,renderer,quality){
@@ -279,6 +293,7 @@ export function lighting(scene,a,renderer,quality){
   l.chart=uniform(0)
   l.highland=uniform(0)
   l.lario=uniform(0)
+  l.diffuse=uniform(1.06)
   l.reeds=uniform(new T.Vector4())
   const survey=uniform(0)
   l.wave=uniform(0)
@@ -328,7 +343,8 @@ export function lighting(scene,a,renderer,quality){
     l.reeds.value.set(phase(.71),phase(.2),phase(.24),phase(.12))
     l.wind.value.set(mod(weatherX/32.4+windX*time/32400,1),mod(weatherZ/32.4+(windZ*time-l.origin.value)/32400,1))
     l.cirrus.value.set(.326*Math.sin((station*.24+time*2.8)/9754),-.574*Math.sin((station+1.2*time)/12460))
-    const {g,larioGold,warm,high,angle,elevation}=solarArc(r.d,jitter)
+    const {g,larioGold,warm,high,angle,elevation,diffuse,street}=solarArc(r.d,jitter)
+    l.diffuse.value=diffuse
     l.highland.value=high
     l.lario.value=larioBasin(r.d)
     l.snowReturn=r.snow*(1.-r.tunnel)
@@ -344,7 +360,7 @@ export function lighting(scene,a,renderer,quality){
     sun.target.position.set(r.x,r.h,l.origin.value-station)
     sun.position.copy(sun.target.position).addScaledVector(l.dir.value,70)
     sun.color.setRGB(1,.879-.39*g-.16*larioGold,.747-.52*g-.34*larioGold)
-    sun.intensity=3.7+.25*g+.52*larioGold
+    sun.intensity=3.7+.25*g+.52*larioGold+.42*street
     dome.position.copy(sun.target.position)
   }
   return l

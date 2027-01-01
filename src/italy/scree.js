@@ -43,13 +43,13 @@ export function scree(start,contact,clear,marks,debris,compact=false){
       const face=band(13783,13874,13987,14070,station%32400)
       const seam=noise((station%32400)*.116,3.41)
       if(cut()>.923*face*(.323+.789*seam))continue
-      const x=3433.2+7.24*cut()+2.71*(seam-.5)
-      const span=.783+cut()**1.32*3.52
+      const x=3433.6+4.8*cut()+2.96*(seam-.5)
+      const span=.733+cut()**1.42*3.18
       const count=6+Math.floor(11*cut())
       for(let i=0;i<count;i++){
         const z=station+8.31*(cut()-.5)
         if(z<start||z>=start+TILE)continue
-        const r=route(z),a=x-r.x-(i?7.1*cut()+.57:0)
+        const r=route(z),a=x-r.x+(z-station)*.483-(i?4.98*cut()+.74:0)
         const size=i?(.178+.401*span)*(.21+.861*cut()**2):span
         const q=contact(z,a)
         if(q.x<3425.46+size||clear(q.x,z,.83*size,28.89))continue
@@ -59,7 +59,7 @@ export function scree(start,contact,clear,marks,debris,compact=false){
         if(compact&&size<.775)continue
         const key=size<.49?3:size<1.13?11:4+Math.floor(4*cut())
         const {yaw,tilt,cover}=seat(q,z,a,depth,-.36+.53*(lay-.5),dip,lay)
-        debris.push(key,q.x,q.y-height*cover,-z,width,height,depth,yaw,tilt,.429+.275*cut())
+        debris.push(key,q.x,q.y-height*(cover+.124),-z,width,height,depth,yaw,tilt,.298+.189*cut())
         marks.push(a,z-start,size*.86,.89)
       }
     }

@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
-import {media,mediaSize,compactPath} from '../media.js'
+import {media,mediaSize,compactPath,previewPath} from '../media.js'
 
 // Use the existing content-addressed cache, including the small mobile
-// atlases. The unpacked survey works without DecompressionStream.
-export async function assets(loading){
+// atlases on compatible Low and 1536px mountain survey previews on enhanced
+// WebGL 2 (Pixel 10 PowerVR D-series). The unpacked survey works without DecompressionStream.
+export async function assets(loading,enhanced=false){
   const gltf=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const spyder=loading.car?.id==='spyder'
   const files=[]
@@ -19,13 +20,15 @@ export async function assets(loading){
   const maps=['asphalt','rock','grass','meadow','clouds','flora','scrub','contact']
   for(const file of ['slopes.jpg','ice.jpg','horizon.webp',...maps.map(name=>name+'.webp')]){
     const name=file.split('.')[0],terrain=!maps.includes(name)
-    add(name,compactPath((terrain?'terrain/':'textures/')+file),async blob=>{
+    const rawPath=(terrain?'terrain/':'textures/')+file
+    const assetPath=enhanced&&terrain?previewPath(rawPath):compactPath(rawPath)
+    add(name,assetPath,async blob=>{
       const url=URL.createObjectURL(blob)
       try{
         const map=await new T.TextureLoader().loadAsync(url)
         map.flipY=!terrain
         if(name!=='contact')map.wrapS=map.wrapT=T.RepeatWrapping
-        map.anisotropy=name==='asphalt'?4:2
+        map.anisotropy=name==='asphalt'?(enhanced?8:4):(enhanced?4:2)
         return map
       }finally{URL.revokeObjectURL(url)}
     })

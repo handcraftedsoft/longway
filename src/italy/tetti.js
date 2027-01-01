@@ -6,6 +6,8 @@ import {pattern as P} from './patterns.js'
 import {rng} from '../route.js'
 
 const {min,max,abs,hypot}=Math
+// One repeat covers 24 half-round tiles at about 16 cm per course.
+const tileSpan=3.84
 const eaves=0x3a291d,lead=0x574c41,cotto=0xcb7d54
 function gutter(m,a,b){
   m.beam(a,b,.116,lead,0,.121)
@@ -122,7 +124,7 @@ function gable(m,w,d,H,rise,tint,trim,paint,lean){
   }
   for(const k of lean?[-1]:[-1,1]){
     const e=k*a
-    m.face([e,H,b],[e,H,-b],[ridge,top,-b],[ridge,top,b],tint,P.coppi,b*.772,hypot(e-ridge,rise)*.394)
+    m.face([e,H,b],[e,H,-b],[ridge,top,-b],[ridge,top,b],tint,P.coppi,2*b/tileSpan,hypot(e-ridge,rise)/tileSpan)
     gutter(m,[e,H-.04,-b],[e,H-.04,b])
   }
   // Sun-bleached pale Lombardy terracotta half-round ridge colmo
@@ -142,9 +144,9 @@ function padiglione(m,w,d,H,rise,tint,hip,paint,side){
   const a=w/2+.50,b=d/2+.58
   const ridge=max(.217,a-hip*b),top=H+rise
   for(const s of [-1,1]){
-    m.face([-a,H,s*b],[a,H,s*b],[ridge,top,0],[-ridge,top,0],tint,P.coppi,2*a/2.5,hypot(b,rise)/2.5)
+    m.face([-a,H,s*b],[a,H,s*b],[ridge,top,0],[-ridge,top,0],tint,P.coppi,2*a/tileSpan,hypot(b,rise)/tileSpan,1,0,0,(a-ridge)/tileSpan)
     if(hip){
-      m.face([a*s,H,b],[a*s,H,-b],[ridge*s,top,0],null,dim(tint,.94),P.coppi,2*b/2.5,hypot(a-ridge,rise)/2.5)
+      m.face([a*s,H,b],[a*s,H,-b],[ridge*s,top,0],null,dim(tint,.94),P.coppi,2*b/tileSpan,hypot(a-ridge,rise)/tileSpan)
       // Sun-bleached terracotta hip colmi rolls breaking the clean diagonal roof fold.
       for(const z of [b,-b])m.beam([a*s,H+.03,z],[ridge*s,top+.05,0],.21,dim(0xc89a78,.92),P.coppi,.16)
     }else{
@@ -231,8 +233,8 @@ export function tetto(m,opts,H,trim,seed){
     m.box(xHi,H+lift-.07,0,wHi+.88,.14,d+1.06,eaves,P.timber,2,1,'t')
     const aH=wHi*.5+.46,bH=d*.5+.54,topH=H+lift+riseA,ridgeH=max(.2,aH-.55*bH)
     for(const s of [-1,1]){
-      m.face([xHi-aH,H+lift,s*bH],[xHi+aH,H+lift,s*bH],[xHi+ridgeH,topH,0],[xHi-ridgeH,topH,0],tint,P.coppi,2*aH/2.5,hypot(bH,riseA)/2.5)
-      m.face([xHi+aH*s,H+lift,bH],[xHi+aH*s,H+lift,-bH],[xHi+ridgeH*s,topH,0],null,dim(tint,.93),P.coppi,2*bH/2.5,hypot(aH-ridgeH,riseA)/2.5)
+      m.face([xHi-aH,H+lift,s*bH],[xHi+aH,H+lift,s*bH],[xHi+ridgeH,topH,0],[xHi-ridgeH,topH,0],tint,P.coppi,2*aH/tileSpan,hypot(bH,riseA)/tileSpan,1,0,0,(aH-ridgeH)/tileSpan)
+      m.face([xHi+aH*s,H+lift,bH],[xHi+aH*s,H+lift,-bH],[xHi+ridgeH*s,topH,0],null,dim(tint,.93),P.coppi,2*bH/tileSpan,hypot(aH-ridgeH,riseA)/tileSpan)
       for(const z of [bH,-bH])m.beam([xHi+aH*s,H+lift+.03,z],[xHi+ridgeH*s,topH+.05,0],.20,dim(0xc89a78,.90),P.coppi,.16)
     }
     m.box(xHi,topH+.05,0,2*ridgeH+.18,.16,.24,dim(0xc89a78,.92),P.coppi,1,.82,'u')
@@ -241,8 +243,8 @@ export function tetto(m,opts,H,trim,seed){
     m.box(xLo,H-.07,0,wLo+.84,.14,d+1.06,eaves,P.timber,2,1,'t')
     const aL=wLo*.5+.44,bL=d*.5+.54,topL=H+riseB,ridgeL=max(.2,aL-.45*bL)
     for(const s of [-1,1]){
-      m.face([xLo-aL,H,s*bL],[xLo+aL,H,s*bL],[xLo+ridgeL,topL,0],[xLo-ridgeL,topL,0],tintLo,P.coppi,2*aL/2.5,hypot(bL,riseB)/2.5)
-      m.face([xLo+aL*s,H,bL],[xLo+aL*s,H,-bL],[xLo+ridgeL*s,topL,0],null,dim(tintLo,.94),P.coppi,2*bL/2.5,hypot(aL-ridgeL,riseB)/2.5)
+      m.face([xLo-aL,H,s*bL],[xLo+aL,H,s*bL],[xLo+ridgeL,topL,0],[xLo-ridgeL,topL,0],tintLo,P.coppi,2*aL/tileSpan,hypot(bL,riseB)/tileSpan,1,0,0,(aL-ridgeL)/tileSpan)
+      m.face([xLo+aL*s,H,bL],[xLo+aL*s,H,-bL],[xLo+ridgeL*s,topL,0],null,dim(tintLo,.94),P.coppi,2*bL/tileSpan,hypot(aL-ridgeL,riseB)/tileSpan)
       for(const z of [bL,-bL])m.beam([xLo+aL*s,H+.03,z],[xLo+ridgeL*s,topL+.05,0],.20,dim(0xc89a78,.90),P.coppi,.16)
     }
     m.box(xLo,topL+.05,0,2*ridgeL+.18,.16,.24,dim(0xc89a78,.92),P.coppi,1,.82,'u')

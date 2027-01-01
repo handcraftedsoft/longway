@@ -11,6 +11,20 @@ import {besideLane,dim} from './kit.js'
 import {pattern as P} from './patterns.js'
 
 const {sin,cos,abs,ceil,PI}=Math
+// Local station, kerb offset, heading, jacket, hat, equipment and height.
+export const forecourtGuests=[
+  [1335,14.8,.8,0xa8362a,0x25303d,1,1.02],
+  [1337,15.6,-2.2,0x2d587c,0xd09832,3,.94],
+  [1341,17.2,.5,0xc69234,0x2e4638,0,1.04],
+  [1345,18.4,-1.9,0x315f44,0x9e3226,2,.96],
+  [1350,19.8,.4,0xa2342c,0xe4ded0,1,1.00],
+  [1352,16.4,-1.1,0x384654,0xc99630,3,.92],
+  [1354.1,17.28,.2,0x8f3028,0x25303d,0,1.05],
+  [1354,21.2,-1.6,0x2a5678,0xe6dfd2,1,.98],
+  [1335,-7.6,-1.2,0xa63a2a,0x25313e,2,1.01],
+  [1340,-8.1,-1.6,0x2f5a44,0xd0962a,1,.95]
+]
+
 export function forecourt(m,tile,rnd,line){
   const contact=footing(tile.ground,tile.id)
   const start=TILE*tile.id
@@ -221,19 +235,7 @@ export function forecourt(m,tile,rnd,line){
   lot.cover()
   ploughedEdge(m,line,lot)
   // Varied posed skiers & hikers grouped naturally around the chalet entry & parked cars
-  for(const [u,off,yawOff,jacket,hat,pose,scale] of [
-    [1335,14.8,.8,0xa8362a,0x25303d,1,1.02],
-    [1337,15.6,-2.2,0x2d587c,0xd09832,3,.94],
-    [1341,17.2,.5,0xc69234,0x2e4638,0,1.04],
-    [1345,18.4,-1.9,0x315f44,0x9e3226,2,.96],
-    [1350,19.8,.4,0xa2342c,0xe4ded0,1,1.00],
-    [1352,16.4,-1.1,0x384654,0xc99630,3,.92],
-    [1354,17.8,.2,0x8f3028,0x25303d,0,1.05],
-    [1354,21.2,-1.6,0x2a5678,0xe6dfd2,1,.98],
-    [1355,22.4,.9,0xb8462c,0x2c4a38,3,.95],
-    [1335,-7.6,-1.2,0xa63a2a,0x25313e,2,1.01],
-    [1340,-8.1,-1.6,0x2f5a44,0xd0962a,1,.95]
-  ]){
+  for(const [u,off,yawOff,jacket,hat,pose,scale] of forecourtGuests){
     const p=besideLane(line.at(u),off,0,yawOff)
     p.h=lot.height(p.x,start-p.s)-.025
     m.origin(p)

@@ -15,7 +15,9 @@ import {atRest,take} from './intro/take.js'
 import {length as filmLength} from './intro/timeline.js'
 import {screening} from './intro/screening.js'
 import {compileView} from './gpu.js'
-import {graphicsDetail,graphicsFailure,offerRestart} from './graphics.js'
+import {graphicsDetail,graphicsFailure,offerRestart,restartGraphics} from './graphics.js'
+import {enhancedWebGL,powervrD} from './render-path.js'
+import {createWatchdog,safeWebGLRecoveryURL} from './watchdog.js'
 import {dashboardTap} from './encounters/dashboard.js'
 import {Visits,nearVisit} from './encounters/visits.js'
 import {cast} from './encounters/cast.js'
@@ -33,6 +35,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   const {prefs,quality,sound,trial}=loading
   const gl=!!loading.context
   if(mobile&&!gl)startingDrive(window)
+  const glEnhanced=gl&&(!!loading.enhancedWebGL||enhancedWebGL)
+  const session=new AbortController()
   let presented=loading.presented
   const parked=loading.parked
   const resumeCabin=loading.resume==='key'||loading.resume==='running'
@@ -74,21 +78,52 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     }}
   const follow=followPrompt(window)
   const ui=hud(app,()=>app.started&&!busy&&!document.hidden&&follow.claim())
-  window.addEventListener('pagehide',follow.save)
+  window.addEventListener('pagehide',follow.save,{signal:session.signal})
   if(params.has('debug'))ui.debug()
+  let userQuality=loading?.quality??app.quality
   function save(){
     try{localStorage.setItem('longway.prefs',JSON.stringify({...paint.prefs(),car:carId,
-      open:v.chassis?!!prefs.open:(app.requestedRoof??v.open),quality:gl?prefs.quality:loading?.quality??app.quality,
+      open:v.chassis?!!prefs.open:(app.requestedRoof??v.open),quality:gl&&!glEnhanced?prefs.quality:loading?.quality??userQuality,
       encounters:gl?prefs.encounters:v.visits?.enabled??prefs.encounters,
       ...(gl&&prefs.wishes?{wishes:true,color:prefs.color}:{}),
       automatic:v.automatic,gain:sound.gain,nature:sound.nature,level:sound.level,shake:v.shake,muted:sound.ctx?!sound.enabled:prefs.muted}))}catch{}
   }
-  window.addEventListener('pagehide',save)
+  window.addEventListener('pagehide',save,{signal:session.signal})
   const dims=dimensions(quality)
   const adaptive=new Adaptive(dims.scale)
   // Native Desktop High has no fallback to reduced sampling under load.
   const nativeHigh=()=>!compactGraphics&&app.quality==='high'
-  let controls,ticker,timer,resizeTimer,stopped=false,repeat,pickup
+  let controls,ticker,timer,resizeTimer,watchdogTimer,stopped=false,hardRecovering=false,repeat,pickup
+  const watchdog=app.watchdog=createWatchdog({
+    initialQuality:quality,
+    shadowsEnabled:!gl||glEnhanced&&quality!=='low',
+    onStepDown({quality:nextQuality,shadows,severe}){
+      if(stopped)return
+      if(gl&&!shadows)app.rt?.disableShadows?.()
+      if(app.quality!==nextQuality){
+        app.quality=nextQuality
+        queuePicture()
+      }else{
+        ui.update()
+      }
+      cadence.reset()
+      ui.notice(severe&&!shadows?'Stepped down shadows to keep the drive smooth':'Stepped down to '+nextQuality[0].toUpperCase()+nextQuality.slice(1)+' quality','settings')
+    },
+    onHardRecover({reason}){
+      if(hardRecovering||params.has('glSafe'))return
+      hardRecovering=true
+      app.disconnected=true
+      if(!stopped)halt()
+      trial.clear()
+      save()
+      // A deep link may still describe an earlier branch or a parked car.
+      // halt() paused rendering, but the replacement drive should resume.
+      restartGraphics(safeWebGLRecoveryURL(returnToCar(carId,false)),reason)
+    }
+  })
+  function syncWatchdog(){
+    watchdog.setActive(gl&&app.started&&!stopped&&!app.paused&&!busy&&!document.hidden&&!pendingPicture)
+  }
   function halt(){
     v.hands.release()
     stopped=true
@@ -96,6 +131,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     app.paused=true
     clearTimeout(timer)
     clearTimeout(resizeTimer)
+    clearInterval(watchdogTimer)
+    watchdog.setActive(false)
     ticker?.terminate()
     controls?.dispose()
     repeat?.close()
@@ -103,20 +140,34 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     app.rt?.world.renderer.setAnimationLoop(null)
     sound.pause(true)
   }
+  function cleanupAbortedStartup(){
+    clearInterval(watchdogTimer)
+    watchdog.setActive(false)
+    session.abort()
+    ui.dispose()
+  }
   let preference
   loading.onAdapter=hint=>{preference=hint}
   function disconnect(info){
     if(app.disconnected)return
+    if(loading&&!gl&&powervrD)return
     app.disconnected=true
     if(!stopped)halt()
     app.quality='low'
     trial.clear()
     if(loading)return loading.retryGraphics(info,preference)
+    if(gl&&!params.has('glSafe')&&watchdog.contextLost(graphicsDetail(info))==='hard-recover')return
     save()
     offerRestart(v.s,graphicsDetail(info),preference,returnToCar(carId))
   }
   loading.onDeviceLost=disconnect
-  const rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
+  let rt
+  try{
+    rt=app.rt=await realtime(canvas,dims.width,dims.height,loading,quality)
+  }catch(error){
+    cleanupAbortedStartup()
+    throw error
+  }
   rt.setCameraFX?.(cameraFXEnabled)
   rt.setTonemap?.(fxParams.tonemap)
   rt.setPinEv?.(fxParams.pinEv)
@@ -184,17 +235,19 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     // using the old history, shadows, cloud chart and probe has retired.
     pendingPicture=true
     epoch++
+    syncWatchdog()
     ui.update()
   }
   window.addEventListener('resize',()=>{
     if(!app.started)return
     clearTimeout(resizeTimer)
     resizeTimer=setTimeout(queuePicture,168)
-  })
+  },{signal:session.signal})
   function preset(q){
-    if(stopped||gl||!valid(q)||q===app.quality)return
+    if(stopped||(gl&&!glEnhanced)||!valid(q)||q===app.quality)return
     trial.begin(q)
-    app.quality=q
+    userQuality=app.quality=q
+    watchdog.syncState(q,!gl||q!=='low')
     queuePicture()
   }
   function redraw(){
@@ -259,6 +312,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     unseen=0
     if(!on)rt.scale?.(adaptive.scale)
     if(app.started)timekeeper()
+    syncWatchdog()
     if(!on&&document.activeElement?.tagName==='BUTTON')document.activeElement.blur()
     cadence.reset()
     controls.clear()
@@ -327,6 +381,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   }
   async function relocate(){
     busy=true
+    syncWatchdog()
     disarm()
     epoch++
     unseen=0
@@ -387,6 +442,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       canvas.classList.remove('changing')
       cadence.reset()
       busy=false
+      syncWatchdog()
       sound.pause(app.paused||document.hidden)
     }catch(err){fail(err)}
   }
@@ -531,9 +587,10 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     if(document.hidden)follow.save()
     if(!app.started)return
     timekeeper()
+    syncWatchdog()
     cadence.reset()
     sound.pause(document.hidden||app.paused||busy)
-  })
+  },{signal:session.signal})
   // Keep latency bounded if another GPU client briefly monopolises the
   // device. Input continues on the simulation clock. The next exposure
   // covers the actual distance travelled since the previous submission.
@@ -603,6 +660,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       if(stopped||reset||busy||document.hidden||app.paused||version!==epoch)return
       if(presented?.())presented=null
       const load=gpu===null?ms:Math.max(gpu,cpu)
+      watchdog.heartbeat(performance.now(),load)
       rt.budget?.sample(load)
       const change=!nativeHigh()&&adaptive.sample(load)
       if(change)rt.scale?.(change)
@@ -620,8 +678,10 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
           if(queue.length||renderingStill)return
           pendingPicture=false
           rt.preset?.(app.quality)
+          watchdog.syncState(app.quality,gl?!!rt.shadowsEnabled:true)
           adjust()
           cadence.reset()
+          syncWatchdog()
           trial.running()
         }
         if(app.requestedRoof!==undefined&&!rt.preparation?.expedite()){
@@ -681,6 +741,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     if(!app.started||busy||repeat||stopped)return
     busy=true
     app.started=false
+    syncWatchdog()
     epoch++
     clearTimeout(resizeTimer)
     controls.dispose()
@@ -722,6 +783,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       if(app.started){
         rt.resume(v.s)
         timekeeper()
+        syncWatchdog()
       }
     }
   }
@@ -735,7 +797,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   function applyPicture(){
     // A selector or rotation can change mid-compile. Resize only between
     // complete views, when no pipeline is using the previous targets.
-    app.quality=loading.quality
+    userQuality=app.quality=loading.quality
     rt.preset?.(app.quality)
     adjust()
   }
@@ -763,6 +825,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       await nextPaint()
     }while(pictureChanged())
   }catch(error){
+    cleanupAbortedStartup()
     world.dispose()
     throw error
   }
@@ -784,6 +847,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       watched=await loading.intro.run(movie(true))
       checkAbort(loading.signal)
     }catch(error){
+      cleanupAbortedStartup()
       world.dispose()
       throw error
     }
@@ -814,8 +878,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   }
   if(sound.ctx)sound.open()
   app.started=true
-  function returnToCar(id){
-    return garageLink(location.href,id,v,director.mode,app.quality,app.paused,drive.lastPavement)
+  function returnToCar(id,paused=app.paused){
+    return garageLink(location.href,id,v,director.mode,app.quality,paused,drive.lastPavement)
   }
   if(mobile)watchParkedDrive(window,world.signal,()=>{
     if(stopped||busy||app.disconnected)return
@@ -829,6 +893,9 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     world.dispose()
     parkedNotice(window,href)
   })
+  watchdog.syncState(app.quality,gl?!!rt.shadowsEnabled:true)
+  syncWatchdog()
+  if(gl)watchdogTimer=setInterval(()=>watchdog.poll(performance.now()),500)
   if(v.wishes)board().catch(fail)
   trial.running()
   openingUntil=performance.now()+1800

@@ -110,7 +110,7 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint,resurvey=false){
     const verge=smooth(shoulder-.29,shoulder-.067,abs(off))
     // Sample the flared strip independently at each contact patch.
     const bay=extraSeal(r.branch,r.u+alongRoad,off)
-    const soil=separated?1:r.branch?mix(smooth(3.47,3.7,abs(off)-bay),verge,paving):verge
+    let soil=separated?1:r.branch?mix(smooth(3.47,3.7,abs(off)-bay),verge,paving):verge
     const roadWt=separated?0:apron*(1-smooth(shoulder-.23,shoulder+.46,abs(off)))
     const rise=Math.tan(r.pitch)*alongRoad/(r.branch?1:cos(r.yaw))
     // Without a resident terrain provider, keep the side road's grade
@@ -137,14 +137,30 @@ function fitGround(v,r,dt,terrain,departure,resume,footprint,resurvey=false){
     // The raised walking path is outside the traffic lane. Only tyres
     // at deck height can climb it. A car in the gorge stays below it.
     const crossing=pt?.crossing
-    if(crossing?.walk&&!separated&&pt.d>=crossing.from&&pt.d<=crossing.to&&
-      off>=bridgeCentre+channelEdge(crossing,-1)&&off<=bridgeCentre-deckEdge){
-      y=pt.h+footwayTop
+    let onWalk=false
+    if(crossing?.walk&&!separated){
+      // The footway is wider than the seal and bypasses tyreSurface.
+      // Follow the tyre circle around its end cap. Project the contact
+      // onto the end chord along the rolling axis, even in reverse.
+      const ds=clamp(pt.d,crossing.from,crossing.to)-pt.d
+      if(!ds||abs(ds)<abs(c)*rollingRadius){
+        const gap=ds?ds/c:0
+        const lateral=ds?x-a*gap-route(s+ds).x:off
+        if(lateral>=bridgeCentre+channelEdge(crossing,-1)&&lateral<=bridgeCentre-deckEdge){
+          const top=crossing.grade[0]+footwayTop
+          const contact=ds?top-rollingRadius+Math.sqrt(max(0,rollingRadius**2-gap**2)):top
+          if(!ds||contact>y){
+            y=contact
+            soil=0
+            onWalk=true
+          }
+        }
+      }
     }
     t.height=y
     t.offset=off
     t.soil=soil
-    const stone=paving*(1-soil)*smooth(portKerb-.076,portKerb+.116,abs(off))
+    const stone=onWalk?1:paving*(1-soil)*smooth(portKerb-.076,portKerb+.116,abs(off))
     t.grip=mix(mix(dry,.66,stone),.54-.232*r.snow,soil)
     kerb+=stone*.25
     loose+=soil*.25

@@ -133,14 +133,20 @@ export async function polygons(canvas,compact=false,report){
   }
   function batch(group,usage=STATIC_DRAW){
     const vao=own('VertexArray')
+    const colors=own('Texture')
+    gl.bindTexture(T,colors)
+    gl.texParameteri(T,MIN,NEAREST);gl.texParameteri(T,MAG,NEAREST)
+    gl.texParameteri(T,S,CLAMP);gl.texParameteri(T,V,CLAMP)
     gl.bindVertexArray(vao)
     const vbo=own('Buffer')
     gl.bindBuffer(ARRAY_BUFFER,vbo)
-    let offset=0,vertices=0,k=0
-    for(const n of [3,3,3,1,2]){
-      gl.enableVertexAttribArray(k)
-      gl.vertexAttribPointer(k++,n,FLOAT,false,4*stride,4*offset)
-      offset+=n
+    let vertices=0,colorRows=0,colorPixels=null
+    // Keep location 2 (per-vertex colour) unbound. PowerVR D-series GLES 3.2
+    // hangs after ~295 frames when a shadow-receiving program reads a per-vertex
+    // colour attribute; fetch exact per-vertex RGB by gl_VertexID instead.
+    for(const [loc,size,offset] of [[0,3,0],[1,3,3],[3,1,9],[4,2,10]]){
+      gl.enableVertexAttribArray(loc)
+      gl.vertexAttribPointer(loc,size,FLOAT,false,4*stride,4*offset)
     }
     const indices=usage===DYNAMIC_DRAW?own('Buffer'):null
     if(indices){
@@ -150,19 +156,41 @@ export async function polygons(canvas,compact=false,report){
     }
     gl.bindVertexArray(null)
     const upload=(b,ids)=>{
+      const raw=b.bytes()
       vertices=b.triangles*3
       gl.bindBuffer(ARRAY_BUFFER,vbo)
-      gl.bufferData(ARRAY_BUFFER,b.bytes(),usage)
+      gl.bufferData(ARRAY_BUFFER,raw,usage)
       if(indices){
         gl.bindBuffer(ARRAY_BUFFER,indices)
         gl.bufferData(ARRAY_BUFFER,ids,usage)
       }
+      const rows=Math.max(1,Math.ceil(Math.max(1,vertices)/1024))
+      if(!colorPixels||colorPixels.length!==1024*rows*4)colorPixels=new Uint8Array(1024*rows*4)
+      for(let v=0;v<vertices;v++){
+        const src=v*stride+6,dst=v*4
+        colorPixels[dst]=Math.round(Math.min(1,Math.max(0,raw[src]))*255)
+        colorPixels[dst+1]=Math.round(Math.min(1,Math.max(0,raw[src+1]))*255)
+        colorPixels[dst+2]=Math.round(Math.min(1,Math.max(0,raw[src+2]))*255)
+        colorPixels[dst+3]=255
+      }
+      gl.activeTexture(gl.TEXTURE0+9)
+      gl.bindTexture(T,colors)
+      if(rows!==colorRows){
+        colorRows=rows
+        gl.texImage2D(T,0,RGBA8,1024,rows,0,RGBA,UNSIGNED_BYTE,colorPixels)
+      }else{
+        gl.texSubImage2D(T,0,0,0,1024,rows,RGBA,UNSIGNED_BYTE,colorPixels)
+      }
+      gl.activeTexture(gl.TEXTURE0)
     }
     if(group)upload(group)
     return {upload,dispose(){
       gl.deleteVertexArray(vao)
       gl.deleteBuffer(vbo)
+      gl.deleteTexture(colors)
     },draw(){
+      gl.activeTexture(gl.TEXTURE0+9)
+      gl.bindTexture(T,colors)
       gl.bindVertexArray(vao)
       gl.drawArrays(TRIANGLES,0,vertices)
     }}
@@ -328,6 +356,7 @@ export async function polygons(canvas,compact=false,report){
         image(4,'survey',chart.map)
         image(5,'stoneBed',slate.map)
         image(7,'mountainReflection',planar?tag:lake)
+        gl.uniform1i(uniform('vertexColors'),9)
         gl.uniform1i(uniform('planar'),planar?1:0)
         gl.uniform1i(uniform('mapped'),chart.loaded?1:0)
       }

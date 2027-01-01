@@ -4,7 +4,7 @@ import {setBounds} from './relief.js'
 import {staticVertices} from './gpu.js'
 import * as T from 'three/webgpu'
 import {wgslFn,attribute,varying,texture,sampler,cubeTexture,uv,positionGeometry,positionLocal,positionWorld,cameraPosition,vec2,vec3,vec4,uniform} from 'three/tsl'
-import {LENGTH,mod,smooth,phaseRate,crossings} from './route.js'
+import {LENGTH,mod,smooth,phaseRate} from './route.js'
 import {lakes} from './basin.js'
 import {reflectionFade,reflectionRange,needsBlur} from './water-visibility.js'
 import {berths} from './italy/berths.js'
@@ -167,10 +167,8 @@ fn projected(p:vec3f,n:vec3f,eye:vec3f,mirror:texture_2d<f32>,sm:sampler,project
   }
   return mix(fallback,sample,valid);
 }`)
-const outwash=crossings.find(c=>c.outwash)
-const inlet=crossings.find(c=>c.braided&&!c.outwash)
 const glacial=wgslFn(`
-fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:vec3f,noise:vec3f,detail:vec3f,
+fn glacial(p:vec3f,level:f32,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:vec3f,noise:vec3f,detail:vec3f,
    depth:f32,sounding:f32,pebbles:vec3f,visible:f32,wind:vec4f,gust:f32,silt:f32,flow:vec4f,breakers:vec4f,raft:vec3f,station:f32,portoView:f32,
    inflow:vec2f,ocean:f32,contact:vec4f,travel:f32,lut:texture_2d<f32>,sm:sampler)->vec3f{
   let v=normalize(eye-p);
@@ -324,10 +322,10 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let stream=mix(mix(peak,lake,glacier*(1.-river)),vec3f(1.382,1.424,1.48)*(.247+.764*visible),frothMask);
     colourOut=stream+sparkle*vec3f(1.,.82-gold*.37,.55-gold*.33);
     reflectance=gloss;
-    let plain=station>${outwash.from-350}.&&station<${outwash.to+500}.;
-    let deltaArm=station>${inlet.from-200}.&&station<${inlet.to+200}.;
-    if(river>.12&&area<1.15&&(plain||deltaArm)){
-      let lift=p.y-select(${inlet.water},${outwash.water},plain);
+    // The incoming mesh records each reach's still-water level. The
+    // animated displacement above it drives the white lip at the rocks.
+    if(river>.12&&area<1.15){
+      let lift=p.y-level;
       let lace=.471*(raft.r-.41)+.362*(raft.g-.413)+.28*(detail.b-.51)+.236*(detail.g-.52);
       let boilUp=1.341*(noise.g-.49)+1.58*(detail.r-.47)+1.676*wind.a+.461*(raft.b-.44);
       let peakHeight=smoothstep(-.087,.191,lift+.158*boilUp+.084*lace);
@@ -472,7 +470,9 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
     let cap=smoothstep(.904,2.527,(dot(wind.xy,hDir)+.2*wind.w)/rms);
     let filament=smoothstep(.386,.654,detail.g*.54+raft.r*.31+fineWave*.32);
     let lobe=pow(max(0.,bisector.y),18.);
-    let wing=visible*(1.-viewUp)*lobe*lobe*lobe*3.23;
+    // A row of far facets should merge into short flecks of sunlight,
+    // not fill each unresolved wave with the colour of the sun.
+    let wing=visible*(1.-viewUp)*lobe*lobe*lobe*mix(3.23,.94,smoothstep(.105,.27,viewing));
     // Once several crests fit into one footprint their average glint
     // survives as a softer reflection, without isolated blinking dots.
     let sunPath=mix(.089+.103*filament,cap*cap*(.288+.712*filament),aaGlint);
@@ -495,7 +495,11 @@ fn glacial(p:vec3f,eye:vec3f,site:vec2f,n:vec3f,light:vec3f,gold:f32,reflected:v
         specOut=mix(rawSpec,rawSpec/(vec3f(1.)+(.72-.425*filament)*rawSpec),droneView);
       }
     }
-    let moorings=glass*(1.-.883*cavity)+splash+specOut;
+    // At a distance one bright facet is smaller than a pixel. Keep
+    // the fine ripples and roll off the long, blown-out streaks.
+    let coverage=smoothstep(.53,.82,.52*detail.g+.31*raft.r+.34*detail.b+.21*fineWave);
+    let rolloff=mix(1.,.049+.84*coverage*coverage,smoothstep(.09,.28,viewing));
+    let moorings=glass*(1.-.883*cavity)+splash+specOut*rolloff;
     colourOut=mix(colourOut,moorings,cove);
     reflectance=mix(reflectance,glancing,cove);
     gloss=mix(gloss,glancing,cove);
@@ -642,7 +646,7 @@ export function water(scene,a,l,cube,renderer,rich,views){
   const barUV=vec2(positionWorld.x.sub(1462.5).div(1350).add(.5/768),station.sub(9112.5).div(2025).add(.5/1536))
   const bar=texture(a.soundings,barUV.clamp(.001,.999)).bias(-.73).gb
   const airMap=texture(l.lut)
-  mat.colorNode=glacial(positionWorld,cameraPosition,st,n,l.dir,l.gold,reflected,coarse,fine,varying(elevationData),sounding,bed,l.visibility(positionWorld,n),wind,gust,silt,flow,vec4(surf,varying(shore).y),raft,station,l.lario,bar,l.ocean,contact,travel,airMap,sampler(airMap))
+  mat.colorNode=glacial(positionWorld,varying(positionGeometry).y,cameraPosition,st,n,l.dir,l.gold,reflected,coarse,fine,varying(elevationData),sounding,bed,l.visibility(positionWorld,n),wind,gust,silt,flow,vec4(surf,varying(shore).y),raft,station,l.lario,bar,l.ocean,contact,travel,airMap,sampler(airMap))
   mat.colorNode=l.aerial.mix(vec3(.103,.262,.294),mat.colorNode)
   const patches=new Map()
   function discard(old){

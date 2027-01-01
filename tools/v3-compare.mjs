@@ -8,7 +8,10 @@ const TAG=process.env.TAG||'00-baseline'
 const PREVIOUS=process.env.PREVIOUS
 const OUT='.cache/v3/views/'+TAG
 const COMP='.cache/v3/comparison'
-const REF='/Users/digital_den_agent/src/endless_ride_v3/references/v3'
+// Keep the original photo library when available. A checkout can also
+// provide the matching photos in the manifest's repo-local reference root.
+const original='/Users/digital_den_agent/src/endless_ride_v3/references/v3'
+const REF=existsSync(original)?original:'references/v3'
 const REF2='/Users/digital_den_agent/src/endless_ride/references'
 const DENIS_REF='/Users/digital_den_agent/bb_prompts/denis_feedback'
 mkdirSync(OUT,{recursive:true})

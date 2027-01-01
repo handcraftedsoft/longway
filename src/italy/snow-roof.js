@@ -12,6 +12,9 @@ const {abs,exp}=Math
 export function roof(m,width,depth,eave,rise,rnd){
   const W=width/2,D=depth/2,L=W+1.32,U=D+1.36
   const Y=eave+rise,B=eave-rise*1.32/W
+  // One live flue per pitch. Use the same centre to shape the
+  // thaw line in the cap and to build the masonry below the pots.
+  const flues=[[W*.493,-D*.34,Y+.83],[-2.10,8,Y+1.02]]
   for(const side of [-1,1]){
     const S=side*L
     m.face([0,Y,-U],[S,B,-U],[S,B,U],[0,Y,U],soffit,P.spruce,4.1,5.14)
@@ -50,7 +53,10 @@ export function roof(m,width,depth,eave,rise,rnd){
       const roll=noise(run*1.51,48*t)
       const z=t*(U+.171+.182*wav+.064*roll)
       const x=run+side*(.191+.187*wav+.074*roll)*v**11
-      const flue=side<0?0:exp(-.85*((run-W*.493)**2+Math.min((z-D*.59)**2,(z+D*.34)**2)))
+      // Both pitches share the ridge vertices, including the small
+      // depression caused by the nearer flue.
+      const squared=([x0,z0])=>(run-x0)**2+(z-z0)**2
+      const flue=exp(-.91*Math.min(squared(flues[0]),squared(flues[1])))
       const snow=.256+.226*wav+.115*roll+.081*t+.133*(1.-v)**6-.138*flue
       const height=mix(Y,B,v)+snow-.066*margin
       return [x,height,z]
@@ -95,8 +101,7 @@ export function roof(m,width,depth,eave,rise,rnd){
   }
   m.box(0,Y-.235,0,.295,.526,2*U+.437,beam,P.timber,2)
   // Mortared flues with a lead flashing and individual terracotta pots.
-  for(const end of [-1,1]){
-    const z=end*D*(end>0?.59:.34),x=W*.493,h=Y+.64-.19*end
+  for(const [x,z,h] of flues){
     m.box(x,h-1.68,z,.842,3.31,.745,0xc3b099,P.wall,1.719,.68,'u')
     m.box(x,h-.118,z,1.014,.163,.859,0x574841,P.zinc,1)
     m.box(x,h+.014,z,1.064,.163,.887,pale,P.firn,1.54)

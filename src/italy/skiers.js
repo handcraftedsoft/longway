@@ -7,7 +7,8 @@ const trousers=0x222936,boots=0x231d1b,gloves=0x292122,skin=0xb98566
 // X, Z, bearing, parka, knit cap, gesture and stature in the chalet frame.
 export const terraceGuests=[
   [-7.82,15.8,1.83,0x284965,0xb0762b,3,1.02],
-  [-6.93,15.49,-1.16,0x943427,0xceb994,3,.92],
+  [-6.74,15.87,-1.73,0x943427,0xceb994,3,.92],
+  [-6.91,14.93,.34,0xd86631,0x2c4a38,3,.988],
   [-3.54,15.27,.91,0x2e5243,0x942a24,3,.97],
   [-2.75,15.86,-1.91,0x9b3627,0x1e2834,3,1.04],
   [3.12,15.45,-.25,0xb78338,0x1c252b,0,.97],

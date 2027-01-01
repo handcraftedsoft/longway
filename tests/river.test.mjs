@@ -181,3 +181,62 @@ test('Gorge outcrops sit on the displaced bank while the hydraulic obstacles kee
     assert.ok(moved>30&&wet>20)
   }
 })
+
+test('Narrow arch crossings carry wet rock trains and local foam through repeated bends',()=>{
+  for(const c of crossings.filter(c=>c.arches&&!c.gorge)){
+    const id=lakes.findIndex(q=>q[4]===c.water)
+    for(const lap of [0,1,5]){
+      const centre=lap*LENGTH+(c.from+c.to)*.5
+      const rocks=[],banks=new Set(),crowns=new Set()
+      for(let i=Math.floor((centre-116)/TILE);i<=Math.floor((centre+116)/TILE);i++){
+        for(const [x,y,z,,h] of streamRocks(i)){
+          const r=route(-z),off=x-r.x,bed=section(r,off).y
+          if(Math.abs(off)>70||c.water-bed<1.55||y+h<c.water-.41)continue
+          assert.equal(Math.floor(-z/TILE),i)
+          assert.ok(y<bed&&c.water-bed<=2.89&&Math.abs(off)>8.9)
+          banks.add(Math.sign(off))
+          crowns.add(y+h>c.water)
+          rocks.push([x,z+lap*LENGTH,h])
+        }
+      }
+      if(lap===0){
+        assert.equal(banks.size,2)
+        assert.equal(crowns.size,2)
+      }
+      const {p,depth,current}=basinData(id,lap)
+      let wet=0,wake=0,near=0
+      for(let i=0;i<depth.length;i++){
+        if(depth[i]<.7)continue
+        wet++
+        if(current[i*4+2]<=.31)continue
+        wake++
+        if(rocks.some(([x,z,h])=>Math.hypot(p[3*i]-x,p[3*i+2]-z)<h*2.5))near++
+      }
+      assert.ok(near>0&&wake<wet*.15,'expected broken wakes at '+c.from+' on lap '+lap)
+    }
+  }
+})
+
+test('Loose gravel touches the final bank triangles at the valley, snowy and gorge crossings',async()=>{
+  const {makeTile}=await import('../src/tiles.js')
+  const {placements}=await import('../src/placement.js')
+  const {groundMesh}=await import('../src/terrain-contact.js')
+  for(const id of [11,64,94]){
+    const tile=makeTile(id,true),height=groundMesh(id,tile.ground)
+    const obstacles=new Set(streamRocks(id).map(p=>Math.fround(p[2]+tile.base)))
+    let checked=0
+    for(const [key,data] of Object.entries(placements(tile))){
+      if(!key.startsWith('stone'))continue
+      for(let i=0;i<data.length;i+=20){
+        const x=data[i+12],y=data[i+13],z=data[i+14]
+        const s=tile.base-z,r=route(s),off=Math.abs(x-r.x)
+        if(obstacles.has(z)&&y<=r.crossing.water+.85)continue
+        if(!r.crossing||off<12||off>80||Math.floor(s/TILE)!==id)continue
+        if(y<r.crossing.water-.7||y>r.crossing.water+3)continue
+        assert.ok(y<height(x,s)+.001,'unseated gravel at '+s)
+        checked++
+      }
+    }
+    assert.ok(checked>1000)
+  }
+})

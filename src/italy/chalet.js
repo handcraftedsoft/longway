@@ -83,16 +83,16 @@ function deck(m,width,z,floor,depth,rnd,legs){
   m.box(0,floor+1.137,outer,width+.194,.087,.216,snow,P.firn,1.714,.922,'u')
   for(let i=0;i<count;i++){
     const x=-span+boards*(i+.5)
-    const light=dim(pine,.739+.33*rnd())
-    const a=boards*.778
-    m.box(x,floor+.526,outer+.064,a,.843,.063,light,P.spruce,1.643,.72,'but')
+    const light=dim(pine,.534+.308*rnd())
+    const a=boards*.603
+    m.box(x,floor+.526,outer+.064,a,.843,.063,light,P.spruce,1.49+.206*Math.sin(i*2.56),.684,'but')
     if(i%2===0)m.front(x,floor+.619,outer+.099,.041,.104,soot)
   }
   for(let i=0;i<=8;i++){
     const x=(span-.175)*(i/4-1)
     m.box(x,floor-.26,z+.713,.154,.254,1.654,oak,P.timber,1.632,.82,'t')
     if(legs&&i%2===0){
-      m.box(x,floor*.5-.185,outer-.039,.197,floor+.074,.182,0x965d3c,P.spruce,1.419,.63,'ut')
+      m.box(x,floor*.5-.185,outer-.039,.197,floor+.074,.182,0x78432a,P.spruce,1.419,.63,'ut')
       m.box(x,.26,outer-.039,.277,.598,.273,0xc1ae93,P.wall,1.4,.72,'u')
     }else m.beam([x,floor-1.091,z+.086],[x,floor-.248,z+depth-.089],.138,oak,P.timber)
     if(i%2===0)m.box(x,floor+.464,outer-.054,.128,1.09,.114,oak,0,0,1,'ut')
@@ -106,7 +106,7 @@ function deck(m,width,z,floor,depth,rnd,legs){
 
 function gable(m,z,rnd,main){
   const y=eave+rise
-  m.face([-W/2,eave,z],[W/2,eave,z],[0,y,z],null,0xefb77f,P.spruce,7.44,1.92,.926)
+  m.face([-W/2,eave,z],[W/2,eave,z],[0,y,z],null,0x936342,P.spruce,7.44,1.92,.926)
   // Slightly different widths and depths throw hairline shadows
   // between individual sawn boards above the loggia.
   const count=77
@@ -114,8 +114,8 @@ function gable(m,z,rnd,main){
     const a=W*(i/count-.5),b=a+W/count-.014
     const height=x=>y-rise*abs(x)*2/W
     const d=z+.013+.021*rnd(),k=eave-.31
-    m.face([a,k,d],[b,k,d],[b,height(b),d],[a,height(a),d],dim(0xe2b589,.732+.237*rnd()),
-      P.spruce,.119,1.66,.89,0,rnd())
+    m.face([a,k,d],[b,k,d],[b,height(b),d],[a,height(a),d],dim(0xba8e69,.621+.291*rnd()),
+      P.spruce,.117,1.53,.83,.261*Math.sin(i*2.667),rnd())
   }
   m.box(0,eave-.257,z+.059,W+.037,.152,.189,edge,P.timber,2.35,.791)
   m.front(0,6.988,z+.064,6.23,.727,0xfff2d4,P.title)
@@ -133,9 +133,9 @@ export function chalet(m,line,tile){
   const centre=besideLane(p,22.11,-.199,-.133),rnd=rng(61599)
   m.origin(centre)
   m.box(0,-.379,0,W+1.31,1.224,D+1.58,0xb5a899,P.wall,2.65,.541,'u')
-  m.box(0,1.326,0,W,4.179,D,0xb2967b,P.spruce,3.186,.681,'ut')
+  m.box(0,1.326,0,W,4.179,D,0x896445,P.spruce,3.186,.681,'ut')
   m.box(0,.183,0,W+.114,1.286,D+.114,stone,P.wall,2.658,.642,'ut')
-  m.box(0,4.899,0,W,3.223,D,0xad8567,P.spruce,2.81,.931,'ut')
+  m.box(0,4.899,0,W,3.223,D,0x876143,P.spruce,2.81,.931,'ut')
   roof(m,W,D,eave,rise,rnd)
   for(let i=0;i<4;i++){
     m.origin({...centre,yaw:centre.yaw-i*PI*.5})

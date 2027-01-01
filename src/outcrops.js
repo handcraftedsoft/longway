@@ -50,8 +50,8 @@ fn stratum(p:vec3f,n:vec3f,eye:vec3f,sun:vec3f,light:vec3f,gold:f32,visible:f32,
   let ledge=smoothstep(.36,.74,.58*n.y+.42*actual.y);
   let cover=.84*up+.16*actual.y+.36*(drift-.57)+.24*(large.b-.48)+.56*(small.g-.51)+.32*(shale.g-.39);
   let ice=cover+.16*(plate.a-1.)+.26*(beds.r-.49)+.22*(splits.r-.5)+.18*(small.r-.5)-.18*(1.-actual.y);
-  let mantle=smoothstep(.57,.69,ice)*snow*ledge;
   let rim=1.-smoothstep(.024,.678,p.y-level+.311*(shale.r-.42)+.144*(small.b-.5));
+  let mantle=smoothstep(.57,.69,ice)*snow*ledge*(1.-rim);
   let gloss=max(rim,.86*wet*smoothstep(.27,.81,small.r+large.b*.38));
   let baseLayer=smoothstep(.01,.32,localY);
   let body=raw*(1.-gloss*.67)*(.71+.277*baseLayer);

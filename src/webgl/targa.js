@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {glslFn,uniform,positionWorld,cameraPosition,normalWorld,texture,varying,
-  attribute,positionGeometry,vec4,vec3} from 'three/tsl'
+  attribute,positionGeometry,float,vec4,vec3} from 'three/tsl'
 import {chassis,luggage,numberPlate,piece} from '../automobile.js'
 import {deckCarrier} from '../deck.js'
 import {swatches} from '../paint.js'
@@ -11,19 +11,90 @@ import {linkage} from '../windscreen.js'
 import dimensions from '../coachwork.json' with {type:'json'}
 import {surfaceMaterial} from './surfaces.js'
 
-// No environment cube, comparison sampler or shadow atlas. Use the
-// body's baked cavity channels and the same sun as the outdoor pass.
+// Bake per-vertex COLOR_0 cavity/colour attributes into a compact RGBA8
+// DataTexture indexed by gl_VertexID + per-object uniform offset, and delete
+// the vertex colour attribute from every geometry. PowerVR D-series GLES 3.2
+// hangs after ~295 frames when a shadow-receiving material reads a per-vertex
+// colour attribute; this keeps 100% of baked cavity detail with real shadows on.
+const ATLAS_WIDTH=512
+export function bakeVertexColorsToTexture(root){
+  const seen=new Map()
+  const entries=[]
+  let total=0
+  root.traverse(o=>{
+    if(!o.isMesh||!o.geometry)return
+    const geo=o.geometry
+    if(seen.has(geo)){
+      o.userData.aoOffset=seen.get(geo)
+      return
+    }
+    if(!geo.hasAttribute('color')){
+      o.userData.aoOffset=-1
+      seen.set(geo,-1)
+      return
+    }
+    const attr=geo.getAttribute('color')
+    const offset=total
+    total+=attr.count
+    entries.push({geo,attr,offset})
+    seen.set(geo,offset)
+    o.userData.aoOffset=offset
+  })
+  const height=Math.max(1,Math.ceil(Math.max(1,total)/ATLAS_WIDTH))
+  const data=new Uint8Array(ATLAS_WIDTH*height*4)
+  data.fill(255)
+  const byte=v=>Math.round(Math.min(1,Math.max(0,v))*255)
+  for(const {geo,attr,offset} of entries){
+    const size=attr.itemSize
+    for(let i=0;i<attr.count;i++){
+      const dst=(offset+i)*4
+      data[dst]=byte(attr.getX(i))
+      data[dst+1]=size>1?byte(attr.getY(i)):data[dst]
+      data[dst+2]=size>2?byte(attr.getZ(i)):data[dst]
+      data[dst+3]=size>3?byte(attr.getW(i)):255
+    }
+    geo.deleteAttribute('color')
+  }
+  const map=new T.DataTexture(data,ATLAS_WIDTH,height,T.RGBAFormat)
+  map.minFilter=map.magFilter=T.NearestFilter
+  map.generateMipmaps=false
+  map.flipY=false
+  map.colorSpace=T.NoColorSpace
+  map.needsUpdate=true
+  return {map,total,meshes:entries.length}
+}
+
+export function stripShadowReceiverVertexColors(root){
+  let stripped=0
+  root.traverse(o=>{
+    if(o.isMesh&&o.geometry?.hasAttribute('color')){
+      o.geometry.deleteAttribute('color')
+      if(o.userData.aoOffset===undefined)o.userData.aoOffset=-1
+      stripped++
+    }
+  })
+  return stripped
+}
+
+const sampleCavity=glslFn(`
+vec3 alpsCavity(sampler2D atlas,int base){
+  if(base<0)return vec3(1.);
+  int id=gl_VertexID+base;
+  return texelFetch(atlas,ivec2(id&511,id>>9),0).rgb;
+}`)
+
 const varnish=glslFn(`
-vec4 alpsFinish(vec3 p,vec3 eye,vec3 n,vec4 sun,vec3 pigment,vec3 cavity,vec3 trim,vec4 lamps,float layer){
+vec4 alpsFinish(vec3 p,vec3 eye,vec3 n,vec4 sun,vec3 pigment,vec3 cavity,vec3 trim,vec4 lamps,float layer,float shade,vec3 liveEnv,float envStrength){
   vec3 v=normalize(p-eye);
   vec3 r=reflect(v,n);
   float f=pow(1.-clamp(abs(dot(v,n)),0.,1.),3.);
   float ao=dot(cavity,vec3(.31,.32,.37));
-  vec3 paint=pigment*(.526+.349*max(0.,dot(n,sun.xyz))+.214*n.y);
+  vec3 paint=pigment*(.526+.349*max(0.,dot(n,sun.xyz))*shade+.214*n.y);
   vec3 tint=mix(vec3(1.),vec3(1.,.872,.718),sun.w);
-  vec3 env=mix(vec3(.156,.128,.108),vec3(.707,.634,.463),smoothstep(-.52,-.041,r.y));
-  env=mix(env,mix(vec3(.94,.911,.856),vec3(.32,.534,.746),max(r.y,0.)),smoothstep(.047,.103,r.y));
-  float shine=pow(max(dot(sun.xyz,r),0.),81.);
+  vec3 skyEnv=mix(vec3(.156,.128,.108),vec3(.707,.634,.463),smoothstep(-.52,-.041,r.y));
+  skyEnv=mix(skyEnv,mix(vec3(.94,.911,.856),vec3(.32,.534,.746),max(r.y,0.)),smoothstep(.047,.103,r.y));
+  vec3 env=mix(skyEnv,liveEnv,envStrength*(1.-.75*lamps.z));
+  float shine=pow(max(dot(sun.xyz,r),0.),81.)*shade;
   float gloss=(trim.x+f*.36)*step(2.,layer);
   vec3 c=mix(paint,env*mix(pigment,vec3(1.),.731),min(.946,gloss));
   c+=tint*shine*gloss*1.72;
@@ -44,8 +115,8 @@ vec4 alpsSlats(vec4 finish,vec3 p,vec3 eye,mat4 frame){
   return mix(finish,vec4(steel,1.),mask*farField);
 }`)
 const cloth=glslFn(`
-vec4 alpsFabric(vec3 pigment,vec3 n,vec4 sun){
-  float light=.637+.33*max(0.,dot(n,sun.xyz))+.126*n.y;
+vec4 alpsFabric(vec3 pigment,vec3 n,vec4 sun,float shade){
+  float light=.637+.33*max(0.,dot(n,sun.xyz))*shade+.126*n.y;
   return vec4(pigment*light,1.);
 }`)
 const sleeves=glslFn(`
@@ -108,17 +179,21 @@ function cockpit(body,mount,trim){
   }}
 }
 
-export function targa(scene,a,{sun,layers},coach){
+export function targa(scene,a,light,coach){
+  const {sun,layers,shadeNode=float(1),envMix=float(0),enhanced=false}=light
   const spec=coach?.spec??dimensions
   const palette=spec.palette??swatches
   const original=coach?a.valdora:a.targa
   const {body,car,position,wheels}=chassis(scene,original,spec)
+  const {map:cavityMap}=bakeVertexColorsToTexture(car)
+  const aoBase=uniform(0,'int').onObjectUpdate(({object})=>object.userData.aoOffset??-1)
   const ivory=uniform(color(palette[0].rgb)),lamps=uniform(new T.Vector4())
-  const baked=varying(attribute('color','vec4')).rgb
+  const baked=varying(sampleCavity(texture(cavityMap),aoBase))
   function coating(name,ao){
     const [hex,gloss=.008,alpha=1,lamp=0]=finishes[name]||finishes.black
     const base=name==='ivory'?ivory:uniform(color(hex))
-    const node=varnish(positionWorld,cameraPosition,normalWorld,sun,base,ao,vec3(gloss,alpha,lamp),lamps,layers)
+    const liveEnv=light.envNode?light.envNode(float(gloss)):vec3(0)
+    const node=varnish(positionWorld,cameraPosition,normalWorld,sun,base,ao,vec3(gloss,alpha,lamp),lamps,layers,shadeNode,liveEnv,envMix)
     const grille=name==='grille'||name==='grilleSilver'
     const m=surfaceMaterial(grille?louvres(node,positionWorld,cameraPosition,uniform(body.matrixWorld)):node,T.FrontSide)
     if(alpha<1){m.transparent=true;m.depthWrite=false;m.side=T.DoubleSide;m.forceSinglePass=true}
@@ -128,13 +203,13 @@ export function targa(scene,a,{sun,layers},coach){
   car.traverse(o=>{
     if(!o.isMesh)return
     const key=o.material.name
-    if(!library.has(key))library.set(key,coating(key,o.geometry.hasAttribute('color')?baked:vec3(1)))
+    if(!library.has(key))library.set(key,coating(key,baked))
     o.material=library.get(key)
   })
   const trim={}
-  for(const key of ['chrome','rim','rubber','black','brass','walnut','alloy'])trim[key]=coating(key,vec3(1))
+  for(const key of ['chrome','rim','rubber','black','brass','walnut','alloy'])trim[key]=library.get(key)||coating(key,baked)
   trim.rail=trim.chrome
-  trim.oak=new T.MeshBasicMaterial({color:0x873923})
+  trim.oak=surfaceMaterial(cloth(uniform(color(0x873923)),normalWorld,sun,shadeNode))
   const plate=print(numberPlate(true))
   const plates=coach?[[2.425,.566],[-2.211,.301]]:[[2.024,.456],[-1.988,.256]]
   for(const [z,y] of plates){
@@ -178,22 +253,34 @@ export function targa(scene,a,{sun,layers},coach){
   cell.add(jacket,look)
   const fabrics=new Map()
   car.traverse(o=>{
-    if(!o.isMesh||o.material.fragmentNode)return
-    const old=o.material
-    if(!fabrics.has(old)){
-      const base=uniform(old.color.clone().convertLinearToSRGB())
-      if(old.map)old.map.colorSpace=T.NoColorSpace
-      const pigment=old.map?texture(old.map).rgb.mul(base):base
-      fabrics.set(old,surfaceMaterial(cloth(pigment,normalWorld,sun)))
+    if(!o.isMesh)return
+    if(!o.material.fragmentNode){
+      const old=o.material
+      if(!fabrics.has(old)){
+        const base=uniform(old.color.clone().convertLinearToSRGB())
+        if(old.map)old.map.colorSpace=T.NoColorSpace
+        const pigment=old.map?texture(old.map).rgb.mul(base):base
+        fabrics.set(old,surfaceMaterial(cloth(pigment,normalWorld,sun,shadeNode)))
+      }
+      o.material=fabrics.get(old)
     }
-    o.material=fabrics.get(old)
+    if(o.userData.aoOffset===undefined)o.userData.aoOffset=-1
+    if(enhanced){
+      o.receiveShadow=true
+      o.castShadow=!o.material.transparent
+      if(o.castShadow)o.layers.enable(1)
+    }else{
+      o.receiveShadow=o.castShadow=false
+    }
   })
+  // Enforce zero per-vertex colour attributes across the entire car hierarchy.
+  stripShadowReceiverVertexColors(car)
   const pose=Array.from({length:armSlots},()=>new T.Matrix4())
   fingerWeights(jacket)
   const turn=gripPose(jacket)
   jacket.material.positionNode=sleeves(positionGeometry,attribute('_arm','vec4'),...pose.map(m=>uniform(m)))
   const align=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.atan(.46)-columnTilt)
-  return {car,body,wheels,cell,dash,bags,deck,update(v,r){
+  return {car,body,wheels,cell,dash,bags,deck,cavityMap,dispose(){cavityMap.dispose()},update(v,r){
     position(v,r)
     const flash=v.visits?.beam||0
     const level=v.lamps??r.lamps??0

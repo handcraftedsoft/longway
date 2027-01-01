@@ -21,13 +21,13 @@ function basket(m,seed){
   for(let i=0;i<22;i++){
     const a=i*2.39996,b=.12+.16*r(),j=x+b*cos(a),k=b*sin(a)
     const hue=[0xd82828,0xe63a34,0xf05c60][(seed+i)%3]
-    spray(m,2,j,2.19,k,.46,.40+r()*.18,PI*.5-a,1.18*r()+.05,.45*r()-.25,0x94b878)
+    spray(m,2,j,2.19,k,.411,.322+r()*.175,PI*.5-a,1.18*r()+.05,.45*r()-.25,0x94b878)
     // Geraniums come out of the same little crown as the leaves.
     // Some flower above it, the rest trail over the basket rim.
     const high=i%3===0,trail=i%5===1
-    const height=high?.32:trail?.285:.222
-    spray(m,7,j,2.242+(r()-.55)*.116,k,.243+.051*sin(a),height+r()*.126,
-      PI*.5-a+.77*cos(i),trail?-.76-r()*.675:high?.95+r()*.42:.167+r()*.68,
+    const height=high?.394:trail?.339:.253
+    spray(m,7,j,2.28+(r()-.55)*.092,k,.288+.037*sin(a),height+r()*.126,
+      PI*.5-a+.84*cos(i),trail?-.64-r()*.67:high?1.11+r()*.32:.36+r()*.66,
       .94*r()-.47,hue,.97)
     if(i%3===1)spray(m,5,j,2.19,k,.398,.313+.259*r(),PI*.5-a,-.67-r()*.56,.41*r(),0x94a477,.84)
   }

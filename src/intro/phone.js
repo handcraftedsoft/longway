@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {texture,uv,uniform,vec3,normalWorld,positionWorld,cameraPosition} from 'three/tsl'
+import {texture,uv,uniform,float,vec3,normalWorld,positionWorld,cameraPosition} from 'three/tsl'
 import {block,consolidate,piece} from '../automobile.js'
 import {frameCar} from '../lens.js'
 import {handset} from './grasp.js'
@@ -76,6 +76,10 @@ export function phone(light,views){
   image.texture.isStorageTexture=true
   const camera=new T.PerspectiveCamera(36,ratio,.059,41000)
   const panel=new T.MeshBasicNodeMaterial({fog:false})
+  // Like the mirrors, keep this live view out of the compact dashboard
+  // shader. Otherwise even a bulb on the exterior samples the handset
+  // while rendering into it. Keep the opaque receiver mask.
+  panel.receiverNode=float(1)
   const surface=new T.ShapeGeometry(outline(width,height,.00763),16)
   const coord=surface.attributes.position,st=surface.attributes.uv
   for(let i=0;i<st.count;i++)st.setXY(i,.5+coord.getX(i)/width,.5-coord.getY(i)/height)

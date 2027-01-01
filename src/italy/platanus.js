@@ -92,7 +92,7 @@ function rosette(m,r,arc,a,size,leaf,wood,habit,summer,off,bends,open){
     // A spray's base really joins a twig, including on the underside.
     // Older leaders carry alternating vigorous and spindly growth.
     // Retain long bare twigs between clusters to admit flecks of sun.
-    const scale=open?(i%3?.586:.985):summer&&count===10?(i%3?.45:.93):1
+    const scale=open?(i%3?.824:1.07):summer&&count===10?(i%3?.45:.93):1
     const n=9+(i%4)
     for(let j=0;j<n;j++){
       const theta=b+j*2.39996+r()*.263
@@ -169,8 +169,13 @@ function overhang(m,cut,side,seed,tint,spread,scale,goal){
       const phase=i*2.39996+r()*.4
       const w=(.52+r()*.38)*spread,h=(.56+r()*.51)*spread
       const lift=(r()-.25)*1.57
-      const node=along(origin,tip,.36+.64*(i+.5)/10)
-      spray(m,i%2,...node,w*scale,h*scale,phase,lift,r()*.78-.39,dim(tint,.62+.37*r()),.71,h*scale*(r()-.5)*.57)
+      // More growth in the crooks of a broad inner scaffold.
+      // Move the first sprays back onto the lateral, leaving a few
+      // long outer twigs. Keep the same number of leaf silhouettes.
+      const inner=goal&&j%2===0
+      const root=inner?.084:.36,size=inner?1:scale
+      const node=along(origin,tip,root+(1-root)*(i+.5)/10)
+      spray(m,i%2,...node,w*size,h*size,phase,lift,r()*.78-.39,dim(tint,.62+.37*r()),.71,h*size*(r()-.5)*.57)
     }
   }
 }
@@ -178,9 +183,10 @@ function overhang(m,cut,side,seed,tint,spread,scale,goal){
 // Long branches across the gaps at the two ends of the quay. Each
 // goal is a local XYZ position reached from the nearest high fork.
 const extension=new Map([
-  [planeSeed(472,1),[[-2.48,4.92,2.87,1.31],[1.49,4.22,-2.05,1.34]]],
-  [planeSeed(484,1),[[-1.52,4.81,-2.72,1.46],[-2.91,5.76,-3.11,.93],[-4.05,5.47,4.23,1.02]]],
-  [planeSeed(492,1),[[-4.67,5.45,.89,1.27],[-2.16,4.4,3.56,1.34]]],
+  [planeSeed(472,1),[[-2.48,4.92,2.87,1.31],[1.49,4.22,-2.05,1.34],[-3.85,5.83,-2.04,1.12]]],
+  [planeSeed(484,1),[[-1.52,4.81,-2.72,1.46],[-2.91,5.76,-3.11,.93],[-4.05,5.47,4.23,1.02],[-5.31,5.62,1.38,1.38],[-4.96,6.18,-2.14,1.22]]],
+  [planeSeed(492,1),[[-4.67,5.45,.89,1.27],[-2.16,4.4,3.56,1.34],[-5.84,6.07,-1.78,1.42]]],
+  [planeSeed(505.5,1),[[-5.1,5.55,2.35,1.26],[-3.73,5.37,-3.26,1.11]]],
   [planeSeed(755,1),[[-6.37,5.96,-3.56]]],
   [planeSeed(764,1),[[-4.54,5.83,2.19]]],
   [planeSeed(774,1),[[-3.42,5.63,4.17,.76]]]
@@ -283,7 +289,7 @@ export function platanus(m,p,seed,off=7.8){
     if(inner){
       const short=overStreet||seed===planeSeed(764,1)||seed===planeSeed(774,1)
       const bend=open&&cut[2]<0?[-4.40,5.45,-1.02]:null
-      overhang(m,cut,off,seed+597*i,leaf,short?.726:1,open?.77:1,bend)
+      overhang(m,cut,off,seed+597*i,leaf,open?.869:short?.726:1,open?.91:1,bend)
     }
     // Old saw cuts leave sideways knuckles, some with fresh suckers.
     const h=arc[3+(i%3)]

@@ -6,6 +6,7 @@ export class ViewBudget{
     this.face=0
     this.reserve=0
     this.heat=0
+    this.tight=false
     this.recovery=0
     this.serial=0
     this.work=0
@@ -40,6 +41,13 @@ export class ViewBudget{
     if(!Number.isFinite(ms))return
     // About two seconds of sustained pressure, insensitive to one cut.
     this.heat+=.022*(Math.min(52,ms)-this.heat)
+    // A pair of expensive frames leaves less than 7 ms of the 24 Hz
+    // interval for uploads and presentation. Stagger helper views for
+    // a quarter second before the exposure queue fills. Ignore a
+    // single warm-up spike, and keep every primary sample at full detail.
+    const tight=ms>=35
+    if(tight&&this.tight)this.reserve=Math.max(this.reserve,6)
+    this.tight=tight
     if(ms>52)this.reserve=Math.max(this.reserve,15)
     if(ms>79)this.recovery=10
   }

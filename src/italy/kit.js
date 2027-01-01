@@ -80,18 +80,20 @@ export function masonry(works,compact=false){
     buf.uv.push(u,v)
     buf.ink.push(col>>16&255,col>>8&255,col&255,i)
   }
-  function poly(a,b,f,g,col=white,i=0,u=1,v=1,shade=1,t=0,phase=0){
+  // A hipped roof is a trapezoid. Its short edge uses only the
+  // middle of the eave's texture span so tile courses stay parallel.
+  function poly(a,b,f,g,col=white,i=0,u=1,v=1,shade=1,t=0,phase=0,inset=0){
     const panel=layer==='structure'||layer==='detail'||layer==='watercraft'||layer==='trim'||layer==='glazing'
-    const key=(packPanels&&panel||packRails&&layer==='trim')&&g&&u===1&&v===1&&t===0&&phase===0?'unit/'+layer:layer
+    const key=(packPanels&&panel||packRails&&layer==='trim')&&g&&u===1&&v===1&&t===0&&phase===0&&inset===0?'unit/'+layer:layer
     let buf=batches[key]??=batch()
     if(buf.p.length/3>65530){save(key);buf=batches[key]}
     const n=buf.p.length/3,k=shade===1?col:dim(col,shade)
     vertex(buf,a,phase,t,k,i)
     vertex(buf,b,u+phase,t,k,i)
-    vertex(buf,f,phase+(g?u:u*.5),t+v,col,i)
+    vertex(buf,f,phase+(g?u-inset:u*.5),t+v,col,i)
     buf.idx.push(n,n+1,n+2)
     if(g){
-      vertex(buf,g,phase,t+v,col,i)
+      vertex(buf,g,phase+inset,t+v,col,i)
       buf.idx.push(n,n+2,n+3)
     }
   }

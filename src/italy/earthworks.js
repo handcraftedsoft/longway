@@ -140,6 +140,31 @@ export function snowToe(e,u,side){
   return (rise+arc)*(rise+arc)/(4*arc)
 }
 
+// A plough bank rounds into both the snowfield above the road and
+// the apron below. Join the two gradients with a quadratic tangent
+// instead of folding the surface at the first uncut survey sample.
+export function snowCut(delta,face){
+  const span=min(1.55,.96*face)
+  if(!span)return 0
+  const near=max(0,span-abs(abs(delta)-face))
+  return clamp(delta,-face,face)-Math.sign(delta)*near*near/(4*span)
+}
+
+// The last ridge above the switchbacks runs out beside the road
+// before the car park. Keep an open shoulder for the plough, then
+// round up to an uneven cornice and back into the surveyed valley.
+export function snowSpur(y,pad,u,e){
+  const section=band(1177,1228,1264,1317,u)
+  if(!section||e<=8.7||e>=41)return y
+  const roll=noise(.064*u,.174*e)-.5
+  const head=21.3+2.28*roll+2.1*(noise(.02*u,4)-.5)
+  const distance=smooth(8.7,head,e)
+  const lip=band(8.7,15,head+2.3,41,e)
+  const crest=2.92+.61*roll+1.38*(noise(.037*u,.014*e)-.5)
+  const bank=pad+crest*distance-.048*max(0,e-head)**1.93
+  return mix(y,max(y,bank),section*lip)
+}
+
 export function earthworks(id,compact=false){
   const turn=turnForTile(id)
   if(!turn)return
@@ -215,7 +240,7 @@ export function earthworks(id,compact=false){
       const rib=pass?.69*(noise(r.s*.163,(off-r.s*.279)*.167)-.5)+
         .472*(noise(r.s*.384,off*.371)-.5):0
       const face=rise*(1+rib*smooth(0,8,rise))
-      const wall=pad+clamp(y-pad,-face,face)
+      const wall=pad+(pass&&!compact?snowCut(y-pad,face):clamp(y-pad,-face,face))
       y=mix(y,wall,t)
       if(!pass&&near.side>0){
         // The turf abuts the outside of the gravel lip. Keep the
@@ -233,6 +258,7 @@ export function earthworks(id,compact=false){
         q.wet=max(q.wet,smooth(5.53,3.7,y)*port)
       }
       if(pass){
+        if(near.side<0)y=snowSpur(y,pad,near.u,e)
         const view=band(1287,1331,1413,1457,near.u)
         const apron=smooth(near.side<0?19:39,near.side<0?13:24,e)
         y=mix(y,pad+max(0,e-6)*.012,view*apron)
@@ -268,7 +294,13 @@ export function earthworks(id,compact=false){
   function mouth(s){
     return atFork(line.turn,s-line.lap*LENGTH)
   }
-  const extra=[]
+  // Concentrate the extra columns on the upper switchback. With a
+  // 16-bit ground mesh, extending them into the other tiles would
+  // resample the contact surface under the main road and its rocks.
+  const extra=[],lip=[]
+  const upperStart=pass&&!compact?Math.floor(line.at(1100).s/TILE):Infinity
+  const upperEnd=pass&&!compact?Math.floor(line.at(1320).s/TILE):-Infinity
+  const upper=tile=>tile>=upperStart&&tile<=upperEnd
   function offsets(original){
     const out=[]
     // Preserve all common vertices. A regular grid lets the existing
@@ -277,8 +309,16 @@ export function earthworks(id,compact=false){
       const x=original[i],y=original[i+1]
       out.push(x)
       if(x<23||x>=reach||y==null)continue
-      const n=ceil((y-x)/(compact?5.48:3.72))
+      // The upper snow cut crosses the 213..252 m terrace. Keep
+      // every existing cross-section knot and split each 3.25 m
+      // interval in three so the banks resolve in both axes.
+      const fine=upper(id)&&x>=213&&y<=252
+      const n=ceil((y-x)/(compact?5.48:3.72))*(fine?3:1)
       for(let k=1;k<n;k++){
+        if(fine&&k%3){
+          const l=out.length-k%3
+          lip.push([out.length,l,l+3,(k%3)/3])
+        }
         extra.push([out.length,out.length-k,out.length-k+n,k/n])
         out.push(mix(x,y,k/n))
       }
@@ -286,10 +326,19 @@ export function earthworks(id,compact=false){
     return out
   }
   function seam(ground,cols,rows){
+    // Keep the surveyed cornice intact in both shadow cascades. On
+    // either side the terrain can still use the regular coarse pitch.
+    if(upper(id)){
+      const from=max(0,Math.floor((line.at(1177).s-start-7)*rows/TILE))
+      const to=min(rows,Math.ceil((line.at(1317).s-start+7)*rows/TILE))
+      if(from<to)ground.snowRows=new Uint16Array([from,to])
+    }
     for(const end of [0,1]){
-      if(turnForTile(id+2*end-1))continue
+      const next=id+2*end-1
+      const edge=!turnForTile(next)?extra:!upper(next)?lip:null
+      if(!edge?.length)continue
       const base=cols*rows*end
-      for(const [n,i,j,k] of extra)for(let dim=0;dim<2;dim++){
+      for(const [n,i,j,k] of edge)for(let dim=0;dim<2;dim++){
         const p=ground.p
         p[3*(base+n)+dim]=mix(p[3*(base+i)+dim],p[3*(base+j)+dim],k)
       }

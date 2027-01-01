@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {cubeTexture,reflectVector,positionLocal,normalLocal,positionWorld,cameraPosition,normalView,screenCoordinate,output,attribute,varying,texture,mix,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn} from 'three/tsl'
+import {cubeTexture,reflectVector,positionLocal,normalLocal,positionWorld,cameraPosition,normalView,screenCoordinate,output,attribute,varying,texture,sampler,mix,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn,Fn} from 'three/tsl'
 import {shoreAir} from '../light.js'
 import {lightCanopy} from './lamina.js'
 import {berths,pavement} from './berths.js'
@@ -7,6 +7,19 @@ import {windows} from './rooms.js'
 import {cutStone} from './cut-stone.js'
 import {pattern as P,pocket as Q} from './patterns.js'
 import {setBounds} from '../relief.js'
+import {ProbeMetal} from '../probe-metal.js'
+
+// Keep explicit derivatives in uniform control flow. The paving
+// visibility strip, wall paint and sign art each cover only a subset
+// of the materials in a shared district draw. Even anisotropic taps
+// can be skipped when a triangle uses another finish.
+const finishSample=wgslFn(`
+fn finishSample(used:bool,at:vec2f,local:vec2f,mapTex:texture_2d<f32>,sm:sampler)->vec4f{
+  let dx=dpdx(local);
+  let dy=dpdy(local);
+  if(!used){return vec4f(1.);}
+  return textureSampleGrad(mapTex,sm,at,dx,dy);
+}`)
 
 // Signs, street furniture, houses and boats have the same surface
 // layout. Passing the *unwrapped* UV gradients avoids blurred mortar
@@ -25,7 +38,17 @@ export function district(maps,l,cube){
   // behind stacked hillside houses before fragment shading, and a cutout pass
   // strictly for trim/shrubs (leaves, vines, arches, rose window).
   function buildMaterial(cutout,metalwork=false){
-    const material=new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:.84})
+    // Alpine detail is the only district layer with a directional
+    // metal return. Keep the SH integral for diffuse light and avoid
+    // reflecting the snow a second time as an ambient white sheet.
+    const Surface=metalwork?ProbeMetal:T.MeshStandardNodeMaterial
+    const finishes=[]
+    const read=(...args)=>{
+      const value=finishSample(...args).toVar()
+      finishes.push(value)
+      return value
+    }
+    const material=new Surface({side:T.DoubleSide,roughness:.84})
     material.name=cutout?'Lario / cutout trim':'Lario / painted façades'
     const ink=varying(attribute('ink','vec4'))
     const slot=ink.w.mul(255).round()
@@ -91,7 +114,7 @@ export function district(maps,l,cube){
       const grainUV=maps.botteghe?lime.select(coat,range):range
       const at=index.add(grainUV.fract().mul(31/32).add(1/64)).div(delta)
       const scale=grainUV.mul(31/32).div(delta)
-      const sample=map=>texture(map,at).grad(dFdx(scale),dFdy(scale)).rgb
+      const sample=map=>read(built,at,scale,texture(map),sampler(map)).rgb
       const rgb=sample(base),bump=sample(relief)
       const wet=slot.equal(P.tidal).select(positionWorld.y.add(rgb.r.mul(.32)).smoothstep(4.33,4.735).oneMinus(),0)
       // Continuous multi-frequency weathered Lombardy coppi terracotta variation
@@ -105,9 +128,9 @@ export function district(maps,l,cube){
       // The photograph already lays the barrel courses along roof
       // space. Emphasise the tight valleys in that filtered texture,
       // so the grooves follow the hips and upper courses of each roof.
-      const coppiRidge=rgb.g.smoothstep(.064,.243).mul(.716).add(.472)
+      const coppiRidge=rgb.g.smoothstep(.082,.282).mul(.947).add(.258)
       const mossMask=roofMacro.mul(.28).add(roofMid.mul(.26)).add(roofMicro.mul(.20)).add(rgb.r.sub(.5).mul(.54)).smoothstep(-.02,.52)
-      const roofHue=mix(vec3(.88,.54,.32),vec3(1.24,.88,.56),roofMacro.mul(.24).add(roofMid.mul(.18)).add(.50).clamp(0,1))
+      const roofHue=mix(vec3(.59,.52,.20),vec3(.98,.94,.34),roofMacro.mul(.24).add(roofMid.mul(.18)).add(.50).clamp(0,1))
       const tilePatch=roofMacro.mul(.13).add(roofMid.mul(.11)).add(roofMicro.mul(.07)).add(courseTile).add(.88).clamp(.48,1.22).mul(coppiRidge)
       const plasterWall=slot.equal(P.plaster)
       // Weathered Lombardy intonaco variation, subtle lime-mortar courses, rain-drip
@@ -155,7 +178,7 @@ export function district(maps,l,cube){
         const du=distance.y.mul(across/width)
         const dv=along.mul(1-2*pad/height)
         const uvGrad=vec2(du,dv)
-        const rawSky=texture(maps.ormeggi,at).grad(dFdx(uvGrad),dFdy(uvGrad)).a
+        const rawSky=read(walk,at,uvGrad,texture(maps.ormeggi),sampler(maps.ormeggi)).a
         const sky=mix(float(1),rawSky,inSpan)
         const ambient=sky.pow(1.25).clamp(.42,1)
         material.aoNode=walk.select(ambient,1)
@@ -230,7 +253,7 @@ export function district(maps,l,cube){
       const offset=vec2(1/64,lower.select(33/64,1/64))
       const st=XY.add(range.fract().mul(size).add(offset)).mul(.25)
       const d=lime.select(uv(),range.mul(size).mul(.25))
-      const transfer=texture(signs,lime.select(uv(),st)).grad(dFdx(d),dFdy(d))
+      const transfer=read(graphic.or(lime),lime.select(uv(),st),d,texture(signs),sampler(signs))
       const painted=slot.equal(P.hull),shutter=slot.equal(P.louvre)
       const row=uv().y.mul(32)
       const weight=dFdx(row).abs().add(dFdy(row).abs()).smoothstep(.192,.721).oneMinus()
@@ -291,11 +314,11 @@ export function district(maps,l,cube){
       const packed=mix(rawSnow,rawSnow.mul(vec3(.70,.71,.74)).add(gritGrain),gritToe.mul(.68))
       // Blue light filters through the compressed snow on the cut.
       // Preserve white powder on roofs and the windrow crest.
-      const colour=packed.mul(mix(vec3(1),vec3(.635,.706,.806),exposed))
+      const colour=packed.mul(mix(vec3(1),vec3(.668,.735,.818),pockets))
       // Render P.hull bodywork cleanly in true vertex-tinted glossy alpine car paint
       // (without maps.botteghe on Pass, P.hull previously fell through to borghi's
       // blue motorway sign cell!).
-      material.colorNode=painted.select(tint,snow.select(tint.mul(colour),slate.select(shelf.colour,
+      material.colorNode=painted.select(tint.mul(.82),snow.select(tint.mul(colour),slate.select(shelf.colour,
         zinc.select(tint.mul(crust.r.add(.273)),material.colorNode))))
       // Brown enamel absorbs light between the reflective letters.
       // Keep their cream stroke and its antialiased boundary intact.
@@ -323,8 +346,8 @@ export function district(maps,l,cube){
         // The snowfield fills most of the lower probe. A thin clear
         // coat reflects it at grazing angles and reveals paint at
         // normal incidence. Use the actual Fresnel coverage here.
-        const weight=painted.select(grazing.mul(.29).add(.017),zinc.select(grazing.mul(.25).add(plated),0))
-        const image=cubeTexture(cube,reflectVector,painted.select(1.27,2.25))
+        const weight=painted.select(grazing.mul(.48).add(.029),zinc.select(grazing.mul(.25).add(plated),0))
+        const image=cubeTexture(cube,reflectVector,painted.select(1.68,2.25))
         const response=image.rgb.min(3.4).mul(weight).mul(l.specular)
         material.emissiveNode=material.emissiveNode.add(response)
       }
@@ -363,6 +386,14 @@ export function district(maps,l,cube){
     }
     const surface=mix(finish,vec3(.012,.020,.014),aerialSign.mul(.96))
     material.outputNode=vec4(shoreAir(surface,positionWorld,cameraPosition,l.dir,l.gold,l.lario??0),output.a)
+    if(finishes.length){
+      const start=cutout?'maskNode':'colorNode'
+      const previous=material[start]
+      material[start]=Fn(()=>{
+        for(const value of finishes)value.toStack()
+        return previous
+      })()
+    }
     return material
   }
   const splitOpaque=!maps.compact&&!maps.powder

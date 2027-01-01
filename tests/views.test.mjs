@@ -209,3 +209,25 @@ test('An isolated reflection after five frames of reuse leaves its cube face fir
   }
   assert.equal(faces.length,192)
 })
+
+test('Consecutive late frames separate reflection work before a backlog forms',()=>{
+  const budget=new ViewBudget()
+  budget.next(1,0,true,true,false)
+  budget.sample(35)
+  assert.equal(budget.next(1,0,false,false,false).work,0)
+  budget.sample(38)
+  const faces=[]
+  for(let i=0;i<6;i++){
+    const plan=budget.next(1,0,false,false,false)
+    assert.equal(plan.work,2)
+    assert.equal(plan.detail,0)
+    assert.equal(plan.water,plan.face===null)
+    if(plan.face!==null)faces.push(plan.face)
+    budget.sample(19)
+  }
+  assert.deepEqual(faces,[1,2,3])
+  const recovered=budget.next(1,0,false,false,false)
+  assert.equal(recovered.work,0)
+  assert.equal(recovered.face,4)
+  assert.ok(recovered.water)
+})

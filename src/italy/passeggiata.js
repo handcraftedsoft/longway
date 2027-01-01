@@ -9,8 +9,8 @@ const tan=0xb47c5f,calf=0xc18f6c,espresso=0x30251f
 export const walkers=[
   // Station, signed offset, facing, shirt, bottoms, head, pose, stature, hat, optional hand gesture
   [478.7,6.40,PI+.066,0xf2e8d2,0xe6dbc6,0x422c21,2,.947,0xd9bd8d],
-  [479.1,7.34,PI-.082,0xc6bfb7,0x243144,0x37271e,3,1.064,0],
-  [482.2,-4.65,PI+.194,0xece1cd,0x8f9b7b,0x291b15,2,.979,0],
+  [479.1,7.34,PI+.19,0xe0d3bd,0x243144,0x37271e,3,1.064,0],
+  [482.2,-4.65,PI+.194,0xf0e4d2,0xdfd5bd,0x291b15,2,.979,0],
   [490.8,5.32,PI+.34,0xefe3d5,0xad674e,0x523824,2,.93,0],
   [496.3,4.82,PI+.16,0xb6c4ce,0x3d4a56,0x34261e,0,1.00,0],
   [494.5,-4.9,.24,0xd4c4ae,0x6e523e,0x442d1e,0,.94,0],
@@ -109,11 +109,59 @@ function carriage(m,s,phase,glance){
   }
 }
 
-function walk(m,shirt,pants,cap,pose,s,straw,basket,phase,glance,talking){
+// Ground contact, gesture and clothes belong to the person at a
+// station. Inserting a diner or another walker must never flip the
+// leading foot of an existing couple.
+function strideAt(u,standing,talking){
+  if(standing)return {phase:0,glance:talking?-.125:.065}
+  switch(u){
+    case 478.7:return {phase:-.85,glance:-.68,basket:true,length:.305}
+    case 479.1:return {phase:1,glance:.67,tote:true}
+    case 482.2:return {phase:.88,glance:.73,basket:true,length:.391}
+    case 464.4:return {phase:.88,glance:-.41}
+    default:return {phase:(cos(u*2.51)>0?.92:-.87)+.073*sin(u*3.1),glance:.375*sin(u*3.44)}
+  }
+}
+
+// Follow the leading shin in the lower third of the skirt. The
+// weight of the fabric draws folds vertically near the waistband
+// and spreads them into an uneven, turned hem below the knee.
+function skirt(m,s,fabric,hem,phase){
+  const cloth=[
+    [hem,.263,.227,-.008],[hem+.021,.253,.222,-.005],[hem+.073,.226,.198],
+    [.581,.202,.162],[.728,.167,.129],[.836,.155,.114],[.935,.126,.099],[1.012,.109,.082]
+  ]
+  m.rings(cloth.length-1,16,P.plaster,1,(t,a)=>{
+    const [y,rx,rz,dz=0]=cloth[Math.round(t*(cloth.length-1))]
+    const sweep=Math.max(0,1-t*1.59)
+    const wave=sin(6*a+t*1.63+phase)+.48*sin(3*a-t*2.62)
+    const flare=1+wave*(.055+.067*sweep)
+    const lift=sweep*(.011*sin(3*a+phase)+.006*cos(5*a))
+    const swing=phase*sweep
+    const x=rx*cos(a)*flare+.033*swing
+    const z=dz+rz*sin(a)*flare-.058*swing*cos(a)
+    return [x*s,(y+lift)*s,z*s,dim(fabric,.985+.114*wave-.078*sweep)]
+  })
+}
+
+function shoulderBag(m,s){
+  const hide=0x664128
+  // One continuous shoulder strap descends behind the upper arm.
+  m.pipe([[-.298,.743,-.169],[-.221,.971,-.17],[-.161,1.232,-.132],
+    [-.15,1.351,-.066],[-.149,1.368,.018],[-.164,1.308,.107],
+    [-.211,1.174,.114],[-.287,.755,.068]].map(p=>p.map(t=>t*s)),.015*s,hide,5)
+  form(m,0xab8156,s,-.291,-.04,[
+    [.506,.045,.094],[.528,.068,.147],[.721,.069,.164,-.01],
+    [.756,.061,.157,-.016,hide],[.759,.046,.135,-.015,0x573a26]
+  ],10,P.plaster,.018)
+}
+
+function walk(m,shirt,pants,cap,pose,s,straw,gait,talking){
+  const {basket,tote,phase,glance,length}=gait
   const dress=pose===2,shorts=pose===3,standing=pose===1
   const skin=dress?calf:tan
   const stride=standing?0:phase*(dress?.172:.247)
-  const hem=basket?.305:!straw?.469:s<.94?.384:.343
+  const hem=length??(!straw?.469:s<.94?.384:.343)
   const shoe=dress?0x835133:0x463126
   for(const side of [-1,1]){
     const step=standing?side*(talking?.073:-.041):-side*stride,x=side*(standing?.111:.092)
@@ -129,17 +177,14 @@ function walk(m,shirt,pants,cap,pose,s,straw,basket,phase,glance,talking){
     if(!dress||hem>.36)leg.push([.36,.047,.057,.51*step+.018])
     if(dress)leg.push([hem+.067,.038,.041,.331*step])
     else leg.push([.44,.052,.061,.43*step+.042],[.55,.064,.068,.36*step+.021],
-      [.745,.078,.091,.12*step],[.827,.074,.095])
+      [.745,shorts?.06:.078,shorts?.069:.091,.12*step],[.827,shorts?.047:.074,shorts?.058:.095])
     form(m,c,s,x,0,leg,7)
     if(shorts)form(m,pants,s,x,0,[[.466,.083,.085,.38*step+.03],
-      [.482,.086,.087,.38*step+.028],[.71,.09,.106,step*.21],[.849,.089,.105]],8,P.plaster,.032)
+      [.482,.086,.087,.38*step+.028],[.708,.088,.099,step*.173],[.771,.071,.083,step*.081],[.826,.059,.068,-.009]],8,P.plaster,.032)
   }
   m=carriage(m,s,standing?0:phase,glance)
   if(dress){
-    form(m,pants,s,0,0,[
-      [hem,.267,.235,-.014],[hem+.028,.259,.224,-.006],[.55,.206,.161],
-      [.728,.164,.133],[.836,.155,.114],[.935,.126,.099],[1.012,.109,.082]
-    ],16,P.plaster,.094)
+    skirt(m,s,pants,hem,phase)
     form(m,shirt,s,0,0,[
       [.97,.122,.086],[1.029,.119,.083],[1.158,.144,.103,.019],
       [1.252,.158,.107,.026],[1.30,.156,.078,.014],[1.32,.142,.059]
@@ -151,25 +196,26 @@ function walk(m,shirt,pants,cap,pose,s,straw,basket,phase,glance,talking){
     form(m,dim(pants,.79),s,0,0,[[.96,.121,.093],[.994,.119,.089]],12,P.plaster,.031)
   }else{
     form(m,shirt,s,0,0,[
-      [.772,.161,.113,-.019],[.798,.169,.118,-.013],[.876,.154,.112,-.019],
+      [.742,.195,.144,-.011],[.778,.199,.149,-.012],[.875,.171,.126,-.016],
       [.947,.158,.111,-.012,dim(shirt,.943)],[1.037,.155,.117,-.017],
       [1.162,.181,.117,.009],[1.27,.207,.11,.017],
       [1.323,.189,.103],[1.381,.127,.086],[1.4,.069,.065,0,dim(shirt,.87)]
     ],12,P.plaster,.037)
     m.lathe(0,1.359*s,0,[[.102*s,0],[.073*s,.064*s],[.05*s,.057*s]],shirt,9,P.plaster)
   }
+  if(tote)shoulderBag(m,s)
   head(m,s,0,1.415,.047,skin,cap,straw,dress)
   for(const side of [-1,1]){
     const point=(x,y,z,r)=>[x*side*s,y*s,z*s,r*s]
     const speaking=talking&&side>0
-    const swing=standing?speaking?.291:side*.064+.062:side*stride
+    const swing=standing?speaking?.291:side*.064+.062:tote&&side<0?-.116:side*stride
     // A slight bend opens the space between forearm and waist.
     // The gesturing palm turns up, while the other hand hangs down.
     const angle=standing?side>0?.64:.34:Math.max(0,swing*2.77+.21)
     const holding=basket&&side===-1
     const upper=point(dress?.14:.163,1.326,0,dress?.037:.045)
     const elbow=point(dress?.209:.253,1.062+.027*phase+.018*angle,swing*.59-.052,.038)
-    const wrist=speaking?point(.261,1.275,.308,.027):
+    const wrist=speaking?point(.261,1.275,.308,.027):tote&&side<0?point(.311,.877,.043,.027):
       point(holding?.235:dress?.192:.22,holding?.838:standing?.837+.233*angle:.819+.44*swing*swing+.062*angle,
         standing?.089+.267*angle:holding?.05:swing+.064+.063*angle,.026)
     if(!dress)m.pipe([upper,point(.191,1.293,-.006,.067),point(.206,1.229,.15*swing-.021,.068),
@@ -203,11 +249,11 @@ const patrons=[
   [0xf5ebcb,0x435c72,0x594237,.94,0]
 ]
 
-export function guest(m,frame,id){
+export function guest(m,frame,id,gesture=id%5){
   m.origin(frame)
   const [shirt,trousers,cap,s,hat]=patrons[id%patrons.length]
   const hip=seatHeight+.068*s
-  const lean=id%2?.037:.112
+  const lean=[.032,.068,.113,.126,.046][gesture]
   for(const side of [-1,1]){
     const x=side*.079*s,z=.299*s
     const seat=[x,hip,.014,.068*s]
@@ -226,24 +272,36 @@ export function guest(m,frame,id){
   const y=seatHeight+.63*s
   head(m,s,0,y/s,lean/s+.035,tan,cap,hat,false)
   for(const side of [-1,1]){
-    const reach=side===1&&id%3===0
-    const elbow=[side*.20,reach?.85:.778,.17+lean*.57]
-    m.pipe([[side*.155*s,y-.119,lean],elbow],.047*s,shirt,6,P.plaster)
-    m.pipe([elbow,[side*.14,.834,.286],[side*.101,reach?.962:.84,reach?.221:.365]],.031*s,calf,5)
+    const active=side===(gesture%2?1:-1)
+    const sip=active&&gesture<2,chat=active&&gesture===2
+    const elbow=[side*(sip?.256:.208),sip?.876:chat?.855:.787,.176+lean*.57]
+    const wrist=sip?[side*.124,y+.027,lean+.194]:
+      chat?[side*.165,.962,.285]:[side*.14,.834,.287]
+    const palm=sip?[side*.094,y+.052,lean+.17]:
+      chat?[side*.106,.992,.321]:[side*.11,.843,.341]
+    m.pipe([[side*.155*s,y-.119,lean,.063*s],elbow],.044*s,shirt,6,P.plaster)
+    m.pipe([elbow,[...wrist,.023*s],[...palm,.03*s]],.034*s,calf,6)
+    if(sip){
+      // The espresso rim is just in front of the lower lip.
+      const ivory=0xeee6d9,cx=side*.042,cz=lean+.174
+      m.lathe(cx,y+.017,cz,[[.024,0],[.031,.01],[.038,.063],
+        [.033,.065],[.032,.052,espresso],[0,.052,espresso]],ivory,9)
+      m.pipe([[cx+side*.033,y+.032,cz],[cx+side*.056,y+.026,cz],
+        [cx+side*.059,y+.065,cz],[cx+side*.036,y+.069,cz]],.006,ivory,4)
+    }
   }
 }
 export function strollers(m,line,chairs,pavementHeight){
   if(m.compact)return
   const original=m.layer
   m.layer='detail'
-  for(const [i,[u,off,yaw,shirt,pants,cap,pose,s,hat,talking]] of walkers.entries()){
+  for(const [u,off,yaw,shirt,pants,cap,pose,s,hat,talking] of walkers){
     const p=line.at(u)
     if(!m.owns(p.s))continue
     const y=pavementHeight(u,off)
     m.origin(besideLane(p,off,y,yaw))
-    const glance=i===1?.67:i===0?-.37:talking?-.125:pose===1?.065:.375*sin(u*3.44)
-    walk(m,shirt,pants,cap,pose,s,hat,i===0,(i%2?-.86:1)*(.83+.176*cos(u*1.62)),glance,talking)
+    walk(m,shirt,pants,cap,pose,s,hat,strideAt(u,pose===1,talking),talking)
   }
-  for(const [frame,id] of chairs)guest(m,frame,id)
+  for(const [frame,id,gesture] of chairs)guest(m,frame,id,gesture)
   m.layer=original
 }

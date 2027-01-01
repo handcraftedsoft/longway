@@ -4,7 +4,7 @@ import {PlayerDrive} from '../src/player-drive.js'
 import {STEP} from '../src/drive.js'
 import {collide} from '../src/road-contact.js'
 import {frame,route,section,crossings,LENGTH,TILE} from '../src/route.js'
-import {bridgeCentre,guide,wingLength,throat,throatLength,bridgeLine,parapet,giveWay} from '../src/bridge-profile.js'
+import {bridgeCentre,guide,footwayTop,wingLength,throat,throatLength,bridgeLine,parapet,giveWay} from '../src/bridge-profile.js'
 import {bridges} from '../src/bridge.js'
 import {sealHeight} from '../src/road-profile.js'
 import spyder from '../src/valdora.json' with {type:'json'}
@@ -290,5 +290,32 @@ test('Both broad glacial beds sit below their terraces with a smooth approach to
       prev=h
       h=next
     }
+  }
+})
+
+test('Both chassis roll across the snowy footway caps on stone in either direction',()=>{
+  const c=crossings.find(c=>c.walk)
+  for(const chassis of [undefined,spyder])for(const direction of [1,-1])for(const leave of [false,true]){
+    const edge=direction*(leave?-1:1)>0?c.from:c.to
+    const drive=new PlayerDrive(edge-direction*2.25,chassis,{rolling:true})
+    const v=drive.state
+    Object.assign(v,{offset:-2.28,steer:direction>0?0:Math.PI,longitudinal:3,speed:3,gear:1,parked:false})
+    let prev,top=false,base=false,solid=false
+    for(let tick=0;tick<600;tick++){
+      drive.step({})
+      const heights=v.tyres.map(t=>t.height-c.grade[0])
+      top||=Math.max(...heights)>footwayTop-.002
+      base||=Math.min(...heights)<.002
+      if(prev)for(let i=0;i<4;i++){
+        assert.ok(abs(heights[i]-prev[i])<.04,'tyre climbed an entire step at '+v.s)
+      }
+      if(Math.min(...heights)>footwayTop-.002){
+        assert.equal(v.loose,0)
+        solid=true
+      }
+      prev=heights
+      if(direction*(v.s-edge)>2.25)break
+    }
+    assert.ok(top&&base&&(!leave||solid))
   }
 })

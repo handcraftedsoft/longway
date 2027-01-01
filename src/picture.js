@@ -36,6 +36,6 @@ const desktop={
 export function cloudStrips(width){
   return width===1024?64:Math.max(32,width/128)
 }
-export function picture(quality,small=compactGraphics){
+export function picture(quality,small=compactGraphics||webgl){
   return (small&&quality!=='film'?compact:desktop)[quality]
 }

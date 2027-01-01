@@ -151,27 +151,40 @@ function spray(id){
   }
   sprig(id,back,211,238,78,8,66,1.13)
 }
-function mophead(){
-  // One rounded head seen from the side. Each floret has its own
-  // azimuth, foreshortening and soft occlusion in the heart of the dome.
-  twig(256,493,256,142,6.4)
-  for(let i=0;i<7;i++){
-    const a=(i%2?1:-1)*(1.09+.63*r()),y=421-i*30
-    const h=115+50*r(),d=.42*h
-    const u=256+d*sin(a),v=y-d*cos(a)
-    twig(256,y,u,v,3.6)
-    leaf(3+i%3,u+.42*h*sin(a),v-.42*h*cos(a),h,a,[.92,1.05,1.34],1.33)
-  }
-  const count=148
+function floretHead(x0,y0,radius,count,angle,light){
+  // Raised petal centres over a flatter umbel. A few flowers droop
+  // independently past the rim and catch light on their folded edges.
   for(let i=0;i<count;i++){
-    const a=i*2.3999632,t=Math.sqrt(1-i/count)
+    const a=i*2.3999632+angle,t=Math.sqrt(1-i/count)
     const x=sin(a)*t,y=cos(a)*t,z=Math.sqrt(1-t*t)
-    const l=(.53+.52*z-.15*y)*(.76+.39*r())
-    const u=256+145*x+r()*15-7,v=165+126*y+r()*13-6
-    // Each floret sits on the dome, with its own local creases.
-    leaf(11+(i%2),u,v,37+34*r(),a+PI/2,[l,l*.236,l*.354],.52+z*.51,.55*x,-.55*y)
-    disk(u,v,1.3+r()*1.86,[201*l,103*l,56*l])
+    const fall=sin(5*a+angle)*.076+cos(3*a)*.08
+    const u=x0+radius*x*(1+fall)+r()*9-4
+    const v=y0+radius*(.817*y*(1+fall)+.19*x*sin(angle))+r()*9-4
+    const l=light*(.46+.68*z-.16*y+.13*x)*(.73+.46*r())
+    const size=radius*(.21+.29*r())
+    leaf(11+(i%2),u,v,size,a+PI/2,[l,l*.232,l*.286],.52+z*.55,.68*x,-.68*y)
+    disk(u,v,.85+r()*1.45,[223*l,142*l,91*l])
   }
+}
+function mophead(){
+  // Three overlapping flower heads with a single rooted basal stem.
+  // Smaller flowers and different tilts keep the outer silhouette
+  // broken even when the plant is viewed edge-on from the pavement.
+  twig(256,495,251,233,6.5)
+  const heads=[[145,199,88,82,1.7,.87],[374,187,82,74,3.84,.98],[244,117,95,96,.17,1.12]]
+  for(const [x,y] of heads){
+    const x0=x*.42+149,y0=255+.381*(y-121)
+    twig(253,350,x0,y0,4.7)
+    twig(x0,y0,x,y,3.5)
+  }
+  for(let i=0;i<12;i++){
+    const a=(i%2?1:-1)*(.63+.91*r()),y=453-i*18
+    const h=101+54*r(),d=.39*h
+    const u=254+d*sin(a),v=y-d*cos(a)
+    twig(254,y,u,v,3.91)
+    leaf(3+i%3,u+.39*h*sin(a),v-.39*h*cos(a),h,a,[.87,1.06,1.32],1.52)
+  }
+  for(const head of heads)floretHead(...head)
 }
 function glicine(){
   for(let k=0;k<22;k++){

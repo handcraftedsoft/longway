@@ -238,17 +238,16 @@ export async function* surfaceSequence(jobs){
   }
 }
 
-// All regions and progressive levels share the device's four encoders.
-const presses=new WeakMap()
-function surfacePress(device){
-  if(presses.has(device))return presses.get(device)
-  const code=blocks+`
+// A strip need not end on a workgroup boundary. The final lanes
+// must stop at this strip's end even when more source rows exist.
+// The whole-mip path uses a zero length and only checks the source.
+export const surfaceCode=blocks+`
 @group(0) @binding(5) var<uniform> strip:vec4u;
 @compute @workgroup_size(8,8)
 fn aggregate(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(src);
   let p=vec3u(id.x,id.y+strip.x,0u);
-  if(any(p.xy*4u>=size)){return;}
+  if(any(p.xy*4u>=size)||(strip.y!=0u&&id.y>=strip.y)){return;}
   let offset=id.y*((size.x+63u)/64u*16u)+id.x;
   var colours:array<vec4f,16>;
   for(var i=0u;i<16u;i++){colours[i]=textureLoad(src,texel(p,i),0);}
@@ -258,7 +257,7 @@ fn aggregate(@builtin(global_invocation_id) id:vec3u){
 fn mineral(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(src);
   let p=vec3u(id.x,id.y+strip.x,0u);
-  if(any(p.xy*4u>=size)){return;}
+  if(any(p.xy*4u>=size)||(strip.y!=0u&&id.y>=strip.y)){return;}
   let offset=id.y*((size.x+63u)/64u*16u)+id.x;
   var u:array<f32,16>;var v:array<f32,16>;
   for(var i=0u;i<16u;i++){
@@ -272,7 +271,7 @@ fn mineral(@builtin(global_invocation_id) id:vec3u){
 fn occlusion(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(src);
   let p=vec3u(id.x,id.y+strip.x,0u);
-  if(any(p.xy*4u>=size)){return;}
+  if(any(p.xy*4u>=size)||(strip.y!=0u&&id.y>=strip.y)){return;}
   let offset=id.y*((size.x+63u)/64u*16u)+id.x;
   var u:array<f32,16>;var v:array<f32,16>;
   for(var i=0u;i<16u;i++){
@@ -285,7 +284,7 @@ fn occlusion(@builtin(global_invocation_id) id:vec3u){
 fn masks(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(src);
   let p=vec3u(id.x,id.y+strip.x,0u);
-  if(any(p.xy*4u>=size)){return;}
+  if(any(p.xy*4u>=size)||(strip.y!=0u&&id.y>=strip.y)){return;}
   let offset=id.y*((size.x+63u)/64u*16u)+id.x;
   var colours:array<vec4f,16>;
   for(var i=0u;i<16u;i++){
@@ -294,7 +293,23 @@ fn masks(@builtin(global_invocation_id) id:vec3u){
   }
   rgb[offset]=wear(colours);
 }`
-  const module=device.createShaderModule({label:'Film / surfaces',code})
+
+export function surfaceRows(width,height,colour){
+  const maxPixels=colour?262144:524288
+  return Math.min(256,height,Math.max(32,Math.floor(maxPixels/width/4)*4))
+}
+
+export function surfaceRange(data,y=0,rows=0){
+  data[0]=y>>2
+  data[1]=rows>>2
+  return data
+}
+
+// All regions and progressive levels share the device's four encoders.
+const presses=new WeakMap()
+function surfacePress(device){
+  if(presses.has(device))return presses.get(device)
+  const module=device.createShaderModule({label:'Film / surfaces',code:surfaceCode})
   const pipe=entryPoint=>device.createComputePipeline({layout:'auto',compute:{module,entryPoint}})
   const colour=pipe('aggregate'),relief=pipe('mineral'),masks=pipe('masks'),occlusion=pipe('occlusion')
   const stripBuf=device.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
@@ -349,19 +364,16 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
       // Bound every background compression slice by pixel area (BC7 is ~4x
       // heavier per block than BC5) and fence periodically so background
       // survey refinement finishes well inside 30 s without stalling 24 fps.
-      const maxPixels=pipeline===colour||pipeline===masks?262144:524288
       for(const [i,size] of mips.entries()){
         const view={baseMipLevel:i,mipLevelCount:1}
         const entries=[{binding:0,resource:source.createView(view)},{binding:1,resource:{buffer}},{binding:5,resource:{buffer:stripBuf}}]
         if(name==='horizon')entries.push({binding:4,resource:topo.createView(view)})
         const bg=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})
-        const sliceH=Math.min(bandHeight,size.height,Math.max(32,Math.floor(maxPixels/Math.max(4,size.width)/4)*4))
-        let sliceIdx=0
+        const sliceH=surfaceRows(size.width,size.height,pipeline===colour||pipeline===masks)
         for(let y=0;y<size.height;y+=sliceH){
           signal?.throwIfAborted()
           const rows=Math.min(sliceH,size.height-y)
-          stripData[0]=y>>2
-          device.queue.writeBuffer(stripBuf,0,stripData)
+          device.queue.writeBuffer(stripBuf,0,surfaceRange(stripData,y,rows))
           const enc=device.createCommandEncoder({label:'Film / surfaces'})
           const pass=enc.beginComputePass()
           pass.setPipeline(pipeline)
@@ -370,7 +382,6 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
           pass.end()
           enc.copyBufferToTexture({buffer,bytesPerRow:Math.ceil(size.width/64)*256},{texture,mipLevel:i,origin:[0,y,0]},{width:size.width,height:rows})
           device.queue.submit([enc.finish()])
-          sliceIdx++
           if(size.width>=2048){
             await device.queue.onSubmittedWorkDone()
             signal?.throwIfAborted()
@@ -381,8 +392,7 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
         }
       }
     }else{
-      stripData[0]=0
-      device.queue.writeBuffer(stripBuf,0,stripData)
+      device.queue.writeBuffer(stripBuf,0,surfaceRange(stripData))
       const enc=device.createCommandEncoder({label:'Film / surfaces'})
       for(const [i,size] of mips.entries()){
         const pass=enc.beginComputePass()

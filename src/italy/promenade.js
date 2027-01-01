@@ -82,8 +82,10 @@ function waterside(m,line){
       const edge=portKerb*side,cap=edge+.245*side
       const verge=walkEdge(u,side)
       const far=walkEdge(u+step,side)
-      ribbon(edge,-.451,edge,top,stone,P.wall,2.417,-.451,edge,after,edge,.59)
-      ribbon(edge,top,cap,top,marble,P.plaster,1.68,after,edge,after,cap)
+      // One block spans the weather face and the kerb top.
+      const block=dim(0x887c70,.822+.23*rng(u*893+side*77)())
+      ribbon(edge,-.451,edge,top,block,P.wall,2.417,-.451,edge,after,edge,.57)
+      ribbon(edge,top,cap,top,dim(block,1.18),P.paving,1.68,after,edge,after,cap,.89)
       const rock=side>0?0xc9beb0:0xd8cbbd
       if(m.compact){
         ribbon(cap,top,verge,top-.025,rock,side>0?P.paving:P.setts,pitch,after,cap,after-.025,far)
@@ -102,7 +104,7 @@ function waterside(m,line){
         ribbon(cap,top+.003,cap+edgeWidth,top+.003,0x978678,P.setts,1.166,
           after+.003,cap,after+.003,cap+edgeWidth,.75)
         const slab=side*3.546
-        ribbon(edge,top,slab,top+.012,stone,P.plaster,1.41,after,edge,after+.012,slab,.766)
+        ribbon(edge,top,slab,top+.012,dim(block,1.3),P.plaster,1.41,after,edge,after+.012,slab,.766)
         if(taper*next>.998){
           m.origin(a)
           const y=top+.006
@@ -705,7 +707,10 @@ export function caffe(m,line){
         if(oven)menu(m,-1.18,0,.22)
         if(lakeside||i===0&&u!==553&&u!==693&&u!==715){
           const first=oven?1:u===499.6?4:u===489.5?2*i:Math.floor(u%6)
-          for(const [j,seat] of seats.slice(0,2).entries())chairs.push([seatFrame(place,seat),first+j])
+          for(const [j,seat] of seats.slice(0,2).entries()){
+            const gesture=(Math.round(u*7)+i+3*j)%5
+            chairs.push([seatFrame(place,seat),first+j,gesture])
+          }
         }
         continue
       }

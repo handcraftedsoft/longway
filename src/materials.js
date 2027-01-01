@@ -347,7 +347,7 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let breakage=saturate(.38+.81*(beds.g-.476)+.67*(shale.g-.431)+
       .56*(thicket.g-.417)+.66*(splits.b-.51)+.58*(scale.r-.47));
   let settle=retention+torri*(.21*(breakage-.44)+.095*(noise0.g-.44)+.022-.185*steep-.065*scoured);
-  let width=ledgeWidth*(1.-.54*torri);
+  let width=mix(ledgeWidth,.093+.044*breakage,torri);
   let snow=pack*smoothstep(driftLimit-.19,driftLimit+.38,bound)*
     smoothstep(.522-width,.522+width,settle);
   let slush=1.-grit;
@@ -369,7 +369,7 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
     let sastrugiWave=sin(windAxis*2.35+sin(windAxis*.72)*1.15);
     let sastrugiSlope=cos(windAxis*2.35+sin(windAxis*.72)*1.15)*(1.+1.15*.72*cos(windAxis*.72));
     let sastrugiMask=torri*smoothstep(4.5,14.,x)*(1.-steep*.65);
-    sastrugiN=vec3f(sastrugiSlope*.185,0.,sastrugiSlope*.125)*(.68+.55*scoured)*sastrugiMask;
+    sastrugiN=vec3f(sastrugiSlope*.185,0.,sastrugiSlope*.125)*(.54+.39*scoured)*sastrugiMask;
     let trackCoord=p.x*.31-p.z*.14+2.2*(noise0.r-.5);
     trackGroove=smoothstep(.92,.992,abs(sin(trackCoord)))*torri*smoothstep(10.,28.,x)*(1.-smoothstep(85.,160.,d));
     trackN=vec3f(.22,0.,-.10)*sin(trackCoord*2.)*trackGroove;
@@ -403,12 +403,15 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let chalk=dot(rockBed,vec3f(.299,.58,.121))*vec3f(.924,.929,.971);
   let shaleFace=mix(chalk,stone*vec3f(.87,.833,.796),.35)*
     clamp(1.+.81*(breakage-.5)+.86*(block.g-.47)-.217*edgePack,.34,1.62);
-  let ice=vec3f(.93,.945,.975)*(.76+.29*depth+.19*(snowDetail.b-.681))*(1.-.11*trough-.09*trackGroove);
-  let surface=mix(mix(rockBed,shaleFace,torri),mix(dust*depth,ice,torri),snow);
+  let ice=vec3f(.93,.945,.975)*(.76+.29*depth+.19*(snowDetail.b-.681))*(1.-.052*trough-.09*trackGroove);
+  // Pale fractured dolomite reflects skylight from the surrounding
+  // snow. A dark contact texture alone reads as a hole in a drift.
+  let torriStone=max(shaleFace,vec3f(.217,.209,.197)*(.64+.67*breakage));
+  let surface=mix(mix(rockBed,torriStone,torri),mix(dust*depth,ice,torri),snow);
   let side=clamp(n.y*.54+.529,0.,1.);
-  let ao=mix(1.,clamp(.346+.63*plate.a,.42,1.19),ledge*(1.-toe)*(1.-snow))*mix(.54,1.,side)*(.67+.46*fine.g+.22*scale.b)*mix(1.,.38+.79*fissure,ledge)*(1.-.22*trough*snow-.16*trackGroove*snow);
+  let ao=mix(1.,clamp(.346+.63*plate.a,.42,1.19),ledge*(1.-toe)*(1.-snow))*mix(.54,1.,side)*(.67+.46*fine.g+.22*scale.b)*mix(1.,.38+.79*fissure,ledge)*(1.-.107*trough*snow-.16*trackGroove*snow);
   let skyLight=mix(incoming*.245+vec3f(.062,.075,.085)*ledge,vec3f(.19,.225,.285),snow*.64);
-  let reflectedSky=vec3f(.185,.220,.285)*(.64+.48*side);
+  let reflectedSky=vec3f(.146,.197,.286)*(.64+.48*side);
   // Exposed coastal cuts see the bright seaward horizon even in the
   // lee of the sun. Favour the west-facing rock and keep local fissures
   // and crevices darker. The existing vertical sky term remains separate.
@@ -418,12 +421,15 @@ fn foreground(v:vec2f,biome:vec4f,p:vec3f,eye:vec3f,n:vec3f,sun:vec3f,light:vec3
   let shade=mix(skyLight,reflectedSky,torri*(.38+.62*snow))*ao*cavity+seaFill;
   let slopeLight=max(dot(dn,sun),0.);
   let direct=(1.-roots.g*.397)*slopeLight*(.76+.372*noise0.r)*visibility*(.31+.69*cavity)*
-    (1.+torri*(.68*slopeLight-.38-.14*edgePack-.16*trough));
+    (1.+torri*(.66*slopeLight-.49-.14*edgePack-.072*trough));
   let glintGrain=smoothstep(.76,.98,grass.r*.58+snowDetail.b*.42);
   // The rolled bank collects cool skylight. Its small hollows see
   // very little direct sun once the lip masks the lower hemisphere.
-  let hollow=torri*snow*saturate(1.14*trough+.46*edgePack+.71*(1.-smoothstep(.24,.89,slopeLight)));
-  let snowLight=shade*mix(vec3f(1.),vec3f(.44,.54,.72),hollow)+light*direct*(1.-.57*hollow);
+  let hollow=torri*snow*saturate(.635*trough+.46*edgePack+.61*(1.-smoothstep(.24,.89,slopeLight)));
+  // Wind ripple relief changes the normal and sky visibility. Let
+  // the sun map and the actual slope govern the direct component.
+  let bounce=torri*(1.-snow)*vec3f(.092,.107,.137)*(.57+.43*side);
+  let snowLight=shade*mix(vec3f(1.),vec3f(.54,.685,.903),hollow)+light*direct+bounce;
   let crystal=snow*pow(max(0.,dot(normalize(normalize(eye-p)+sun),dn)),72.)*visibility*(1.25+22.*glintGrain);
   let spangle=pow(max(dot(normalize(normalize(eye-p)+sun),dn),0.),139.)*damp*visibility;
   let snowAngle=pow(max(0.,dot(normalize(eye-p),sun)),8.);

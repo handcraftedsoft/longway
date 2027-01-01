@@ -18,7 +18,7 @@ fn inside(st:vec2f, p:vec3f, eye:vec3f, n:vec3f, facing:vec4f,
     let border=min(q,1.-q)*vec2f(select(1.38,2.09,side),.53);
     let d=min(border.x,border.y);
     let angle=clamp(abs(dot(n,v)),.0,1.);
-    let fresnel=.041+.761*pow(1.-angle,4.);
+    let fresnel=.034+.743*pow(1.-angle,4.25);
     // Seat backs sit well behind the first pane. The opposite pillar
     // slides farther as the driver passes the parked cars.
     let lateral=vec3f(n.z,0.,-n.x);
@@ -32,7 +32,11 @@ fn inside(st:vec2f, p:vec3f, eye:vec3f, n:vec3f, facing:vec4f,
     let cabin=vec3f(.006,.008,.009)+vec3f(.024,.029,.032)*
       smoothstep(.04,.34,q.y)*(1.-smoothstep(.71,1.,q.y));
     let backing=cabin*(1.-.83*max(back,pillar));
-    let image=min(vec3f(3.15),reflection)*vec3f(.79,.912,1.);
+    // The tinted side light sees the dark belt rail below the
+    // opposite pane. The windscreen has a much wider view of snow.
+    let rail=mix(.34,1.,smoothstep(.085,.622,q.y));
+    let transmission=select(vec3f(.68,.77,.84),vec3f(.53,.672,.689)*rail,side);
+    let image=min(vec3f(2.64),reflection)*transmission;
     let paneColor=mix(backing,image,fresnel)*(.74+.26*smoothstep(.0,.133,d));
     let rim=vec3f(.015,.014,.012)+image*.39*(1.-smoothstep(.004,.011,d));
     return aerial(mix(rim,paneColor,smoothstep(.012,.023,d)),p,eye,sun,gold);

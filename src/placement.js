@@ -219,7 +219,10 @@ export function placements(buf,grade,stream){
       const k=rand()
       const q=.07+(c.braided?.38:1.15)*k**3
       if(land+q*.7<c.water-.07)continue
-      const piece=[r.x+off,land-q*.33,-s,q*1.474,q,q*1.27,rand()*6.27,.53+rand()*.53]
+      // The gravel is decorative. Seat the clasts on the rendered
+      // triangles, which can cut below the survey on steep river banks.
+      const bed=seat(s,off)
+      const piece=[bed.x,bed.y-q*.33,-s,q*1.474,q,q*1.27,rand()*6.27,.53+rand()*.53]
       if(q>.62)boulders.push(piece)
       else rocks.push(piece)
     }
@@ -240,7 +243,12 @@ export function placements(buf,grade,stream){
         const h=c.braided?.083+bars()**2*.164:.125+bars()**2*.613
         if(b>3.2||b<-.47*h)continue
         const scale=h*(.919+.688*bars())
-        const chip=[pt.x+o,site.y-h*.19,-t,h*1.21,scale*.745,h*1.48,bars()*6.283,(.107+bars()*.49)*(.61+.38*Math.min(1,b))]
+        const yaw=bars()*6.283,tone=(.107+bars()*.49)*(.61+.38*Math.min(1,b))
+        // footing() clamps to the tile edge. Never extrude that edge
+        // several metres over the next reach to place the last chips.
+        if(t<buf.id*TILE||t>=(buf.id+1)*TILE)continue
+        const bed=seat(t,o)
+        const chip=[bed.x,bed.y-h*.19,-t,h*1.21,scale*.745,h*1.48,yaw,tone]
         // Large stones at eye level need a broken silhouette. Keep
         // the simple shingle mesh for the small loose gravel.
         if(h>.29)cobbles.push(chip)
@@ -254,14 +262,15 @@ export function placements(buf,grade,stream){
       // Embed the tall dry slabs in the gorge wall. A broad, level
       // block projects a long way past the descending face. Leave
       // every stone that displaces the river at its surveyed size.
-      if(!river.crossing.gorge||y<=river.crossing.water+.85){
+      if(!(river.crossing.gorge||river.crossing.arches)||y<=river.crossing.water+.85){
         boulders.push(point)
         continue
       }
-      // The gorge mesh undercuts the surveyed bank by several metres.
+      // The final mesh can undercut the dry banks by several metres.
       // Transfer the original embedment to that actual triangle, not
       // to the undisplaced height field. Wet obstacles stay fixed.
-      const r=route(-z),off=x-r.x,ground=seat(-z,off),cliff=smooth(2.7,4.8,h)
+      const r=route(-z),off=x-r.x,ground=seat(-z,off)
+      const cliff=river.crossing.gorge?smooth(2.7,4.8,h):0
       const burial=section(r,off).y-y+.51*h*cliff
       boulders.push([ground.x,ground.y-burial,z,w*(1-.47*cliff),h*(1+.36*cliff),d*(1-.47*cliff),t,k])
     }
