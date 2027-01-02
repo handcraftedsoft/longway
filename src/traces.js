@@ -416,26 +416,35 @@ export function traces(world,quality){
       let pCount=0
       if(useRealismParticles&&!v.intro){
         const compact=compactGraphics||!!world.glFinish
-        const frame=buildParticleFrame(v,r,world.auto,time,stepDt,compact,!!world.realism.wet)
         const worker=world.realismWorker
-        if(worker?.stats.workerActive){
-          const ready=worker.consumeParticles()
-          if(ready){
-            pCount=realismLayer.upload(ready)
-            if(ready.carHits)v.particleCarHits=(v.particleCarHits||0)+ready.carHits
+        const ready=worker?.stats.workerActive?worker.consumeParticles():null
+        // Skip particle step & worker wakeup completely when idle on dry low-slip asphalt!
+        const hasActivity=this.realismCount>0||!!ready?.count||!!world.realism.wet||
+          (v.loose||0)>0.08||(v.wheelspin||0)>0.2||(v.screen?.wet||0)>0.12||(v.screen?.mist||0)>0.12||
+          (r.falls||0)>0.12||(r.snow||0)>0.15||r.branch==='pass'||
+          Math.abs(v.rearSlip||0)>0.08||Math.abs(v.frontSlip||0)>0.12
+        if(!hasActivity){
+          realismLayer.geo.instanceCount=0
+          realismLayer.mesh.visible=false
+        }else{
+          const frame=buildParticleFrame(v,r,world.auto,time,stepDt,compact,!!world.realism.wet)
+          if(worker?.stats.workerActive){
+            if(ready){
+              pCount=realismLayer.upload(ready)
+              if(ready.carHits)v.particleCarHits=(v.particleCarHits||0)+ready.carHits
+            }else{
+              const packed=realismSim.stepAndPack(frame)
+              pCount=realismLayer.upload(packed)
+              if(packed.carHits)v.particleCarHits=(v.particleCarHits||0)+packed.carHits
+              worker.stats.particleFallbackSteps++
+            }
+            if(stepDt>0)worker.submitParticles(frame,pBudget)
           }else{
-            // Seamless synchronous fallback until first worker packet arrives (or after reset).
             const packed=realismSim.stepAndPack(frame)
             pCount=realismLayer.upload(packed)
             if(packed.carHits)v.particleCarHits=(v.particleCarHits||0)+packed.carHits
-            worker.stats.particleFallbackSteps++
+            if(worker)worker.stats.particleFallbackSteps++
           }
-          if(stepDt>0)worker.submitParticles(frame,pBudget)
-        }else{
-          const packed=realismSim.stepAndPack(frame)
-          pCount=realismLayer.upload(packed)
-          if(packed.carHits)v.particleCarHits=(v.particleCarHits||0)+packed.carHits
-          if(worker)worker.stats.particleFallbackSteps++
         }
       }else if(realismLayer){
         realismLayer.geo.instanceCount=0

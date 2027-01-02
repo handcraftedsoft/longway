@@ -46,7 +46,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   const view=resumeCabin?2:params.has('view')?clamp(Math.floor(+params.get('view')||0),0,lenses.length-1):cruise?0:1
   if(loading.car.id==='spyder')loading.coach=await import('./spyder.js')
   const realism=parseRealismFlags(params)
-  const realismWorker=new RealismWorkerBridge(realism.worker)
+  const realismWorker=new RealismWorkerBridge(realism.worker&&(realism.physics||realism.particles))
   loading.realism=realism
   loading.realismWorker=realismWorker
   sound.realismAudio=realism.audio
@@ -75,6 +75,10 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
       if('audio' in patch){realism.audio=!!patch.audio;sound.realismAudio=realism.audio}
       if('particles' in patch){realism.particles=!!patch.particles;realismWorker.resetParticles()}
       if('wet' in patch){realism.wet=!!patch.wet;realismWorker.invalidatePhysics()}
+      if(realism.worker&&(realism.physics||realism.particles)&&!realismWorker.worker){
+        realismWorker.enabled=true
+        realismWorker.start()
+      }
       ui.update()
     },
     get cameraFX(){return cameraFXEnabled},
