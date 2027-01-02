@@ -3,6 +3,7 @@ import {gate,rail,idle,inputTeeth,shaftRPM,warm} from './gearbox.js'
 import {clamp,mix,smooth,hash} from './math.js'
 import {media} from './media.js'
 import {band,envelope,fader,loop} from './mixer.js'
+import {createRealismAudio} from './engine-synth.js'
 
 // Each cut has its own wrap guards in the FLAC. Slice AFTER device-rate
 // conversion, so e.g. the last sample of idle never reads into first gear.
@@ -33,7 +34,7 @@ function pan(c,out,value){
 
 // Distinct impulses in the actual travel order. Catch crossings even if a
 // presentation is dropped. Only schedule in audio time (also used by film).
-function mechanisms(c,samples,linkage,exhaust){
+function mechanisms(c,samples,linkage,exhaust,useRealism=()=>false){
   let serial=-1,phase=1,pressed=false,armed=false,pops=0,starter,last,lastAge=warm
   function hit(dest,name,t,gain,rate=1,skip=0){
     const source=c.createBufferSource()
@@ -97,9 +98,12 @@ function mechanisms(c,samples,linkage,exhaust){
     }
     // A few uneven, muted exhaust puffs on a loaded lift, never a
     // clocked series of backfires or a pedal hit every frame.
-    if(p<1||v.rpm<1450||pressed)armed=false
+    // When realism engine synth is enabled, its heat-driven overrun
+    // crackle scheduler handles lift-off pops instead to avoid doubling.
+    if(useRealism()){armed=false}
+    else if(p<1||v.rpm<1450||pressed)armed=false
     else if(v.load>.28)armed=true
-    if(armed&&v.overrun>.55&&v.rpm>1760){
+    if(!useRealism()&&armed&&v.overrun>.55&&v.rpm>1760){
       armed=false
       const u=hash(++pops*41)
       hit(exhaust,u<.47?'puff':'pop',t,.10+.12*u,.81+.3*hash(pops))
@@ -109,7 +113,9 @@ function mechanisms(c,samples,linkage,exhaust){
   }
 }
 
-export function engine(c,samples,env,noise){
+export function engine(c,samples,env,noise,options={}){
+  const useRealism=typeof options.realism==='function'?options.realism:()=>!!options.realism
+  const isSpyder=options.car==='spyder'||!!samples.cuts?.idle&&samples.cuts.idle[2]<850
   // The rear flat-four reaches the driver through the firewall and the
   // Targa opening. The rod linkage and pedal are on this side of the glass.
   const dry=fader(c,env,0)
@@ -122,7 +128,8 @@ export function engine(c,samples,env,noise){
   dry.connect(tunnel)
   tunnel.connect(band(c,echo,'lowpass',1730,-3))
   const linkage=fader(c,pan(c,env,.18),0)
-  const act=mechanisms(c,samples,linkage,exhaust)
+  const act=mechanisms(c,samples,linkage,exhaust,useRealism)
+  const realismSynth=createRealismAudio(c,samples,exhaust,dry,env,noise,isSpyder)
 
   // The takes run continuously in crank angle, with different
   // numbers of complete four-stroke cycles. No restarts on gear changes.
@@ -175,16 +182,20 @@ export function engine(c,samples,env,noise){
     set(dry.gain,mix(.86,1.18,out))
     set(wall.gain,(gt?-3.4:-8.5)*(1-out))
     set(top.frequency,2150+6050*out+1570*load)
-    set(echo.gain,r.tunnel*.42)
+    const enhanced=useRealism()
+    set(echo.gain,r.tunnel*(enhanced?.12:.42))
     set(linkage.gain,v.cockpit?1:.32)
     const teeth=(v.chassis?.inputTeeth??inputTeeth)[Math.abs(v.gear)]
     const axle=v.player&&!v.assistance?Math.abs(v.rearSpeed):v.speed
     if(teeth)set(mesh.frequency,Math.max(90,shaftRPM(v.gear,axle,v.chassis)*teeth/60),.033)
-    set(whine.gain,(.025+.11*load+.04*coast)*v.clutch*clamp(axle/9)*(1-.52*out),.032)
+    const gearBoost=enhanced?(Math.abs(v.gear)<=2?1.25:1):1
+    set(whine.gain,(.025+.11*load+.04*coast)*v.clutch*clamp(axle/9)*(1-.52*out)*gearBoost,.032)
     set(asphalt.frequency,1380+2100*out+710*speed+1240*smooth(1,6,v.wheelspin||0))
     const spin=smooth(.42,6.6,v.wheelspin||0)
     set(rubber.gain,(.18+.11*out+.17*v.brake+.19*r.falls)*speed**.92+spin*(.29-.14*(v.loose||0)))
     set(left.playbackRate,.37+.63*speed)
     set(right.playbackRate,.39+.615*speed)
+    realismSynth.update(v,r,t,rejoin,enhanced,running)
   }
 }
+export {acousticEnvironment,buildImpulseResponse,summarizeSurfaceAudio} from './engine-synth.js'

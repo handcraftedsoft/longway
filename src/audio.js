@@ -43,7 +43,7 @@ const fadeTime=5.8
 const preloadTime=20
 const volumes={gain:.72,level:.55,nature:.82}
 
-function scenery(c,destination,volume){
+function scenery(c,destination,volume,options={}){
   const env=fader(c,destination,volume)
   const buffer=c.createBuffer(2,c.sampleRate*7,c.sampleRate)
   const rand=rng(73429)
@@ -66,7 +66,7 @@ function scenery(c,destination,volume){
   const swash=wash(340,.64,2)
   let motor
   return {road:env,gain:env.gain,start(samples){
-    motor=engine(c,samples,env,buffer)
+    motor=engine(c,samples,env,buffer,options)
   },drive(v,r,t,rejoin){
     const speed=v.speed,run=speed/18
     const set=(p,n)=>envelope(p,n,t,.128)
@@ -103,6 +103,7 @@ export class Sound {
     this.offset=0
     this.version=0
     this.stopped=false
+    this.realismAudio=false
     this.tracks=new Map()
   }
   get title(){return record(this.cue??this.index)[1]}
@@ -155,7 +156,7 @@ export class Sound {
   open(context){
     this.openRadio(context)
     if(this.ready)return this.ready
-    this.env??=scenery(this.ctx,this.master,this.nature)
+    this.env??=scenery(this.ctx,this.master,this.nature,{realism:()=>!!this.realismAudio,car:this.car})
     const samples=this.samples
     this.samples=samples?samples.then(b=>b||readEngine(this.ctx,this.car)):readEngine(this.ctx,this.car)
     this.ready=this.samples.then(b=>this.env.start(b)).catch(e=>{
