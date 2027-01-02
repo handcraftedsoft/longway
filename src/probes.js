@@ -1,7 +1,7 @@
 import {cloudProfile} from './clouds.js'
 import {overlapShader} from './shadow-overlap.js'
 import * as T from 'three/webgpu'
-import {texture,sampler,wgslFn,positionWorld} from 'three/tsl'
+import {texture,sampler,wgslFn,positionWorld,float} from 'three/tsl'
 import {COLS,ROWS,PITCH,SLOTS} from './light-grid.js'
 import {makeBuffer} from './gpu.js'
 import {TILE,mod} from './route.js'
@@ -191,7 +191,7 @@ fn project(@builtin(global_invocation_id) a:vec3u){
 }`
 function gatherShader(up){
   const name=up?'gatherUp':'gatherLight'
-  const direction=up?'':'n:vec3f,'
+  const direction=up?'':'n:vec3f,fast:f32,'
   return wgslFn(`
 fn ${name}(tex:texture_2d<f32>,linear:sampler,p:vec3f,car:vec3f,${direction}farLight:vec3f)->vec3f{
   if(abs(p.z-car.z)>295.){return farLight;}
@@ -209,12 +209,16 @@ fn ${name}(tex:texture_2d<f32>,linear:sampler,p:vec3f,car:vec3f,${direction}farL
   `let first=textureSampleLevel(tex,linear,uv+inc,0.).rgb*n.x+
     textureSampleLevel(tex,linear,uv+2.*inc,0.).rgb*n.y+
     textureSampleLevel(tex,linear,uv+3.*inc,0.).rgb*n.z;
-  let off=textureSampleLevel(tex,linear,uv+4.*inc,0.).rgb*(n.x*n.y)+
-    textureSampleLevel(tex,linear,uv+5.*inc,0.).rgb*(n.y*n.z)+
-    textureSampleLevel(tex,linear,uv+6.*inc,0.).rgb*(n.z*n.x);
-  let diag=textureSampleLevel(tex,linear,uv+7.*inc,0.).rgb*(n.x*n.x-n.z*n.z)+
-    textureSampleLevel(tex,linear,uv+8.*inc,0.).rgb*(3.*n.y*n.y-1.);
-  let local=max(dc*.27,dc+first*.924+(off+diag)*.772);`}
+  var band2=vec3f(0.);
+  if(fast<.5){
+    let off=textureSampleLevel(tex,linear,uv+4.*inc,0.).rgb*(n.x*n.y)+
+      textureSampleLevel(tex,linear,uv+5.*inc,0.).rgb*(n.y*n.z)+
+      textureSampleLevel(tex,linear,uv+6.*inc,0.).rgb*(n.z*n.x);
+    let diag=textureSampleLevel(tex,linear,uv+7.*inc,0.).rgb*(n.x*n.x-n.z*n.z)+
+      textureSampleLevel(tex,linear,uv+8.*inc,0.).rgb*(3.*n.y*n.y-1.);
+    band2=(off+diag)*.772;
+  }
+  let local=max(dc*.27,dc+first*.924+band2);`}
   let fade=(1.-smoothstep(148.,295.,abs(p.z-car.z)))*(1.-smoothstep(61.,126.,abs(x)));
   // Multi-bounce diffuse transport returns some of the blue skylight
   // from warm banks and upturned slabs. Preserve the measured energy.
@@ -237,9 +241,10 @@ export function probes(renderer,light,sun){
   const atlas=texture(map)
   // Grass and foliage gather incident light from above (no normal
   // argument). Keep full angular transport on rock, terrain and cars.
+  const fast=light.fastShadow??float(0)
   light.local=(n,p=positionWorld)=>n===undefined?
     gatherUp(atlas,sampler(atlas),p,light.axle,light.indirect()):
-    gather(atlas,sampler(atlas),p,light.axle,n,light.indirect(n))
+    gather(atlas,sampler(atlas),p,light.axle,n,fast,light.indirect(n))
   const uniform=makeBuffer(device,192,GPUBufferUsage.UNIFORM)
   const heights=makeBuffer(device,sites*16)
   const dirs=new Float32Array(128*4)

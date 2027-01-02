@@ -848,7 +848,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   // land. Input and the first usable image never wait for the survey.
   if(world.refine){
     refining=true
-    app.detail=world.refine(()=>loading?.intro?.survey).finally(()=>{
+    app.detail=world.refine(()=>loading?.intro?.survey,rt.paceBackground).finally(()=>{
       refining=false
       if(app.paused)dirty=true
     })

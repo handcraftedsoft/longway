@@ -1,5 +1,5 @@
 import {exposureHistory} from './exposure-history.js'
-import {contactPass} from './contact.js'
+import {contactPass,contactSoftenWGSL} from './contact.js'
 import {targetLifetime} from './gpu.js'
 import {compactGraphics} from './picture.js'
 import {fineExposure} from './fine-exposure.js'
@@ -56,6 +56,7 @@ struct Lens{ jitter:vec2f, near:f32, far:f32, cut:f32, shutter:f32, frame:f32, s
 @group(0) @binding(6) var<uniform> lens:Lens;
 @group(0) @binding(7) var rearImage:texture_2d<f32>;
 @group(0) @binding(8) var wingImage:texture_2d<f32>;
+${contactSoftenWGSL(11)}
 ${fineExposure}
 
 fn luminance(c:vec3f)->f32 {return dot(c,vec3f(.25,.5,.25));}
@@ -149,7 +150,8 @@ var<workgroup> yWeights:array<vec3f,8>;
     for(var slot=lane;slot<100u;slot+=64u){
       let q=base+vec2i(i32(slot%10u),i32(slot/10u));
       if(all(q<=end)){
-        colourTile[slot]=encode(textureLoad(image,clamp(q,vec2i(0),hi),0).rgb);
+        let cq=clamp(q,vec2i(0),hi);
+        colourTile[slot]=encode(contactColor(cq,textureLoad(image,cq,0).rgb));
       }
     }
     workgroupBarrier();
@@ -169,7 +171,7 @@ var<workgroup> yWeights:array<vec3f,8>;
   // light at the pixel centre without sharpening, temporal clipping
   // or reprojection. The first sample discards all driving history.
   if(lens.stillWeight>0.){
-    let value=textureLoad(image,p.xy,0).rgb;
+    let value=contactColor(vec2i(p.xy),textureLoad(image,p.xy,0).rgb);
     var avg=value;
     if(lens.stillWeight<1.){
       avg=mix(textureLoad(last,p.xy,0).rgb,value,lens.stillWeight);
@@ -481,14 +483,15 @@ export function temporal(renderer,width,height,auto,motionData,world){
   let current,frame=0,arcade
   function setup(target){
     if(target.jobs)return
-    const rgb=view(contact.create(target).texture),path=view(target.textures[1])
+    const contactLayer=contact.create(target,true,world.hiz?.linView||null)
+    const rgb=view(target.texture),path=view(target.textures[1])
     const z=view(target.depthTexture)
     target.sceneDepth=z
     target.jobs=previous.map((old,i)=>{
       const destination=view(previous[1-i])
       return [
-        [aa,bind(aa,[rgb,path,z,view(old),destination,sampler,{buffer:lens},null,null,{buffer:marks}])],
-        [blur,bind(blur,[destination,path,z,rgb,output,sampler,{buffer:lens},inside,outside,null,{buffer:marks}])]
+        [aa,bind(aa,[rgb,path,z,view(old),destination,sampler,{buffer:lens},null,null,{buffer:marks},null,contactLayer.scratchView])],
+        [blur,bind(blur,[destination,path,z,rgb,output,sampler,{buffer:lens},inside,outside,null,{buffer:marks},contactLayer.scratchView])]
       ]
     })
   }
@@ -497,6 +500,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     if(!pool.has(key))pool.set(key,cameraTarget(w,h))
     current=pool.get(key)
     pool.delete(key);pool.set(key,current)
+    world.hiz?.invalidate()
     // Retaining old full-resolution MRTs and contact buffers across
     // adaptive scale changes can exceed a phone's entire frame budget.
     if(pool.size>(compactGraphics?1:3)){
@@ -541,6 +545,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     const droplets=mist?.active&&!still&&strength>0
     if(droplets)mist.separate.value=1
     if(world.light?.frame)world.light.frame.value=still?still.index:(frame%32)
+    world.hiz?.nextFrame(reset||!!(still&&focus?.pupil>0))
     renderer.render(scene,camera)
     targets.submitted(current)
     if(droplets)mist.separate.value=0
@@ -550,7 +555,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     motionData.end(world.corridor)
     auto.occupant.savePose()
     auto.companions?.savePose()
-    const contactLayer=contact.create(current)
+    const contactLayer=contact.create(current,true,world.hiz?.linView||null)
     setup(current)
     values.set([jx,jy,camera.near,camera.far,+reset,exposure/Math.max(.012,dt),frame%16,strength])
     values[8]=strength*speed*exposure/(auto.rollingRadius??rollingRadius)
@@ -575,10 +580,14 @@ export function temporal(renderer,width,height,auto,motionData,world){
       local.invert().toArray(values,28+i*32)
     }
     device.queue.writeBuffer(lens,0,values)
-    // Fuse Ground contact + Cinema history/shutter + Stock meter/bloom into one
-    // GPUCommandEncoder submission to save command-buffer overhead every frame.
+    // Fuse Hi-Z (writing 4x4 linear depth) + Ground contact + Cinema history/shutter +
+    // Stock meter/bloom into one GPUCommandEncoder submission every frame.
     const encoder=device.createCommandEncoder({label:'Cinema / post pipeline'})
-    contactLayer.draw(camera,frame,0,encoder)
+    const buildHiZ=!still||!focus?.pupil
+    if(buildHiZ&&world.hiz?.enabled){
+      world.hiz.build(encoder,current,camera,origin,world.auto.cockpit&&!world.auto.occupant.reaching,world.auto.car.quaternion,world.auto.car.position)
+    }
+    contactLayer.draw(camera,frame,0,encoder,buildHiZ&&!!world.hiz?.enabled)
     encoder.clearBuffer(marks)
     for(const [pipeline,bindings] of current.jobs[frame%2]){
       const pass=encoder.beginComputePass({label:pipeline===aa?'Cinema / accumulate':'Cinema / expose'})
@@ -615,6 +624,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     frame++
   }
   function dispose(){
+    world.hiz?.invalidate()
     for(const target of pool.values())targets.retire(target)
     pool.clear()
     for(const t of [...previous,display])t.dispose()

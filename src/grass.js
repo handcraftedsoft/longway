@@ -6,6 +6,7 @@ import {countIndirect,gpuAttribute,indirect,compute,computeKernel,makeBuffer,gen
 import {rng} from './route.js'
 import {plantPages,meadowCapacity,canopyCapacity} from './plant-pages.js'
 import {bladeMat,impostorMat,fescue} from './nature.js'
+import {hizOcclusionWGSL} from './hiz.js'
 
 const scatter=`
 struct View {planes:array<vec4f,6>,eye:vec4f,range:vec4f};
@@ -20,6 +21,7 @@ struct Plant {site:vec4f, extra:vec4f};
 @group(0) @binding(5) var<storage,read_write> cards:Draw;
 @group(0) @binding(6) var<storage,read_write> places:array<vec4f>;
 @group(0) @binding(7) var<storage,read_write> species:array<vec4f>;
+${hizOcclusionWGSL(8,9)}
 
 @compute @workgroup_size(128)
 fn main(@builtin(global_invocation_id) id:vec3u){
@@ -38,6 +40,7 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   for(var k=0u;k<6u;k++){
     if(dot(centre,view.planes[k]) < -radius){return;}
   }
+  if(view.range.z==0.&&hizOccludedSphere(centre.xyz,radius+.15)){return;}
   let c=atomicAdd(&cards.instanceCount,1u);
   places[c]=seed.site;
   // Mirrors and the moving probe only draw the closest woody forks.
@@ -65,6 +68,7 @@ struct Plant {site:vec4f, extra:vec4f};
 @group(0) @binding(2) var<storage,read_write> cards:Draw;
 @group(0) @binding(3) var<storage,read_write> places:array<vec4f>;
 @group(0) @binding(4) var<storage,read_write> species:array<vec4f>;
+${hizOcclusionWGSL(5,6)}
 
 @compute @workgroup_size(128)
 fn main(@builtin(global_invocation_id) id:vec3u){
@@ -84,6 +88,7 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   for(var k=0u;k<6u;k++){
     if(dot(centre,view.planes[k]) < -radius){return;}
   }
+  if(view.range.z==0.&&hizOccludedSphere(centre.xyz,radius+.25)){return;}
   let c=atomicAdd(&cards.instanceCount,1u);
   if(c>=arrayLength(&places)){atomicSub(&cards.instanceCount,1u);return;}
   places[c]=seed.site;
@@ -165,7 +170,7 @@ function plant(){
   return geo
 }
 
-export function grass(renderer,scene,l,a){
+export function grass(renderer,scene,l,a,hiz){
   const {device}=renderer.backend,max=meadowCapacity,capacity=max+canopyCapacity
   const geo=plant()
   const site=generatedInstances(renderer,max,4)
@@ -192,10 +197,10 @@ export function grass(renderer,scene,l,a){
   const silhouettes=indirect(renderer,cards,cards.index.count)
   const rootData=makeBuffer(device,32*capacity)
   const view=makeBuffer(device,128,GPUBufferUsage.UNIFORM)
-  const verge=sward(renderer,scene,l,view)
+  const verge=sward(renderer,scene,l,view,hiz)
   const atlas=[silhouettes,gpuAttribute(renderer,places),gpuAttribute(renderer,species)]
   const run=compute(device,'Tussock / compact visible roots',scatter,[view,rootData,args,gpuAttribute(renderer,site),
-    gpuAttribute(renderer,spec),...atlas])
+    gpuAttribute(renderer,spec),...atlas,hiz.view,hiz.uniform])
   let impMesh,impSilhouettes,impAtlas,runTrees,treeView
   let larioImpMesh,larioSilhouettes,runLarioTrees
   // The culling kernel is independent of the atlas and the instance
@@ -220,7 +225,7 @@ export function grass(renderer,scene,l,a){
     scene.add(mesh)
     const ind=indirect(renderer,g,g.index.count)
     const stream=[ind,gpuAttribute(renderer,pl),gpuAttribute(renderer,sp)]
-    const buffers=[treeView,rootData,...stream]
+    const buffers=[treeView,rootData,...stream,hiz.view,hiz.uniform]
     const kernel=lario?bindLario(buffers):compute(device,label+' / compact',scatterTrees(false),buffers)
     return {mesh,ind,stream,kernel}
   }
@@ -243,6 +248,7 @@ export function grass(renderer,scene,l,a){
   const shadow=l.foliage(positionWorld,vec3(0,1,0))
   mat.colorNode=bladeColor(positionWorld,cameraPosition,varying(form),uv(),l.dir,l.sunColor,shadow,l.local())
   const strands=new T.Mesh(geo,mat)
+  strands.name='Tussock / strands'
   strands.frustumCulled=false
   strands.renderOrder=6
   strands.userData.noSun=true;strands.userData.bakedOrigin=true
@@ -278,7 +284,8 @@ export function grass(renderer,scene,l,a){
     if(larioImpMesh)larioImpMesh.material.userData.helper.value=helper?1:0
     const cardEnd=hasImpostors?trees:size
     frame[27]=cardEnd;frame[28]=meadow;frame[29]=+strands.visible
-    frame[30]=helper?(2.22+.63*l.work)/(target.height*camera.projectionMatrix.elements[5]):0
+    const helperBias=target?.isWingMirror?3.4:target?.isCabinMirror?2.5:target?.isWaterMirror?2.0:1
+    frame[30]=helper?(2.22+.63*l.work)*helperBias/(target.height*camera.projectionMatrix.elements[5]):0
     frame[31]=36
     if(cardEnd>0){
       device.queue.writeBuffer(view,0,frame)
@@ -295,9 +302,15 @@ export function grass(renderer,scene,l,a){
     }
   }
   const eye=new T.Vector3()
-  const cast=tuftShadow(renderer,a.flora,rootData)
+  const cast=tuftShadow(renderer,a.flora,rootData,capacity)
   function prepare(enqueue){
-    if(larioImpMesh)enqueue(larioImpMesh)
+    enqueue(distant,true,true)
+    enqueue(strands,true,false)
+    if(verge.mesh)enqueue(verge.mesh,true,false)
+    if(impMesh)enqueue(impMesh,true,true)
+    if(larioImpMesh)enqueue(larioImpMesh,true,true)
   }
-  return {roots,cull,installLario,prepare,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)}
+  return {roots,cull,installLario,prepare,strands,cards:impAtlas||atlas,
+    light:(enc,layer,cascade)=>cast.compact?.(enc,layer,cascade,meadow,trees,size,spans,shrubEnd),
+    shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)}
 }

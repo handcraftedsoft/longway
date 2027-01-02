@@ -12,6 +12,7 @@ import {TILE} from './route.js'
 import {warmup,primeTraces} from './warmup.js'
 import {vehicleView} from './director.js'
 import {compactGraphics} from './picture.js'
+import {backgroundPacer} from './survey-upload.js'
 
 const faces=[5,0,4,1,2,3]
 export function dimensions(quality){
@@ -127,6 +128,10 @@ function createView(world,width,height,initialQuality='high'){
   }
   const preparation=warmup(prepareVisitor,world.signal,e=>{fault=e},()=>
     idle()||(!pendingFrames&&Math.max(profile.cpu,profile.gpu??profile.ms)<28),canStart,world.views.compact)
+  const bgPacer=backgroundPacer({
+    getPending:()=>pendingFrames,
+    getLastExposure:()=>lastExposure
+  })
   function resume(s){
     if(travelling)return
     travelling=true
@@ -205,8 +210,9 @@ function createView(world,width,height,initialQuality='high'){
     const jitter=still&&sunSample(still.index-1)
     const reuse=!still&&meter.view.reuse(frame,plan.full||cut,v.speed,dt)
     // Stagger mid/far sun cascades away from frames that refresh the 1120x630
-    // planar water reflection so neither stacks into a GPU p95 spike.
-    const deferCascades=!still&&budget.deferSun(!plan.full&&!cut&&!preflight&&plan.water&&!reuse&&meter.view.area>0)
+    // planar water reflection or the 220x220 wing mirror so neither stacks
+    // with probe + mirrors into a GPU p95 spike.
+    const deferCascades=!still&&budget.deferSun(!plan.full&&!cut&&!preflight&&((plan.water&&!reuse&&meter.view.area>0)||(v.cockpit&&plan.wing)))
     world.update(v,v.time,jitter,preflight?'preflight':refresh?'start':null,deferCascades,still?.count)
     // A short exposure catches the passing driver's hand or the
     // orange lining of the first upstroke. Ease back to the 180°
@@ -225,60 +231,68 @@ function createView(world,width,height,initialQuality='high'){
     if(!still)budget.balanceProbe(plan,waterDue&&!world.needsProbe&&!preflight&&!cut,frame-meter.view.drawn)
     profile.probe=plan.full||world.needsProbe?'full':plan.face
     profile.deferSun=deferCascades
-    if(plan.full||world.needsProbe){
-      world.reflect()
-      if(staging)await drainView(renderer)
-      if(!preflight&&!compactGraphics)world.reflect()
-    }else if(plan.face!==null)world.reflect(faces[plan.face])
-    if((preflight||staging)&&v.cockpit){
-      // Let the loader report the actual work for each hidden mirror
-      // view. Running frames still share a single visibility change.
-      if(preflight)await preflight('rear')
-      world.auto.dash.reflect(renderer,scene,false,true)
-      if(staging)await drainView(renderer)
-      if(preflight)await preflight('wing')
-      world.auto.dash.reflect(renderer,scene,true,false)
-      if(staging)await drainView(renderer)
-    }else if(plan.mirror||plan.wing)world.auto.dash.reflect(renderer,scene,plan.wing,plan.mirror)
-    // Only terrain and sky are reflected at eye level on the road.
-    // Avoid compiling the whole cockpit for the distant water plane.
-    const car=world.auto.car,visible=car.visible
-    let water
+    // world.update() -> sun.render() already updated all scene world matrices.
+    // Skip redundant full-scene matrixWorld traversals across probe/mirrors/water/main.
+    const prevAutoUpdate=scene.matrixWorldAutoUpdate
+    scene.matrixWorldAutoUpdate=false
+    let water,previews
     try{
-      if(compactGraphics)car.visible=false
-      water=still&&!refresh?undefined:world.reflection.draw(camera,!plan.water||reuse,world.mirroring)
-    }finally{car.visible=visible}
-    if(water&&staging)await drainView(renderer)
-    if(water&&!still)meter.view.drawn=frame
-    profile.water=water
-    profile.surface=meter.view.area
-    profile.nearest=meter.view.near
-    const previews=renderer.info.render.drawCalls
-    // The integration grid has display resolution even when its newest
-    // stratum is coarse. Keep the land and asphalt sampled at that scale.
-    world.light.sampleBias.value=Math.log2(profile.scale)-.153
-    // The aggregate passes through several pixels during one exposure.
-    // Widen its filter gradually with shutter travel, leaving the painted
-    // lines, binder repairs, mirrors and stopped car at their own scales.
-    world.light.sealBlur.value=sealFilter(v.speed,shutter)
-    const {shell}=world.auto.dash
-    const cropped=shell.primary(camera,shot)
-    try{
-      if(preflight){
-        await temporalPass.compile(scene,camera,(n,total)=>preflight('shaders',n,total))
-        await preflight('frame')
+      if(plan.full||world.needsProbe){
+        world.reflect()
+        if(staging)await drainView(renderer)
+        if(!preflight&&!compactGraphics)world.reflect()
+      }else if(plan.face!==null)world.reflect(faces[plan.face])
+      if((preflight||staging)&&v.cockpit){
+        // Let the loader report the actual work for each hidden mirror
+        // view. Running frames still share a single visibility change.
+        if(preflight)await preflight('rear')
+        world.auto.dash.reflect(renderer,scene,false,true,world.cabinMirroring)
+        if(staging)await drainView(renderer)
+        if(preflight)await preflight('wing')
+        world.auto.dash.reflect(renderer,scene,true,false,world.cabinMirroring)
+        if(staging)await drainView(renderer)
+      }else if(plan.mirror||plan.wing)world.auto.dash.reflect(renderer,scene,plan.wing,plan.mirror,world.cabinMirroring)
+      // Only terrain and sky are reflected at eye level on the road.
+      // Avoid compiling the whole cockpit for the distant water plane.
+      const car=world.auto.car,visible=car.visible
+      try{
+        if(compactGraphics)car.visible=false
+        water=still&&!refresh?undefined:world.reflection.draw(camera,!plan.water||reuse,world.mirroring)
+      }finally{car.visible=visible}
+      if(water&&staging)await drainView(renderer)
+      if(water&&!still)meter.view.drawn=frame
+      profile.water=water
+      profile.surface=meter.view.area
+      profile.nearest=meter.view.near
+      previews=renderer.info.render.drawCalls
+      // The integration grid has display resolution even when its newest
+      // stratum is coarse. Keep the land and asphalt sampled at that scale.
+      world.light.sampleBias.value=Math.log2(profile.scale)-.153
+      // The aggregate passes through several pixels during one exposure.
+      // Widen its filter gradually with shutter travel, leaving the painted
+      // lines, binder repairs, mirrors and stopped car at their own scales.
+      world.light.sealBlur.value=sealFilter(v.speed,shutter)
+      const {shell}=world.auto.dash
+      const cropped=shell.primary(camera,shot)
+      try{
+        if(preflight){
+          await temporalPass.compile(scene,camera,(n,total)=>preflight('shaders',n,total))
+          await preflight('frame')
+        }
+        const fx=resolveDevelopFX(shot,currentQuality,world.views.compact,camera.aspect,cameraFX)
+        fx.tonemap=tonemapMode
+        fx.pinEv=pinEv
+        const focus=liveOptics(shot,camera.aspect,fx.dofScale)
+        const manual=v.player&&!v.assistance
+        temporalPass.draw(scene,camera,dt,cut,shutter,manual?Math.abs(v.longitudinal):v.speed,
+          v.origin,focus,still,v.retro,fx,manual?Math.abs(v.rearSpeed):v.speed)
+      }finally{
+        if(cropped)shell.restore()
+        world.light.sampleBias.value=0
+        world.light.sealBlur.value=0
       }
-      const fx=resolveDevelopFX(shot,currentQuality,world.views.compact,camera.aspect,cameraFX)
-      fx.tonemap=tonemapMode
-      fx.pinEv=pinEv
-      const focus=liveOptics(shot,camera.aspect,fx.dofScale)
-      const manual=v.player&&!v.assistance
-      temporalPass.draw(scene,camera,dt,cut,shutter,manual?Math.abs(v.longitudinal):v.speed,
-        v.origin,focus,still,v.retro,fx,manual?Math.abs(v.rearSpeed):v.speed)
     }finally{
-      if(cropped)shell.restore()
-      world.light.sampleBias.value=0
-      world.light.sealBlur.value=0
+      scene.matrixWorldAutoUpdate=prevAutoUpdate
     }
     profile.draws=renderer.info.render.drawCalls+world.sun.stats.draws
     profile.views=previews
@@ -296,6 +310,9 @@ function createView(world,width,height,initialQuality='high'){
       return {frame:primary,ms,cpu,gpu}
     }finally{
       pendingFrames--
+      if(!pendingFrames&&!preflight&&!still){
+        bgPacer.onFrame({gpu:profile.gpu,ms:profile.ms,cpu:profile.cpu})
+      }
       if(!pendingFrames&&travelling&&!preflight&&!v.intro&&!still&&world.views.compact)
         preparation.afterFrame()
     }
@@ -309,5 +326,5 @@ function createView(world,width,height,initialQuality='high'){
     }
     return render(v,shot,1/24,index===1,index===1,0,0,false,{index,count})
   }
-  return {world,budget,stream,preflight,underCover:group=>prepareVisitor(group),prepareVisitor:preparation.visitor,preparation,waitForCamera,preset,setCameraFX,setTonemap,setPinEv,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
+  return {world,budget,stream,preflight,underCover:group=>prepareVisitor(group),prepareVisitor:preparation.visitor,preparation,paceBackground:bgPacer.wait,waitForCamera,preset,setCameraFX,setTonemap,setPinEv,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
 }

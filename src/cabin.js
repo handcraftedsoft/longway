@@ -16,7 +16,7 @@ import {upholstery,rearGlass,stitch} from './upholstery.js'
 import {cabinLight} from './cabin-light.js'
 import {shifter} from './shifter.js'
 
-export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,cell=body){
+export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,cell=body,rack=null,wheels=null){
   const spec=coach?.spec
   const side=spec?outsideMirror(spec.wingMirror):standardWing
   const rear=coach?.mirror??standard
@@ -41,7 +41,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     .add(skylight.mul(vec3(.095,.091,.08)))
   const diamond=new T.MeshStandardMaterial({color:0x761d0e,roughness:.41,emissive:0x270502})
   const trim={satin,pad,metal,bakelite,diamond,thread}
-  const {wheel,dials,tuner,lining,stalks,selector}=(coach?.fascia??targaDash)(dashboard,interior,a,trim,light,cube,sampleBias)
+  const {wheel,dials,tuner,lining,stalks,selector,pod}=(coach?.fascia??targaDash)(dashboard,interior,a,trim,light,cube,sampleBias)
   const mount=new T.Group()
   mount.position.copy(cockpitHub)
   mount.rotation.x=-columnTilt
@@ -49,10 +49,19 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const starter=ignition(dashboard,a,light,bakelite,cube)
   consolidate(dashboard)
   interior.add(mount,tuner,starter.assembly,dashboard,stalks)
+  // Inside a closed Targa roof, interior headliner, under-dash radio/ignition,
+  // stalks and folded handset never cast sun shadows beyond the exterior shell
+  // and dash/instrument hood; keep dash, pod, wheel, mirror & open roof active.
+  if(!coach){
+    for(const part of [lining,tuner,starter.assembly,stalks,handset.group]){
+      part?.traverse(o=>{if(o.isMesh)o.userData.closedNoSun=true})
+    }
+  }
   const lever=shifter(cell,original,bakelite,light,spec,selector)
-  const shell=sightlines(original,bags,rear,side,spec?.cell)
+  const shell=sightlines(original,bags,rear,side,spec?.cell,rack,wheels)
   const image=views.target(rear.w,rear.h)
   image.isPlanar=true
+  image.isCabinMirror=true
   const face=new T.MeshBasicNodeMaterial({fog:false})
   face.receiverNode=float(-1)
   face.colorNode=texture(image.texture,uv().mul(-1).add(1)).rgb.mul(.86)
@@ -64,6 +73,8 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const view=new T.PerspectiveCamera(rear.fov,rear.w/rear.h,rear.near,41000)
   const roundImage=views.target(side.w,side.h)
   roundImage.isPlanar=true
+  roundImage.isCabinMirror=true
+  roundImage.isWingMirror=true
   const glass=new T.MeshBasicNodeMaterial({fog:false})
   glass.receiverNode=float(-2)
   const circle=uv().sub(.5)
@@ -114,14 +125,20 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     if(lining)lining.visible=!state.open
     if(on)handset.update(state)
     starter.update(state)
-  },reflect(renderer,scene,drawWing=true,drawRear=true){
+  },reflect(renderer,scene,drawWing=true,drawRear=true,onMirror=null){
     if(!group.visible||!left.visible)return
     group.visible=false
     body.updateWorldMatrix(true,false)
     try{
       views.draw(()=>{
-        if(drawRear)renderer.render(scene,aimMirror(renderer,0))
-        if(drawWing)renderer.render(scene,aimMirror(renderer,1))
+        if(drawRear){
+          onMirror?.(true,0)
+          try{renderer.render(scene,aimMirror(renderer,0))}finally{onMirror?.(false,0)}
+        }
+        if(drawWing){
+          onMirror?.(true,1)
+          try{renderer.render(scene,aimMirror(renderer,1))}finally{onMirror?.(false,1)}
+        }
       })
     }finally{
       shell.restore()
@@ -151,5 +168,5 @@ function targaDash(dashboard,group,a,trim,light,cube,sampleBias){
   for(const side of [-1,1]){
     sweep(dashboard,pad,[[.676*side,.84,-.405],[.655*side,.839,-.29],[.651*side,.839,.12],[.653*side,.838,.51],[.665*side,.826,.565]],.025,25)
   }
-  return {wheel,dials,tuner,lining,stalks}
+  return {wheel,dials,tuner,lining,stalks,pod}
 }

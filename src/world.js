@@ -4,6 +4,7 @@ import {outskirts} from './hinterland.js'
 import {stonework} from './bridge-stone.js'
 import {allocationFailure} from './gpu-allocation.js'
 import {gridView} from './grid-view.js'
+import {createHiZ} from './hiz.js'
 import {compactGraphics,picture} from './picture.js'
 import {secondaryViews} from './develop.js'
 import {coachLight} from './coach-light.js'
@@ -133,6 +134,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   // Generate just the opening corridor while its media are in flight.
   const compact=compactGraphics&&quality!=='film'
   const views=secondaryViews(renderer,compact)
+  const hiz=createHiZ(renderer,!compact)
+  signal.addEventListener('abort',()=>hiz.dispose(),{once:true})
   // Immutable survey channels can shed their host arrays on High too.
   // Ground strips fit 16-bit indices on every tier. The large
   // water grids and the mountain atlas retain 32-bit indices.
@@ -160,7 +163,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   await loading?.stage('landscape')
   quality=loading?.quality||quality
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,width/height,.06,41000)
-  const light=lighting(scene,a,renderer,quality),sun=sunMaps(renderer,light,quality),peaks=massif(scene,a,light,renderer,compact)
+  const light=lighting(scene,a,renderer,quality),sun=sunMaps(renderer,light,quality),peaks=massif(scene,a,light,renderer,compact,hiz)
+  views.onDraw=active=>{if(light.fastShadow)light.fastShadow.value=active?1:0}
   await loading?.stage('lighting')
   const cubeSize=q=>picture(q).cube
   const edge=cubeSize(quality)
@@ -246,7 +250,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // regions can surface a connection error to the driver.
     return Promise.all(prerequisites(s,lead,report)).catch(()=>{})
   }
-  async function refine(priority){
+  async function refine(priority,pace){
     await new Promise(resolve=>setTimeout(resolve,2750))
     // A full-size slopes layer alone can be larger than the entire lake
     // survey. Give an active title transfer first use of a slow link.
@@ -256,8 +260,10 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       if(signal.aborted)return
       let maps
       try{
-        maps=await library.upgrade(layer)
+        if(pace){await pace(signal);signal.throwIfAborted()}
+        maps=await library.upgrade(layer,pace)
         signal.throwIfAborted()
+        if(pace){await pace(signal);signal.throwIfAborted()}
         await reserveDetail(renderer.backend.device,()=>{
           for(const map of Object.values(maps))renderer.initTexture(map)
         })
@@ -287,8 +293,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     auto.car.traverse(o=>{if(o.isMesh)staticVertices(o.geometry,true)})
   }
   await loading?.stage('plants')
-  const meadow=grass(renderer,scene,light,a)
-  const props=populations(renderer,scene,sun,shapes,meadow.cards)
+  const meadow=grass(renderer,scene,light,a,hiz)
+  const props=populations(renderer,scene,sun,shapes,meadow.cards,hiz)
   const grids=gridView(renderer)
   const stage=stageTerrain(renderer,grids)
   const terrain=groundView(corridor)
@@ -308,8 +314,10 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         torri.visible=torriFrustum.intersectsBox(torriBox)
       }
     }
+    const isPrimary=!compact&&camera===primary&&!target?.isCubeRenderTarget&&!target?.isPlanar
+    hiz.beginView(camera,isPrimary,light.origin.value,auto.cockpit&&!auto.occupant.reaching,auto.car.quaternion)
     const encoder=device.createCommandEncoder({label:'View / visibility'})
-    grids.begin(camera,!compact&&camera===primary?target:null)
+    grids.begin(camera,!compact&&!target?.isCubeRenderTarget?target:null)
     const land=terrain(camera,target,grids,light.detail)
     if(reflection.group.visible){
       for(const w of reflection.group.children)if(w.visible)grids.submit(w,w.position.z,0,land)
@@ -442,7 +450,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // milliseconds on a cold Metal cache. Finish that *resident* group
     // while the cut is covered. Do not fetch a waterfall to warm it.
     if(cascade&&nearFalls(s))cascade.prepare(mod(s,LENGTH),(mesh,d)=>{
-      if(d>=0)enqueue(mesh)
+      if(!compact||d>=0)enqueue(mesh)
     })
     // A folded lamp is invisible during preflight, but a player can
     // flash it on the very first driving frame. Warm both lenses as
@@ -458,32 +466,45 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         const material=mats[variant]
         if(material!==ground.material)enqueue(ground,true,true,material)
       }
+    }else{
+      // On Desktop High, precompile resident road/ground material variants
+      // under the loading cover so crossing into a damp road or new biome never
+      // stalls on a synchronous pipeline compile mid-drive.
+      const sampleTile=corridor.get(Math.floor(s/TILE))||corridor.values().next().value
+      if(sampleTile){
+        enqueue(sampleTile.road,true,true,mats.road)
+        enqueue(sampleTile.road,true,true,mats.damp)
+        for(const variant of ['open','coast','wood','ground']){
+          if(variant==='ground'&&!installed.has('pass'))continue
+          enqueue(sampleTile.ground,true,true,mats[variant])
+        }
+      }
     }
     landmarks(s,(mesh,distance)=>{
       // The first sight of a river shrub can be less than a tile away,
       // even on a desktop with an otherwise warm terrain cache.
-      if(imminent(distance,cold||compact||mesh.userData.bakedOrigin))enqueue(mesh)
+      if(!compact||imminent(distance,cold||compact||mesh.userData.bakedOrigin))enqueue(mesh)
     })
+    const warmedDistrict=new Set()
     for(const [id,{ground,road,items,district,slip}] of corridor){
       // A distant abutment is already resident when its first tile
       // enters the draw range. Prepare it for both the eye and probe.
       const deck=district.find(o=>o.userData.layer==='bridge')
       if(deck)enqueue(deck)
-      if(!imminent((id+.5)*TILE-s-terrainReach))continue
+      if(compact&&!imminent((id+.5)*TILE-s-terrainReach))continue
       enqueue(ground)
       enqueue(road)
       if(district.length){
-        const warmed=new Set()
         for(const mesh of district){
           const layout=districtLayout(mesh)
-          if(warmed.has(layout))continue
-          warmed.add(layout)
+          if(warmedDistrict.has(layout))continue
+          warmedDistrict.add(layout)
           enqueue(mesh)
         }
       }
       if(road.userData.damp)enqueue(road,false,true,mats.road)
       if(slip?.userData.damp)enqueue(slip)
-      props.prepare(items,enqueue,true)
+      props.prepare(items,enqueue,compact)
     }
   }
   const representatives=new Map()
@@ -649,7 +670,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       for(const o of district){
         const k=o.userData.layer
         if(k==='glazing')o.visible=!active
-        else if(k==='detail'||k==='trim'||k==='shrubs'||((k==='canopy'||k==='watercraft')&&tileDist>210)){
+        else if(k==='detail'||k==='trim'||k==='shrubs'||((k==='canopy'||k==='watercraft')&&tileDist>210)||(k==='structure'&&tileDist>420)){
           if(active){o.userData._vis=o.visible;o.visible=false}
           else if(o.userData._vis!==undefined)o.visible=o.userData._vis
         }
@@ -674,6 +695,42 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       }
     }
   }
+  // Cabin rear (619x170) and wing (220x220) mirrors occupy ~65-75 px on the
+  // 1920x1080 display. Skip distant sub-pixel trim/detail/shrubs/glazing/canopy,
+  // far Le Torri peaks (> 1800 m), and closed-roof rack/luggage outside the
+  // mirror sightlines while preserving close-range architectural reflections.
+  function cabinMirroring(active,index=0){
+    if(torri)torri.visible=active?torriNear:torriVisible
+    if(auto.rack){
+      if(active){auto.rack.userData._cmvis=auto.rack.visible;auto.rack.visible=false}
+      else if(auto.rack.userData._cmvis!==undefined)auto.rack.visible=auto.rack.userData._cmvis
+    }
+    if(auto.bags){
+      if(active){auto.bags.userData._cmvis=auto.bags.visible;auto.bags.visible=false}
+      else if(auto.bags.userData._cmvis!==undefined)auto.bags.visible=auto.bags.userData._cmvis
+    }
+    const wing=index===1
+    const carZ=auto.car.position.z
+    for(const {group,district} of corridor.values()){
+      const tileDist=Math.abs(group.position.z-TILE*.5-carZ)
+      for(const o of district){
+        const k=o.userData.layer
+        const hide=k==='detail'||k==='shrubs'||k==='glazing'||(wing
+          ?((k==='trim'&&tileDist>50)||
+            (k==='watercraft'&&tileDist>80)||
+            (k==='canopy'&&tileDist>85)||
+            (k==='structure'&&tileDist>320))
+          :((k==='trim'&&tileDist>65)||
+            (k==='watercraft'&&tileDist>105)||
+            (k==='canopy'&&tileDist>120)||
+            (k==='structure'&&tileDist>400)))
+        if(hide){
+          if(active){o.userData._cmvis=o.visible;o.visible=false}
+          else if(o.userData._cmvis!==undefined)o.visible=o.userData._cmvis
+        }
+      }
+    }
+  }
   function reflect(face=-1){
     if(refreshCube){face=-1;refreshCube=false}
     positionProbe()
@@ -694,6 +751,6 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     bounce.project(face<0,update)
     device.queue.submit([update.finish()])
   }
-  return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,
+  return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,cabinMirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,hiz,
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
 }

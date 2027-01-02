@@ -316,7 +316,9 @@ export async function computeAsync(device,label,code,buffers){
 }
 function bindCompute(device,label,pipeline,buffers){
   const group=device.createBindGroup({label,layout:pipeline.getBindGroupLayout(0),
-    entries:buffers.map((buffer,binding)=>({binding,resource:{buffer}}))})
+    entries:buffers.map((entry,binding)=>({binding,resource:
+      (typeof GPUTextureView!=='undefined'&&entry instanceof GPUTextureView)||
+      (typeof GPUSampler!=='undefined'&&entry instanceof GPUSampler)?entry:{buffer:entry}}))})
   return function run(enc,count,numY=1,numZ=1){
     const pass=enc.beginComputePass({label})
     pass.setPipeline(pipeline);pass.setBindGroup(0,group)

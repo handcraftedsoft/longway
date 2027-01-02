@@ -9,8 +9,11 @@ import {crownFade} from './scrub.js'
 import {pineReach} from './conifers.js'
 import {retireMesh} from './warmup.js'
 import {sightWords,sightLines,sightWGSL} from './terrain-sight.js'
+import {hizOcclusionWGSL} from './hiz.js'
 
-const scatter=(lod,trees)=>`
+const scatter=(lod,trees)=>{
+  const hizSlot=trees?9:lod?8:5
+  return `
 ${sightWGSL}
 struct View {
   planes:array<vec4f,6>,
@@ -36,6 +39,7 @@ ${lod&&!trees?`
 @group(0) @binding(5) var<storage,read_write> small:Draw;
 @group(0) @binding(6) var<storage,read_write> reduced:array<mat4x4f>;
 @group(0) @binding(7) var<storage,read_write> shade:array<vec4f>;`:''}
+${hizOcclusionWGSL(hizSlot,hizSlot+1)}
 @compute @workgroup_size(128)
 fn main(@builtin(global_invocation_id) id:vec3u){
   if(id.x>=group.size.x){return;}
@@ -46,6 +50,9 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   let centre=m*vec4f(group.shape.xyz,1.);
   let scale=max(dot(m[0],m[0]),max(dot(m[1],m[1]),dot(m[2],m[2])));
   let radius=group.shape.w*sqrt(scale);
+  for(var i=0u;i<6u;i++){
+    if(dot(centre,view.planes[i]) < -radius){return;}
+  }
   let depth=max(.0,(view.project*centre).w);
   // The woody understory also has a silhouette layer. Keep the
   // separate branches only while the leaves can still be resolved.
@@ -56,9 +63,7 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   let guide=group.size.y==4u&&!helper&&!sun;
   if(!sun&&shrub&&depth>select(${crownFade.end}.+radius,29.,helper)){return;}
   if(!guide&&radius<view.scale.x*depth*select(1.,select(1.34,2.43,helper),detail&&!sun)){return;}
-  for(var i=0u;i<6u;i++){
-    if(dot(centre,view.planes[i]) < -radius){return;}
-  }
+  if(!sun&&!helper&&hizOccludedSphere(centre.xyz,radius+.08)){return;}
   if(detail&&!sun&&!helper&&view.sight.eye.w>0.&&hiddenByLand(centre.xyz,radius+.04,depth)){return;}
   ${trees?`
   // In reflections an entire tree can be smaller than a hubcap.
@@ -117,7 +122,7 @@ fn main(@builtin(global_invocation_id) id:vec3u){
     pose[j]=poseOut;
     hue[j]=tint;`}
   }
-}`
+}`}
 
 const stride=20,header=8
 function output(renderer,scene,o,capacity,original,sunLayout){
@@ -136,6 +141,7 @@ function output(renderer,scene,o,capacity,original,sunLayout){
   mesh.receiveShadow=o.shadow
   mesh.userData.bakedOrigin=true
   mesh.userData.noSun=true
+  if(o.material?.alphaTest>0||o.material?.maskNode)mesh.renderOrder=1
   mesh.instanceMatrix=generatedInstances(renderer,capacity,16)
   const paint=generatedInstances(renderer,capacity,3)
   if(o.tint)mesh.instanceColor=paint
@@ -158,7 +164,7 @@ function output(renderer,scene,o,capacity,original,sunLayout){
   return {mesh,geometry,depth,args,streams:[args,pose,hue],dispose}
 }
 
-function batch(renderer,scene,o,capacity,views,pipelines,sunLayout,cards){
+function batch(renderer,scene,o,capacity,views,pipelines,sunLayout,cards,hiz){
   const {device}=renderer.backend
   const data=new Float32Array(header+stride*capacity)
   const count=new Uint32Array(data.buffer,16,1)
@@ -180,7 +186,11 @@ function batch(renderer,scene,o,capacity,views,pipelines,sunLayout,cards){
   const streams=kind===2?[...levels.flatMap(l=>l.streams.slice(0,2)),...cards]:levels.flatMap(l=>l.streams)
   const bindings=views.map(v=>device.createBindGroup({
     layout:pipeline.getBindGroupLayout(0),
-    entries:[v,source,...streams].map((buffer,binding)=>({binding,resource:{buffer}}))
+    entries:[
+      ...[v,source,...streams].map((buffer,binding)=>({binding,resource:{buffer}})),
+      {binding:streams.length+2,resource:hiz.view},
+      {binding:streams.length+3,resource:{buffer:hiz.uniform}}
+    ]
   }))
   let stamp
   function upload(list,key){
@@ -234,7 +244,7 @@ export function bankBlocks(rows,minSpan=1.1){
   return dst.slice(0,n)
 }
 
-export function populations(renderer,scene,sun,registry,cards){
+export function populations(renderer,scene,sun,registry,cards,hiz){
   const {device}=renderer.backend
   const views=Array.from({length:3},()=>makeBuffer(device,176+4*sightWords,GPUBufferUsage.UNIFORM))
   const pipelines=[0,1,2].map(lod=>device.createComputePipeline({label:'Pass / cull objects',layout:'auto',
@@ -258,7 +268,7 @@ export function populations(renderer,scene,sun,registry,cards){
       replaced.push(bucket.pool)
       submitted=0
     }
-    bucket.pool=batch(renderer,scene,bucket.shape,capacity,views,pipelines,sun.layout,cards)
+    bucket.pool=batch(renderer,scene,bucket.shape,capacity,views,pipelines,sun.layout,cards,hiz)
   }
   // Props in a newly delivered leading tile will be visible in the
   // next few seconds. Allocate their real instanced buffers now, while
@@ -369,13 +379,15 @@ export function populations(renderer,scene,sun,registry,cards){
     if(replaced.length)submitted|=reflected?2:1
     // The oblique near plane in the water reflection can cut through
     // a closed rock and expose its rear facets below the waterline.
+    // Cabin mirrors have no oblique clip plane and keep single-sided rocks.
     for(const {shape,levels} of active)if(shape.sliced){
-      for(const {mesh} of levels)mesh.material=target?.isPlanar?shape.sliced:shape.material
+      for(const {mesh} of levels)mesh.material=target?.isWaterMirror?shape.sliced:shape.material
     }
     const scale=1/(Math.max(1,view.projectionMatrix.elements[5])*(reflected?target.height:1080))
     // Adaptive resolution must not redraw an entire bank in one frame.
     // Only offscreen views change their object budget under pressure.
-    const pixel=(reflected?2+work*.315:2)*scale
+    const mirrorBias=target?.isWingMirror?2.6:target?.isCabinMirror?1.8:1
+    const pixel=(reflected?2+work*.315:2)*scale*mirrorBias
     const lens=reflected?1:-2*1.96/(renderer.domElement.height*view.projectionMatrix.elements[5]*.127)
     cull(enc,0,projection,frustum.planes,pixel*(reflected ? 1.32:.49),pixel*(reflected?34:21),active,lens)
   }

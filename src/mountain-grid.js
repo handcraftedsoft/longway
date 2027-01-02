@@ -80,6 +80,69 @@ export function mountainGrid(heights,detail,pitch=1){
   return {clusters,xyz,uvs,centres,boxes,posts}
 }
 
+// Build exact 4-edge neighbor cluster indices + quarter-post step for each
+// massif cluster so the GPU cluster culler can pick crack-free per-cluster
+// distance LOD (stride 1/2/4) and dynamically fold shared T-junction edges.
+// Layout per cluster (8 u32s = 32 bytes):
+//   [0..3]: packed (n0 | (n1 << 16)) for edges y=0 (sMin), y=V (sMax), x=0 (xMin), x=U (xMax),
+//           0xffff marks missing neighbor.
+//   [4]:    qStep (quarter-posts: 1, 2, 4, 8, 16, 32; 0 disables dynamic LOD on detail cirque).
+export function clusterLinks(heights,detail){
+  const W=detail?448:3072,H=detail?448:6144
+  const clusters=detail?W*H/(U*V):heights.length/BLOCK
+  const out=new Uint32Array(clusters*8)
+  out.fill(0xffffffff)
+  for(let i=0;i<clusters;i++)out[i*8+4]=0
+  if(detail)return out
+  const wrapZ=H*UNITS
+  const x0=new Int32Array(clusters),x1=new Int32Array(clusters)
+  const z0=new Int32Array(clusters),z1=new Int32Array(clusters)
+  const byZ0=new Map(),byZ1=new Map(),byX0=new Map(),byX1=new Map()
+  const add=(map,key,id)=>{let a=map.get(key);if(!a){a=[];map.set(key,a)}a.push(id)}
+  for(let i=0;i<clusters;i++){
+    const h=i*BLOCK
+    const kx=heights[h],kz=heights[h+1],q=heights[h+2]
+    x0[i]=kx;x1[i]=kx+U*q
+    z0[i]=kz%wrapZ;z1[i]=(kz+V*q)%wrapZ
+    out[i*8+4]=q;out[i*8+5]=out[i*8+6]=out[i*8+7]=0
+    add(byZ0,z0[i],i);add(byZ1,z1[i],i)
+    add(byX0,x0[i],i);add(byX1,x1[i],i)
+  }
+  const overlapsZ=(a,b)=>{
+    const az0=z0[a],az1=z1[a]>az0?z1[a]:z1[a]+wrapZ
+    const bz0=z0[b],bz1=z1[b]>bz0?z1[b]:z1[b]+wrapZ
+    return Math.max(az0,bz0)<Math.min(az1,bz1)||
+      Math.max(az0+wrapZ,bz0)<Math.min(az1+wrapZ,bz1)||
+      Math.max(az0,bz0+wrapZ)<Math.min(az1,bz1+wrapZ)
+  }
+  const pack=(list,pred)=>{
+    if(!list)return 0xffffffff
+    let n0=0xffff,n1=0xffff
+    for(const b of list){
+      if(!pred(b))continue
+      if(n0===0xffff)n0=b
+      else if(n1===0xffff){n1=b;break}
+    }
+    return (n0|(n1<<16))>>>0
+  }
+  for(let i=0;i<clusters;i++){
+    const ax0=x0[i],ax1=x1[i]
+    out[i*8+0]=pack(byZ1.get(z0[i]),b=>b!==i&&Math.max(ax0,x0[b])<Math.min(ax1,x1[b]))
+    out[i*8+1]=pack(byZ0.get(z1[i]),b=>b!==i&&Math.max(ax0,x0[b])<Math.min(ax1,x1[b]))
+    out[i*8+2]=pack(byX1.get(ax0),b=>b!==i&&overlapsZ(i,b))
+    out[i*8+3]=pack(byX0.get(ax1),b=>b!==i&&overlapsZ(i,b))
+  }
+  return out
+}
+
+export function targetQuarterStep(d){
+  if(d>=7200)return 16
+  if(d>=4400)return 8
+  if(d>=2600)return 4
+  if(d>=1400)return 2
+  return 1
+}
+
 // The dense, nearly horizontal delta resolves into a handful of scanlines
 // when seen from the approach. Cache height bounds for each group of
 // 4 x 4 cells there. All 25 posts count, including the shared outside row.

@@ -3,7 +3,7 @@ import {retireMesh} from './warmup.js'
 import {setBounds} from './relief.js'
 import {staticVertices} from './gpu.js'
 import * as T from 'three/webgpu'
-import {wgslFn,attribute,varying,texture,sampler,cubeTexture,uv,positionGeometry,positionLocal,positionWorld,cameraPosition,vec2,vec3,vec4,uniform} from 'three/tsl'
+import {wgslFn,attribute,varying,texture,sampler,cubeTexture,uv,positionGeometry,positionLocal,positionWorld,cameraPosition,vec2,vec3,vec4,float,uniform} from 'three/tsl'
 import {LENGTH,mod,smooth,phaseRate} from './route.js'
 import {lakes} from './basin.js'
 import {reflectionFade,reflectionRange,needsBlur} from './water-visibility.js'
@@ -101,8 +101,8 @@ fn wave(p:vec3f,eye:vec3f,region:vec2f,t:f32,noise:vec3f,detail:vec3f,field:vec4
 // waterline that fraction tends to zero. Solve in homogeneous coordinates
 // so the oblique depth plane and camera pitch are both accounted for.
 const reflectionPath=wgslFn(`
-fn reflectedPart(p:vec3f,mirrorEye:vec3f,proj:mat4x4f,z:texture_depth_2d,station:f32)->f32{
-  if(station<5020.||station>6910.||p.x>793.){return 1.;}
+fn reflectedPart(p:vec3f,mirrorEye:vec3f,proj:mat4x4f,z:texture_depth_2d,station:f32,fast:f32)->f32{
+  if(fast>.5||station<5020.||station>6910.||p.x>793.){return 1.;}
   let hit=proj*vec4f(p,1.);
   let origin=proj*vec4f(mirrorEye,1.);
   let at=hit.xy/max(.01,hit.w)*vec2f(.5,-.5)+.5;
@@ -114,7 +114,7 @@ fn reflectedPart(p:vec3f,mirrorEye:vec3f,proj:mat4x4f,z:texture_depth_2d,station
   return mix(1.,clamp(ratio,.014,1.),region);
 }`)
 const mirrored=wgslFn(`
-fn projected(p:vec3f,n:vec3f,eye:vec3f,mirror:texture_2d<f32>,sm:sampler,project:mat4x4f,fallback:vec3f,level:f32,gust:f32,region:f32,wind:vec3f,travel:f32)->vec3f{
+fn projected(p:vec3f,n:vec3f,eye:vec3f,mirror:texture_2d<f32>,sm:sampler,project:mat4x4f,fallback:vec3f,level:f32,gust:f32,region:f32,wind:vec3f,travel:f32,fast:f32)->vec3f{
   let v=project*vec4f(p,1.);
   let st=v.xy/max(.01,v.w)*vec2f(.5,-.5)+.5;
   let edge=max(abs(st.x-.5),abs(st.y-.5));
@@ -157,10 +157,14 @@ fn projected(p:vec3f,n:vec3f,eye:vec3f,mirror:texture_2d<f32>,sm:sampler,project
     let span=axis*sigma;
     let radius=(.00056+length(span)*.391)*f32(textureDimensions(mirror).y);
     let mip=max(0.,log2(radius));
-    let a=textureSampleLevel(mirror,sm,centre-axis*min(visible*.83,sigma*1.31),mip+.34).rgb;
-    let b=textureSampleLevel(mirror,sm,centre,mip).rgb;
-    let upper=textureSampleLevel(mirror,sm,centre+1.52*span,mip+.68).rgb;
-    sample=.24*a+.457*b+.303*upper;
+    if(fast>.5){
+      sample=textureSampleLevel(mirror,sm,centre,mip+.34).rgb;
+    }else{
+      let a=textureSampleLevel(mirror,sm,centre-axis*min(visible*.83,sigma*1.31),mip+.34).rgb;
+      let b=textureSampleLevel(mirror,sm,centre,mip).rgb;
+      let upper=textureSampleLevel(mirror,sm,centre+1.52*span,mip+.68).rgb;
+      sample=.24*a+.457*b+.303*upper;
+    }
   }else{
     let waves=n.xz*vec2f(.307,1.18)*clamp(.246+angle*7.,.243,1.);
     sample=textureSampleLevel(mirror,sm,clamp(st+waves,vec2f(.001),vec2f(.999)),0.).rgb;
@@ -638,8 +642,9 @@ export function water(scene,a,l,cube,renderer,rich,views){
   }
   const ray=positionWorld.sub(cameraPosition).normalize().reflect(n)
   const env=cubeTexture(cube,ray,1),image=texture(mirror.image.texture)
-  const travel=views.compact?1:reflectionPath(positionWorld,mirror.eye,mirror.projection,texture(mirror.image.depthTexture),station).toVar()
-  const reflected=mirrored(positionWorld,n,cameraPosition,image,sampler(image),mirror.projection,env.rgb,elevation,gust,st.y,coarse,travel)
+  const fast=l.fastShadow??float(0)
+  const travel=views.compact?1:reflectionPath(positionWorld,mirror.eye,mirror.projection,texture(mirror.image.depthTexture),station,fast).toVar()
+  const reflected=mirrored(positionWorld,n,cameraPosition,image,sampler(image),mirror.projection,env.rgb,elevation,gust,st.y,coarse,travel,fast)
   const bed=texture(a.scree,p.xz.mul(.74).add(n.xz.mul(.185))).rgb
   const bankUV=vec2(positionWorld.x.add(450).div(5400).add(.5/768),station.sub(3375).div(8100).add(.5/1536))
   const sounding=texture(a.soundings,bankUV.clamp(.001,.999)).bias(-.6).r

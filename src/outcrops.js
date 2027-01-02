@@ -126,10 +126,11 @@ function crag(a,l,original,fractured=false,shared=false){
   const tri=planes(grain,n,shared?uniform(bias):bias)
   const big=tri(a.clouds,.012),small=tri(a.clouds,.209)
   const weather=climate(l)
+  const fullBump=l.fastShadow?l.fastShadow.lessThan(.5).select(1,0):1
   mat.colorNode=stratify(p,n,l.mapPoint(cameraPosition),l.dir,l.sunColor,l.gold,l.visibility(positionWorld,n),l.local(n),
     original?texture(original.map,uv()).rgb:tri(a.rock,.049).mul(.441),original?.aoMap?texture(original.aoMap,uv()).r:1,
-    tri(a.rock,.089),tri(a.shale,.322),tri(a['rock-n'],.089,true),tri(a['shale-n'],.322,true),
-    big,small,tri(a.powder,.17).r,varying(positionGeometry).y,weather.x,weather.y,weather.z,weather.w,...stratumSamples(a,grain),instanceColor.rgb)
+    tri(a.rock,.089),tri(a.shale,.322),tri(a['rock-n'],.089,true,fullBump),tri(a['shale-n'],.322,true,fullBump),
+    big,small,tri(a.powder,.17,false,weather.x).r,varying(positionGeometry).y,weather.x,weather.y,weather.z,weather.w,...stratumSamples(a,grain),instanceColor.rgb)
   return mat
 }
 import * as T from 'three/webgpu'
