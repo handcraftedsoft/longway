@@ -946,7 +946,7 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
   mat.receiverNode=weights.z
   const mesh=new T.Mesh(geo,mat)
   mesh.name=detail?"Dolomite cirque":"Glacier valley"
-  mesh.frustumCulled=false;mesh.renderOrder=detail?1:2;mesh.userData.noSun=true;mesh.userData.bakedOrigin=true
+  mesh.frustumCulled=false;mesh.renderOrder=detail?2:3;mesh.userData.noSun=true;mesh.userData.bakedOrigin=true
   mesh.onAfterRender=countIndirect
   scene.add(mesh)
   const vp=new T.Matrix4(),frustum=new T.Frustum()

@@ -27,7 +27,7 @@ function mockRenderer(){
     createComputePipeline(desc){return {desc,getBindGroupLayout(){return {}}}},
     createBindGroup(desc){return {desc}},
     queue:{
-      writeBuffer(buf,off,data,dOff,size){writes.push({buf,off,len:size??data.length,mode:data[32]})}
+      writeBuffer(buf,off,data,dOff,size){writes.push({buf,off,len:size??data.length??data.byteLength,mode:data[32]})}
     }
   }
   const map=new WeakMap()
@@ -53,17 +53,17 @@ function mockRenderer(){
   return {renderer,encoder,textures,buffers,dispatches,writes}
 }
 
-test('Hi-Z pyramid dimensions halve cleanly from 512x256 down to 4x2',()=>{
+test('Hi-Z pyramid dimensions halve cleanly from 256x144 down to 16x9',()=>{
   assert.deepEqual(hizMipDimensions(0),[HIZ_WIDTH,HIZ_HEIGHT])
-  assert.deepEqual(hizMipDimensions(3),[64,32])
-  assert.deepEqual(hizMipDimensions(HIZ_MIPS-1),[4,2])
+  assert.deepEqual(hizMipDimensions(2),[64,36])
+  assert.deepEqual(hizMipDimensions(HIZ_MIPS-1),[16,9])
 })
 
-test('packHiZUniforms writes aligned 44-float uniform block with safe pads',()=>{
+test('packHiZUniforms writes aligned 48-float uniform block with active scale and safe pads',()=>{
   const out=new Float32Array(HIZ_UNIFORM_FLOATS)
   const prevVP=new T.Matrix4().makeTranslation(1,2,3)
   const currVP=new T.Matrix4().makeTranslation(4,5,6)
-  packHiZUniforms(out,{prevVP,currVP,validMask:3,motionPad:1.25,eye:new T.Vector3(7,8,9)})
+  packHiZUniforms(out,{prevVP,currVP,validMask:3,motionPad:1.25,eye:new T.Vector3(7,8,9),srcW:1920,srcH:1080})
   assert.equal(out[12],1)
   assert.equal(out[28],4)
   assert.equal(out[32],3)
@@ -71,33 +71,35 @@ test('packHiZUniforms writes aligned 44-float uniform block with safe pads',()=>
   assert.ok(out[36]>0&&out[37]>0,'cockpit UV pad must be positive')
   assert.equal(out[40],7)
   assert.equal(out[42],9)
+  assert.equal(out[46],240)
+  assert.equal(out[47],135)
 })
 
-test('hizOcclusionWGSL binds requested slots and handles large mip-7 footprints',()=>{
+test('hizOcclusionWGSL binds requested slots and handles large mip footprints',()=>{
   const code=hizOcclusionWGSL(7,8)
   assert.match(code,/@group\(0\) @binding\(7\) var hizTex:texture_2d_array<f32>;/)
   assert.match(code,/@group\(0\) @binding\(8\) var<uniform> hiz:HiZ;/)
   assert.match(code,/for\(var y=lo\.y;y<=hi\.y;y\+\+\)/)
 })
 
-test('createHiZ desktop mode builds 2-layer cockpit pyramid and disables on cuts/teleports',()=>{
+test('createHiZ desktop mode builds 2-pass 2-layer cockpit pyramid + 4x4 linear depth and disables on cuts/teleports',()=>{
   const {renderer,encoder,textures,dispatches}=mockRenderer()
   const hiz=createHiZ(renderer,true)
   assert.equal(textures[0].desc.size[0],HIZ_WIDTH)
   assert.equal(textures[0].desc.size[1],HIZ_HEIGHT)
   assert.equal(textures[0].desc.mipLevelCount,HIZ_MIPS)
+  assert.ok(hiz.linView,'desktop HiZ exports 4x4 linear depth view')
   const cam=new T.PerspectiveCamera(58.5,16/9,0.06,41000)
   cam.position.set(0,1.2,0);cam.updateMatrixWorld();cam.updateProjectionMatrix()
   const quat=new T.Quaternion()
   const target={width:1920,height:1080,depthTexture:{},textures:[{},{}]}
   // Before first build: inactive
   assert.equal(hiz.beginView(cam,true,0,true,quat),0)
-  // Build frame 1 in cockpit mode: 1 reduce4x4 + 1 head + 1 tail dispatch
+  // Build frame 1 in cockpit mode: 2 passes (build01 + build234)
   hiz.build(encoder,target,cam,0,true,quat)
-  assert.equal(dispatches.length,3)
+  assert.equal(dispatches.length,2)
   assert.deepEqual([dispatches[0].x,dispatches[0].y],[120,68])
-  assert.deepEqual([dispatches[1].x,dispatches[1].y],[64,32])
-  assert.deepEqual([dispatches[2].x,dispatches[2].y],[4,2])
+  assert.deepEqual([dispatches[1].x,dispatches[1].y],[8,5])
   // Next frame small smooth motion -> mode 3 (world + cockpit)
   cam.position.set(0,1.2,-0.6);cam.updateMatrixWorld()
   assert.equal(hiz.beginView(cam,true,0,true,quat),3)
@@ -122,6 +124,7 @@ test('createHiZ compact mode allocates 1x1x2 dummy texture and issues zero dispa
   const hiz=createHiZ(renderer,false)
   assert.deepEqual(textures[0].desc.size,[1,1,2])
   assert.equal(textures[0].desc.mipLevelCount,1)
+  assert.equal(hiz.linView,null)
   const cam=new T.PerspectiveCamera(58.5,16/9,0.06,41000)
   hiz.build(encoder,{width:1920,height:1080,depthTexture:{},textures:[{},{}]},cam,0,true)
   assert.equal(dispatches.length,0)

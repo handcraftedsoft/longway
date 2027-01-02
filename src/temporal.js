@@ -483,7 +483,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
   let current,frame=0,arcade
   function setup(target){
     if(target.jobs)return
-    const contactLayer=contact.create(target,true)
+    const contactLayer=contact.create(target,true,world.hiz?.linView||null)
     const rgb=view(target.texture),path=view(target.textures[1])
     const z=view(target.depthTexture)
     target.sceneDepth=z
@@ -555,7 +555,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     motionData.end(world.corridor)
     auto.occupant.savePose()
     auto.companions?.savePose()
-    const contactLayer=contact.create(current,true)
+    const contactLayer=contact.create(current,true,world.hiz?.linView||null)
     setup(current)
     values.set([jx,jy,camera.near,camera.far,+reset,exposure/Math.max(.012,dt),frame%16,strength])
     values[8]=strength*speed*exposure/(auto.rollingRadius??rollingRadius)
@@ -580,10 +580,14 @@ export function temporal(renderer,width,height,auto,motionData,world){
       local.invert().toArray(values,28+i*32)
     }
     device.queue.writeBuffer(lens,0,values)
-    // Fuse Ground contact + Cinema history/shutter + Stock meter/bloom into one
-    // GPUCommandEncoder submission to save command-buffer overhead every frame.
+    // Fuse Hi-Z (writing 4x4 linear depth) + Ground contact + Cinema history/shutter +
+    // Stock meter/bloom into one GPUCommandEncoder submission every frame.
     const encoder=device.createCommandEncoder({label:'Cinema / post pipeline'})
-    contactLayer.draw(camera,frame,0,encoder)
+    const buildHiZ=!still||!focus?.pupil
+    if(buildHiZ&&world.hiz?.enabled){
+      world.hiz.build(encoder,current,camera,origin,world.auto.cockpit&&!world.auto.occupant.reaching,world.auto.car.quaternion,world.auto.car.position)
+    }
+    contactLayer.draw(camera,frame,0,encoder,buildHiZ&&!!world.hiz?.enabled)
     encoder.clearBuffer(marks)
     for(const [pipeline,bindings] of current.jobs[frame%2]){
       const pass=encoder.beginComputePass({label:pipeline===aa?'Cinema / accumulate':'Cinema / expose'})
@@ -606,7 +610,6 @@ export function temporal(renderer,width,height,auto,motionData,world){
     // Converge auto-exposure instantaneously on scene cuts or paused stills.
     const meterCut=cut||!!still
     stock.meter.render(renderer,dt,meterCut,evBias,pinEv,encoder)
-    if(!still||!focus?.pupil)world.hiz?.build(encoder,current,camera,origin,world.auto.cockpit&&!world.auto.occupant.reaching,world.auto.car.quaternion)
     device.queue.submit([encoder.finish()])
     if(fx){
       stock.aspectRatio.value=width/Math.max(1,height)

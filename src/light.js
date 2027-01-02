@@ -331,7 +331,7 @@ export function lighting(scene,a,renderer,quality){
   sky.colorNode=skyColor(positionWorld,cameraPosition,l.dir,l.gold,l.highland,l.t,l.wind,l.cirrus,lut,sampler(lut),clouds,sampler(clouds),high,sampler(high),
     cloud.samples,sampler(cloud.samples),cloud.state,cloud.a,cloud.b,l.ocean)
   const dome=new T.Mesh(new T.SphereGeometry(37400,48,28),sky)
-  dome.frustumCulled=false;dome.renderOrder=3
+  dome.frustumCulled=false;dome.renderOrder=4
   scene.add(dome)
   l.update=(r,station,time,jitter=[0,0],preflight=false)=>{
     l.ocean.value=coastDrop(r.d)

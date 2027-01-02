@@ -67,10 +67,10 @@ fn density(p:vec3f,cover:f32,detail:u32)->f32{
   }
   return base*taper*smoothstep(-.025,.26,wall);
 }
-fn lightTransmission(p:vec3f,sun:vec3f,cover:f32)->vec2f{
-  // Short probe resolves medium scallops without high-freq flake noise;
-  // longer probes sample macro cloud optical depth.
-  let d0=density(p+.063*sun,cover,1u);
+fn lightTransmission(p:vec3f,sun:vec3f,cover:f32,nearFace:bool)->vec2f{
+  // Short probe resolves medium scallops on lit front faces; deeper inside
+  // thick clouds (trans <= 0.15) macro optical depth suffices.
+  let d0=density(p+.063*sun,cover,select(0u,1u,nearFace));
   let d1=density(p+.176*sun,cover,0u);
   let q=p+.47*sun;
   let d2=density(q,front(q),0u);
@@ -98,26 +98,35 @@ fn march(@builtin(global_invocation_id) id:vec3u){
   var t=near+step*(.423+jitter*.135);
   var trans=1.;
   var field=vec3f(0.);
+  var misses=0u;
   // Integrate direct and multiply scattered energy, plus first distance
   // for view parallax. All samples are premultiplied by their opacity.
   for(var i=0u;i<246u;i++){
-    if(t>far||trans<.0078){break;}
+    if(t>far||trans<.012){break;}
     let p=eye+dir*t;
     let cover=front(p);
-    if(cover<.081){t+=select(max(.264,step),max(.42,step*2.5),cover<.005);continue;}
+    if(cover<.081){t+=select(max(.264,step),max(.42,step*2.5),cover<.005);misses=0u;continue;}
+    let h=p.y-2.119-view.sun.w*.45;
+    if(h>1.164+cover*1.728||h< -.045-cover*.11){
+      t+=max(.28,step*2.2);misses=0u;continue;
+    }
     let rho=density(p,cover,2u);
-    let interval=select(step,step*.524,rho>.002);
     if(rho>.001){
+      misses=0u;
+      let interval=select(step,step*.524,rho>.002);
       let dt=exp(-rho*interval*12.03);
-      let light=lightTransmission(p,sun,cover);
+      let light=lightTransmission(p,sun,cover,trans>.15);
       let rim=1.-exp(-rho*4.);
       let up=smoothstep(1.91,4.38,p.y);
       let skyLight=.081+.288*up+.519*light.y;
       let diffuse=light.x*(.716+.273*rim);
       field+=trans*(1.-dt)*vec3f(diffuse,skyLight,clamp(t/36.,.031,1.));
       trans*=dt;
+      t+=interval;
+    }else{
+      misses+=1u;
+      t+=select(step,step*1.85,misses>=2u);
     }
-    t+=interval;
   }
   // Suppress isolated wisps smaller than the ray sample spacing.
   let packetWeight=smoothstep(.07,.34,1.-trans);

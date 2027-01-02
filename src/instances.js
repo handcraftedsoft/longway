@@ -141,6 +141,7 @@ function output(renderer,scene,o,capacity,original,sunLayout){
   mesh.receiveShadow=o.shadow
   mesh.userData.bakedOrigin=true
   mesh.userData.noSun=true
+  if(o.material?.alphaTest>0||o.material?.maskNode)mesh.renderOrder=1
   mesh.instanceMatrix=generatedInstances(renderer,capacity,16)
   const paint=generatedInstances(renderer,capacity,3)
   if(o.tint)mesh.instanceColor=paint
@@ -385,7 +386,7 @@ export function populations(renderer,scene,sun,registry,cards,hiz){
     const scale=1/(Math.max(1,view.projectionMatrix.elements[5])*(reflected?target.height:1080))
     // Adaptive resolution must not redraw an entire bank in one frame.
     // Only offscreen views change their object budget under pressure.
-    const mirrorBias=target?.isCabinMirror?1.8:1
+    const mirrorBias=target?.isWingMirror?2.6:target?.isCabinMirror?1.8:1
     const pixel=(reflected?2+work*.315:2)*scale*mirrorBias
     const lens=reflected?1:-2*1.96/(renderer.domElement.height*view.projectionMatrix.elements[5]*.127)
     cull(enc,0,projection,frustum.planes,pixel*(reflected ? 1.32:.49),pixel*(reflected?34:21),active,lens)

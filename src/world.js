@@ -697,7 +697,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   // 1920x1080 display. Skip distant sub-pixel trim/detail/shrubs/glazing/canopy,
   // far Le Torri peaks (> 1800 m), and closed-roof rack/luggage outside the
   // mirror sightlines while preserving close-range architectural reflections.
-  function cabinMirroring(active){
+  function cabinMirroring(active,index=0){
     if(torri)torri.visible=active?torriNear:torriVisible
     if(auto.rack){
       if(active){auto.rack.userData._cmvis=auto.rack.visible;auto.rack.visible=false}
@@ -707,14 +707,21 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       if(active){auto.bags.userData._cmvis=auto.bags.visible;auto.bags.visible=false}
       else if(auto.bags.userData._cmvis!==undefined)auto.bags.visible=auto.bags.userData._cmvis
     }
+    const wing=index===1
     const carZ=auto.car.position.z
     for(const {group,district} of corridor.values()){
       const tileDist=Math.abs(group.position.z-TILE*.5-carZ)
       for(const o of district){
         const k=o.userData.layer
-        const hide=(k==='detail'&&tileDist>90)||(k==='trim'&&tileDist>95)||
-          (k==='shrubs'&&tileDist>90)||(k==='glazing'&&tileDist>115)||
-          ((k==='canopy'||k==='watercraft')&&tileDist>165)
+        const hide=wing
+          ?((k==='detail'&&tileDist>45)||(k==='trim'&&tileDist>50)||
+            (k==='shrubs'&&tileDist>45)||(k==='glazing'&&tileDist>60)||
+            ((k==='canopy'||k==='watercraft')&&tileDist>95)||
+            (k==='structure'&&tileDist>440))
+          :((k==='detail'&&tileDist>90)||(k==='trim'&&tileDist>95)||
+            (k==='shrubs'&&tileDist>90)||(k==='glazing'&&tileDist>115)||
+            ((k==='canopy'||k==='watercraft')&&tileDist>165)||
+            (k==='structure'&&tileDist>560))
         if(hide){
           if(active){o.userData._cmvis=o.visible;o.visible=false}
           else if(o.userData._cmvis!==undefined)o.visible=o.userData._cmvis

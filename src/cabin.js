@@ -66,6 +66,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const roundImage=views.target(side.w,side.h)
   roundImage.isPlanar=true
   roundImage.isCabinMirror=true
+  roundImage.isWingMirror=true
   const glass=new T.MeshBasicNodeMaterial({fog:false})
   glass.receiverNode=float(-2)
   const circle=uv().sub(.5)
@@ -120,14 +121,18 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     if(!group.visible||!left.visible)return
     group.visible=false
     body.updateWorldMatrix(true,false)
-    onMirror?.(true)
     try{
       views.draw(()=>{
-        if(drawRear)renderer.render(scene,aimMirror(renderer,0))
-        if(drawWing)renderer.render(scene,aimMirror(renderer,1))
+        if(drawRear){
+          onMirror?.(true,0)
+          try{renderer.render(scene,aimMirror(renderer,0))}finally{onMirror?.(false,0)}
+        }
+        if(drawWing){
+          onMirror?.(true,1)
+          try{renderer.render(scene,aimMirror(renderer,1))}finally{onMirror?.(false,1)}
+        }
       })
     }finally{
-      onMirror?.(false)
       shell.restore()
       group.visible=true
     }

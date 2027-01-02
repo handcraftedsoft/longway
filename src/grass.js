@@ -284,7 +284,7 @@ export function grass(renderer,scene,l,a,hiz){
     if(larioImpMesh)larioImpMesh.material.userData.helper.value=helper?1:0
     const cardEnd=hasImpostors?trees:size
     frame[27]=cardEnd;frame[28]=meadow;frame[29]=+strands.visible
-    const helperBias=target?.isCabinMirror?1.8:target?.isWaterMirror?1.35:1
+    const helperBias=target?.isWingMirror?2.5:target?.isCabinMirror?1.8:target?.isWaterMirror?1.35:1
     frame[30]=helper?(2.22+.63*l.work)*helperBias/(target.height*camera.projectionMatrix.elements[5]):0
     frame[31]=36
     if(cardEnd>0){
@@ -302,7 +302,7 @@ export function grass(renderer,scene,l,a,hiz){
     }
   }
   const eye=new T.Vector3()
-  const cast=tuftShadow(renderer,a.flora,rootData)
+  const cast=tuftShadow(renderer,a.flora,rootData,capacity)
   function prepare(enqueue){
     enqueue(distant,true,true)
     enqueue(strands,true,false)
@@ -310,5 +310,7 @@ export function grass(renderer,scene,l,a,hiz){
     if(impMesh)enqueue(impMesh,true,true)
     if(larioImpMesh)enqueue(larioImpMesh,true,true)
   }
-  return {roots,cull,installLario,prepare,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)}
+  return {roots,cull,installLario,prepare,strands,cards:impAtlas||atlas,
+    light:(enc,layer,cascade)=>cast.compact?.(enc,layer,cascade,meadow,trees,size,spans,shrubEnd),
+    shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)}
 }

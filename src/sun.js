@@ -449,7 +449,10 @@ export function sunMaps(renderer,light,quality='film'){
         l.axis.dot(light.dir.value)>1-.000002*hold*hold)continue
       const proj=l.set(origin,light.dir.value)
       bounds.copy(unit).applyMatrix4(inverse.copy(proj).invert()).expandByScalar(.02)
-      if(i)populations.light(enc,i,l,proj)
+      if(i){
+        populations.light(enc,i,l,proj)
+        meadow.light?.(enc,l,i)
+      }
       const pass=enc.beginRenderPass({label:'Sun / '+l.r+' m',colorAttachments:[],
         depthStencilAttachment:{view:l.view,depthLoadOp:'clear',depthClearValue:0,depthStoreOp:'store'}})
       pass.setBindGroup(0,stream)
@@ -496,7 +499,7 @@ export function sunMaps(renderer,light,quality='film'){
           }
         }else{
           sphere.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld)
-          if(i===0&&sphere.radius<(vehicle.cockpit?.024:.045)&&!geo.userData.armPose&&!geo.userData.joints)return
+          if(i===0&&sphere.radius<(vehicle.cockpit&&light.cabinFill?.value<.5?.024:.045)&&!geo.userData.armPose&&!geo.userData.joints)return
           if(i>0&&sphere.radius<l.r*.0022)return
           if(!l.frustum.intersectsSphere(sphere))return
           if(i>0&&!geo.userData.lod&&sphere.radius>100&&geo.boundingBox){

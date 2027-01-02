@@ -614,11 +614,12 @@ fn triColor(mapTex:texture_2d<f32>, sm:sampler, p:vec3f, w:vec3f, scale:f32, gra
   return acc/max(ws,.0001);
 }`)
 const triNormal=wgslFn(`
-fn triNormal(mapTex:texture_2d<f32>, sm:sampler, p:vec3f, w:vec3f, scale:f32, gradScale:f32, useGB:f32)->vec3f{
+fn triNormal(mapTex:texture_2d<f32>, sm:sampler, p:vec3f, w:vec3f, scale:f32, gradScale:f32, useGB:f32, used:f32)->vec3f{
   let ux=p.zy*scale; let uy=p.xz*scale; let uz=p.xy*scale;
   let dxx=dpdx(ux)*gradScale; let dyx=dpdy(ux)*gradScale;
   let dxy=dpdx(uy)*gradScale; let dyy=dpdy(uy)*gradScale;
   let dxz=dpdx(uz)*gradScale; let dyz=dpdy(uz)*gradScale;
+  if(used<=0.){return vec3f(0.);}
   var acc=vec3f(0.);
   var ws=0.;
   if(w.x>.008){
@@ -674,9 +675,9 @@ export function cliffJoints(p,n,drift,bias=0){
 export function planes(p,n,bias=0){
   const w=projectionWeights(n)
   const gradScale=bias?(typeof bias==='number'?float(2**bias):bias.exp2()):float(1)
-  const tri=(map,f,normal=false,active=1)=>{
-    if(!normal)return triColor(texture(map),sampler(map),p,w,float(f),gradScale,float(active))
-    return triNormal(texture(map),sampler(map),p,w,float(f),gradScale,float(normal==='gb'?1:0))
+  const tri=(map,f,normal=false,used=1)=>{
+    if(!normal)return triColor(texture(map),sampler(map),p,w,float(f),gradScale,float(used))
+    return triNormal(texture(map),sampler(map),p,w,float(f),gradScale,float(normal==='gb'?1:0),float(used))
   }
   return tri
 }

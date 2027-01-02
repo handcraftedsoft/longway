@@ -479,9 +479,10 @@ export function district(maps,l,cube){
       relief.flipY=false
       relief.anisotropy=4
       const nUV=uv().mul(vec2(1,2))
-      const leafNormals=finishSample(volume.not(),nUV,nUV,texture(relief),sampler(relief)).rgb
+      const wantNormal=l.fastShadow?volume.not().and(l.fastShadow.lessThan(.5)):volume.not()
+      const leafNormals=finishSample(wantNormal,nUV,nUV,texture(relief),sampler(relief)).rgb
       const turned=normalMap(leafNormals,vec2(1.34,-1.34))
-      blade=volume.select(normalView,turned)
+      blade=wantNormal.select(turned,normalView)
     }
     canopy.normalNode=blade
     // Waxy Mediterranean leaf cuticle sheen (flowers remain soft matte petals).
@@ -506,6 +507,7 @@ export function district(maps,l,cube){
     const mat=glass?glaze:layer==='canopy'?canopy:cutout?cutoutMat:layer==='detail'?detail:opaqueMat
     const mesh=new T.Mesh(geo,mat)
     mesh.name='Hill towns / '+layer
+    if(layer==='canopy'||cutout)mesh.renderOrder=1
     // Inner shrub cones are opaque support meshes: exclude from shadow map so
     // real alpha-tested canopy cards cast dappled leaf shadows instead of solid blobs.
     mesh.castShadow=!glass&&layer!=='shrubs'
