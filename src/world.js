@@ -668,7 +668,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       for(const o of district){
         const k=o.userData.layer
         if(k==='glazing')o.visible=!active
-        else if(k==='detail'||k==='trim'||k==='shrubs'||((k==='canopy'||k==='watercraft')&&tileDist>210)){
+        else if(k==='detail'||k==='trim'||k==='shrubs'||((k==='canopy'||k==='watercraft')&&tileDist>210)||(k==='structure'&&tileDist>420)){
           if(active){o.userData._vis=o.visible;o.visible=false}
           else if(o.userData._vis!==undefined)o.visible=o.userData._vis
         }
@@ -713,15 +713,15 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       const tileDist=Math.abs(group.position.z-TILE*.5-carZ)
       for(const o of district){
         const k=o.userData.layer
-        const hide=wing
-          ?((k==='detail'&&tileDist>45)||(k==='trim'&&tileDist>50)||
-            (k==='shrubs'&&tileDist>45)||(k==='glazing'&&tileDist>60)||
-            ((k==='canopy'||k==='watercraft')&&tileDist>95)||
-            (k==='structure'&&tileDist>440))
-          :((k==='detail'&&tileDist>90)||(k==='trim'&&tileDist>95)||
-            (k==='shrubs'&&tileDist>90)||(k==='glazing'&&tileDist>115)||
-            ((k==='canopy'||k==='watercraft')&&tileDist>165)||
-            (k==='structure'&&tileDist>560))
+        const hide=k==='detail'||k==='shrubs'||k==='glazing'||(wing
+          ?((k==='trim'&&tileDist>50)||
+            (k==='watercraft'&&tileDist>80)||
+            (k==='canopy'&&tileDist>85)||
+            (k==='structure'&&tileDist>320))
+          :((k==='trim'&&tileDist>65)||
+            (k==='watercraft'&&tileDist>105)||
+            (k==='canopy'&&tileDist>120)||
+            (k==='structure'&&tileDist>400)))
         if(hide){
           if(active){o.userData._cmvis=o.visible;o.visible=false}
           else if(o.userData._cmvis!==undefined)o.visible=o.userData._cmvis

@@ -50,6 +50,9 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   let centre=m*vec4f(group.shape.xyz,1.);
   let scale=max(dot(m[0],m[0]),max(dot(m[1],m[1]),dot(m[2],m[2])));
   let radius=group.shape.w*sqrt(scale);
+  for(var i=0u;i<6u;i++){
+    if(dot(centre,view.planes[i]) < -radius){return;}
+  }
   let depth=max(.0,(view.project*centre).w);
   // The woody understory also has a silhouette layer. Keep the
   // separate branches only while the leaves can still be resolved.
@@ -60,11 +63,8 @@ fn main(@builtin(global_invocation_id) id:vec3u){
   let guide=group.size.y==4u&&!helper&&!sun;
   if(!sun&&shrub&&depth>select(${crownFade.end}.+radius,29.,helper)){return;}
   if(!guide&&radius<view.scale.x*depth*select(1.,select(1.34,2.43,helper),detail&&!sun)){return;}
-  for(var i=0u;i<6u;i++){
-    if(dot(centre,view.planes[i]) < -radius){return;}
-  }
-  if(detail&&!sun&&!helper&&view.sight.eye.w>0.&&hiddenByLand(centre.xyz,radius+.04,depth)){return;}
   if(!sun&&!helper&&hizOccludedSphere(centre.xyz,radius+.08)){return;}
+  if(detail&&!sun&&!helper&&view.sight.eye.w>0.&&hiddenByLand(centre.xyz,radius+.04,depth)){return;}
   ${trees?`
   // In reflections an entire tree can be smaller than a hubcap.
   // Reuse the canopy atlas baked from these meshes for those crowns.

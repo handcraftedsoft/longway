@@ -205,8 +205,9 @@ function createView(world,width,height,initialQuality='high'){
     const jitter=still&&sunSample(still.index-1)
     const reuse=!still&&meter.view.reuse(frame,plan.full||cut,v.speed,dt)
     // Stagger mid/far sun cascades away from frames that refresh the 1120x630
-    // planar water reflection so neither stacks into a GPU p95 spike.
-    const deferCascades=!still&&budget.deferSun(!plan.full&&!cut&&!preflight&&plan.water&&!reuse&&meter.view.area>0)
+    // planar water reflection or the 220x220 wing mirror so neither stacks
+    // with probe + mirrors into a GPU p95 spike.
+    const deferCascades=!still&&budget.deferSun(!plan.full&&!cut&&!preflight&&((plan.water&&!reuse&&meter.view.area>0)||(v.cockpit&&plan.wing)))
     world.update(v,v.time,jitter,preflight?'preflight':refresh?'start':null,deferCascades,still?.count)
     // A short exposure catches the passing driver's hand or the
     // orange lining of the first upstroke. Ease back to the 180°

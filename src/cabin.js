@@ -41,7 +41,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     .add(skylight.mul(vec3(.095,.091,.08)))
   const diamond=new T.MeshStandardMaterial({color:0x761d0e,roughness:.41,emissive:0x270502})
   const trim={satin,pad,metal,bakelite,diamond,thread}
-  const {wheel,dials,tuner,lining,stalks,selector}=(coach?.fascia??targaDash)(dashboard,interior,a,trim,light,cube,sampleBias)
+  const {wheel,dials,tuner,lining,stalks,selector,pod}=(coach?.fascia??targaDash)(dashboard,interior,a,trim,light,cube,sampleBias)
   const mount=new T.Group()
   mount.position.copy(cockpitHub)
   mount.rotation.x=-columnTilt
@@ -49,6 +49,14 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const starter=ignition(dashboard,a,light,bakelite,cube)
   consolidate(dashboard)
   interior.add(mount,tuner,starter.assembly,dashboard,stalks)
+  // Inside a closed Targa roof, interior headliner, under-dash radio/ignition,
+  // stalks and folded handset never cast sun shadows beyond the exterior shell
+  // and dash/instrument hood; keep dash, pod, wheel, mirror & open roof active.
+  if(!coach){
+    for(const part of [lining,tuner,starter.assembly,stalks,handset.group]){
+      part?.traverse(o=>{if(o.isMesh)o.userData.closedNoSun=true})
+    }
+  }
   const lever=shifter(cell,original,bakelite,light,spec,selector)
   const shell=sightlines(original,bags,rear,side,spec?.cell,rack,wheels)
   const image=views.target(rear.w,rear.h)
@@ -160,5 +168,5 @@ function targaDash(dashboard,group,a,trim,light,cube,sampleBias){
   for(const side of [-1,1]){
     sweep(dashboard,pad,[[.676*side,.84,-.405],[.655*side,.839,-.29],[.651*side,.839,.12],[.653*side,.838,.51],[.665*side,.826,.565]],.025,25)
   }
-  return {wheel,dials,tuner,lining,stalks}
+  return {wheel,dials,tuner,lining,stalks,pod}
 }

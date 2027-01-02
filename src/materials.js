@@ -7,7 +7,7 @@ import {phaseRate,mod,TILE,LENGTH,forestCover,snowCover,harbourRange} from './ro
 import {fissures,stratumSamples,rockFace} from './fissures.js'
 import {poolsOfLight} from './pool-light.js'
 import * as T from 'three/webgpu'
-import {Fn,If,normalMap,uv,output,positionWorld,positionLocal,normalWorld,cameraPosition,wgslFn,texture,cubeTexture,attribute,varying,sampler,vec2,vec3,vec4,float,uniform,mix} from 'three/tsl'
+import {Fn,If,normalMap,normalView,uv,output,positionWorld,positionLocal,normalWorld,cameraPosition,wgslFn,texture,cubeTexture,attribute,varying,sampler,vec2,vec3,vec4,float,uniform,mix} from 'three/tsl'
 import {air} from './light.js'
 import {apron as larioApron} from './italy/turnoff.js'
 
@@ -806,14 +806,32 @@ export function surfaceMaterials(a,l,cube,limited=false) {
   const meltEdge=v.x.abs().smoothstep(2.68,3.26).mul(v.x.abs().smoothstep(3.74,3.48)).mul(ploughMask).mul(macro.g.smoothstep(.20,.68))
   const finish=mix(.824,rough,close).sub(track.mul(piazza.mul(.053).add(.067))).sub(kerbDamp.mul(.30)).sub(sheen.mul(.517)).sub(meltEdge.mul(.52)).add(occ.mul(.58)).clamp(.14,.96)
   road.roughnessNode=mix(finish.max(.856),finish,surface.a)
-  const rake=texture(a['asphalt-n'],stoneUV).bias(l.sampleBias.sub(.55)).rg.sub(.5).mul(2)
-  const chipNormal=texture(a['chip-n'],scale).bias(l.sampleBias.sub(.69)).rg.sub(.5).mul(2)
-  const facet=seal.gb.sub(.5)
-  const loose=vec2(facet.x.mul(.99396).sub(facet.y.mul(.10973)),facet.y.mul(.99396).add(facet.x.mul(.10973)))
-  const xy=rake.mul(.523).add(chipNormal.mul(.72)).add(loose.mul(2.93)).mul(piazza.mul(-.497).sub(ploughMask.mul(.408)).add(1))
-  const bumps=vec3(xy,xy.dot(xy).oneMinus().max(.027).sqrt()).mul(.5).add(.5)
-  const bead=!limited&&a.bead?texture(a.bead,pageUV).rg.sub(.5).mul(close):vec2(0)
-  road.normalNode=normalMap(bumps.add(vec3(bead.mul(1.81),0)),vec2(.749,.749))
+  const roadXY=Fn(()=>{
+    const res=vec2(0).toVar()
+    const compute=()=>{
+      const rake=texture(a['asphalt-n'],stoneUV).bias(l.sampleBias.sub(.55)).rg.sub(.5).mul(2)
+      const chipNormal=texture(a['chip-n'],scale).bias(l.sampleBias.sub(.69)).rg.sub(.5).mul(2)
+      const facet=seal.gb.sub(.5)
+      const loose=vec2(facet.x.mul(.99396).sub(facet.y.mul(.10973)),facet.y.mul(.99396).add(facet.x.mul(.10973)))
+      res.assign(rake.mul(.523).add(chipNormal.mul(.72)).add(loose.mul(2.93)).mul(piazza.mul(-.497).sub(ploughMask.mul(.408)).add(1)))
+    }
+    if(l.fastShadow)If(l.fastShadow.lessThan(.5),compute)
+    else compute()
+    return res
+  })()
+  const xy=roadXY
+  const roadNorm=Fn(()=>{
+    const out=normalView.toVar()
+    const compute=()=>{
+      const bumps=vec3(xy,xy.dot(xy).oneMinus().max(.027).sqrt()).mul(.5).add(.5)
+      const bead=!limited&&a.bead?texture(a.bead,pageUV).rg.sub(.5).mul(close):vec2(0)
+      out.assign(normalMap(bumps.add(vec3(bead.mul(1.81),0)),vec2(.749,.749)))
+    }
+    if(l.fastShadow)If(l.fastShadow.lessThan(.5),compute)
+    else compute()
+    return out
+  })()
+  road.normalNode=roadNorm
   // A shallow, patchy film sits above the chips in the spray zone.
   // The close tyre tracks retain the least water. Instead of mirroring
   // the full rough aggregate, bend a separate, smoother sky reflection.

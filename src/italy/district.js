@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {cubeTexture,reflectVector,positionLocal,normalLocal,positionWorld,cameraPosition,normalView,screenCoordinate,output,attribute,varying,texture,sampler,mix,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn,Fn} from 'three/tsl'
+import {cubeTexture,reflectVector,positionLocal,normalLocal,positionWorld,cameraPosition,normalView,screenCoordinate,output,attribute,varying,texture,sampler,mix,normalWorldGeometry,normalMap,vec2,vec3,vec4,float,uv,dFdx,dFdy,wgslFn,Fn,If} from 'three/tsl'
 import {shoreAir} from '../light.js'
 import {lightCanopy} from './lamina.js'
 import {berths,pavement} from './berths.js'
@@ -114,8 +114,8 @@ export function district(maps,l,cube){
       const grainUV=maps.botteghe?lime.select(coat,range):range
       const at=index.add(grainUV.fract().mul(31/32).add(1/64)).div(delta)
       const scale=grainUV.mul(31/32).div(delta)
-      const sample=map=>read(built,at,scale,texture(map),sampler(map)).rgb
-      const rgb=sample(base),bump=sample(relief)
+      const rgb=read(built,at,scale,texture(base),sampler(base)).rgb
+      const bump=read(built,at,scale,texture(relief),sampler(relief)).rgb
       const wet=slot.equal(P.tidal).select(positionWorld.y.add(rgb.r.mul(.32)).smoothstep(4.33,4.735).oneMinus(),0)
       // Continuous multi-frequency weathered Lombardy coppi terracotta variation
       // (eliminating discontinuous 9.2 m grid seams through individual roofs) plus
@@ -159,7 +159,12 @@ export function district(maps,l,cube){
       const hasOrmeggi=maps.ormeggi&&(!cutout||maps.compact||maps.powder)
       if(!hasOrmeggi){
         const z=n.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
-        material.normalNode=normalMap(vec3(n,z),vec2(coppi.select(2.25,wallStone.select(1.60,1.08))))
+        const nExpr=normalMap(vec3(n,z),vec2(coppi.select(2.25,wallStone.select(1.60,1.08))))
+        material.normalNode=l.fastShadow?Fn(()=>{
+          const out=normalView.toVar()
+          If(l.fastShadow.lessThan(.5),()=>{out.assign(nExpr)})
+          return out
+        })():nExpr
       }
       material.roughnessNode=built.select(bump.b.sub(wet.mul(.407)).add(plasterWall.select(sidePlinth.mul(.20),0)).add(coppi.select(mossMask.mul(.10),0)).clamp(.22,.965),.768)
       if(hasOrmeggi){
@@ -232,7 +237,12 @@ export function district(maps,l,cube){
         const walkZ=walkN.mul(2).sub(1).lengthSq().oneMinus().max(.025).sqrt().mul(.5).add(.5)
         // Single normalMap evaluation preserving P.coppi roof & P.wall stone relief + P.lido porphyry setts!
         const normScale=coppi.select(2.25,wallStone.select(1.60,isLido.select(mix(1.88,.85,graniteBand),1.08)))
-        material.normalNode=normalMap(vec3(walkN,walkZ),vec2(normScale))
+        const nExpr=normalMap(vec3(walkN,walkZ),vec2(normScale))
+        material.normalNode=l.fastShadow?Fn(()=>{
+          const out=normalView.toVar()
+          If(l.fastShadow.lessThan(.5),()=>{out.assign(nExpr)})
+          return out
+        })():nExpr
         const wetEdge=positionWorld.y.smoothstep(4.85,4.15)
         material.roughnessNode=slot.equal(P.tidal).select(mix(.78,.22,wetEdge),walk.select(bump.b.sub(footWear.mul(1.5)).sub(grimeSpot.mul(.52)).sub(graniteBand.mul(.16)).add(joints.mul(.22)).clamp(.534,.94),material.roughnessNode))
       }
@@ -479,10 +489,18 @@ export function district(maps,l,cube){
       relief.flipY=false
       relief.anisotropy=4
       const nUV=uv().mul(vec2(1,2))
-      const wantNormal=l.fastShadow?volume.not().and(l.fastShadow.lessThan(.5)):volume.not()
-      const leafNormals=finishSample(wantNormal,nUV,nUV,texture(relief),sampler(relief)).rgb
-      const turned=normalMap(leafNormals,vec2(1.34,-1.34))
-      blade=wantNormal.select(turned,normalView)
+      const leafExpr=Fn(()=>{
+        const out=normalView.toVar()
+        const calc=()=>{
+          const leafNormals=finishSample(volume.not(),nUV,nUV,texture(relief),sampler(relief)).rgb
+          const turned=normalMap(leafNormals,vec2(1.34,-1.34))
+          out.assign(volume.select(normalView,turned))
+        }
+        if(l.fastShadow)If(l.fastShadow.lessThan(.5),calc)
+        else calc()
+        return out
+      })()
+      blade=leafExpr
     }
     canopy.normalNode=blade
     // Waxy Mediterranean leaf cuticle sheen (flowers remain soft matte petals).

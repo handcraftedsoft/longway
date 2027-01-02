@@ -460,6 +460,7 @@ export function sunMaps(renderer,light,quality='film'){
       cutouts.length=0
       function draw(o){
         if(!o.isMesh||!o.castShadow||o.isSkinnedMesh)return
+        if(i===0&&o.userData.closedNoSun&&light.cabinFill?.value>.5)return
         if(i===2&&o.userData.layer==='detail')return
         if(opaquePhase&&o.material.alphaTest>.1&&o.material.map){
           cutouts.push(o)
