@@ -3,6 +3,7 @@
 // texture, then the next mip reuses the same memory.
 import * as T from 'three/webgpu'
 import {reserveDetail} from './gpu.js'
+import {encodeMipBand,generatePacedMips,prepareMipBlitter,streamSurveyStrips} from './survey-upload.js'
 
 const blocks=`
 @group(0) @binding(0) var src:texture_2d<f32>;
@@ -272,11 +273,13 @@ fn occlusion(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(src);
   let p=vec3u(id.x,id.y+strip.x,0u);
   if(any(p.xy*4u>=size)||(strip.y!=0u&&id.y>=strip.y)){return;}
+  let tp=vec3u(id.x,id.y+strip.x+strip.z,0u);
   let offset=id.y*((size.x+63u)/64u*16u)+id.x;
   var u:array<f32,16>;var v:array<f32,16>;
   for(var i=0u;i<16u;i++){
     u[i]=textureLoad(src,texel(p,i),0).r;
-    v[i]=textureLoad(topo,texel(p,i),0).b;
+    let t=textureLoad(topo,texel(tp,i),0);
+    v[i]=select(t.b,t.r,strip.w!=0u);
   }
   rgb[offset]=vec4u(bc4(u),bc4(v));
 }
@@ -299,9 +302,11 @@ export function surfaceRows(width,height,colour){
   return Math.min(256,height,Math.max(32,Math.floor(maxPixels/width/4)*4))
 }
 
-export function surfaceRange(data,y=0,rows=0){
+export function surfaceRange(data,y=0,rows=0,topoY=0,topoRed=0){
   data[0]=y>>2
   data[1]=rows>>2
+  data[2]=topoY>>2
+  data[3]=topoRed?1:0
   return data
 }
 
@@ -318,7 +323,7 @@ function surfacePress(device){
   return press
 }
 
-export async function pressSurfaces(renderer,jobs,step,signal,background=false){
+export async function pressSurfaces(renderer,jobs,step,signal,background=false,pace){
   signal?.throwIfAborted()
   const {device}=renderer.backend
   if(!device.features.has('texture-compression-bc')){
@@ -355,24 +360,30 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
       renderer.initTexture(map)
       renderer.initTexture(compressed)
     }
-    if(background)await reserveDetail(device,allocate)
-    else allocate()
+    if(background){
+      if(pace){await pace(signal);signal?.throwIfAborted()}
+      await reserveDetail(device,allocate)
+    }else allocate()
     signal?.throwIfAborted()
     const source=renderer.backend.get(map).texture
     const texture=renderer.backend.get(compressed).texture
     if(background){
       // Bound every background compression slice by pixel area (BC7 is ~4x
-      // heavier per block than BC5) and fence periodically so background
-      // survey refinement finishes well inside 30 s without stalling 24 fps.
+      // heavier per block than BC5) and pace each slice into quiet inter-frame
+      // slots so background survey refinement never stalls 24 fps.
       for(const [i,size] of mips.entries()){
         const view={baseMipLevel:i,mipLevelCount:1}
         const entries=[{binding:0,resource:source.createView(view)},{binding:1,resource:{buffer}},{binding:5,resource:{buffer:stripBuf}}]
         if(name==='horizon')entries.push({binding:4,resource:topo.createView(view)})
         const bg=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})
-        const sliceH=surfaceRows(size.width,size.height,pipeline===colour||pipeline===masks)
+        const sliceH=Math.min(128,surfaceRows(size.width,size.height,pipeline===colour||pipeline===masks))
         for(let y=0;y<size.height;y+=sliceH){
           signal?.throwIfAborted()
           const rows=Math.min(sliceH,size.height-y)
+          if(pace&&size.width*rows>=65536){
+            await pace(signal)
+            signal?.throwIfAborted()
+          }
           device.queue.writeBuffer(stripBuf,0,surfaceRange(stripData,y,rows))
           const enc=device.createCommandEncoder({label:'Film / surfaces'})
           const pass=enc.beginComputePass()
@@ -382,12 +393,10 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
           pass.end()
           enc.copyBufferToTexture({buffer,bytesPerRow:Math.ceil(size.width/64)*256},{texture,mipLevel:i,origin:[0,y,0]},{width:size.width,height:rows})
           device.queue.submit([enc.finish()])
-          if(size.width>=2048){
+          if(size.width*rows>=65536){
             await device.queue.onSubmittedWorkDone()
             signal?.throwIfAborted()
-            await new Promise(resolve=>setTimeout(resolve,44))
-          }else if(size.width>=1024){
-            await new Promise(resolve=>setTimeout(resolve,24))
+            if(!pace)await new Promise(resolve=>setTimeout(resolve,size.width>=2048?44:24))
           }
         }
       }
@@ -418,8 +427,10 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
       if(map.name==='horizon'){
         const slopes=await jobs.get('slopes')
         signal?.throwIfAborted()
-        if(background)await reserveDetail(device,()=>renderer.initTexture(slopes))
-        else renderer.initTexture(slopes)
+        if(background){
+          if(pace){await pace(signal);signal?.throwIfAborted()}
+          await reserveDetail(device,()=>renderer.initTexture(slopes))
+        }else renderer.initTexture(slopes)
         topo=renderer.backend.get(slopes).texture
       }
       await pack(map,topo)
@@ -435,6 +446,186 @@ export async function pressSurfaces(renderer,jobs,step,signal,background=false){
     for(const map of Object.values(result))map.dispose()
     throw error
   }finally{
+    buffer?.destroy()
+  }
+}
+
+// Stream background survey refinement directly into BC5/BC7 mip 0 band-by-band
+// using a <= 768 KiB staging strip and a quarter-area half-res pyramid for
+// mips 1..N, eliminating the ~96-144 MiB uncompressed full-res GPU allocation
+// and lazy-clear burst while keeping output bit-identical to pressSurfaces.
+export async function streamPressSurvey(renderer,name,blob,signal,{pool,pace,anisotropy=1,keepBlue=false,topo=null}={}){
+  signal.throwIfAborted()
+  const {device}=renderer.backend
+  const {colour,relief,masks,occlusion,stripBuf}=surfacePress(device)
+  const mask=name==='horizon'
+  if(mask&&!topo)throw new Error('Missing slopes topo channel for horizon streaming press')
+  const normal=name.endsWith('-n')||['slopes','horizon','talus'].includes(name)
+  const pipeline=mask?occlusion:['ice','firn','channels','gorge'].includes(name)?masks:normal?relief:colour
+  const stripData=new Uint32Array(4)
+  const format=mask?'r8unorm':'rgba8unorm'
+  let compressed,gpuCompressed,bandTex,halfBandTex,halfTex,topoTex,buffer,mips,bandH,bandBG,blitter
+  try{
+    await streamSurveyStrips(blob,{mask,blue:keepBlue},signal,pool,async(data)=>{
+      const {width,height,y,rows,pixels,blue}=data
+      if(!y){
+        if(width<4||height<4||width%4!==0||height%4!==0||rows%4!==0){
+          throw new Error('Unaligned survey dimensions for streaming BC press')
+        }
+        bandH=rows
+        mips=[]
+        for(let w=width,h=height;w>=4&&h>=4&&w%4===0&&h%4===0;w>>=1,h>>=1)mips.push({width:w,height:h})
+        compressed=new T.CompressedTexture(mips,width,height,normal?T.RED_GREEN_RGTC2_Format:T.RGBA_BPTC_Format)
+        compressed.source.dataReady=false
+        compressed.needsUpdate=true
+        compressed.name=name
+        compressed.wrapS=compressed.wrapT=T.RepeatWrapping
+        compressed.minFilter=T.LinearMipmapLinearFilter
+        compressed.anisotropy=anisotropy
+        const mip0Bytes=Math.ceil(width/64)*256*(bandH/4)
+        const mip1Bytes=mips.length>1?Math.ceil(mips[1].width/64)*256*(Math.min(256,mips[1].height)/4):0
+        const bufBytes=Math.max(mip0Bytes,mip1Bytes)
+        if(pace){await pace(signal);signal.throwIfAborted()}
+        // Reserve each large GPU texture in its own quiet inter-frame slot
+        // (<= 24 MiB per slot vs 96-144 MiB before) so an OOM under memory
+        // pressure fails fast on a single allocation and never bursts VRAM.
+        await reserveDetail(device,()=>{
+          renderer.initTexture(compressed)
+        })
+        signal.throwIfAborted()
+        await reserveDetail(device,()=>{
+          buffer=device.createBuffer({size:bufBytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC})
+          bandTex=device.createTexture({
+            label:'Survey / band '+name,size:[width,bandH,1],format,
+            usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
+          })
+        })
+        signal.throwIfAborted()
+        if(mips.length>1){
+          if(pace){await pace(signal);signal.throwIfAborted()}
+          await reserveDetail(device,()=>{
+            halfBandTex=device.createTexture({
+              label:'Survey / halfBand '+name,size:[width>>1,bandH>>1,1],format,
+              usage:GPUTextureUsage.COPY_SRC|GPUTextureUsage.RENDER_ATTACHMENT
+            })
+            halfTex=device.createTexture({
+              label:'Survey / half '+name,size:[width>>1,height>>1,1],mipLevelCount:mips.length-1,format,
+              usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT
+            })
+          })
+          signal.throwIfAborted()
+        }
+        if(keepBlue){
+          if(pace){await pace(signal);signal.throwIfAborted()}
+          await reserveDetail(device,()=>{
+            topoTex=device.createTexture({
+              label:'Survey / topo',size:[width,height,1],mipLevelCount:mips.length,format:'r8unorm',
+              usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT
+            })
+          })
+          signal.throwIfAborted()
+        }
+        signal.throwIfAborted()
+        gpuCompressed=renderer.backend.get(compressed).texture
+        const entries=[
+          {binding:0,resource:bandTex.createView({baseMipLevel:0,mipLevelCount:1})},
+          {binding:1,resource:{buffer}},
+          {binding:5,resource:{buffer:stripBuf}}
+        ]
+        if(mask)entries.push({binding:4,resource:topo.texture.createView({baseMipLevel:0,mipLevelCount:1})})
+        bandBG=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})
+        if(halfTex){
+          blitter=await prepareMipBlitter(device,format)
+          signal.throwIfAborted()
+        }
+      }
+      if(rows%4!==0)throw new Error('Unaligned survey strip height')
+      // Wait for a quiet inter-frame slot RIGHT BEFORE submitting this strip
+      // (after the worker has already delivered pixels) so worker decode/IPC
+      // time never shifts GPU submission into the next active render frame.
+      if(pace){await pace(signal);signal.throwIfAborted()}
+      device.queue.writeTexture({texture:bandTex,origin:[0,0]},pixels,{bytesPerRow:mask?width:4*width},[width,rows])
+      if(topoTex&&blue){
+        device.queue.writeTexture({texture:topoTex,origin:[0,y]},blue,{bytesPerRow:width},[width,rows])
+      }
+      device.queue.writeBuffer(stripBuf,0,surfaceRange(stripData,0,rows,mask?y:0,mask?1:0))
+      const enc=device.createCommandEncoder({label:'Film / surfaces'})
+      const pass=enc.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0,bandBG)
+      pass.dispatchWorkgroups(Math.ceil(width/32),Math.ceil(rows/32))
+      pass.end()
+      enc.copyBufferToTexture(
+        {buffer,bytesPerRow:Math.ceil(width/64)*256},
+        {texture:gpuCompressed,mipLevel:0,origin:[0,y,0]},
+        {width,height:rows}
+      )
+      if(halfTex)encodeMipBand(device,blitter,enc,bandTex,halfBandTex,halfTex,y,rows,bandH)
+      device.queue.submit([enc.finish()])
+      await device.queue.onSubmittedWorkDone()
+      signal.throwIfAborted()
+    })
+    bandTex?.destroy();bandTex=null
+    halfBandTex?.destroy();halfBandTex=null
+    if(halfTex){
+      await generatePacedMips(device,halfTex,signal,pace)
+      signal.throwIfAborted()
+      for(let i=1;i<mips.length;i++){
+        const size=mips[i]
+        const entries=[
+          {binding:0,resource:halfTex.createView({baseMipLevel:i-1,mipLevelCount:1})},
+          {binding:1,resource:{buffer}},
+          {binding:5,resource:{buffer:stripBuf}}
+        ]
+        if(mask)entries.push({binding:4,resource:topo.texture.createView({baseMipLevel:i,mipLevelCount:1})})
+        const bg=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})
+        const sliceH=Math.min(128,surfaceRows(size.width,size.height,pipeline===colour||pipeline===masks))
+        for(let y=0;y<size.height;y+=sliceH){
+          signal.throwIfAborted()
+          const rows=Math.min(sliceH,size.height-y)
+          if(pace&&size.width*rows>=65536){
+            await pace(signal)
+            signal.throwIfAborted()
+          }
+          device.queue.writeBuffer(stripBuf,0,surfaceRange(stripData,y,rows,0,mask?1:0))
+          const enc=device.createCommandEncoder({label:'Film / surfaces'})
+          const pass=enc.beginComputePass()
+          pass.setPipeline(pipeline)
+          pass.setBindGroup(0,bg)
+          pass.dispatchWorkgroups(Math.ceil(size.width/32),Math.ceil(rows/32))
+          pass.end()
+          enc.copyBufferToTexture(
+            {buffer,bytesPerRow:Math.ceil(size.width/64)*256},
+            {texture:gpuCompressed,mipLevel:i,origin:[0,y,0]},
+            {width:size.width,height:rows}
+          )
+          device.queue.submit([enc.finish()])
+          if(size.width*rows>=65536){
+            await device.queue.onSubmittedWorkDone()
+            signal.throwIfAborted()
+          }
+        }
+      }
+      halfTex.destroy();halfTex=null
+    }
+    if(topoTex){
+      await generatePacedMips(device,topoTex,signal,pace)
+      signal.throwIfAborted()
+    }
+    await device.queue.onSubmittedWorkDone()
+    signal.throwIfAborted()
+    let ownedTopo=topoTex
+    const topoOut=ownedTopo?{texture:ownedTopo,dispose(){ownedTopo?.destroy();ownedTopo=null}}:null
+    topoTex=null
+    return {map:compressed,topo:topoOut}
+  }catch(error){
+    compressed?.dispose()
+    topoTex?.destroy()
+    throw error
+  }finally{
+    bandTex?.destroy()
+    halfBandTex?.destroy()
+    halfTex?.destroy()
     buffer?.destroy()
   }
 }

@@ -12,6 +12,7 @@ import {TILE} from './route.js'
 import {warmup,primeTraces} from './warmup.js'
 import {vehicleView} from './director.js'
 import {compactGraphics} from './picture.js'
+import {backgroundPacer} from './survey-upload.js'
 
 const faces=[5,0,4,1,2,3]
 export function dimensions(quality){
@@ -127,6 +128,10 @@ function createView(world,width,height,initialQuality='high'){
   }
   const preparation=warmup(prepareVisitor,world.signal,e=>{fault=e},()=>
     idle()||(!pendingFrames&&Math.max(profile.cpu,profile.gpu??profile.ms)<28),canStart,world.views.compact)
+  const bgPacer=backgroundPacer({
+    getPending:()=>pendingFrames,
+    getLastExposure:()=>lastExposure
+  })
   function resume(s){
     if(travelling)return
     travelling=true
@@ -305,6 +310,9 @@ function createView(world,width,height,initialQuality='high'){
       return {frame:primary,ms,cpu,gpu}
     }finally{
       pendingFrames--
+      if(!pendingFrames&&!preflight&&!still){
+        bgPacer.onFrame({gpu:profile.gpu,ms:profile.ms,cpu:profile.cpu})
+      }
       if(!pendingFrames&&travelling&&!preflight&&!v.intro&&!still&&world.views.compact)
         preparation.afterFrame()
     }
@@ -318,5 +326,5 @@ function createView(world,width,height,initialQuality='high'){
     }
     return render(v,shot,1/24,index===1,index===1,0,0,false,{index,count})
   }
-  return {world,budget,stream,preflight,underCover:group=>prepareVisitor(group),prepareVisitor:preparation.visitor,preparation,waitForCamera,preset,setCameraFX,setTonemap,setPinEv,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
+  return {world,budget,stream,preflight,underCover:group=>prepareVisitor(group),prepareVisitor:preparation.visitor,preparation,paceBackground:bgPacer.wait,waitForCamera,preset,setCameraFX,setTonemap,setPinEv,resume,suspend,render,freeze,resize,scale,profile,get temporal(){return temporalPass},get streaming(){return streaming}}
 }

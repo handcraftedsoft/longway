@@ -3,7 +3,7 @@ import {allocationFailure} from './gpu-allocation.js'
 import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
-import {pressSurfaces,surfaceMaps} from './press.js'
+import {pressSurfaces,streamPressSurvey,surfaceMaps} from './press.js'
 import {media,mediaSize,compactPath,previewPath} from './media.js'
 import {regional,regionsAt,surveyMaps,streamLead} from './route-assets.js'
 import {uploadSurvey,surveyDecoder} from './survey-upload.js'
@@ -59,13 +59,13 @@ export async function assets({progress,film,compact,renderer,compression,manager
     try{return await loader.loadAsync(src)}
     finally{URL.revokeObjectURL(src)}
   }
-  async function terrainTexture(blob,name,signal){
+  async function terrainTexture(blob,name,signal,pace){
     const map=new T.Texture()
     map.name=name
     map.wrapS=map.wrapT=T.RepeatWrapping
     map.flipY=false
     try{
-      await uploadSurvey(renderer,map,blob,signal,decoder)
+      await uploadSurvey(renderer,map,blob,signal,decoder,pace)
       return map
     }catch(error){
       signal.throwIfAborted()
@@ -76,7 +76,7 @@ export async function assets({progress,film,compact,renderer,compression,manager
       return texture(blob,false)
     }
   }
-  function source(name,upgrade,background,signal){
+  function source(name,upgrade,background,signal,pace,streamCtx){
     if(Object.hasOwn(trim.sources,name))return trim.sources[name]
     if(name==='massif'||name==='needles')return ['terrain/packed/'+name+'.bin',async blob=>
       unpackPosts(new Uint8Array(await inflate(blob)),name==='massif'?1:3)]
@@ -90,13 +90,40 @@ export async function assets({progress,film,compact,renderer,compression,manager
     const path=(relief?'terrain/':'textures/')+asset+(relief&&name!=='horizon'&&name!=='soundings'?'.jpg':'.webp')
     const file=compact?compactPath(path):streaming&&!upgrade?previewPath(path):path
     return [file,async blob=>{
-      const district=background&&townMaps.has(name)
-      const t=background&&relief&&strips?await terrainTexture(blob,name,signal):
-        await texture(blob,district||compact&&relief||!relief&&surfaceMaps.includes(name))
-      t.wrapS=t.wrapT=T.RepeatWrapping
       const paving=name.startsWith('asphalt')||name.startsWith('chip')||name==='seal'
       const crowns=['flora','scrub','sprays'].includes(name)||name.includes('impostor-')
-      t.anisotropy=paving?12:crowns?4:film?(relief?2:4):1
+      const anisotropy=paving?12:crowns?4:film?(relief?2:4):1
+      if(streamCtx&&relief&&surfaceMaps.includes(name)){
+        if(strips){
+          try{
+            const {map,topo}=await streamPressSurvey(renderer,name,blob,signal,{
+              pool:decoder,pace,anisotropy,
+              keepBlue:name==='slopes'&&streamCtx.needsHorizon,
+              topo:name==='horizon'?streamCtx.topo:null
+            })
+            if(topo)streamCtx.topo=topo
+            if(name==='horizon'){streamCtx.topo?.dispose();streamCtx.topo=null}
+            return map
+          }catch(error){
+            signal.throwIfAborted()
+            if(allocationFailure(error))throw error
+            strips=false
+          }
+        }
+        const fallback=await texture(blob,false)
+        fallback.wrapS=fallback.wrapT=T.RepeatWrapping
+        fallback.anisotropy=anisotropy
+        fallback.flipY=false
+        fallback.name=name
+        if((compact||upgrade)&&fallback.image.close)fallback.onUpdate=releaseBitmap
+        streamCtx.fallback.set(name,Promise.resolve(fallback))
+        return fallback
+      }
+      const district=background&&townMaps.has(name)
+      const t=background&&relief&&strips?await terrainTexture(blob,name,signal,pace):
+        await texture(blob,district||compact&&relief||!relief&&surfaceMaps.includes(name))
+      t.wrapS=t.wrapT=T.RepeatWrapping
+      t.anisotropy=anisotropy
       t.flipY=!relief&&name!=='contact'&&!name.includes('impostor-')
       if(name==='contact'||name.includes('impostor-'))t.wrapS=t.wrapT=T.ClampToEdgeWrapping
       t.name=name
@@ -104,16 +131,19 @@ export async function assets({progress,film,compact,renderer,compression,manager
       return t
     }]
   }
-  async function batch(names,notify,upgrade=false,background=false){
+  async function batch(names,notify,upgrade=false,background=false,pace){
     const maps={},jobs=new Map()
     const cancel=new AbortController()
     const signal=AbortSignal.any([lifetime,cancel.signal])
-    const packing=compression&&names.some(name=>surfaceMaps.includes(name))
+    const canBC=!!renderer?.backend?.device?.features?.has?.('texture-compression-bc')
+    const streamPack=background&&compression&&strips&&canBC&&names.some(name=>terrain.includes(name)&&surfaceMaps.includes(name))
+    const streamCtx=streamPack?{needsHorizon:names.includes('horizon'),topo:null,fallback:new Map()}:null
+    const packing=compression&&names.some(name=>surfaceMaps.includes(name)&&!(streamPack&&terrain.includes(name)))
     let loaded=0,decoded=0,cached=0,next=0
     const queue=names.map(name=>{
-      const [path,decode]=source(name,upgrade,background,signal)
+      const [path,decode]=source(name,upgrade,background,signal,pace,streamCtx)
       let job
-      if(packing&&surfaceMaps.includes(name)){
+      if(packing&&surfaceMaps.includes(name)&&!(streamPack&&terrain.includes(name))){
         job=Promise.withResolvers()
         // The reader and the encoder both observe failures. The encoder
         // may still be waiting on a different file in this batch.
@@ -148,10 +178,14 @@ export async function assets({progress,film,compact,renderer,compression,manager
       }
     }
     report()
-    const packed=packing&&pressSurfaces(renderer,jobs,step,signal,background)
+    const packed=packing&&pressSurfaces(renderer,jobs,step,signal,background,pace)
     const readers=Array.from({length:Math.min(names.length,background?1:compact?4:12)},read)
     try{
       const [compressed]=await Promise.all([packed,...readers])
+      if(streamCtx?.fallback.size){
+        const repacked=await pressSurfaces(renderer,streamCtx.fallback,()=>{},signal,background,pace)
+        Object.assign(maps,repacked)
+      }
       return Object.assign(maps,compressed)
     }catch(error){
       next=queue.length
@@ -161,6 +195,9 @@ export async function assets({progress,film,compact,renderer,compression,manager
       releaseMaps(maps)
       if(result.value)releaseMaps(result.value)
       throw error
+    }finally{
+      streamCtx?.topo?.dispose()
+      if(streamCtx)streamCtx.topo=null
     }
   }
   const early=streaming?regionsAt(start,compact?0:streamLead):Object.keys(regional)
@@ -173,5 +210,5 @@ export async function assets({progress,film,compact,renderer,compression,manager
     sum+mediaSize(source(name,false,true,lifetime)[0]),0)
   const maps=await batch(opening,progress).finally(trim.dispose)
   return {maps,load:(names,notify)=>batch(names,notify,false,streaming),
-    upgrade:streaming&&!compact?names=>batch(names,null,true,true):null}
+    upgrade:streaming&&!compact?(names,pace)=>batch(names,null,true,true,pace):null}
 }

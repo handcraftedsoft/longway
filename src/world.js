@@ -250,7 +250,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // regions can surface a connection error to the driver.
     return Promise.all(prerequisites(s,lead,report)).catch(()=>{})
   }
-  async function refine(priority){
+  async function refine(priority,pace){
     await new Promise(resolve=>setTimeout(resolve,2750))
     // A full-size slopes layer alone can be larger than the entire lake
     // survey. Give an active title transfer first use of a slow link.
@@ -260,8 +260,10 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       if(signal.aborted)return
       let maps
       try{
-        maps=await library.upgrade(layer)
+        if(pace){await pace(signal);signal.throwIfAborted()}
+        maps=await library.upgrade(layer,pace)
         signal.throwIfAborted()
+        if(pace){await pace(signal);signal.throwIfAborted()}
         await reserveDetail(renderer.backend.device,()=>{
           for(const map of Object.values(maps))renderer.initTexture(map)
         })
@@ -447,7 +449,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // range. The mist and plunge-pool shaders can take hundreds of
     // milliseconds on a cold Metal cache. Finish that *resident* group
     // while the cut is covered. Do not fetch a waterfall to warm it.
-    if(cascade&&(!compact||nearFalls(s)))cascade.prepare(mod(s,LENGTH),(mesh,d)=>{
+    if(cascade&&nearFalls(s))cascade.prepare(mod(s,LENGTH),(mesh,d)=>{
       if(!compact||d>=0)enqueue(mesh)
     })
     // A folded lamp is invisible during preflight, but a player can
@@ -465,7 +467,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         if(material!==ground.material)enqueue(ground,true,true,material)
       }
     }else{
-      // On Desktop High, precompile all resident road/ground material variants
+      // On Desktop High, precompile resident road/ground material variants
       // under the loading cover so crossing into a damp road or new biome never
       // stalls on a synchronous pipeline compile mid-drive.
       const sampleTile=corridor.get(Math.floor(s/TILE))||corridor.values().next().value
