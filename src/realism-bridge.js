@@ -1,0 +1,165 @@
+// Main-thread bridge for the unified realism Web Worker (480 Hz physics + CPU particles),
+// with seamless, bit-identical synchronous fallback whenever Worker is disabled,
+// unavailable (e.g. Node unit tests / restricted WebViews), or invalidated by a
+// sudden input/collision discontinuity.
+
+import {applyPhysicsResult,packPhysicsRequest,PHYSICS_HZ} from './realism-physics.js'
+
+const {abs}=Math
+
+export class RealismWorkerBridge {
+  constructor(enabled=true){
+    this.enabled=!!enabled&&typeof Worker==='function'
+    this.worker=null
+    this.epoch=0
+    this.pendingMeta=null
+    this.readyPhysics=null
+    this.particleSeq=0
+    this.readyParticles=null
+    this.stats={
+      workerActive:false,
+      physicsHz:PHYSICS_HZ,
+      workerBatches:0,
+      workerSubsteps:0,
+      fallbackSubsteps:0,
+      workerPhysicsAvgMs:0,
+      particleWorkerSteps:0,
+      particleFallbackSteps:0,
+      workerParticlesAvgMs:0
+    }
+    if(this.enabled)this.start()
+  }
+
+  start(){
+    if(this.worker||!this.enabled)return
+    try{
+      this.worker=new Worker(new URL('./realism.worker.js',import.meta.url),{type:'module'})
+      this.worker.onmessage=({data})=>this.onMessage(data)
+      this.worker.onerror=()=>{
+        this.stats.workerActive=false
+        this.dispose()
+      }
+      this.stats.workerActive=true
+    }catch{
+      this.worker=null
+      this.enabled=false
+      this.stats.workerActive=false
+    }
+  }
+
+  onMessage(data){
+    if(!data)return
+    if(data.type==='physicsResult'){
+      const meta=this.pendingMeta
+      this.pendingMeta=null
+      if(data.epoch===this.epoch&&meta&&meta.epoch===data.epoch){
+        this.readyPhysics={res:data,meta}
+      }
+      const n=++this.stats.workerBatches
+      this.stats.workerPhysicsAvgMs+=(data.ms-this.stats.workerPhysicsAvgMs)/Math.min(n,60)
+      return
+    }
+    if(data.type==='particlesResult'){
+      this.readyParticles=data
+      const n=++this.stats.particleWorkerSteps
+      this.stats.workerParticlesAvgMs+=(data.ms-this.stats.workerParticlesAvgMs)/Math.min(n,60)
+    }
+  }
+
+  invalidatePhysics(){
+    this.epoch++
+    this.readyPhysics=null
+    this.pendingMeta=null
+  }
+
+  // Schedule a predictive 1-frame (10 x 1/240s = 20 x 480 Hz substeps) physics batch
+  // immediately after frame N submits so the worker finishes during the ~30ms GPU window.
+  schedulePhysics(v,r,controls,steps,stepDt,wet){
+    if(!this.worker||!v.player||v.assistance||v.ground)return
+    if(this.pendingMeta)return
+    const epoch=++this.epoch
+    this.readyPhysics=null
+    const inputSnap={
+      steering:controls?.steering||0,
+      throttle:controls?.throttle||0,
+      brake:controls?.brake||0,
+      handbrake:controls?.handbrake||0,
+      clutch:controls?.clutch||0
+    }
+    this.pendingMeta={
+      epoch,input:inputSnap,s:v.s,u:v.u,branch:v.branch,offset:v.offset,
+      gear:v.gear,shiftId:v.shiftId,wet:!!wet
+    }
+    const req=packPhysicsRequest(v,r,stepDt,inputSnap.clutch,wet)
+    this.worker.postMessage({type:'physicsBatch',epoch,steps,stepDt,input:inputSnap,req})
+  }
+
+  // Check whether a completed worker batch matches the current state & live controls.
+  // Returns the worker payload if exact match (within tight tolerances), else null (triggering sync fallback).
+  takePhysicsBatch(v,controls,steps,wet){
+    const entry=this.readyPhysics
+    if(!entry)return null
+    this.readyPhysics=null
+    const {res,meta}=entry
+    if(res.steps!==steps||v.ground||v.assistance)return null
+    const inp=meta.input
+    if(
+      abs((controls?.steering||0)-inp.steering)>0.015||
+      abs((controls?.throttle||0)-inp.throttle)>0.015||
+      abs((controls?.brake||0)-inp.brake)>0.015||
+      abs((controls?.handbrake||0)-inp.handbrake)>0.015||
+      abs((controls?.clutch||0)-inp.clutch)>0.015||
+      abs(v.s-meta.s)>0.05||
+      abs(v.offset-meta.offset)>0.02||
+      meta.branch!==v.branch||
+      meta.gear!==v.gear||
+      meta.shiftId!==v.shiftId||
+      meta.wet!==!!wet
+    )return null
+    this.stats.workerSubsteps+=res.substeps
+    return res
+  }
+
+  applyBatchEnd(v,res){
+    v.steering=res.v.steering
+    v.throttle=res.v.throttle
+    v.brake=res.v.brake
+    v.handbrake=res.v.handbrake
+    v.rack=res.v.rack
+    v.wheel=res.v.wheel
+    return applyPhysicsResult(v,{v:res.v,angle:0})
+  }
+
+  // Feature 3 particle worker messaging (non-blocking 1-frame overlap).
+  initParticles(maxCount){
+    this.worker?.postMessage({type:'particlesInit',maxCount})
+  }
+
+  resetParticles(){
+    this.readyParticles=null
+    this.worker?.postMessage({type:'particlesReset'})
+  }
+
+  submitParticles(frame,maxCount){
+    if(!this.worker)return false
+    this.worker.postMessage({type:'particlesStep',seq:++this.particleSeq,maxCount,frame})
+    return true
+  }
+
+  consumeParticles(){
+    const res=this.readyParticles
+    this.readyParticles=null
+    return res
+  }
+
+  dispose(){
+    if(this.worker){
+      this.worker.terminate()
+      this.worker=null
+    }
+    this.stats.workerActive=false
+    this.readyPhysics=null
+    this.pendingMeta=null
+    this.readyParticles=null
+  }
+}

@@ -2,7 +2,7 @@ import {TILE} from './route.js'
 import {bridgeCentre} from './bridge-profile.js'
 // Live driving. The original Drive remains the opt-in scenic controller
 // and the fixed-timeline rig used by the opener and the photographic lab.
-import {Drive,STEP,damp} from './drive.js'
+import {Drive,STEP,damp,handsOff} from './drive.js'
 import {clamp,noise} from './math.js'
 import {path} from './turnoffs.js'
 import {drivetrain,mounts,speedLimit} from './gearbox.js'
@@ -11,9 +11,10 @@ import {advanceRoad,collide,obstructed,readContacts,roadLip} from './road-contac
 import {contactLimit,groundContact} from './offroad.js'
 import {headStrike} from './obstacle-contact.js'
 import {stance} from './stance.js'
+import {classifyTyreSurface,createSuspensionState,integrateRealism,PHYSICS_HZ} from './realism-physics.js'
 
 const {abs,sin,cos,hypot,min}=Math
-const tyre=()=>({offset:0,bump:0,grip:0})
+const tyre=()=>({offset:0,bump:0,grip:0,soil:0,surface:'asphalt',surfaceId:0,wetness:0,snowAmt:0,load:0,slipLat:0,slipLong:0,compression:0,spin:0,skidEnergy:0})
 
 function atPassage(r){
   const c=!r.branch&&r.crossing
@@ -24,22 +25,45 @@ function aligned(v){
 }
 
 export class PlayerDrive extends Drive {
-  constructor(s=0,chassis,{automatic=false,cruise=false,rolling=false}={}){
+  constructor(s=0,chassis,{automatic=false,cruise=false,rolling=false,realism=null,workerBridge=null}={}){
     super(s,chassis)
     this.rollingStart=rolling&&!cruise
+    this.realism=realism
+    this.workerBridge=workerBridge
+    this.fallbackSubsteps=0
     const v=this.state
-    Object.assign(v,{player:true,automatic,tyres:Array.from({length:4},tyre),recoveries:0})
+    Object.assign(v,{player:true,automatic,tyres:Array.from({length:4},tyre),recoveries:0,susp:createSuspensionState()})
     super.pilot(cruise)
     this.resetMotion(cruise||rolling?v.speed:0)
+  }
+  get realismStats(){
+    const s=this.workerBridge?.stats
+    return {
+      enabled:!!this.realism?.physics,
+      wet:!!this.realism?.wet,
+      physicsHz:this.realism?.physics?PHYSICS_HZ:240,
+      workerActive:!!s?.workerActive,
+      workerBatches:s?.workerBatches||0,
+      workerSubsteps:s?.workerSubsteps||0,
+      fallbackSubsteps:this.fallbackSubsteps,
+      workerPhysicsAvgMs:+(s?.workerPhysicsAvgMs||0).toFixed(3)
+    }
+  }
+  prefetchWorker(input){
+    if(!this.realism?.physics||!this.workerBridge||this.state.assistance||this.state.ground)return
+    if(!this.state.ground)readContacts(this.state,this.road)
+    this.workerBridge.schedulePhysics(this.state,this.road,input,10,STEP,this.realism.wet)
   }
   resetMotion(speed){
     const v=this.state
     this.lastPavement=null
+    this.workerBridge?.invalidatePhysics()
     const gear=speed>16?4:speed>11?3:speed>6?2:1
     Object.assign(v,drivetrain(speed,gear,v.chassis),{shake:v.shake,shiftId:v.shiftId,
       parked:!speed,speed,longitudinal:speed,lateral:0,yawRate:0,lateralG:0,
       handbrake:0,rack:0,frontSlip:0,rearSlip:0,frontLoad:0,rearLoad:0,rightLoad:.5,
-      ground:null,loose:0,kerb:0,impact:0,wheelspin:0,rearSpeed:speed,rolling:v.travel,rearTravel:v.travel,awaitRelease:false})
+      ground:null,loose:0,kerb:0,impact:0,wheelspin:0,rearSpeed:speed,rolling:v.travel,rearTravel:v.travel,
+      awaitRelease:false,susp:createSuspensionState()})
     for(const contact of v.tyres)Object.assign(contact,tyre())
   }
   seek(s){
@@ -95,6 +119,7 @@ export class PlayerDrive extends Drive {
   select(gear){
     if(!super.select(gear))return false
     this.state.automatic=false
+    this.workerBridge?.invalidatePhysics()
     return true
   }
   shift(step){
@@ -134,6 +159,7 @@ export class PlayerDrive extends Drive {
       v.rack=v.wheel
     }
     super.pilot(on)
+    this.workerBridge?.invalidatePhysics()
     return true
   }
   // Both renderers keep at least the neighbouring tiles around a
@@ -161,6 +187,83 @@ export class PlayerDrive extends Drive {
     v.awaitRelease=waitForRelease
     v.recoveries++
   }
+  tick(dt,input=handsOff){
+    if(this.state.assistance){
+      const out=super.tick(dt,input)
+      if(this.realism){
+        readContacts(out,this.road)
+        const forcedWet=!!this.realism.wet
+        for(let i=0;i<4;i++){
+          const t=out.tyres[i]
+          const s=classifyTyreSurface(out,this.road,t,forcedWet)
+          t.surface=s.name;t.surfaceId=s.id;t.wetness=s.wetness;t.snowAmt=s.snowAmt
+          t.load=2.45;t.slipLat=0;t.slipLong=0;t.spin=0;t.skidEnergy=0
+        }
+      }
+      return out
+    }
+    if(!this.realism?.physics||!this.workerBridge||this.state.ground){
+      return super.tick(dt,input)
+    }
+    this.residual+=min(.25,Math.max(0,dt))
+    const count=Math.floor((this.residual+1e-10)/STEP)
+    if(count<=0)return this.state
+    const batch=this.workerBridge.takePhysicsBatch(this.state,input,count,this.realism.wet)
+    if(!batch){
+      while(this.residual+1e-10>=STEP){
+        this.step(input)
+        this.residual-=STEP
+      }
+      return this.state
+    }
+    // Apply the worker-solved 480 Hz trajectory across road projection & collision steps.
+    // If a wall hit or off-road transition occurs mid-batch, bail out cleanly to sync fallback.
+    const v=this.state,traj=batch.traj
+    let completed=0
+    for(let i=0;i<count;i++){
+      if(v.awaitRelease||v.assistance||v.ground){break}
+      const road=this.road,heading=road.yaw+v.steer
+      const k=i*5
+      const ux=traj[k],uy=traj[k+1],spin=traj[k+2],turn=traj[k+3]
+      const mid=heading+.5*turn
+      const forward=ux*STEP*cos(road.pitch),left=uy*STEP
+      const dx=-forward*sin(mid)-left*cos(mid),ds=forward*cos(mid)-left*sin(mid)
+      let next=dx||ds?advanceRoad(v,road,dx,ds,heading+turn):road
+      const preImpact=v.impact
+      next=collide(v,next,this.terrain,{dx,ds,turn})??next
+      const lip=contactLimit(v,next,this.terrain?.compact)
+      if(v.impact>0||abs(v.offset)>=lip){
+        // Discontinuity (wall hit or shoulder exit): roll back this partial step via sync fallback.
+        v.impact=preImpact
+        this.workerBridge.invalidatePhysics()
+        break
+      }
+      this.road=next
+      this.advanceClock(STEP,input.throttle||0)
+      v.speed=hypot(ux,uy)
+      v.travel+=v.speed*STEP
+      v.rolling+=ux*STEP
+      v.rearSpeed=(ux+(batch.v.wheelspin||0))*(1-(batch.v.handbrake||0))
+      v.rearTravel+=v.rearSpeed*STEP
+      v.screen.step(next,STEP)
+      v.hands.step(v,STEP,v.branch?path(v.branch,v.s).length-v.u:Infinity)
+      mounts(v,STEP)
+      completed++
+    }
+    this.residual-=completed*STEP
+    if(completed===count){
+      readContacts(v,this.road)
+      this.workerBridge.applyBatchEnd(v,batch)
+      this.inputsHeld=!!(input.steering||input.throttle||input.brake||input.clutch||input.handbrake)
+      return v
+    }
+    // Finish remaining steps synchronously after a mid-batch discontinuity.
+    while(this.residual+1e-10>=STEP){
+      this.step(input)
+      this.residual-=STEP
+    }
+    return this.state
+  }
   step(input){
     const v=this.state,dt=STEP
     if(v.awaitRelease){
@@ -181,7 +284,11 @@ export class PlayerDrive extends Drive {
     this.inputsHeld=!!(input.steering||input.throttle||input.brake||input.clutch||input.handbrake)
     this.advanceClock(dt,input.throttle||0)
     controls(v,input,dt)
-    const turn=integrate(v,road,dt,input.clutch||0)
+    const useRealism=!!this.realism?.physics
+    if(useRealism&&!v.ground)readContacts(v,road)
+    const turn=useRealism
+      ?(this.fallbackSubsteps+=Math.max(1,Math.round(dt*PHYSICS_HZ)),integrateRealism(v,road,dt,input.clutch||0,{wet:this.realism.wet}))
+      :integrate(v,road,dt,input.clutch||0)
     const mid=heading+.5*turn
     const forward=v.longitudinal*dt*cos(prior?.pitch??road.pitch),left=v.lateral*dt*cos(prior?.bank||0)
     const dx=-forward*sin(mid)-left*cos(mid),ds=forward*cos(mid)-left*sin(mid)
@@ -217,17 +324,19 @@ export class PlayerDrive extends Drive {
     v.screen.step(next,dt)
     v.hands.step(v,dt,v.branch?path(v.branch,v.s).length-v.u:Infinity)
     mounts(v,dt)
-    const [lf,lr,rf,rr]=v.tyres
-    const heave=(lf.bump+lr.bump+rf.bump+rr.bump)*.25
-    const cross=(rf.bump+rr.bump-lf.bump-lr.bump)*.5
-    const pitch=(lf.bump+rf.bump-lr.bump-rr.bump)*.5
-    const bump=(noise(v.rolling*.44,1.61)-.5)*(.008+.044*v.loose)*min(v.speed/3,1)
-    const grade=v.ground?.pitch??next.pitch
-    const rise=clamp((grade-(prior?.pitch??road.pitch))/dt,-2.7,2.7)
-    const roll=clamp(-v.lateralG*.061+cross*.57,-.116,.116)
-    const nod=clamp(v.accel*.0045+pitch*.37-rise*.04,-.082,.082)
-    v.roll=damp(this.bank,roll,9.8,.74,dt)
-    v.nod=damp(this.dive,nod,10.4,.65,dt)+v.kick*.005+v.tremor*.00043
-    v.bob=damp(this.heave,heave+bump-clamp(.006*rise*v.speed,-.046,.046)-.102*(v.ground?.landing||0),14,.64,dt)+v.tremor*.00067
+    if(!useRealism){
+      const [lf,lr,rf,rr]=v.tyres
+      const heave=(lf.bump+lr.bump+rf.bump+rr.bump)*.25
+      const cross=(rf.bump+rr.bump-lf.bump-lr.bump)*.5
+      const pitch=(lf.bump+rf.bump-lr.bump-rr.bump)*.5
+      const bump=(noise(v.rolling*.44,1.61)-.5)*(.008+.044*v.loose)*min(v.speed/3,1)
+      const grade=v.ground?.pitch??next.pitch
+      const rise=clamp((grade-(prior?.pitch??road.pitch))/dt,-2.7,2.7)
+      const roll=clamp(-v.lateralG*.061+cross*.57,-.116,.116)
+      const nod=clamp(v.accel*.0045+pitch*.37-rise*.04,-.082,.082)
+      v.roll=damp(this.bank,roll,9.8,.74,dt)
+      v.nod=damp(this.dive,nod,10.4,.65,dt)+v.kick*.005+v.tremor*.00043
+      v.bob=damp(this.heave,heave+bump-clamp(.006*rise*v.speed,-.046,.046)-.102*(v.ground?.landing||0),14,.64,dt)+v.tremor*.00067
+    }
   }
 }

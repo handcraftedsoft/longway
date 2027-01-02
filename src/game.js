@@ -29,6 +29,8 @@ import spyderSize from './valdora.json' with {type:'json'}
 import {garageLink} from './garage.js'
 import {mobile,compactGraphics} from './picture.js'
 import {parkedNotice,startingDrive,watchParkedDrive} from './mobile-tabs.js'
+import {parseRealismFlags} from './realism-flags.js'
+import {RealismWorkerBridge} from './realism-bridge.js'
 
 export async function game(canvas,params,loading,{realtime,dimensions}){
   const start=performance.now()
@@ -43,8 +45,12 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   const cruise=params.get('cruise')==='1'
   const view=resumeCabin?2:params.has('view')?clamp(Math.floor(+params.get('view')||0),0,lenses.length-1):cruise?0:1
   if(loading.car.id==='spyder')loading.coach=await import('./spyder.js')
+  const realism=parseRealismFlags(params)
+  const realismWorker=new RealismWorkerBridge(realism.worker)
+  sound.realismAudio=realism.audio
   const drive=new PlayerDrive(loading.start,loading.coach?.spec,{
-    cruise,rolling:params.has('rolling'),automatic:params.has('auto')?params.get('auto')==='1':!!prefs.automatic
+    cruise,rolling:params.has('rolling'),automatic:params.has('auto')?params.get('auto')==='1':!!prefs.automatic,
+    realism,workerBridge:realismWorker
   })
   if(loading.point)drive.place(loading.point.branch,loading.point.u)
   const v=drive.state
@@ -61,6 +67,14 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   let carId=loading.car.id
   let cameraFXEnabled=fxParams.enabled
   const app={started:false,paused:params.has('paused'),drive,director,sound,quality,action,redraw,camera,preset,seek,cadence,
+    realism,
+    setRealism(patch={}){
+      if('physics' in patch){realism.physics=!!patch.physics;realismWorker.invalidatePhysics()}
+      if('audio' in patch){realism.audio=!!patch.audio;sound.realismAudio=realism.audio}
+      if('particles' in patch){realism.particles=!!patch.particles;realismWorker.resetParticles()}
+      if('wet' in patch){realism.wet=!!patch.wet;realismWorker.invalidatePhysics()}
+      ui.update()
+    },
     get cameraFX(){return cameraFXEnabled},
     setCameraFX(on){
       cameraFXEnabled=!!on
@@ -134,6 +148,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     clearInterval(watchdogTimer)
     watchdog.setActive(false)
     ticker?.terminate()
+    realismWorker.dispose()
     controls?.dispose()
     repeat?.close()
     cancelPickup()
@@ -172,6 +187,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   rt.setTonemap?.(fxParams.tonemap)
   rt.setPinEv?.(fxParams.pinEv)
   const {world,profile}=rt
+  world.realism=realism
+  world.realismWorker=realismWorker
   drive.terrain=world.floor
   const {auto}=world
   const visitorReady=gl?null:cast(world,rt.prepareVisitor)
@@ -536,6 +553,22 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
         if(gl)return false
         v.visits.toggle(v.s)
         sounds.stop();redraw();break
+      case 'sim-physics':
+        app.setRealism({physics:!realism.physics})
+        ui.notice(realism.physics?'480 Hz realism physics ON':'Baseline physics (A/B)','steering')
+        break
+      case 'sim-audio':
+        app.setRealism({audio:!realism.audio})
+        ui.notice(realism.audio?'Physics engine sound ON':'Baseline engine sound (A/B)','sound')
+        break
+      case 'sim-particles':
+        app.setRealism({particles:!realism.particles})
+        ui.notice(realism.particles?'Dust, spray & gravel ON':'Baseline particles (A/B)','wipe')
+        break
+      case 'sim-wet':
+        app.setRealism({wet:!realism.wet})
+        ui.notice(realism.wet?'Wet road surface ON':'Dry/natural road surface','wipe')
+        break
       case 'wishes':
         if(gl)return false
         paint.toggle()
@@ -607,7 +640,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   // device. Input continues on the simulation clock. The next exposure
   // covers the actual distance travelled since the previous submission.
   const queue=new ExposureQueue()
-  let retryAt=0
+  let retryAt=0,lastControlSample=null
   let openingUntil=0
   let observingMix=false
   let recoveries=0
@@ -648,6 +681,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
     const version=epoch
     dirty=false
     const rendering=rt.render(v,shot,dt,reset,false,1,queue.length)
+    if(realism.physics&&lastControlSample&&!app.paused)drive.prefetchWorker(lastControlSample)
     if(v.visits.other)v.visits.observe(dt,!ui.active&&world.auto.visitors.inView(world.camera))
     const done=queue.submit(now)
     sound.update(v,drive.road)
@@ -708,6 +742,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
           dirty=true
         }
         const sample=controls.read()
+        lastControlSample=sample
         if(busy)return // a gamepad reset may have started a relocation
         if(!app.paused)cadence.step(t,drive,sample,draw)
         else if(!renderingStill&&!queue.length){

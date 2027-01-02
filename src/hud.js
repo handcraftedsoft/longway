@@ -145,6 +145,12 @@ const buildTemplate=allowPresets=>`
       <button id="visitors" type="button" role="switch" aria-checked="true">Roadside encounters<span class="toggle"></span></button>
       <button id="wishes" type="button" role="switch" aria-checked="false">Denis's Daughter's Wishes<span class="toggle"></span></button>
       <hr>
+      <p>Realism Experiment</p>
+      <button id="sim-physics" type="button" role="switch" aria-checked="true">480 Hz tire &amp; suspension physics<span class="toggle"></span></button>
+      <button id="sim-audio" type="button" role="switch" aria-checked="true">Physics-driven engine sound<span class="toggle"></span></button>
+      <button id="sim-particles" type="button" role="switch" aria-checked="true">Dust, wet spray &amp; gravel<span class="toggle"></span></button>
+      <button id="sim-wet" type="button" role="switch" aria-checked="false">Wet road test<span class="toggle"></span></button>
+      <hr>
       <p>Garage <small>1969</small></p>
       <div class="presets garage" role="group" aria-label="Change car">${garage.map(({id,label,engine})=>`<button type="button" data-car="${id}">${label}<small>${engine}</small></button>`).join('')}</div>
       <div class="swatches"></div>
@@ -456,7 +462,8 @@ export function hud(app,claimFollow){
     const canRaise=ready||canPreselectFirst(v)
     const canLower=ready||canPreselectReverse(v)
     const id=[app.paused,app.quality,director.mode,openRoof,v.cruise,v.assistance,v.automatic,v.color,v.wishes,v.visits?.enabled,!!v.visits?.look,v.gear,v.shift<1,canRaise,canLower,want,
-      sound.enabled,sound.radio,sound.title,!!document.fullscreenElement].join('/')
+      sound.enabled,sound.radio,sound.title,!!document.fullscreenElement,
+      !!app.realism?.physics,!!app.realism?.audio,!!app.realism?.particles,!!app.realism?.wet].join('/')
     if(id===displayed)return
     displayed=id
     e.leftLamp.setAttribute('aria-pressed',want<0)
@@ -487,6 +494,12 @@ export function hud(app,claimFollow){
     e.top.setAttribute('aria-checked',openRoof)
     e.visitors.setAttribute('aria-checked',v.visits?.enabled!==false)
     e.wishes.setAttribute('aria-checked',v.wishes)
+    if(app.realism){
+      e['sim-physics'].setAttribute('aria-checked',!!app.realism.physics)
+      e['sim-audio'].setAttribute('aria-checked',!!app.realism.audio)
+      e['sim-particles'].setAttribute('aria-checked',!!app.realism.particles)
+      e['sim-wet'].setAttribute('aria-checked',!!app.realism.wet)
+    }
     for(const b of bar.querySelectorAll('[data-colour]'))b.hidden=!available(+b.dataset.colour,v.wishes)
     select('[data-colour]','colour',v.color)
     for(const b of views.querySelectorAll('[data-view]')){
@@ -517,6 +530,10 @@ export function hud(app,claimFollow){
     sound:()=>app.action('KeyM'),top:()=>app.action('KeyG'),radio:()=>app.action('KeyJ'),
     music:()=>app.action('KeyJ'),next:()=>app.action('KeyN'),skip:()=>app.action('KeyN'),
     visitors:()=>app.action('encounters'),wishes:()=>app.action('wishes'),
+    'sim-physics':()=>app.action('sim-physics'),
+    'sim-audio':()=>app.action('sim-audio'),
+    'sim-particles':()=>app.action('sim-particles'),
+    'sim-wet':()=>app.action('sim-wet'),
     replay:()=>{close();app.action('KeyI')},
     close,keys:()=>open(panel,true),back:()=>{close();open(panel)},
     lens:()=>open(views),settings:()=>open(panel),
