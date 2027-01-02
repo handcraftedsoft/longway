@@ -26,6 +26,7 @@ export class RealismParticleSim {
     this.active=new Uint8Array(n)
     this.kind=new Uint8Array(n)
     this.bounces=new Uint8Array(n)
+    this.carHit=new Uint8Array(n)
     this.px=new Float32Array(n)
     this.py=new Float32Array(n)
     this.pz=new Float32Array(n)
@@ -51,6 +52,7 @@ export class RealismParticleSim {
 
   reset(){
     this.active.fill(0)
+    this.carHit.fill(0)
     this.cursor=0
     this.count=0
     this.rngSeq=4219
@@ -80,6 +82,7 @@ export class RealismParticleSim {
     this.active[slot]=1
     this.kind[slot]=kind
     this.bounces[slot]=0
+    this.carHit[slot]=0
     this.px[slot]=x
     this.py[slot]=y
     this.pz[slot]=z
@@ -108,7 +111,7 @@ export class RealismParticleSim {
     const origin=frame?.origin||0
     const compact=!!frame?.compact
     const scaleRate=compact?0.52:1.0
-    const maxBillboard=compact?0.56:0.78
+    const maxBillboard=compact?0.48:0.66
     const carX=frame?.carX||0,carY=frame?.carY||0,carZ=frame?.carZ||0
     const carYaw=frame?.carYaw||0
     const carVx=frame?.carVx||0,carVz=frame?.carVz||0
@@ -195,19 +198,19 @@ export class RealismParticleSim {
             const vx=carVx*0.42+backX*kickBack+rightX*outSide+windX*0.35
             const vz=carVz*0.42+backZ*kickBack+rightZ*outSide+windZ*0.35
             const vy=mist?(0.55+1.05*u2+0.045*carSpeed):(0.95+1.65*u2+0.055*carSpeed)
-            const s0=mist?(0.12+0.09*u2):(0.05+0.045*u2)
-            const s1=mist?min(maxBillboard,0.46+0.34*u1):min(0.28,0.16+0.12*u1)
+            const s0=mist?(0.10+0.07*u2):(0.045+0.04*u2)
+            const s1=mist?min(maxBillboard,0.38+0.26*u1):min(0.24,0.14+0.10*u1)
             this.spawn(
               PARTICLE_KIND.SPRAY,
-              w.x+backX*(0.22+0.32*u1)+rightX*(sideSign*0.06+(u2-0.5)*0.16),
-              w.y+0.09+0.14*u2,
-              w.z+backZ*(0.22+0.32*u1)+rightZ*(sideSign*0.06+(u2-0.5)*0.16),
+              w.x+backX*(0.24+0.32*u1)+rightX*(sideSign*0.06+(u2-0.5)*0.14),
+              w.y+0.08+0.12*u2,
+              w.z+backZ*(0.24+0.32*u1)+rightZ*(sideSign*0.06+(u2-0.5)*0.14),
               vx,vy,vz,
-              mist?(0.52+0.48*u2):(0.28+0.26*u2),
+              mist?(0.46+0.42*u2):(0.26+0.24*u2),
               s0,s1,w.y,gradeZ,
-              0.82+0.12*u1,0.87+0.10*u1,0.92+0.08*u1,
-              mist?clamp(0.20+0.18*wetDrive,0.10,0.40):clamp(0.32+0.24*wetDrive,0.16,0.56),
-              mist?1.08:1.65
+              0.84+0.11*u1,0.89+0.09*u1,0.94+0.06*u1,
+              mist?clamp(0.13+0.13*wetDrive,0.07,0.26):clamp(0.20+0.16*wetDrive,0.11,0.36),
+              mist?1.06:1.58
             )
           }
           if(this.accumSpray[i]>5)this.accumSpray[i]=5
@@ -237,7 +240,7 @@ export class RealismParticleSim {
             const vz=carVz*0.18+backZ*kickBack+rightZ*across
             const vy=1.2+2.6*u2+0.22*spin+0.06*carSpeed
             const shade=0.22+0.26*u1
-            const rad=0.014+0.015*u3
+            const rad=0.017+0.016*u3
             this.spawn(
               PARTICLE_KIND.STONE,
               w.x+backX*(0.14+0.18*u1)+rightX*(u2-0.5)*0.16,
@@ -338,26 +341,23 @@ export class RealismParticleSim {
             }
           }
 
-          // Car chassis / rocker / fender ricochet collision (in car-local axes).
-          if(age>0.018&&bounces<4){
+          // Car chassis / rocker / fender ricochet collision (max 1 crisp ricochet per stone).
+          if(age>0.022&&!this.carHit[i]&&bounces<4){
             const dx=px-carX,dy=py-carY,dz=pz-carZ
             const lx=dx*rightX+dz*rightZ
             const lz=dx*backX+dz*backZ // +rear, -front
             if(abs(lx)<halfW+0.04&&dy>0.12&&dy<halfH&&abs(lz)<halfL+0.04){
-              // Push out along the nearest body face normal and reflect velocity!
               const penX=halfW+0.04-abs(lx)
               const penY=dy-0.12
               const penZ=halfL+0.04-abs(lz)
               const relVx=vx-carVx,relVz=vz-carVz
               if(penY<penX&&penY<penZ){
-                // Underbody / floorpan deflection downward
-                py=carY+0.11
-                vy=-abs(vy)*0.55-0.4
+                py=carY+0.09
+                vy=-abs(vy)*0.55-0.45
               }else if(penX<=penZ){
-                // Rocker panel / fender side ricochet
                 const sx=lx>=0?1:-1
-                px+=rightX*sx*(penX+0.02)
-                pz+=rightZ*sx*(penX+0.02)
+                px+=rightX*sx*(penX+0.08)
+                pz+=rightZ*sx*(penX+0.08)
                 const vn=relVx*rightX*sx+relVz*rightZ*sx
                 if(vn<0){
                   vx-=1.58*vn*rightX*sx
@@ -365,10 +365,9 @@ export class RealismParticleSim {
                 }
                 vy+=0.25
               }else{
-                // Rear valence / bumper ricochet
                 const sz=lz>=0?1:-1
-                px+=backX*sz*(penZ+0.02)
-                pz+=backZ*sz*(penZ+0.02)
+                px+=backX*sz*(penZ+0.08)
+                pz+=backZ*sz*(penZ+0.08)
                 const vn=relVx*backX*sz+relVz*backZ*sz
                 if(vn<0){
                   vx-=1.55*vn*backX*sz
@@ -376,6 +375,7 @@ export class RealismParticleSim {
                 }
                 vy+=0.3
               }
+              this.carHit[i]=1
               bounces++
               carHitsStep++
               this.carHitsTotal++

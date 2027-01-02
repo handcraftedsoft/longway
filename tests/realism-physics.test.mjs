@@ -166,22 +166,27 @@ test('Worker serialization and batch execution match synchronous 480 Hz fallback
   applyPhysicsResult(v,{v:wv,angle})
   assert.ok(Number.isFinite(v.longitudinal)&&Number.isFinite(v.roll)&&Number.isFinite(v.nod))
 
-  // Verify RealismWorkerBridge falls back cleanly when Worker is unavailable & rejects mismatched inputs
+  // Verify RealismWorkerBridge falls back cleanly when Worker is unavailable,
+  // rejects mismatched inputs, and adopts multi-slice trajectories across intermediate cadence ticks!
   const bridge=new RealismWorkerBridge(false)
   assert.equal(bridge.stats.workerActive,false)
-  bridge.readyPhysics={
-    res:{epoch:1,steps:10,substeps:20,traj:new Float64Array(50),v:wv},
-    meta:{epoch:1,input:{steering:0,throttle:0,brake:0,handbrake:0,clutch:0},s:v.s,u:v.u,branch:v.branch,offset:v.offset,gear:v.gear,shiftId:v.shiftId,wet:false}
-  }
-  // Input delta > 0.015 must reject stale worker prediction and trigger sync fallback!
+  const makeEntry=()=>({
+    res:{epoch:1,steps:10,substeps:20,traj:new Float64Array(100),v:wv},
+    meta:{epoch:1,input:{steering:0,throttle:0,brake:0,handbrake:0,clutch:0},s:v.s,u:v.u,branch:v.branch,offset:v.offset,gear:v.gear,shiftId:v.shiftId,wet:false},
+    cursor:0
+  })
+  bridge.readyPhysics=makeEntry()
+  // Input delta > 0.02 must reject stale worker prediction and trigger sync fallback!
   assert.equal(bridge.takePhysicsBatch(v,{steering:0.5,throttle:0,brake:0},10,false),null)
-  // Matching input adopts the worker batch and increments workerSubsteps!
-  bridge.readyPhysics={
-    res:{epoch:1,steps:10,substeps:20,traj:new Float64Array(50),v:wv},
-    meta:{epoch:1,input:{steering:0,throttle:0,brake:0,handbrake:0,clutch:0},s:v.s,u:v.u,branch:v.branch,offset:v.offset,gear:v.gear,shiftId:v.shiftId,wet:false}
-  }
-  const adopted=bridge.takePhysicsBatch(v,{steering:0,throttle:0,brake:0},10,false)
-  assert.ok(adopted&&bridge.stats.workerSubsteps===20)
+  // Multi-slice adoption across 3 + 4 + 3 = 10 steps (20 x 480 Hz worker substeps)
+  bridge.readyPhysics=makeEntry()
+  const s1=bridge.takePhysicsSlice(v,{steering:0,throttle:0,brake:0},3,false)
+  assert.ok(s1&&s1.start===0&&s1.take===3&&!s1.finished)
+  const s2=bridge.takePhysicsSlice(v,{steering:0,throttle:0,brake:0},4,false)
+  assert.ok(s2&&s2.start===3&&s2.take===4&&!s2.finished)
+  const s3=bridge.takePhysicsSlice(v,{steering:0,throttle:0,brake:0},3,false)
+  assert.ok(s3&&s3.start===7&&s3.take===3&&s3.finished)
+  assert.equal(bridge.stats.workerSubsteps,20)
   bridge.dispose()
 })
 

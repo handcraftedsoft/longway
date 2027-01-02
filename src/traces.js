@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {abs,attribute,cameraWorldMatrix,clamp,cos,dot,float,max,mix,positionLocal,sin,smoothstep,texture,uv,varying,vec2,vec3,vec4,wgslFn} from 'three/tsl'
+import {abs,attribute,cameraWorldMatrix,clamp,cos,dot,float,max,mix,positionGeometry,positionLocal,sin,smoothstep,texture,uv,varying,vec2,vec3,vec4,wgslFn} from 'three/tsl'
 import {sealMap} from './paving-uv.js'
 import {compactGraphics} from './picture.js'
 import {flurry} from './weather.js'
@@ -216,7 +216,7 @@ export function createRealismParticleLayer(world,maxCount){
   const velMeta=attribute('aVelMeta','vec4')
   const colAlt=attribute('aColor','vec4')
 
-  const quadXY=positionLocal.xy
+  const quadXY=positionGeometry.xy
   const angle=velMeta.w
   const ca=cos(angle),sa=sin(angle)
   const isStone=velMeta.y.greaterThanEqual(2).and(velMeta.y.lessThan(3))
@@ -228,14 +228,15 @@ export function createRealismParticleLayer(world,maxCount){
   const vUV=varying(quadXY)
   const vMeta=varying(velMeta)
   const vCol=varying(colAlt)
+  const vAlt=varying(billboard.y.add(colAlt.w))
 
   const seed=vMeta.y.fract()
   const cloudSample=texture(world.assets.clouds,vUV.mul(0.14).add(vec2(seed,seed.mul(1.73)))).rgb
   const n=cloudSample.g.sub(0.5)
   const turb=n.mul(0.82).add(cloudSample.b.sub(0.5).mul(0.55)).add(cloudSample.r.sub(0.5).mul(0.24))
 
-  const shade=world.light.shade??float(0)
-  const gold=world.light.gold??world.light.sun?.w??float(0)
+  const shade=world.glFinish?float(0):(world.light.shade??float(0))
+  const gold=world.glFinish?(world.light.sun?.w??float(0)):(world.light.gold??float(0))
   const day=vec3(float(1),float(0.985).sub(gold.mul(0.22)),float(1.045).sub(gold.mul(0.46))).mul(float(1).sub(shade.mul(0.84)))
 
   // Soft turbulent billow silhouette for dust/spray/smoke/snow
@@ -243,7 +244,7 @@ export function createRealismParticleLayer(world,maxCount){
   const shell=r2.add(turb.mul(0.48)).add(vUV.x.mul(vUV.y).mul(0.18))
   const billow=float(1).sub(smoothstep(0.06,0.98,shell)).mul(float(1).sub(smoothstep(0.58,1.0,r2)))
   const lobe=clamp(float(0.54).add(vUV.y.mul(0.42)).add(turb.mul(0.58)),0,1)
-  const groundFade=smoothstep(0.02,0.16,vCol.w)
+  const groundFade=smoothstep(0.015,0.14,vAlt)
   const aerosolCol=vCol.rgb.mul(mix(float(0.62),float(1.18),lobe)).mul(day)
   const aerosolAlpha=billow.mul(vMeta.z).mul(groundFade)
 

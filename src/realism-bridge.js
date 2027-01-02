@@ -53,7 +53,7 @@ export class RealismWorkerBridge {
       const meta=this.pendingMeta
       this.pendingMeta=null
       if(data.epoch===this.epoch&&meta&&meta.epoch===data.epoch){
-        this.readyPhysics={res:data,meta}
+        this.readyPhysics={res:data,meta,cursor:0}
       }
       const n=++this.stats.workerBatches
       this.stats.workerPhysicsAvgMs+=(data.ms-this.stats.workerPhysicsAvgMs)/Math.min(n,60)
@@ -94,30 +94,49 @@ export class RealismWorkerBridge {
     this.worker.postMessage({type:'physicsBatch',epoch,steps,stepDt,input:inputSnap,req})
   }
 
-  // Check whether a completed worker batch matches the current state & live controls.
-  // Returns the worker payload if exact match (within tight tolerances), else null (triggering sync fallback).
-  takePhysicsBatch(v,controls,steps,wet){
+  // Consume a slice [cursor .. cursor + sliceCount) from a completed worker trajectory
+  // so intermediate cadence ticks (2-4 steps) seamlessly share one 10-step (20 x 480 Hz) batch.
+  takePhysicsSlice(v,controls,count,wet){
     const entry=this.readyPhysics
-    if(!entry)return null
-    this.readyPhysics=null
-    const {res,meta}=entry
-    if(res.steps!==steps||v.ground||v.assistance)return null
+    if(!entry||count<=0)return null
+    const {res,meta,cursor}=entry
+    const remaining=res.steps-cursor
+    if(remaining<=0||v.ground||v.assistance){
+      this.readyPhysics=null
+      return null
+    }
     const inp=meta.input
+    const tol=cursor===0?0.05:1.5
     if(
-      abs((controls?.steering||0)-inp.steering)>0.015||
-      abs((controls?.throttle||0)-inp.throttle)>0.015||
-      abs((controls?.brake||0)-inp.brake)>0.015||
-      abs((controls?.handbrake||0)-inp.handbrake)>0.015||
-      abs((controls?.clutch||0)-inp.clutch)>0.015||
-      abs(v.s-meta.s)>0.05||
-      abs(v.offset-meta.offset)>0.02||
+      abs((controls?.steering||0)-inp.steering)>0.02||
+      abs((controls?.throttle||0)-inp.throttle)>0.02||
+      abs((controls?.brake||0)-inp.brake)>0.02||
+      abs((controls?.handbrake||0)-inp.handbrake)>0.02||
+      abs((controls?.clutch||0)-inp.clutch)>0.02||
+      (cursor===0&&(abs(v.s-meta.s)>tol||abs(v.offset-meta.offset)>0.03))||
       meta.branch!==v.branch||
       meta.gear!==v.gear||
       meta.shiftId!==v.shiftId||
       meta.wet!==!!wet
-    )return null
-    this.stats.workerSubsteps+=res.substeps
-    return res
+    ){
+      this.readyPhysics=null
+      return null
+    }
+    const take=Math.min(count,remaining)
+    const start=cursor
+    entry.cursor+=take
+    const finished=entry.cursor>=res.steps
+    if(finished)this.readyPhysics=null
+    const subPerStep=Math.max(1,Math.round(res.substeps/Math.max(1,res.steps)))
+    this.stats.workerSubsteps+=take*subPerStep
+    return {res,start,take,finished}
+  }
+  // Backwards-compatible alias for unit tests requesting an exact full batch
+  takePhysicsBatch(v,controls,steps,wet){
+    const entry=this.readyPhysics
+    if(!entry||entry.res.steps!==steps||entry.cursor!==0)return null
+    const slice=this.takePhysicsSlice(v,controls,steps,wet)
+    return slice?slice.res:null
   }
 
   applyBatchEnd(v,res){

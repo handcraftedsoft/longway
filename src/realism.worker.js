@@ -22,17 +22,22 @@ self.onmessage=({data})=>{
     const clutch=input?.clutch||req.clutch||0
     const wet=!!req.wet
     const stepCount=Math.max(1,Math.min(32,steps|0))
-    // Capture per-step motion trajectory (1/240s intervals) plus final 480 Hz solved state.
-    const traj=new Float64Array(stepCount*5)
+    // Capture per-step motion + sprung pose trajectory (1/240s intervals, 10 floats/step) plus final 480 Hz state.
+    const traj=new Float64Array(stepCount*10)
     for(let i=0;i<stepCount;i++){
       if(input)applyControls(v,input,stepDt)
       const angle=integrateRealism(v,r,stepDt,clutch,{wet})
-      const k=i*5
+      const k=i*10
       traj[k]=v.longitudinal
       traj[k+1]=v.lateral
       traj[k+2]=v.yawRate
       traj[k+3]=angle
       traj[k+4]=v.accel
+      traj[k+5]=v.roll
+      traj[k+6]=v.nod
+      traj[k+7]=v.bob
+      traj[k+8]=v.rpm
+      traj[k+9]=v.wheelspin||0
       v.speed=Math.hypot(v.longitudinal,v.lateral)
       v.rolling+=v.longitudinal*stepDt
       v.time+=stepDt

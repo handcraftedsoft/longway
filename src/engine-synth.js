@@ -71,6 +71,12 @@ export function buildImpulseResponse(c,kind){
       // Tunnel boosts low-mid barrel resonance; village retains crisp mid stone bounce.
       out[i]+=kind==='tunnel'?(lp*0.75+lp2*0.65):lp
     }
+    // Normalize IR to calibrated RMS energy so ConvolverNode never clips or pumps the master limiter.
+    let energySum=0
+    for(let i=0;i<len;i++)energySum+=out[i]*out[i]
+    const targetNorm=kind==='tunnel'?0.92:kind==='village'?0.68:0.42
+    const norm=energySum>1e-6?targetNorm/Math.sqrt(energySum):1
+    for(let i=0;i<len;i++)out[i]*=norm
   }
   return buf
 }
@@ -268,7 +274,7 @@ export function createRealismAudio(c,samples,exhaustIn,dryOut,envOut,noiseBuffer
     src.playbackRate.value=clamp((rpm/refRpm)*jitter,0.38,2.65)
     const g=c.createGain()
     const dur=clamp(0.052+0.032*(1-clamp(rpm/6000,0,1)),0.036,0.088)
-    const peak=(0.06+0.13*load+0.07*overrun)*running
+    const peak=(0.032+0.068*load+0.038*overrun)*running
     const offset=hash(grainCount*131.7)*max(0,buf.duration-dur-0.05)
     src.connect(g)
     g.connect(exhaustIn)
@@ -387,18 +393,18 @@ export function createRealismAudio(c,samples,exhaustIn,dryOut,envOut,noiseBuffer
       set(subOsc.frequency,f0*0.5,0.024)
       set(fanOsc.frequency,(isSpyder?rpm*0.032:rpm*0.046)+45,0.032)
     }
-    const synthLevel=(0.068+0.135*load+0.075*blip+0.045*revNorm+0.04*lugging)*lowGearBoost*(1-0.28*coast)*running
+    const synthLevel=(0.032+0.068*load+0.042*blip+0.024*revNorm+0.022*lugging)*lowGearBoost*(1-0.28*coast)*running
     set(synthBus.gain,1,0.04)
     set(fundGain.gain,synthLevel,0.035)
     // Sub-harmonic gives Targa its flat-4 boxer pulse and Spyder its V8 burble.
-    set(subGain.gain,(isSpyder?0.105:0.088)*(0.45+0.55*load+0.35*coast)*(1-0.4*revNorm)*running,0.04)
+    set(subGain.gain,(isSpyder?0.054:0.046)*(0.45+0.55*load+0.35*coast)*(1-0.4*revNorm)*running,0.04)
     set(exhaustLP.frequency,(isSpyder?480:540)+1850*revNorm+1450*load+750*blip,0.045)
     set(headerPeak.frequency,(isSpyder?125:175)+140*revNorm,0.06)
-    set(snarlPeak.gain,(isSpyder?6.2:4.5)*smooth(0.45,0.95,revNorm)*(0.4+0.6*load),0.06)
+    set(snarlPeak.gain,(isSpyder?5.2:3.8)*smooth(0.45,0.95,revNorm)*(0.4+0.6*load),0.06)
     // Cooling fan (Targa) / cam drive (Spyder) + dual-carb/open-top induction roar.
-    set(fanGain.gain,(isSpyder?0.012:0.026)*(0.35+0.65*revNorm)*running*(0.65+0.35*out),0.05)
+    set(fanGain.gain,(isSpyder?0.008:0.018)*(0.35+0.65*revNorm)*running*(0.65+0.35*out),0.05)
     set(fanFilter.frequency,(isSpyder?620:820)+rpm*0.18,0.05)
-    set(intakeGain.gain,(0.018+0.105*max(load,blip))*(0.35+0.65*revNorm)*running*(0.55+0.45*out),0.035)
+    set(intakeGain.gain,(0.012+0.058*max(load,blip))*(0.35+0.65*revNorm)*running*(0.55+0.45*out),0.035)
     set(intakeBP.frequency,(isSpyder?340:420)+rpm*0.21+380*load,0.04)
 
     // --- 2. Granular combustion micro-pulses ---
@@ -438,12 +444,12 @@ export function createRealismAudio(c,samples,exhaustIn,dryOut,envOut,noiseBuffer
     const env=acousticEnvironment(v,r)
     telemetry.env=env
     set(activeBus.gain,1,0.05)
-    set(revPre.gain,0.85+0.35*out,0.06)
-    const revScale=mix(0.55,1.0,out)
-    set(tunnelRev.gain,env.tunnel*0.72*revScale,0.09)
-    set(villageRev.gain,env.village*0.44*revScale,0.09)
-    set(villageSlap.gain,env.village*0.26*revScale,0.07)
-    set(openRev.gain,(0.045+0.135*env.canyon)*env.open*revScale,0.12)
+    set(revPre.gain,0.68+0.24*out,0.06)
+    const revScale=mix(0.52,0.95,out)
+    set(tunnelRev.gain,env.tunnel*0.58*revScale,0.09)
+    set(villageRev.gain,env.village*0.38*revScale,0.09)
+    set(villageSlap.gain,env.village*0.18*revScale,0.07)
+    set(openRev.gain,(0.035+0.10*env.canyon)*env.open*revScale,0.12)
 
     // --- 6. Surface-aware tire spray, gravel, snow & slip scrub ---
     const surf=summarizeSurfaceAudio(v,r)

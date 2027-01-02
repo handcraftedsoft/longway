@@ -208,22 +208,22 @@ export class PlayerDrive extends Drive {
     this.residual+=min(.25,Math.max(0,dt))
     const count=Math.floor((this.residual+1e-10)/STEP)
     if(count<=0)return this.state
-    const batch=this.workerBridge.takePhysicsBatch(this.state,input,count,this.realism.wet)
-    if(!batch){
+    const slice=this.workerBridge.takePhysicsSlice(this.state,input,count,this.realism.wet)
+    if(!slice){
       while(this.residual+1e-10>=STEP){
         this.step(input)
         this.residual-=STEP
       }
       return this.state
     }
-    // Apply the worker-solved 480 Hz trajectory across road projection & collision steps.
-    // If a wall hit or off-road transition occurs mid-batch, bail out cleanly to sync fallback.
-    const v=this.state,traj=batch.traj
+    // Apply the worker-solved 480 Hz trajectory slice across road projection & collision steps.
+    // If a wall hit or off-road transition occurs mid-slice, bail out cleanly to sync fallback.
+    const v=this.state,{res:batch,start,take,finished}=slice,traj=batch.traj
     let completed=0
-    for(let i=0;i<count;i++){
+    for(let i=0;i<take;i++){
       if(v.awaitRelease||v.assistance||v.ground){break}
       const road=this.road,heading=road.yaw+v.steer
-      const k=i*5
+      const k=(start+i)*10
       const ux=traj[k],uy=traj[k+1],spin=traj[k+2],turn=traj[k+3]
       const mid=heading+.5*turn
       const forward=ux*STEP*cos(road.pitch),left=uy*STEP
@@ -233,17 +233,18 @@ export class PlayerDrive extends Drive {
       next=collide(v,next,this.terrain,{dx,ds,turn})??next
       const lip=contactLimit(v,next,this.terrain?.compact)
       if(v.impact>0||abs(v.offset)>=lip){
-        // Discontinuity (wall hit or shoulder exit): roll back this partial step via sync fallback.
         v.impact=preImpact
         this.workerBridge.invalidatePhysics()
         break
       }
       this.road=next
       this.advanceClock(STEP,input.throttle||0)
+      v.longitudinal=ux;v.lateral=uy;v.yawRate=spin;v.accel=traj[k+4]
+      v.roll=traj[k+5];v.nod=traj[k+6];v.bob=traj[k+7];v.rpm=traj[k+8];v.wheelspin=traj[k+9]
       v.speed=hypot(ux,uy)
       v.travel+=v.speed*STEP
       v.rolling+=ux*STEP
-      v.rearSpeed=(ux+(batch.v.wheelspin||0))*(1-(batch.v.handbrake||0))
+      v.rearSpeed=(ux+v.wheelspin)*(1-(v.handbrake||0))
       v.rearTravel+=v.rearSpeed*STEP
       v.screen.step(next,STEP)
       v.hands.step(v,STEP,v.branch?path(v.branch,v.s).length-v.u:Infinity)
@@ -251,13 +252,15 @@ export class PlayerDrive extends Drive {
       completed++
     }
     this.residual-=completed*STEP
-    if(completed===count){
+    if(completed===take&&finished){
       readContacts(v,this.road)
       this.workerBridge.applyBatchEnd(v,batch)
       this.inputsHeld=!!(input.steering||input.throttle||input.brake||input.clutch||input.handbrake)
-      return v
+    }else if(completed>0){
+      readContacts(v,this.road)
+      this.inputsHeld=!!(input.steering||input.throttle||input.brake||input.clutch||input.handbrake)
     }
-    // Finish remaining steps synchronously after a mid-batch discontinuity.
+    // Finish any remaining steps synchronously (e.g. if slice was shorter than count or bailed on collision).
     while(this.residual+1e-10>=STEP){
       this.step(input)
       this.residual-=STEP
