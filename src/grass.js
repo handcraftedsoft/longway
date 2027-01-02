@@ -284,7 +284,8 @@ export function grass(renderer,scene,l,a,hiz){
     if(larioImpMesh)larioImpMesh.material.userData.helper.value=helper?1:0
     const cardEnd=hasImpostors?trees:size
     frame[27]=cardEnd;frame[28]=meadow;frame[29]=+strands.visible
-    frame[30]=helper?(2.22+.63*l.work)/(target.height*camera.projectionMatrix.elements[5]):0
+    const helperBias=target?.isCabinMirror?1.8:target?.isWaterMirror?1.35:1
+    frame[30]=helper?(2.22+.63*l.work)*helperBias/(target.height*camera.projectionMatrix.elements[5]):0
     frame[31]=36
     if(cardEnd>0){
       device.queue.writeBuffer(view,0,frame)

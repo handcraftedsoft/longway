@@ -314,7 +314,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     const isPrimary=!compact&&camera===primary&&!target?.isCubeRenderTarget&&!target?.isPlanar
     hiz.beginView(camera,isPrimary,light.origin.value,auto.cockpit&&!auto.occupant.reaching,auto.car.quaternion)
     const encoder=device.createCommandEncoder({label:'View / visibility'})
-    grids.begin(camera,!compact&&camera===primary?target:null)
+    grids.begin(camera,!compact&&!target?.isCubeRenderTarget?target:null)
     const land=terrain(camera,target,grids,light.detail)
     if(reflection.group.visible){
       for(const w of reflection.group.children)if(w.visible)grids.submit(w,w.position.z,0,land)
@@ -692,6 +692,35 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
       }
     }
   }
+  // Cabin rear (619x170) and wing (220x220) mirrors occupy ~65-75 px on the
+  // 1920x1080 display. Skip distant sub-pixel trim/detail/shrubs/glazing/canopy,
+  // far Le Torri peaks (> 1800 m), and closed-roof rack/luggage outside the
+  // mirror sightlines while preserving close-range architectural reflections.
+  function cabinMirroring(active){
+    if(torri)torri.visible=active?torriNear:torriVisible
+    if(auto.rack){
+      if(active){auto.rack.userData._cmvis=auto.rack.visible;auto.rack.visible=false}
+      else if(auto.rack.userData._cmvis!==undefined)auto.rack.visible=auto.rack.userData._cmvis
+    }
+    if(auto.bags){
+      if(active){auto.bags.userData._cmvis=auto.bags.visible;auto.bags.visible=false}
+      else if(auto.bags.userData._cmvis!==undefined)auto.bags.visible=auto.bags.userData._cmvis
+    }
+    const carZ=auto.car.position.z
+    for(const {group,district} of corridor.values()){
+      const tileDist=Math.abs(group.position.z-TILE*.5-carZ)
+      for(const o of district){
+        const k=o.userData.layer
+        const hide=(k==='detail'&&tileDist>90)||(k==='trim'&&tileDist>95)||
+          (k==='shrubs'&&tileDist>90)||(k==='glazing'&&tileDist>115)||
+          ((k==='canopy'||k==='watercraft')&&tileDist>165)
+        if(hide){
+          if(active){o.userData._cmvis=o.visible;o.visible=false}
+          else if(o.userData._cmvis!==undefined)o.visible=o.userData._cmvis
+        }
+      }
+    }
+  }
   function reflect(face=-1){
     if(refreshCube){face=-1;refreshCube=false}
     positionProbe()
@@ -712,6 +741,6 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     bounce.project(face<0,update)
     device.queue.submit([update.finish()])
   }
-  return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,hiz,
+  return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,cabinMirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,hiz,
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
 }

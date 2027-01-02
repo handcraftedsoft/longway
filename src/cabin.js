@@ -53,6 +53,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const shell=sightlines(original,bags,rear,side,spec?.cell)
   const image=views.target(rear.w,rear.h)
   image.isPlanar=true
+  image.isCabinMirror=true
   const face=new T.MeshBasicNodeMaterial({fog:false})
   face.receiverNode=float(-1)
   face.colorNode=texture(image.texture,uv().mul(-1).add(1)).rgb.mul(.86)
@@ -64,6 +65,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   const view=new T.PerspectiveCamera(rear.fov,rear.w/rear.h,rear.near,41000)
   const roundImage=views.target(side.w,side.h)
   roundImage.isPlanar=true
+  roundImage.isCabinMirror=true
   const glass=new T.MeshBasicNodeMaterial({fog:false})
   glass.receiverNode=float(-2)
   const circle=uv().sub(.5)
@@ -114,16 +116,18 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
     if(lining)lining.visible=!state.open
     if(on)handset.update(state)
     starter.update(state)
-  },reflect(renderer,scene,drawWing=true,drawRear=true){
+  },reflect(renderer,scene,drawWing=true,drawRear=true,onMirror=null){
     if(!group.visible||!left.visible)return
     group.visible=false
     body.updateWorldMatrix(true,false)
+    onMirror?.(true)
     try{
       views.draw(()=>{
         if(drawRear)renderer.render(scene,aimMirror(renderer,0))
         if(drawWing)renderer.render(scene,aimMirror(renderer,1))
       })
     }finally{
+      onMirror?.(false)
       shell.restore()
       group.visible=true
     }

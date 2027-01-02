@@ -28,7 +28,7 @@ export async function cinema(canvas,width,height){
     frameCar(camera,state,shot)
     world.reflect()
     world.reflect()
-    world.auto.dash.reflect(renderer,scene)
+    world.auto.dash.reflect(renderer,scene,true,true,world.cabinMirroring)
     world.reflection.draw(camera)
     const lens=optics(shot,width/height)
     weight.value=1/n

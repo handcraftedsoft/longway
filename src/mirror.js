@@ -17,6 +17,7 @@ export function horizontalMirror(renderer,rich,views){
   image.texture.minFilter=T.LinearMipmapLinearFilter
   if(!views.compact)image.texture.name='Still water'
   image.isPlanar=true
+  image.isWaterMirror=true
   const mips=planarMipmaps(renderer,image)
   const view=new T.PerspectiveCamera()
   view.coordinateSystem=T.WebGPUCoordinateSystem

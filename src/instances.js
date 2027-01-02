@@ -378,13 +378,15 @@ export function populations(renderer,scene,sun,registry,cards,hiz){
     if(replaced.length)submitted|=reflected?2:1
     // The oblique near plane in the water reflection can cut through
     // a closed rock and expose its rear facets below the waterline.
+    // Cabin mirrors have no oblique clip plane and keep single-sided rocks.
     for(const {shape,levels} of active)if(shape.sliced){
-      for(const {mesh} of levels)mesh.material=target?.isPlanar?shape.sliced:shape.material
+      for(const {mesh} of levels)mesh.material=target?.isWaterMirror?shape.sliced:shape.material
     }
     const scale=1/(Math.max(1,view.projectionMatrix.elements[5])*(reflected?target.height:1080))
     // Adaptive resolution must not redraw an entire bank in one frame.
     // Only offscreen views change their object budget under pressure.
-    const pixel=(reflected?2+work*.315:2)*scale
+    const mirrorBias=target?.isCabinMirror?1.8:1
+    const pixel=(reflected?2+work*.315:2)*scale*mirrorBias
     const lens=reflected?1:-2*1.96/(renderer.domElement.height*view.projectionMatrix.elements[5]*.127)
     cull(enc,0,projection,frustum.planes,pixel*(reflected ? 1.32:.49),pixel*(reflected?34:21),active,lens)
   }

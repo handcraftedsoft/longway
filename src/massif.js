@@ -916,7 +916,7 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
       p.normal.toArray(params,i*4)
       params[i*4+3]=p.constant
     }
-    const small=target?.isCubeRenderTarget||target?.isPlanar&&target.width<680
+    const small=target?.isCubeRenderTarget||target?.isPlanar&&(target.width<680||(!detail&&target.isWaterMirror))
     const distant=detail&&Math.abs(l.chart.value-l.axle.value.z-15990)>3900
     integers[26]=small?4:target?.isPlanar||distant?2:pitch
     params[24]=-l.axle.value.z;params[25]=l.chart.value

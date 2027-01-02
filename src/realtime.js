@@ -234,12 +234,12 @@ function createView(world,width,height,initialQuality='high'){
       // Let the loader report the actual work for each hidden mirror
       // view. Running frames still share a single visibility change.
       if(preflight)await preflight('rear')
-      world.auto.dash.reflect(renderer,scene,false,true)
+      world.auto.dash.reflect(renderer,scene,false,true,world.cabinMirroring)
       if(staging)await drainView(renderer)
       if(preflight)await preflight('wing')
-      world.auto.dash.reflect(renderer,scene,true,false)
+      world.auto.dash.reflect(renderer,scene,true,false,world.cabinMirroring)
       if(staging)await drainView(renderer)
-    }else if(plan.mirror||plan.wing)world.auto.dash.reflect(renderer,scene,plan.wing,plan.mirror)
+    }else if(plan.mirror||plan.wing)world.auto.dash.reflect(renderer,scene,plan.wing,plan.mirror,world.cabinMirroring)
     // Only terrain and sky are reflected at eye level on the road.
     // Avoid compiling the whole cockpit for the distant water plane.
     const car=world.auto.car,visible=car.visible
