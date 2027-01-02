@@ -121,6 +121,9 @@ fn lookupSun(depth:${type},projection:mat4x4f,point:vec3f,normal:vec3f,sun:vec3f
   }
   if(count==0.){return 1.;}
   let soft=clamp(disc*distance/(count*pitch),.92,18.);
+  // When all 9 blocker taps inside reach are occluded AND the full
+  // penumbra fits inside reach, the pixel is solidly in umbra (0 PCF taps).
+  if(count>=8.5&&soft<=reach*.95){return 0.;}
   let samples=select(8,16,quality>.5);
   var visible=0.;
   // Preserve the pattern's phase when cropping the vehicle map.
@@ -141,22 +144,71 @@ fn lookupSun(depth:${type},projection:mat4x4f,point:vec3f,normal:vec3f,sun:vec3f
   // mountain map cannot. Test only the rest of the ray on the latter,
   // easing back to a full comparison before leaving the close field.
   const wideBias=wgslFn(overlapShader)
+  // Fast 4-tap bilinear depth compare with zero extra sampler slots (keeps
+  // 16-sampler terrain valid), used by secondary views (mirrors/probe/water).
+  const leafFilter=wgslFn(`
+fn leafShade(depth:${type},projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r:f32,omit:f32)->f32{
+  let res=f32(textureDimensions(depth).x);
+  let nl=dot(n,l);
+  let pitch=2.*r/res;
+  let q=(projection*vec4f(p+n*sign(nl)*(pitch*(1.27-.98*abs(nl))),1.)).xyz;
+  let edge=max(abs(q.x),abs(q.y));
+  if(edge>.993 || q.z<.005 || q.z>.99){return 1.;}
+  let uv=(q.xy*vec2f(.5,-.5)+.5)*res-.5;
+  let origin=vec2i(uv);
+  let z=q.z+omit+(.27+1.5*(1.-abs(nl)))*pitch/select(6.*r,128.,r<10.);
+  let d=vec4f(sunDepth(depth,origin),sunDepth(depth,origin+vec2i(1,0)),
+              sunDepth(depth,origin+vec2i(0,1)),sunDepth(depth,origin+vec2i(1)));
+  let w=fract(uv);
+  let lit=select(vec4f(0.),vec4f(1.),d<vec4f(z));
+  let y=mix(lit.xz,lit.yw,w.x);
+  return mix(mix(y.x,y.y,w.y),1.,smoothstep(.863,.993,edge));
+}`,[read])
+  // Hardware single-tap bilinear comparison for foliage (canopy/pine/grass/impostors)
+  // which stay well under the 16-sampler limit: 4x fewer depth fetches than manual 4-tap.
+  const leafCompare=wgslFn(`
+fn leafCmp(depth:${type},projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r:f32,omit:f32${parameter})->f32{
+  let res=f32(textureDimensions(depth).x);
+  let nl=dot(n,l);
+  let pitch=2.*r/res;
+  let q=(projection*vec4f(p+n*sign(nl)*(pitch*(1.27-.98*abs(nl))),1.)).xyz;
+  let edge=max(abs(q.x),abs(q.y));
+  if(edge>.993 || q.z<.005 || q.z>.99){return 1.;}
+  let z=q.z+omit+(.27+1.5*(1.-abs(nl)))*pitch/select(6.*r,128.,r<10.);
+  let lit=sunCompare(depth,q.xy*vec2f(.5,-.5)+.5,z${argument});
+  return mix(lit,1.,smoothstep(.863,.993,edge));
+}`,[compare])
   const cascades=wgslFn(`
 fn sunlight(p:vec3f,n:vec3f,l:vec3f,d0:${type},d1:${type},d2:${type},
-   a:mat4x4f,b:mat4x4f,c:mat4x4f,disc:f32)->vec2f{
+   a:mat4x4f,b:mat4x4f,c:mat4x4f,disc:f32,fast:f32,pbr:f32)->vec2f{
+  if(pbr>.5&&dot(n,l)<= -.05){return vec2f(0.,0.);}
+  if(fast>.5){
+    let vehicle=leafShade(d0,a,p,n,l,3.2625,0.);
+    var surroundings=leafShade(d1,b,p,n,l,49.,0.);
+    if(surroundings>.01){surroundings=min(surroundings,leafShade(d2,c,p,n,l,325.,wideBias(p,b)));}
+    let lit=min(surroundings,vehicle);
+    return vec2f(lit,surroundings-lit);
+  }
   let vehicle=lookupSun(d0,a,p,n,l,3.2625,1.,disc,0.);
   var surroundings=lookupSun(d1,b,p,n,l,49.,0.,disc,0.);
   if(surroundings>.01){surroundings=min(surroundings,lookupSun(d2,c,p,n,l,325.,0.,disc,wideBias(p,b)));}
   let lit=min(surroundings,vehicle);
   return vec2f(lit,surroundings-lit);
-}`,[pcss,wideBias])
+}`,[pcss,leafFilter,wideBias])
 
   // At chase distance a single forest-shadow texel can cover a hundred
   // pixels on the car. The branch shadow moves through the body frame
   // even when the projected velocity of the paint itself is zero.
   const chase=wgslFn(`
 fn chaseLight(p:vec3f,n:vec3f,l:vec3f,travel:vec3f${parameter},d0:${type},d1:${type},d2:${type},
-   a:mat4x4f,b:mat4x4f,c:mat4x4f,disc:f32)->f32{
+   a:mat4x4f,b:mat4x4f,c:mat4x4f,disc:f32,fast:f32)->f32{
+  if(dot(n,l)<= -.08){return 0.;}
+  if(fast>.5){
+    var lit=leafCmp(d0,a,p,n,l,3.2625,0.${argument});
+    if(lit>.01){lit=min(lit,leafCmp(d1,b,p,n,l,49.,0.${argument}));}
+    if(lit>.01){lit=min(lit,leafCmp(d2,c,p,n,l,325.,wideBias(p,b)${argument}));}
+    return lit;
+  }
   let vehicle=lookupSun(d0,a,p,n,l,3.2625,1.,disc,0.);
   if(vehicle<.01){return vehicle;}
   let res=f32(textureDimensions(d1).x);
@@ -191,37 +243,19 @@ fn chaseLight(p:vec3f,n:vec3f,l:vec3f,travel:vec3f${parameter},d0:${type},d1:${t
   // Match the surrounding road even when tree roots are outside
   // the light-space footprint but their shadows reach the car.
   return min(min(vehicle,lit*.0625),lookupSun(d2,c,p,n,l,325.,0.,disc,wideBias(p,b)));
-}`,[pcss,compare,wideBias])
+}`,[pcss,compare,leafCompare,wideBias])
 
   // A blade or spray covers a few pixels and is itself stochastic in the
   // temporal filter. Use a bilinear depth comparison here. The car, ground,
   // rock and film path retain blocker search and variable penumbra.
-  const leafFilter=wgslFn(`
-fn leafShade(depth:${type},projection:mat4x4f,p:vec3f,n:vec3f,l:vec3f,r:f32,omit:f32)->f32{
-  let res=f32(textureDimensions(depth).x);
-  let nl=dot(n,l);
-  let pitch=2.*r/res;
-  let q=(projection*vec4f(p+n*sign(nl)*(pitch*(1.27-.98*abs(nl))),1.)).xyz;
-  let edge=max(abs(q.x),abs(q.y));
-  if(edge>.993 || q.z<.005 || q.z>.99){return 1.;}
-  let uv=(q.xy*vec2f(.5,-.5)+.5)*res-.5;
-  let origin=vec2i(uv);
-  let z=q.z+omit+(.27+1.5*(1.-abs(nl)))*pitch/select(6.*r,128.,r<10.);
-  let d=vec4f(sunDepth(depth,origin),sunDepth(depth,origin+vec2i(1,0)),
-              sunDepth(depth,origin+vec2i(0,1)),sunDepth(depth,origin+vec2i(1)));
-  let w=fract(uv);
-  let lit=select(vec4f(0.),vec4f(1.),d<vec4f(z));
-  let y=mix(lit.xz,lit.yw,w.x);
-  return mix(mix(y.x,y.y,w.y),1.,smoothstep(.863,.993,edge));
-}`,[read])
   const foliage=wgslFn(`
-fn foliageSun(p:vec3f,n:vec3f,l:vec3f,d0:${type},d1:${type},d2:${type},
+fn foliageSun(p:vec3f,n:vec3f,l:vec3f${parameter},d0:${type},d1:${type},d2:${type},
    a:mat4x4f,b:mat4x4f,c:mat4x4f)->f32{
-  var lit=leafShade(d0,a,p,n,l,3.2625,0.);
-  if(lit>.01){lit=min(lit,leafShade(d1,b,p,n,l,49.,0.));}
-  if(lit>.01){lit=min(lit,leafShade(d2,c,p,n,l,325.,wideBias(p,b)));}
+  var lit=leafCmp(d0,a,p,n,l,3.2625,0.${argument});
+  if(lit>.01){lit=min(lit,leafCmp(d1,b,p,n,l,49.,0.${argument}));}
+  if(lit>.01){lit=min(lit,leafCmp(d2,c,p,n,l,325.,wideBias(p,b)${argument}));}
   return lit;
-}`,[leafFilter,wideBias])
+}`,[leafCompare,wideBias])
 
   // All points on the Targa lie inside the nearest map. Use filtered
   // comparisons for the car and for its immediate surroundings.
@@ -358,20 +392,22 @@ export function sunMaps(renderer,light,quality='film'){
   light.ridgeVisibility=horizon.factor
   const daylight=p=>light.direct(p).mul(horizon.factor(p))
   const solarDisc=uniform(.00471)
-  const visibility=(p,n)=>cascades(p,n,light.dir,...nodes,...maps,solarDisc)
-  const primary=visibility(positionWorld,normalWorld).toVar()
+  const fastShadow=uniform(0)
+  light.fastShadow=fastShadow
+  const visibility=(p,n,pbr=0)=>cascades(p,n,light.dir,...nodes,...maps,solarDisc,fastShadow,pbr)
+  const primary=visibility(positionWorld,normalWorld,1).toVar()
   const filtered=v=>light.shadows.mix(1,v)
-  const sample=(p,n)=>filtered(visibility(p,n).x.mul(daylight(p)))
+  const sample=(p,n)=>filtered(visibility(p,n,0).x.mul(daylight(p)))
   light.visibility=sample
   // The road follows only the part of the shadow cast by the car.
   // Where a mountain or the tunnel roof already blocks the light the
   // aggregate must keep moving through the exposure, even under the car.
   const sunlight=daylight(positionWorld).toVar()
   light.carShade=primary.y.mul(sunlight).mul(light.shadows)
-  light.foliage=quality==='film'?sample:(p,n)=>filtered(foliage(p,n,light.dir,...nodes,...maps).mul(daylight(p)))
+  light.foliage=quality==='film'?sample:(p,n)=>filtered(foliage(p,n,light.dir,...sampling.samplers,...nodes,...maps).mul(daylight(p)))
   const travel=uniform(new T.Vector3())
   let passengers
-  const coach=chase(positionWorld,normalWorld,light.dir,travel,...sampling.samplers,...nodes,...maps,solarDisc)
+  const coach=chase(positionWorld,normalWorld,light.dir,travel,...sampling.samplers,...nodes,...maps,solarDisc,fastShadow)
   if(compactGraphics&&quality!=='film'){
     const nearby=coachShadow(positionWorld,normalWorld,light.dir,...sampling.samplers,nodes[0],nodes[1],maps[0],maps[1])
     light.coachSun=filtered(nearby.mul(light.direct(light.axle)).mul(horizon.atCar()))

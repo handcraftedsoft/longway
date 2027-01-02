@@ -478,7 +478,8 @@ export function district(maps,l,cube){
     if(relief){
       relief.flipY=false
       relief.anisotropy=4
-      const leafNormals=texture(relief,uv().mul(vec2(1,2))).rgb
+      const nUV=uv().mul(vec2(1,2))
+      const leafNormals=finishSample(volume.not(),nUV,nUV,texture(relief),sampler(relief)).rgb
       const turned=normalMap(leafNormals,vec2(1.34,-1.34))
       blade=volume.select(normalView,turned)
     }

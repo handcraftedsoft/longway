@@ -24,14 +24,16 @@ export function cameraTarget(w,h){
 // Restore the main view even if a pipeline or draw fails.
 export function secondaryViews(renderer,compact){
   const views={
-    compact,channels:null,
+    compact,channels:null,onDraw:null,
     target:(w,h)=>compact?cameraTarget(w,h):target(w,h,true),
     draw(expose){
       const image=renderer.getRenderTarget(),channels=renderer.getMRT()
+      views.onDraw?.(true)
       try{
         renderer.setMRT(views.channels)
         return expose()
       }finally{
+        views.onDraw?.(false)
         renderer.setMRT(channels)
         renderer.setRenderTarget(image)
       }

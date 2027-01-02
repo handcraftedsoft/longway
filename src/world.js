@@ -164,6 +164,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   quality=loading?.quality||quality
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,width/height,.06,41000)
   const light=lighting(scene,a,renderer,quality),sun=sunMaps(renderer,light,quality),peaks=massif(scene,a,light,renderer,compact,hiz)
+  views.onDraw=active=>{if(light.fastShadow)light.fastShadow.value=active?1:0}
   await loading?.stage('lighting')
   const cubeSize=q=>picture(q).cube
   const edge=cubeSize(quality)
