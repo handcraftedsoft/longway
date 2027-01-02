@@ -551,7 +551,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   let effects
   function prepareTraces(warm){
     return effects??=import('./traces.js').then(async ({traces})=>{
-      const fx=traces({assets:a,auto,light},quality)
+      const fx=traces({assets:a,auto,light,realism:worldRef.realism,realismWorker:worldRef.realismWorker},quality)
       await warm?.(fx.group)
       if(signal?.aborted)return
       fx.group.visible=false
@@ -680,6 +680,10 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   // while retaining all building structures, headlands, boats, near canopy,
   // terrain, mountains, and 2048px TreeGen impostors.
   function mirroring(active){
+    if(auto.traces?.realismMesh){
+      if(active){auto.traces.realismMesh.userData._mvis=auto.traces.realismMesh.visible;auto.traces.realismMesh.visible=false}
+      else if(auto.traces.realismMesh.userData._mvis!==undefined)auto.traces.realismMesh.visible=auto.traces.realismMesh.userData._mvis
+    }
     if(torri)torri.visible=active?torriNear:torriVisible
     const carZ=auto.car.position.z
     for(const {group,district} of corridor.values()){
@@ -698,6 +702,10 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   // far Le Torri peaks (> 1800 m), and closed-roof rack/luggage outside the
   // mirror sightlines while preserving close-range architectural reflections.
   function cabinMirroring(active,index=0){
+    if(auto.traces?.realismMesh){
+      if(active){auto.traces.realismMesh.userData._cmvis=auto.traces.realismMesh.visible;auto.traces.realismMesh.visible=false}
+      else if(auto.traces.realismMesh.userData._cmvis!==undefined)auto.traces.realismMesh.visible=auto.traces.realismMesh.userData._cmvis
+    }
     if(torri)torri.visible=active?torriNear:torriVisible
     if(auto.rack){
       if(active){auto.rack.userData._cmvis=auto.rack.visible;auto.rack.visible=false}
@@ -749,6 +757,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     bounce.project(face<0,update)
     device.queue.submit([update.finish()])
   }
-  return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,cabinMirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,hiz,
+  const worldRef={preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,cabinMirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,hiz,
+    realism:loading?.realism??null,realismWorker:loading?.realismWorker??null,
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
+  return worldRef
 }

@@ -157,7 +157,7 @@ export class Tracks {
       }
     }
   }
-  update(v,r,auto,t,dt,g,sun){
+  update(v,r,auto,t,dt,g,sun,skipPuffs=false){
     const count=this.contacts.length
     const power=v.ground?0:skidPower(v),spin=spinPower(v)
     const gravel=v.loose>.12||!r.branch&&v.offset>2.42&&gravelBay(r.d)>.15
@@ -165,10 +165,12 @@ export class Tracks {
       const a=footprint(v,r,auto,1,this.now[0])
       const b=footprint(v,r,auto,3,this.now[1])
       const yaw=auto.car.rotation.y
-      for(let i=0;i<2;i++){
-        const p=this.now[i]
-        if(gravel&&p.soil)this.scatter(p,v,r,yaw,dt,spin)
-        if(spin&&!v.ground&&abs(p.a)<3.45)this.vapour(p,yaw,i,dt,spin)
+      if(!skipPuffs){
+        for(let i=0;i<2;i++){
+          const p=this.now[i]
+          if(gravel&&p.soil)this.scatter(p,v,r,yaw,dt,spin)
+          if(spin&&!v.ground&&abs(p.a)<3.45)this.vapour(p,yaw,i,dt,spin)
+        }
       }
       if(power>0&&(abs(a.a)<3.45||abs(b.a)<3.45)){
         const prev=this.contacts[(this.next+count-1)%count]

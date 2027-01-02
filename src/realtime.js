@@ -169,7 +169,8 @@ function createView(world,width,height,initialQuality='high'){
     v.cockpit=!!shot.cockpit
     world.auto.dash.frame?.(shot)
     if(!stagingTraces&&!preflight&&!v.intro&&travelling&&
-      (presented>=86||!v.gear||v.handbrake>.1||v.brake>.18||v.screen?.snow||v.offset>2.43)){
+      (presented>=86||!v.gear||v.handbrake>.1||v.brake>.18||v.screen?.snow||v.offset>2.43||
+       v.wheelspin>.2||v.screen?.wet>.15||world.realism?.wet)){
       stageTraces(group=>preparation.visitor(group,null,snowNeeded.promise)).catch(e=>{fault=e})
     }
     if(!v.intro){

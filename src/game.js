@@ -47,6 +47,8 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   if(loading.car.id==='spyder')loading.coach=await import('./spyder.js')
   const realism=parseRealismFlags(params)
   const realismWorker=new RealismWorkerBridge(realism.worker)
+  loading.realism=realism
+  loading.realismWorker=realismWorker
   sound.realismAudio=realism.audio
   const drive=new PlayerDrive(loading.start,loading.coach?.spec,{
     cruise,rolling:params.has('rolling'),automatic:params.has('auto')?params.get('auto')==='1':!!prefs.automatic,
