@@ -8,7 +8,7 @@ import {applyPhysicsResult,packPhysicsRequest,PHYSICS_HZ} from './realism-physic
 const {abs}=Math
 
 export class RealismWorkerBridge {
-  constructor(enabled=true){
+  constructor(enabled=true,lazy=false){
     this.enabled=!!enabled&&typeof Worker==='function'
     this.worker=null
     this.epoch=0
@@ -27,7 +27,7 @@ export class RealismWorkerBridge {
       particleFallbackSteps:0,
       workerParticlesAvgMs:0
     }
-    if(this.enabled)this.start()
+    if(this.enabled&&!lazy)this.start()
   }
 
   start(){
@@ -75,7 +75,9 @@ export class RealismWorkerBridge {
   // Schedule a predictive 1-frame (10 x 1/240s = 20 x 480 Hz substeps) physics batch
   // immediately after frame N submits so the worker finishes during the ~30ms GPU window.
   schedulePhysics(v,r,controls,steps,stepDt,wet){
-    if(!this.worker||!v.player||v.assistance||v.ground)return
+    if(!v.player||v.assistance||v.ground)return
+    if(!this.worker&&this.enabled)this.start()
+    if(!this.worker)return
     if(this.pendingMeta)return
     const epoch=++this.epoch
     this.readyPhysics=null
@@ -160,6 +162,10 @@ export class RealismWorkerBridge {
   }
 
   submitParticles(frame,maxCount){
+    if(!this.worker&&this.enabled){
+      this.start()
+      if(this.worker&&maxCount)this.initParticles(maxCount)
+    }
     if(!this.worker)return false
     this.worker.postMessage({type:'particlesStep',seq:++this.particleSeq,maxCount,frame})
     return true

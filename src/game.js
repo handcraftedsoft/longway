@@ -46,7 +46,7 @@ export async function game(canvas,params,loading,{realtime,dimensions}){
   const view=resumeCabin?2:params.has('view')?clamp(Math.floor(+params.get('view')||0),0,lenses.length-1):cruise?0:1
   if(loading.car.id==='spyder')loading.coach=await import('./spyder.js')
   const realism=parseRealismFlags(params)
-  const realismWorker=new RealismWorkerBridge(realism.worker&&(realism.physics||realism.particles))
+  const realismWorker=new RealismWorkerBridge(realism.worker&&(realism.physics||realism.particles),cruise)
   loading.realism=realism
   loading.realismWorker=realismWorker
   sound.realismAudio=realism.audio
