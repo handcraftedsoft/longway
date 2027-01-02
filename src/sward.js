@@ -114,13 +114,14 @@ export function sward(renderer,scene,light,view){
   const up=vec3(0,1,0)
   mat.colorNode=groundlight(uv(),varying(spec),light.local(),light.sunColor,light.foliage(positionWorld,up),positionWorld,light.dir)
   const mesh=new T.Mesh(geo,mat)
+  mesh.name='Fescue / sward'
   mesh.userData.noSun=mesh.userData.bakedOrigin=true
   mesh.renderOrder=7
   mesh.frustumCulled=false
   mesh.onAfterRender=countIndirect
   scene.add(mesh)
   return {
-    source,groups:0,
+    mesh,source,groups:0,
     cull(encoder,primary){
       const {groups}=this
       mesh.visible=primary&&groups>0

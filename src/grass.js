@@ -243,6 +243,7 @@ export function grass(renderer,scene,l,a){
   const shadow=l.foliage(positionWorld,vec3(0,1,0))
   mat.colorNode=bladeColor(positionWorld,cameraPosition,varying(form),uv(),l.dir,l.sunColor,shadow,l.local())
   const strands=new T.Mesh(geo,mat)
+  strands.name='Tussock / strands'
   strands.frustumCulled=false
   strands.renderOrder=6
   strands.userData.noSun=true;strands.userData.bakedOrigin=true
@@ -297,7 +298,11 @@ export function grass(renderer,scene,l,a){
   const eye=new T.Vector3()
   const cast=tuftShadow(renderer,a.flora,rootData)
   function prepare(enqueue){
-    if(larioImpMesh)enqueue(larioImpMesh)
+    enqueue(distant,true,true)
+    enqueue(strands,true,false)
+    if(verge.mesh)enqueue(verge.mesh,true,false)
+    if(impMesh)enqueue(impMesh,true,true)
+    if(larioImpMesh)enqueue(larioImpMesh,true,true)
   }
   return {roots,cull,installLario,prepare,strands,cards:impAtlas||atlas,shadow:(pass,layer,cascade)=>cast(pass,layer,cascade,meadow,trees,size,spans,shrubEnd)}
 }

@@ -441,8 +441,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     // range. The mist and plunge-pool shaders can take hundreds of
     // milliseconds on a cold Metal cache. Finish that *resident* group
     // while the cut is covered. Do not fetch a waterfall to warm it.
-    if(cascade&&nearFalls(s))cascade.prepare(mod(s,LENGTH),(mesh,d)=>{
-      if(d>=0)enqueue(mesh)
+    if(cascade&&(!compact||nearFalls(s)))cascade.prepare(mod(s,LENGTH),(mesh,d)=>{
+      if(!compact||d>=0)enqueue(mesh)
     })
     // A folded lamp is invisible during preflight, but a player can
     // flash it on the very first driving frame. Warm both lenses as
@@ -458,32 +458,45 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         const material=mats[variant]
         if(material!==ground.material)enqueue(ground,true,true,material)
       }
+    }else{
+      // On Desktop High, precompile all resident road/ground material variants
+      // under the loading cover so crossing into a damp road or new biome never
+      // stalls on a synchronous pipeline compile mid-drive.
+      const sampleTile=corridor.get(Math.floor(s/TILE))||corridor.values().next().value
+      if(sampleTile){
+        enqueue(sampleTile.road,true,true,mats.road)
+        enqueue(sampleTile.road,true,true,mats.damp)
+        for(const variant of ['open','coast','wood','ground']){
+          if(variant==='ground'&&!installed.has('pass'))continue
+          enqueue(sampleTile.ground,true,true,mats[variant])
+        }
+      }
     }
     landmarks(s,(mesh,distance)=>{
       // The first sight of a river shrub can be less than a tile away,
       // even on a desktop with an otherwise warm terrain cache.
-      if(imminent(distance,cold||compact||mesh.userData.bakedOrigin))enqueue(mesh)
+      if(!compact||imminent(distance,cold||compact||mesh.userData.bakedOrigin))enqueue(mesh)
     })
+    const warmedDistrict=new Set()
     for(const [id,{ground,road,items,district,slip}] of corridor){
       // A distant abutment is already resident when its first tile
       // enters the draw range. Prepare it for both the eye and probe.
       const deck=district.find(o=>o.userData.layer==='bridge')
       if(deck)enqueue(deck)
-      if(!imminent((id+.5)*TILE-s-terrainReach))continue
+      if(compact&&!imminent((id+.5)*TILE-s-terrainReach))continue
       enqueue(ground)
       enqueue(road)
       if(district.length){
-        const warmed=new Set()
         for(const mesh of district){
           const layout=districtLayout(mesh)
-          if(warmed.has(layout))continue
-          warmed.add(layout)
+          if(warmedDistrict.has(layout))continue
+          warmedDistrict.add(layout)
           enqueue(mesh)
         }
       }
       if(road.userData.damp)enqueue(road,false,true,mats.road)
       if(slip?.userData.damp)enqueue(slip)
-      props.prepare(items,enqueue,true)
+      props.prepare(items,enqueue,compact)
     }
   }
   const representatives=new Map()
