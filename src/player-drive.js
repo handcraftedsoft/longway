@@ -190,7 +190,7 @@ export class PlayerDrive extends Drive {
   tick(dt,input=handsOff){
     if(this.state.assistance){
       const out=super.tick(dt,input)
-      if(this.realism){
+      if(this.realism?.particles||this.realism?.wet){
         readContacts(out,this.road)
         const forcedWet=!!this.realism.wet
         for(let i=0;i<4;i++){
