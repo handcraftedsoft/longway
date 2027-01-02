@@ -8,6 +8,7 @@ import {texture,positionWorld,positionGeometry,cameraPosition,vec2,varying,wgslF
 import {air,clearAir,foothillVeil} from './light.js'
 import {limestone} from './limestone.js'
 import {moraineShrubs,postShadows} from './cushions.js'
+import {hizOcclusionWGSL} from './hiz.js'
 import {LENGTH,smooth} from './route.js'
 import {cirqueStart,cirqueVisible} from './route-assets.js'
 import {mountainGrid,U,V,sightlines,ridgeLines,deltaRanges} from './mountain-grid.js'
@@ -608,7 +609,7 @@ fn granite(p:vec3f,eye:vec3f,sun:vec3f,radiance:vec3f,gold:f32,chart:f32,nrm:vec
 }`,[air,alluvium,foothillVeil])
 // Relief nodes at 7–56 m, with 7 m slope and ice samples. The
 // longitudinal border wraps through a coastal saddle, behind the next range.
-export function massif(scene,assets,l,renderer,small=false){
+export function massif(scene,assets,l,renderer,small=false,hiz=null){
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
   const offset=vec2(positionGeometry.x.add(10800),positionGeometry.z.negate().add(8100))
   const coord=varying(offset.div(vec2(7.03125,5.2734375)).add(.5).div(vec2(3072,6144)))
@@ -641,7 +642,7 @@ export function massif(scene,assets,l,renderer,small=false){
   const grain=texture(assets.meadow,p.xz.add(p.y.mul(.161)).mul(315/LENGTH)).rgb
   const glen=texture(assets.clouds,p.xz.add(p.y.mul(.288)).mul(89/LENGTH)).rgb
   const bed=riverbed(assets,l,l.mapPoint(positionWorld))
-  const scrub=moraineShrubs(scene,assets,l)
+  const scrub=moraineShrubs(scene,renderer,assets,l,hiz)
   // In the cirque the afternoon sun crosses the divide. Switch from
   // the morning bake to the actual light-space relief, including the
   // new saddle. Depth loads leave the sampler budget unchanged.
@@ -656,7 +657,7 @@ export function massif(scene,assets,l,renderer,small=false){
     packed?wash.rga:wash.rgb,
     bed.bars,bed.channels,bed.broad,bed.braid,scrub.shade,l.aerial,l.lario)
   const cull=computeKernel(renderer.backend.device,'Massif / cluster culling',cullShader)
-  const main=compact(scene,renderer,assets.massif,mat,l,cull,false,assets.sight,scrub.field,small?2:1)
+  const main=compact(scene,renderer,assets.massif,mat,l,cull,false,assets.sight,scrub.field,small?2:1,hiz)
   // All levels have identical coordinates and formats. Rebind only the
   // sampled textures, leaving the material and every pipeline intact.
   const layers={slopes:gradient,horizon,ice:satellite,channels:wash,firn:survey,deposition:deposit}
@@ -671,7 +672,7 @@ export function massif(scene,assets,l,renderer,small=false){
   main.parts=[main.mesh]
   main.install=maps=>{
     if(peaks)return
-    peaks=compact(scene,renderer,maps.needles,limestone(maps,l),l,cull,true)
+    peaks=compact(scene,renderer,maps.needles,limestone(maps,l),l,cull,true,null,null,1,hiz)
     peaks.mesh.visible=false
     main.parts.push(peaks.mesh)
   }
@@ -685,7 +686,7 @@ export function massif(scene,assets,l,renderer,small=false){
     clip(camera,target,encoder)
     const station=l.chart.value-l.axle.value.z
     const helper=!!(target?.isCubeRenderTarget||target?.isPlanar)
-    scrub.cull(station,main.frustum,helper)
+    scrub.cull(station,main.frustum,encoder,helper)
     if(!peaks)return
     peaks.mesh.visible=cirqueVisible(station)
     if(peaks.mesh.visible)peaks.cull(camera,target,encoder)
@@ -708,6 +709,7 @@ struct Box {centre:vec4f, extent:vec4f};
 @group(0) @binding(4) var<storage,read> masks:array<u32>;
 @group(0) @binding(5) var<storage,read> splits:array<u32>;
 @group(0) @binding(6) var<storage,read> minmax:array<u32>;
+${hizOcclusionWGSL(7,8)}
 var<workgroup> blocks:array<u32,128>;
 var<workgroup> kept:atomic<u32>;
 var<workgroup> cursor:u32;
@@ -742,6 +744,7 @@ fn inView(box:Box,o:vec3f,lane:u32)->bool{
     let p=frame.planes[j];
     if(dot(p,c)+dot(abs(p.xyz),extent)<0.){return false;}
   }
+  if(hizOccludedBox(c.xyz,extent)){return false;}
   if(box.extent.w<0.||frame.halfHeight<=0.){return true;}
   let w=dot(frame.rowW,c);
   let nearest=w-dot(abs(frame.rowW.xyz),extent);
@@ -784,6 +787,7 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
       let delta=max(abs(o.xz-vec2f(frame.axleX,-frame.station))-ext.xz,vec2f(0.));
       if(dot(delta,delta)>frame.offing*frame.offing){keep=false;}
     }
+    if(keep&&hizOccludedBox(centre,ext)){keep=false;}
     cursor=0xffffffffu;
     hidden=0u;
     if(keep&&frame.offset>=0){hidden=masks[u32(frame.offset)+cluster];}
@@ -836,7 +840,7 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
     index[dst+3u]=c;index[dst+4u]=select(b,a,ridge);index[dst+5u]=d;
   }
 }`
-function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pitch=1){
+function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pitch=1,hiz=null){
   const device=renderer.backend.device
   const {clusters,xyz,uvs,centres,boxes,posts}=mountainGrid(heights,detail,pitch)
   const geo=new T.BufferGeometry()
@@ -864,7 +868,7 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
   if(!detail&&pitch===1)device.queue.writeBuffer(splits,0,ridgeLines(heights))
   const params=new Float32Array(40)
   const view=makeBuffer(device,params.byteLength,GPUBufferUsage.UNIFORM)
-  const run=kernel([view,ranges,gpuAttribute(renderer,idx,'INDEX'),args,masks,splits,minmax])
+  const run=kernel([view,ranges,gpuAttribute(renderer,idx,'INDEX'),args,masks,splits,minmax,hiz.view,hiz.uniform])
   // Change the copy of an entire patch at once, beyond full extinction.
   const centre=attribute('sector','float')
   const z=positionLocal.z.add(l.chart).sub(centre.add(l.chart).sub(l.axle.z).div(LENGTH).add(.5).floor().mul(LENGTH))

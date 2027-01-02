@@ -497,6 +497,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     if(!pool.has(key))pool.set(key,cameraTarget(w,h))
     current=pool.get(key)
     pool.delete(key);pool.set(key,current)
+    world.hiz?.invalidate()
     // Retaining old full-resolution MRTs and contact buffers across
     // adaptive scale changes can exceed a phone's entire frame budget.
     if(pool.size>(compactGraphics?1:3)){
@@ -541,6 +542,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     const droplets=mist?.active&&!still&&strength>0
     if(droplets)mist.separate.value=1
     if(world.light?.frame)world.light.frame.value=still?still.index:(frame%32)
+    world.hiz?.nextFrame(reset||!!(still&&focus?.pupil>0))
     renderer.render(scene,camera)
     targets.submitted(current)
     if(droplets)mist.separate.value=0
@@ -601,6 +603,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     // Converge auto-exposure instantaneously on scene cuts or paused stills.
     const meterCut=cut||!!still
     stock.meter.render(renderer,dt,meterCut,evBias,pinEv,encoder)
+    if(!still||!focus?.pupil)world.hiz?.build(encoder,current,camera,origin,world.auto.cockpit&&!world.auto.occupant.reaching,world.auto.car.quaternion)
     device.queue.submit([encoder.finish()])
     if(fx){
       stock.aspectRatio.value=width/Math.max(1,height)
@@ -615,6 +618,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     frame++
   }
   function dispose(){
+    world.hiz?.invalidate()
     for(const target of pool.values())targets.retire(target)
     pool.clear()
     for(const t of [...previous,display])t.dispose()

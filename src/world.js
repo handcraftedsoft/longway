@@ -4,6 +4,7 @@ import {outskirts} from './hinterland.js'
 import {stonework} from './bridge-stone.js'
 import {allocationFailure} from './gpu-allocation.js'
 import {gridView} from './grid-view.js'
+import {createHiZ} from './hiz.js'
 import {compactGraphics,picture} from './picture.js'
 import {secondaryViews} from './develop.js'
 import {coachLight} from './coach-light.js'
@@ -133,6 +134,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   // Generate just the opening corridor while its media are in flight.
   const compact=compactGraphics&&quality!=='film'
   const views=secondaryViews(renderer,compact)
+  const hiz=createHiZ(renderer,!compact)
+  signal.addEventListener('abort',()=>hiz.dispose(),{once:true})
   // Immutable survey channels can shed their host arrays on High too.
   // Ground strips fit 16-bit indices on every tier. The large
   // water grids and the mountain atlas retain 32-bit indices.
@@ -160,7 +163,7 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
   await loading?.stage('landscape')
   quality=loading?.quality||quality
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,width/height,.06,41000)
-  const light=lighting(scene,a,renderer,quality),sun=sunMaps(renderer,light,quality),peaks=massif(scene,a,light,renderer,compact)
+  const light=lighting(scene,a,renderer,quality),sun=sunMaps(renderer,light,quality),peaks=massif(scene,a,light,renderer,compact,hiz)
   await loading?.stage('lighting')
   const cubeSize=q=>picture(q).cube
   const edge=cubeSize(quality)
@@ -287,8 +290,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     auto.car.traverse(o=>{if(o.isMesh)staticVertices(o.geometry,true)})
   }
   await loading?.stage('plants')
-  const meadow=grass(renderer,scene,light,a)
-  const props=populations(renderer,scene,sun,shapes,meadow.cards)
+  const meadow=grass(renderer,scene,light,a,hiz)
+  const props=populations(renderer,scene,sun,shapes,meadow.cards,hiz)
   const grids=gridView(renderer)
   const stage=stageTerrain(renderer,grids)
   const terrain=groundView(corridor)
@@ -308,6 +311,8 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
         torri.visible=torriFrustum.intersectsBox(torriBox)
       }
     }
+    const isPrimary=!compact&&camera===primary&&!target?.isCubeRenderTarget&&!target?.isPlanar
+    hiz.beginView(camera,isPrimary,light.origin.value,auto.cockpit&&!auto.occupant.reaching,auto.car.quaternion)
     const encoder=device.createCommandEncoder({label:'View / visibility'})
     grids.begin(camera,!compact&&camera===primary?target:null)
     const land=terrain(camera,target,grids,light.detail)
@@ -707,6 +712,6 @@ async function assemble(renderer,worker,manager,width,height,loading,quality){
     bounce.project(face<0,update)
     device.queue.submit([update.finish()])
   }
-  return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,
+  return {preset,scene,floor,props,camera,renderer,views,light,sun,auto,pavementCache,volume,cube,probe,bounce,reflection,reflect,mirroring,stream,update,peaks,corridor,assets:a,prepareAhead,prepareTraces,signal,hiz,
     refine:library.upgrade&&refine,requireRegion,prefetch,approach,get mist(){return cascade?.mist},get needsProbe(){return refreshCube}}
 }

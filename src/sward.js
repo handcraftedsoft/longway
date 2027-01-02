@@ -3,6 +3,7 @@ import {attribute,positionWorld,positionLocal,uv,vec3,wgslFn,varying} from 'thre
 import {countIndirect,gpuAttribute,indirect,compute,makeBuffer,generatedInstances} from './gpu.js'
 import {PATCHES} from './sward-data.js'
 import {rng} from './route.js'
+import {hizOcclusionWGSL} from './hiz.js'
 
 // Low fescue is confined to the near field. Fade the tips into the ground
 // at a different range per patch so that no ring follows the camera.
@@ -14,6 +15,7 @@ struct Draw {indexCount:u32,instanceCount:atomic<u32>,start:u32,base:u32,offset:
 @group(0) @binding(2) var<storage,read_write> args:Draw;
 @group(0) @binding(3) var<storage,read_write> sites:array<vec4f>;
 @group(0) @binding(4) var<storage,read_write> shape:array<vec4f>;
+${hizOcclusionWGSL(5,6)}
 @compute @workgroup_size(128)
 fn main(@builtin(global_invocation_id) id:vec3u) {
   let data=samples[id.x];
@@ -26,6 +28,7 @@ fn main(@builtin(global_invocation_id) id:vec3u) {
   for(var i=0u;i<6u;i++){
     if(dot(vec4f(point,1.),view.planes[i])< -.531){return;}
   }
+  if(hizOccludedSphere(point+vec3f(0.,.15,0.),.55)){return;}
   let spin=f32(code>>23u)/512.;
   let end=reach*(.57+.43*fract(13.61*spin));
   let height=f32((code>>12u)&63u)*(.193/63.)*(1.-smoothstep(.61*end,end,d));
@@ -98,7 +101,7 @@ function cushion(){
   return g
 }
 
-export function sward(renderer,scene,light,view){
+export function sward(renderer,scene,light,view,hiz){
   const geo=cushion(),size=3*PATCHES
   const {device}=renderer.backend
   const source=makeBuffer(device,16*(size+128))
@@ -107,7 +110,7 @@ export function sward(renderer,scene,light,view){
   geo.setAttribute('site',site);geo.setAttribute('form',form)
   geo.instanceCount=size
   const args=indirect(renderer,geo,geo.index.count)
-  const run=compute(device,'Fescue / visible patches',compact,[view,source,args,gpuAttribute(renderer,site),gpuAttribute(renderer,form)])
+  const run=compute(device,'Fescue / visible patches',compact,[view,source,args,gpuAttribute(renderer,site),gpuAttribute(renderer,form),hiz.view,hiz.uniform])
   const mat=new T.MeshBasicNodeMaterial({side:T.DoubleSide,fog:false})
   const spec=attribute('form','vec4')
   mat.positionNode=frond(positionLocal,uv(),attribute('site','vec4'),spec)

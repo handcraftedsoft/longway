@@ -5,6 +5,8 @@ import {deltaSurface,surveyBlocks} from './floodplain.js'
 import {rng,smooth,noise} from './math.js'
 import daylight from './daylight.json' with {type:'json'}
 import {COUNT} from './mountain-grid.js'
+import {countIndirect,gpuAttribute,indirect,computeKernel,makeBuffer,generatedInstances} from './gpu.js'
+import {hizOcclusionWGSL} from './hiz.js'
 
 // Hebe and mountain totara on the opposite shore. Extend the low,
 // rounded cushions above the resolution of the surveyed moraine.
@@ -178,12 +180,51 @@ fn thicket(habit:vec3f,hue:f32,tex:vec3f,p:vec3f,eye:vec3f,sun:vec3f,radiance:ve
   let value=leaf*(base+fill+direct)+vec3f(.161,.132,.113)*smoothstep(.062,.24,signal)*direct;
   return shoreAir(value,p,eye,sun,gold,basin);
 }`,[shoreAir])
-function thicket(scene,a,l,field,center,label){
+const cullShrubs=/* wgsl */`
+struct View { planes:array<vec4f,6>, info:vec4f };
+struct Draw { indexCount:u32, instanceCount:atomic<u32>, start:u32, base:u32, offset:u32 };
+@group(0) @binding(0) var<uniform> view:View;
+@group(0) @binding(1) var<storage,read> srcSites:array<vec4f>;
+@group(0) @binding(2) var<storage,read> srcSizes:array<vec4f>;
+@group(0) @binding(3) var<storage,read_write> args:Draw;
+@group(0) @binding(4) var<storage,read_write> outSites:array<vec4f>;
+@group(0) @binding(5) var<storage,read_write> outSizes:array<vec4f>;
+${hizOcclusionWGSL(6,7)}
+@compute @workgroup_size(128)
+fn main(@builtin(global_invocation_id) id:vec3u){
+  if(id.x>=u32(view.info.y)){return;}
+  let s=srcSites[id.x];
+  let r=srcSizes[id.x];
+  let pos=vec3f(s.x,s.y,s.z+view.info.x);
+  let ext=r.xyz*1.12;
+  let rad=max(ext.x,max(ext.y,ext.z));
+  for(var i=0u;i<6u;i++){
+    if(dot(vec4f(pos,1.),view.planes[i])< -rad){return;}
+  }
+  if(hizOccludedBox(pos,ext)){return;}
+  let j=atomicAdd(&args.instanceCount,1u);
+  outSites[j]=s;
+  outSizes[j]=r;
+}
+`
+function thicket(scene,renderer,a,l,field,center,label,kernel,hiz){
   const {sites,size}=field
+  const count=sites.length/4
+  const {device}=renderer.backend
   const geo=mound()
-  geo.setAttribute('site',new T.InstancedBufferAttribute(new Float32Array(sites),4))
-  geo.setAttribute('scaleInfo',new T.InstancedBufferAttribute(new Float32Array(size),4))
-  geo.instanceCount=sites.length/4
+  const siteBuf=generatedInstances(renderer,count,4)
+  const sizeBuf=generatedInstances(renderer,count,4)
+  geo.setAttribute('site',siteBuf)
+  geo.setAttribute('scaleInfo',sizeBuf)
+  geo.instanceCount=count
+  const args=indirect(renderer,geo,geo.index.count)
+  const srcSites=makeBuffer(device,sites.length*4)
+  const srcSizes=makeBuffer(device,size.length*4)
+  device.queue.writeBuffer(srcSites,0,new Float32Array(sites))
+  device.queue.writeBuffer(srcSizes,0,new Float32Array(size))
+  const params=new Float32Array(28)
+  const view=makeBuffer(device,params.byteLength,GPUBufferUsage.UNIFORM)
+  const run=kernel([view,srcSites,srcSizes,args,gpuAttribute(renderer,siteBuf),gpuAttribute(renderer,sizeBuf),hiz.view,hiz.uniform])
   const mat=new T.MeshBasicNodeMaterial({fog:false})
   const site=attribute('site','vec4')
   const distance=l.chart.sub(l.axle.z).sub(center).abs()
@@ -205,27 +246,40 @@ function thicket(scene,a,l,field,center,label){
   mesh.frustumCulled=false
   mesh.renderOrder=9
   mesh.userData.noSun=mesh.userData.bakedOrigin=true
+  mesh.onAfterRender=countIndirect
   scene.add(mesh)
   const reach=3190
   const weight=distance.smoothstep(1770,reach).oneMinus()
+  const groups=Math.ceil(count/128)
   return {mesh,weight,field,prepare(s,queue){
     if(Math.abs(s-center)<reach+510)queue(mesh,center-reach-s)
-  },cull(station,frustum,helper=false){
+  },cull(station,frustum,encoder,helper=false){
     if(helper){mesh.visible=false;return}
     box.copy(surveyBox).translate(point.set(0,0,l.chart.value))
     mesh.visible=Math.abs(station-center)<reach&&frustum.intersectsBox(box)
+    if(!mesh.visible)return
+    for(let i=0;i<6;i++){
+      frustum.planes[i].normal.toArray(params,i*4)
+      params[i*4+3]=frustum.planes[i].constant
+    }
+    params[24]=l.chart.value
+    params[25]=count
+    device.queue.writeBuffer(view,0,params)
+    encoder.clearBuffer(args,4,4)
+    run(encoder,groups)
   }}
 }
-export function moraineShrubs(scene,a,l){
-  const lake=thicket(scene,a,l,cushions(a.massif),7200,'Moraine scrub')
-  const river=thicket(scene,a,l,riverScrub(a.massif),3420,'Hebe along the river')
+export function moraineShrubs(scene,renderer,a,l,hiz){
+  const kernel=computeKernel(renderer.backend.device,'Moraine / cull cushions',cullShrubs)
+  const lake=thicket(scene,renderer,a,l,cushions(a.massif),7200,'Moraine scrub',kernel,hiz)
+  const river=thicket(scene,renderer,a,l,riverScrub(a.massif),3420,'Hebe along the river',kernel,hiz)
   const along=l.chart.sub(positionWorld.z)
   const shade=attribute('crownShade','float').mul(along.lessThan(5400).select(river.weight,lake.weight))
   return {shade,field:[lake.field,river.field],prepare(s,enqueue){
     river.prepare(s,enqueue)
     lake.prepare(s,enqueue)
-  },cull(station,frustum,helper=false){
-    lake.cull(station,frustum,helper)
-    river.cull(station,frustum,helper)
+  },cull(station,frustum,encoder,helper=false){
+    lake.cull(station,frustum,encoder,helper)
+    river.cull(station,frustum,encoder,helper)
   }}
 }
