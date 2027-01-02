@@ -70,12 +70,12 @@ fn overlay(p:vec2u,uv:vec2f,path:vec4f,res:vec2f,size:vec2u,base:vec3f)->vec3f{
     let m=textureLoad(flow,k,0);
     if(filament(m)){
       if(path.z<.025||m.z<path.z*1.17){
-        ink+=textureLoad(last,k,0).rgb;
+        ink+=contactColor(k,textureLoad(last,k,0).rgb);
         count+=1.;
       }
     }else if(stem&&(f<0.||r==0.)){
       let alpha=select(smoothstep(1.28,2.6,m.z/hint.z),1.,m.z>=0.&&m.z<.025);
-      let plate=vec4f(alpha*textureLoad(last,k,0).rgb,alpha);
+      let plate=vec4f(alpha*contactColor(k,textureLoad(last,k,0).rgb),alpha);
       if(f<0.){left=plate;l=1./(.015-f);}
       else{right=plate;r=1./(.015+f);}
     }
@@ -91,7 +91,8 @@ fn overlay(p:vec2u,uv:vec2f,path:vec4f,res:vec2f,size:vec2u,base:vec3f)->vec3f{
     // The reconstruction filter may see the stem in a neighbouring
     // texel. Its colour is already included in the moving integral.
     if(crosses(pos,res)){
-      background=textureLoad(last,clamp(vec2i(pos),vec2i(0),maxPos),0).rgb;
+      let ck=clamp(vec2i(pos),vec2i(0),maxPos);
+      background=contactColor(ck,textureLoad(last,ck,0).rgb);
     }
   }
   let c=background+(ink-count*background)/f32(n);

@@ -1,5 +1,5 @@
 import {exposureHistory} from './exposure-history.js'
-import {contactPass} from './contact.js'
+import {contactPass,contactSoftenWGSL} from './contact.js'
 import {targetLifetime} from './gpu.js'
 import {compactGraphics} from './picture.js'
 import {fineExposure} from './fine-exposure.js'
@@ -56,6 +56,7 @@ struct Lens{ jitter:vec2f, near:f32, far:f32, cut:f32, shutter:f32, frame:f32, s
 @group(0) @binding(6) var<uniform> lens:Lens;
 @group(0) @binding(7) var rearImage:texture_2d<f32>;
 @group(0) @binding(8) var wingImage:texture_2d<f32>;
+${contactSoftenWGSL(11)}
 ${fineExposure}
 
 fn luminance(c:vec3f)->f32 {return dot(c,vec3f(.25,.5,.25));}
@@ -149,7 +150,8 @@ var<workgroup> yWeights:array<vec3f,8>;
     for(var slot=lane;slot<100u;slot+=64u){
       let q=base+vec2i(i32(slot%10u),i32(slot/10u));
       if(all(q<=end)){
-        colourTile[slot]=encode(textureLoad(image,clamp(q,vec2i(0),hi),0).rgb);
+        let cq=clamp(q,vec2i(0),hi);
+        colourTile[slot]=encode(contactColor(cq,textureLoad(image,cq,0).rgb));
       }
     }
     workgroupBarrier();
@@ -169,7 +171,7 @@ var<workgroup> yWeights:array<vec3f,8>;
   // light at the pixel centre without sharpening, temporal clipping
   // or reprojection. The first sample discards all driving history.
   if(lens.stillWeight>0.){
-    let value=textureLoad(image,p.xy,0).rgb;
+    let value=contactColor(vec2i(p.xy),textureLoad(image,p.xy,0).rgb);
     var avg=value;
     if(lens.stillWeight<1.){
       avg=mix(textureLoad(last,p.xy,0).rgb,value,lens.stillWeight);
@@ -481,14 +483,15 @@ export function temporal(renderer,width,height,auto,motionData,world){
   let current,frame=0,arcade
   function setup(target){
     if(target.jobs)return
-    const rgb=view(contact.create(target).texture),path=view(target.textures[1])
+    const contactLayer=contact.create(target,true)
+    const rgb=view(target.texture),path=view(target.textures[1])
     const z=view(target.depthTexture)
     target.sceneDepth=z
     target.jobs=previous.map((old,i)=>{
       const destination=view(previous[1-i])
       return [
-        [aa,bind(aa,[rgb,path,z,view(old),destination,sampler,{buffer:lens},null,null,{buffer:marks}])],
-        [blur,bind(blur,[destination,path,z,rgb,output,sampler,{buffer:lens},inside,outside,null,{buffer:marks}])]
+        [aa,bind(aa,[rgb,path,z,view(old),destination,sampler,{buffer:lens},null,null,{buffer:marks},null,contactLayer.scratchView])],
+        [blur,bind(blur,[destination,path,z,rgb,output,sampler,{buffer:lens},inside,outside,null,{buffer:marks},contactLayer.scratchView])]
       ]
     })
   }
@@ -552,7 +555,7 @@ export function temporal(renderer,width,height,auto,motionData,world){
     motionData.end(world.corridor)
     auto.occupant.savePose()
     auto.companions?.savePose()
-    const contactLayer=contact.create(current)
+    const contactLayer=contact.create(current,true)
     setup(current)
     values.set([jx,jy,camera.near,camera.far,+reset,exposure/Math.max(.012,dt),frame%16,strength])
     values[8]=strength*speed*exposure/(auto.rollingRadius??rollingRadius)
