@@ -354,21 +354,30 @@ export function traces(world,quality){
   const group=new T.Group()
   group.add(obj)
 
-  const hasRealism=!!world.realism
   let pBudget=realismParticleBudget(quality,compactGraphics||!!world.glFinish)
-  let realismLayer=hasRealism?createRealismParticleLayer(world,pBudget):null
-  let realismSim=hasRealism?new RealismParticleSim(pBudget):null
-  if(realismLayer){
+  let realismLayer=null
+  let realismSim=null
+  function ensureRealismLayer(tier){
+    const nextP=realismParticleBudget(tier,compactGraphics||!!world.glFinish)
+    if(realismLayer&&nextP===pBudget)return
+    if(realismLayer){
+      group.remove(realismLayer.mesh)
+      realismLayer.dispose()
+    }
+    pBudget=nextP
+    realismLayer=createRealismParticleLayer(world,pBudget)
+    realismSim=new RealismParticleSim(pBudget)
     group.add(realismLayer.mesh)
     world.realismWorker?.initParticles(pBudget)
   }
+  if(world.realism?.particles)ensureRealismLayer(quality)
 
   let previous,stamp
   return {
     group,
     get realismMesh(){return realismLayer?.mesh??null},
     realismCount:0,
-    realismBudget:pBudget,
+    get realismBudget(){return pBudget},
     update(v,r,time,tier){
       const dt=time-previous
       previous=time
@@ -379,20 +388,9 @@ export function traces(world,quality){
         tracks=new Tracks(next)
         g=new Quads(next)
         obj.geometry=g.geometry
-        if(realismLayer){
-          const nextP=realismParticleBudget(tier,compactGraphics||!!world.glFinish)
-          if(nextP!==pBudget){
-            group.remove(realismLayer.mesh)
-            realismLayer.dispose()
-            pBudget=nextP
-            this.realismBudget=pBudget
-            realismLayer=createRealismParticleLayer(world,pBudget)
-            realismSim=new RealismParticleSim(pBudget)
-            group.add(realismLayer.mesh)
-            world.realismWorker?.initParticles(pBudget)
-          }
-        }
+        if(realismLayer)ensureRealismLayer(tier)
       }
+      if(world.realism?.particles&&!realismLayer)ensureRealismLayer(tier)
       const reset=dt<0||dt>.55||v.screen!==stamp||v.intro
       if(reset){
         tracks.reset()

@@ -36,7 +36,9 @@ function avg(arr){
 }
 
 const results={}
-for(const c of CASES){
+for(let idx=0;idx<CASES.length;idx++){
+  const c=CASES[idx]
+  if(idx>0)await new Promise(r=>setTimeout(r,3500))
   const traceName=`realism-${TAG}-${c.id}`
   const query=EXTRA_QUERY?`${c.query}&${EXTRA_QUERY}`:c.query
   console.log(`\n>>> [realism:${TAG}] ${c.name}`)
