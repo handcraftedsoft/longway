@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import {PlayerDrive} from '../src/player-drive.js'
 import {STEP} from '../src/drive.js'
 import {
-  PHYSICS_HZ,SURFACES,chassisProfile,classifyTyreSurface,
-  integrateRealism,pacejkaForce,packPhysicsRequest,applyPhysicsResult
+  PHYSICS_HZ,SURFACES,chassisProfile,classifyTyreSurface,combinedTyreForce,
+  hydroplaneFactor,integrateRealism,pacejkaForce,packPhysicsRequest,
+  applyPhysicsResult,solveDrivetrainPGS
 } from '../src/realism-physics.js'
+import * as detMath from '../src/realism-math.js'
 import {RealismWorkerBridge} from '../src/realism-bridge.js'
 import {parseRealismFlags,realismQuery} from '../src/realism-flags.js'
 import {readContacts} from '../src/road-contact.js'
@@ -206,5 +208,119 @@ test('Free off-road driving on dirt and recovery remain intact with 480 Hz physi
     assert.equal(v.offset,LANE)
     assert.equal(v.recoveries,1)
     assert.equal(v.ground,null)
+  }
+})
+
+test('Deterministic fdlibm math matches IEEE-754 within 1e-14 and replays 480 Hz physics bit-identically',()=>{
+  const samples=[-12.7,-3.14159,-1.2,-0.35,0,0.42,1.5707,2.9,18.4]
+  for(const x of samples){
+    assert.ok(Math.abs(detMath.sin(x)-Math.sin(x))<1e-14,`sin(${x}) drift`)
+    assert.ok(Math.abs(detMath.cos(x)-Math.cos(x))<1e-14,`cos(${x}) drift`)
+    assert.ok(Math.abs(detMath.atan(x)-Math.atan(x))<1e-14,`atan(${x}) drift`)
+    if(Math.abs(x)<10)assert.ok(Math.abs(detMath.exp(x)-Math.exp(x))<=Math.exp(x)*1e-14+1e-15,`exp(${x}) drift`)
+  }
+  for(const x of [0.001,0.5,1,2.718,42.5]){
+    assert.ok(Math.abs(detMath.log(x)-Math.log(x))<1e-14,`log(${x}) drift`)
+  }
+  // Two independent 480 Hz drives with identical inputs must match to the exact last IEEE bit.
+  const runDrive=()=>{
+    const d=new PlayerDrive(120,spyder,{rolling:true,realism:{physics:true,wet:true}})
+    run(d,1.0,{throttle:0.9,steering:0.45})
+    run(d,0.5,{throttle:0.2,steering:-0.35,handbrake:0.7})
+    run(d,1.0,{brake:0.8,steering:0.1})
+    return {
+      s:d.state.s,off:d.state.offset,ux:d.state.longitudinal,uy:d.state.lateral,
+      yaw:d.state.yawRate,roll:d.state.roll,nod:d.state.nod,bob:d.state.bob,
+      spinV:d.state.susp.spinV.slice(),bendX:d.state.susp.bendX.slice(),bendY:d.state.susp.bendY.slice()
+    }
+  }
+  assert.deepEqual(runDrive(),runDrive())
+})
+
+test('Combined-slip tire model pins peak at r=1, grows peak slip with load, and converges to isotropic sliding beyond r=1',()=>{
+  const out=new Float64Array(2)
+  const g=SURFACES.asphalt
+  // Analytical peak at r=1: fx(peakX, 0) === mu * N when N === loadRef
+  const rPeak=combinedTyreForce(g,g.peakX,0,3000,3000,0.075,out)
+  assert.ok(Math.abs(rPeak-1)<1e-12)
+  assert.ok(Math.abs(out[0]-g.mu*3000)<1e-9,`exact peak force at r=1: got ${out[0]}`)
+
+  // Combined slip reduces lateral force when braking simultaneously (friction ellipse).
+  combinedTyreForce(g,0,g.peakY,3000,3000,0.075,out)
+  const pureLat=out[1]
+  combinedTyreForce(g,-g.peakX*1.2,g.peakY,3000,3000,0.075,out)
+  const combinedLat=out[1]
+  assert.ok(combinedLat<pureLat*0.82,'heavy braking must reduce available lateral grip')
+
+  // Peak slip angle grows with higher vertical load (grow = 1 + 0.10 * over).
+  const fLow=new Float64Array(2),fHigh=new Float64Array(2)
+  const rLow=combinedTyreForce(g,0,g.peakY,1800,3000,0.075,fLow)
+  const rHigh=combinedTyreForce(g,0,g.peakY,4800,3000,0.075,fHigh)
+  assert.ok(rHigh<rLow,'higher load must yield lower normalized slip r for same slip angle')
+
+  // Post-peak isotropic convergence: far into sliding (r >> 1), force direction aligns with (sx, sy)
+  // rather than staying skewed by unequal peakX vs peakY.
+  const sx=0.8,sy=0.8
+  combinedTyreForce(g,sx,sy,3000,3000,0.075,out)
+  assert.ok(Math.abs(out[0]-out[1])/Math.max(out[0],out[1])<0.02,'deep sliding force must converge toward isotropic direction')
+})
+
+test('Warm-started PGS rear LSD models split-mu wheelspin and zero-oscillation brake lockup',()=>{
+  const targaP=chassisProfile(undefined)
+  const spyderP=chassisProfile(spyder)
+
+  const runSplitMu=cp=>{
+    const spinV=[30,30,30,30],pgsP=[0,0,0,0,0]
+    const roadT=[0,-900,0,-220],brakeT=[2,2,2,2]
+    for(let i=0;i<120;i++)solveDrivetrainPGS(spinV,pgsP,roadT,brakeT,1600,cp.lsd,cp.wheelInertia,1/480,false,4)
+    return {lr:spinV[1],rr:spinV[3],diff:Math.abs(spinV[3]-spinV[1])}
+  }
+  const targaSplit=runSplitMu(targaP)
+  const spyderSplit=runSplitMu(spyderP)
+  assert.ok(targaSplit.diff>10,'light-LSD Targa allows loose right wheel to spin faster on split-mu')
+  assert.ok(spyderSplit.diff<targaSplit.diff*0.25,'firmer GT-LSD Spyder locks rear axle far more tightly than Targa')
+
+  // Full brake lockup converges cleanly to exactly 0 rad/s without sign-flip oscillation.
+  const spinV=[45,45,45,45],pgsP=[0,0,0,0,0]
+  const roadT=[0,0,0,0],brakeT=[1400,2400,1400,2400]
+  for(let i=0;i<120;i++)solveDrivetrainPGS(spinV,pgsP,roadT,brakeT,0,spyderP.lsd,spyderP.wheelInertia,1/480,false,0)
+  for(let i=0;i<4;i++)assert.ok(Math.abs(spinV[i])<1e-6,`wheel ${i} must settle cleanly at 0 rad/s without oscillation`)
+})
+
+test('Tread-depth hydroplaning scales with water depth and speed while soft-ground dig-in aids low-speed crawl',()=>{
+  // Shallow film (< 4 mm) or low speed (< 9 m/s) has zero hydroplaning penalty.
+  assert.equal(hydroplaneFactor(0.003,30),1)
+  assert.equal(hydroplaneFactor(0.020,8),1)
+  // Deep standing water at highway speed cuts grip significantly (up to 62%).
+  const hFast=hydroplaneFactor(0.024,29)
+  assert.ok(hFast<0.42&&hFast>0.35,`deep water at 29 m/s must cut grip ~62%: got ${hFast}`)
+  assert.ok(hydroplaneFactor(0.015,24)<hydroplaneFactor(0.015,14))
+
+  // Low-speed soft-ground dig-in: crawling at 2 m/s on snow/dirt yields higher effective tyre grip than sliding at 16 m/s.
+  const dSlow=new PlayerDrive(13800,undefined,{rolling:true,realism:{physics:true,wet:false}})
+  const dFast=new PlayerDrive(13800,undefined,{rolling:true,realism:{physics:true,wet:false}})
+  for(const [d,spd] of [[dSlow,2],[dFast,16]]){
+    const h=d.road.h;d.terrain=()=>h
+    d.state.offset=6.5;d.state.longitudinal=d.state.speed=spd
+    readContacts(d.state,d.road)
+    d.tick(1/24,{throttle:0.4})
+  }
+  assert.ok(dSlow.state.tyres[1].muEff>dFast.state.tyres[1].muEff*1.2,'low-speed dig-in must raise soft-snow grip below 6 m/s')
+})
+
+test('Digressive hydraulic dampers and asymmetric bump stops settle landings cleanly without pogoing',()=>{
+  for(const spec of [undefined,spyder]){
+    const d=new PlayerDrive(120,spec,{rolling:true,realism:{physics:true,wet:false}})
+    d.state.longitudinal=d.state.speed=18
+    // Simulate a heavy crest landing compression impulse.
+    d.state.susp.heave=-0.06
+    d.state.susp.heaveRate=-1.2
+    let maxRebound=0
+    for(let i=0;i<36;i++){
+      d.tick(1/24,{throttle:0.3})
+      maxRebound=Math.max(maxRebound,d.state.bob)
+    }
+    assert.ok(maxRebound<0.045,`landing rebound must stay damped without pogoing: got ${maxRebound}`)
+    assert.ok(Math.abs(d.state.bob)<0.012,`heave must settle smoothly within 1.5s: got ${d.state.bob}`)
   }
 })

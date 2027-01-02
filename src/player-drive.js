@@ -14,7 +14,7 @@ import {stance} from './stance.js'
 import {classifyTyreSurface,createSuspensionState,integrateRealism,PHYSICS_HZ} from './realism-physics.js'
 
 const {abs,sin,cos,hypot,min}=Math
-const tyre=()=>({offset:0,bump:0,grip:0,soil:0,surface:'asphalt',surfaceId:0,wetness:0,snowAmt:0,load:0,slipLat:0,slipLong:0,compression:0,spin:0,skidEnergy:0})
+const tyre=()=>({offset:0,bump:0,grip:0,muEff:0,soil:0,surface:'asphalt',surfaceId:0,wetness:0,snowAmt:0,load:0,slipLat:0,slipLong:0,compression:0,spin:0,skidEnergy:0})
 
 function atPassage(r){
   const c=!r.branch&&r.crossing
