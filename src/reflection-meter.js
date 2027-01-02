@@ -31,19 +31,35 @@ export class WaterView{
   }
 }
 
-// Read a sparse grid of the jittered velocity attachment. The same
-// eight bytes as the frame timer's spare space hold both counters.
+// Read a sparse grid of the jittered velocity attachment using workgroup
+// reduction (64x fewer global atomics). Runs inside the post-processing
+// encoder while path is hot in cache; stopwatch only copies the 8-byte result.
 const code=`
 @group(0) @binding(0) var path:texture_2d<f32>;
 struct Reading{ water:atomic<u32>, closeness:atomic<u32> }
 @group(0) @binding(1) var<storage,read_write> reading:Reading;
+var<workgroup> wgWater:atomic<u32>;
+var<workgroup> wgClose:atomic<u32>;
 @compute @workgroup_size(8,8)
-fn main(@builtin(global_invocation_id) id:vec3u){
+fn main(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_index) lane:u32){
+  if(lane==0u){
+    atomicStore(&wgWater,0u);
+    atomicStore(&wgClose,0u);
+  }
+  workgroupBarrier();
   let uv=(vec2f(id.xy)+.5)/vec2f(${width},${height});
   let p=textureLoad(path,vec2i(uv*vec2f(textureDimensions(path))),0);
   if(p.w>1.5){
-    atomicAdd(&reading.water,1u);
-    atomicMax(&reading.closeness,u32(512.-clamp(p.z,0.,512.)));
+    atomicAdd(&wgWater,1u);
+    atomicMax(&wgClose,u32(512.-clamp(p.z,0.,512.)));
+  }
+  workgroupBarrier();
+  if(lane==0u){
+    let w=atomicLoad(&wgWater);
+    if(w>0u){
+      atomicAdd(&reading.water,w);
+      atomicMax(&reading.closeness,atomicLoad(&wgClose));
+    }
   }
 }`
 export function waterMeter(renderer){
@@ -52,24 +68,33 @@ export function waterMeter(renderer){
     compute:{module:device.createShaderModule({code}),entryPoint:'main'}})
   const buffer=device.createBuffer({size:8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC})
   const groups=new WeakMap(),view=new WaterView()
-  function read(image,frame){
+  function sample(encoder,image){
+    const path=renderer.backend.get(image.textures[1]).texture
+    let group=groups.get(path)
+    if(!group){
+      group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
+        entries:[{binding:0,resource:path.createView()},{binding:1,resource:{buffer}}]})
+      groups.set(path,group)
+    }
+    encoder.clearBuffer(buffer)
+    const pass=encoder.beginComputePass({label:'Lake / visible area'})
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0,group)
+    pass.dispatchWorkgroups(width/8,height/8)
+    pass.end()
+  }
+  function copy(frame){
     return (encoder,slot,offset)=>{
-      const path=renderer.backend.get(image.textures[1]).texture
-      let group=groups.get(path)
-      if(!group){
-        group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
-          entries:[{binding:0,resource:path.createView()},{binding:1,resource:{buffer}}]})
-        groups.set(path,group)
-      }
-      encoder.clearBuffer(buffer)
-      const pass=encoder.beginComputePass({label:'Lake / visible area'})
-      pass.setPipeline(pipeline)
-      pass.setBindGroup(0,group)
-      pass.dispatchWorkgroups(width/8,height/8)
-      pass.end()
       encoder.copyBufferToBuffer(buffer,0,slot,offset,8)
       return ([count,close])=>view.accept(frame,count,512-close)
     }
   }
-  return {view,read}
+  function read(image,frame){
+    return (encoder,slot,offset)=>{
+      sample(encoder,image)
+      encoder.copyBufferToBuffer(buffer,0,slot,offset,8)
+      return ([count,close])=>view.accept(frame,count,512-close)
+    }
+  }
+  return {view,sample,copy,read}
 }

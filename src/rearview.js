@@ -59,23 +59,23 @@ export function clipTriangles(indices,position,planes,rest){
   return list
 }
 
-function forward(eye,tilt,fov){
-  // The extra width, pitch and setback cover normal steering, motion of
-  // the suspension and display jitter. A geometric check below handles
+function forward(eye,tilt,fov,aspect=2.15,setback=.065){
+  // The extra width, pitch and setback cover normal steering, corner look-ahead,
+  // motion of the suspension and display jitter. A geometric check below handles
   // wider or displaced cameras without assumptions about aspect ratio.
-  const camera=new T.PerspectiveCamera(fov,2.15,.01,6)
+  const camera=new T.PerspectiveCamera(fov,aspect,.01,6)
   camera.rotation.set(tilt,0,0,'YXZ')
   camera.position.fromArray(eye)
-  camera.translateZ(.065)
+  camera.translateZ(setback)
   camera.updateMatrixWorld()
   return new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
 }
 
-export function sightlines(original,bags,centre=rear,side=wing,cell=[0,0,0]){
+export function sightlines(original,bags,centre=rear,side=wing,cell=[0,0,0],rack=null,wheels=null){
   const body=original.parent
   const [dx,dy,dz]=cell
   const lenses=[frustum(centre),frustum(side),
-    forward([-.322+dx,1.126+dy,.257+dz],-.26,81),forward([-.22,1.153+dy,-.674],.066,64)]
+    forward([-.322+dx,1.105+dy,.257+dz],-.21,93,2.35,.105),forward([-.22,1.153+dy,-.674],.066,64)]
   const rig=new T.Matrix4(),clip=new T.Frustum()
   const batches=[]
   const limits=new T.Box3(),box=new T.Box3(),corner=new T.Vector3()
@@ -83,6 +83,18 @@ export function sightlines(original,bags,centre=rear,side=wing,cell=[0,0,0]){
   const inverse=body.matrixWorld.clone().invert()
   const baggage=bags&&new T.Box3().setFromObject(bags).applyMatrix4(inverse).expandByScalar(.01)
   if(baggage)limits.union(baggage)
+  const extras=[]
+  if(rack){
+    const rb=new T.Box3().setFromObject(rack).applyMatrix4(inverse).expandByScalar(.02)
+    if(!rb.isEmpty())extras.push({obj:rack,box:rb})
+  }
+  if(wheels)for(const w of wheels){
+    const g=w?.steering
+    if(!g)continue
+    g.updateWorldMatrix(true,true)
+    const wb=new T.Box3().setFromObject(g).applyMatrix4(inverse).expandByScalar(.15)
+    if(!wb.isEmpty())extras.push({obj:g,box:wb})
+  }
   original.traverse(mesh=>{
     if(!mesh.isMesh||!mesh.name.startsWith('shell_'))return
     const geo=mesh.geometry
@@ -126,6 +138,7 @@ export function sightlines(original,bags,centre=rear,side=wing,cell=[0,0,0]){
     batches.push({mesh,ranges,full:input.length,visible:true})
   })
   let active=false,carry=false
+  const hiddenExtras=[]
   function select(slot){
     for(const batch of batches){
       const {mesh}=batch
@@ -143,6 +156,8 @@ export function sightlines(original,bags,centre=rear,side=wing,cell=[0,0,0]){
       mesh.visible=visible
     }
     if(carry)bags.visible=true
+    for(const obj of hiddenExtras)obj.visible=true
+    hiddenExtras.length=0
     active=carry=false
   }
   function primary(camera,shot){
@@ -165,16 +180,22 @@ export function sightlines(original,bags,centre=rear,side=wing,cell=[0,0,0]){
       }
     }
     select(slot)
-    if(bags?.visible){
-      // Test the moving cases against the actual view. Pad the luggage
-      // box for sway and slightly widen the frustum for temporal jitter.
+    if(bags?.visible||extras.length){
+      // Test luggage, roof rack, and exterior wheels against the actual view.
+      // Pad the frustum slightly for temporal jitter and sway.
       rig.invert().premultiply(camera.projectionMatrix)
       const p=rig.elements
       for(let j=0;j<16;j+=4){p[j]/=1.015;p[j+1]/=1.015}
       clip.setFromProjectionMatrix(rig,camera.coordinateSystem,camera.reversedDepth)
-      if(!clip.intersectsBox(baggage)){
+      if(bags?.visible&&!clip.intersectsBox(baggage)){
         bags.visible=false
         carry=true
+      }
+      for(const {obj,box:eb} of extras){
+        if(obj.visible&&!clip.intersectsBox(eb)){
+          obj.visible=false
+          hiddenExtras.push(obj)
+        }
       }
     }
     return true

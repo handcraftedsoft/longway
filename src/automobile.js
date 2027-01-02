@@ -404,7 +404,7 @@ export function automobile(scene,a,cube,light,views,coach) {
     deck.visible=false
     body.add(deck)
   }
-  const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias,views,coach,cell)
+  const dash=cabin(a,body,original,cube,finish,bags,light.sampleBias,views,coach,cell,rack,wheels)
   fitPanels(body,a,a.trimUV1?targaBake(a,dash.light,light.indirect(),light.lining.rgb.mul(light.shade)):null)
   coach?.fitDriver(a.coat.getObjectByName('Coat'))
   const occupant=driver(a,cell,original,cube)

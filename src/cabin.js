@@ -16,7 +16,7 @@ import {upholstery,rearGlass,stitch} from './upholstery.js'
 import {cabinLight} from './cabin-light.js'
 import {shifter} from './shifter.js'
 
-export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,cell=body){
+export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,cell=body,rack=null,wheels=null){
   const spec=coach?.spec
   const side=spec?outsideMirror(spec.wingMirror):standardWing
   const rear=coach?.mirror??standard
@@ -50,7 +50,7 @@ export function cabin(a,body,original,cube,finishes,bags,sampleBias,views,coach,
   consolidate(dashboard)
   interior.add(mount,tuner,starter.assembly,dashboard,stalks)
   const lever=shifter(cell,original,bakelite,light,spec,selector)
-  const shell=sightlines(original,bags,rear,side,spec?.cell)
+  const shell=sightlines(original,bags,rear,side,spec?.cell,rack,wheels)
   const image=views.target(rear.w,rear.h)
   image.isPlanar=true
   image.isCabinMirror=true

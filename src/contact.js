@@ -11,25 +11,24 @@ export function contactSoftenWGSL(binding){
 @group(0) @binding(${binding}) var contactTex:texture_2d<u32>;
 fn contactColor(p:vec2i,raw:vec3f)->vec3f{
   let zVal=textureLoad(depth,p,0);
+  if(zVal<=lens.near/96.){return raw;}
   let d=lens.near/mix(lens.near/lens.far,1.,zVal);
-  var v=0.;
-  if(d<96.){
-    let base=p/2;
-    let delta=p-base*2;
-    let cMax=vec2i(textureDimensions(contactTex))-1;
-    var sum=0.;
-    var weights=.001;
-    for(var i=0;i<4;i++){
-      let step=vec2i(i&1,i/2);
-      let tap=unpack2x16float(textureLoad(contactTex,min(base+step,cMax),0).x);
-      let screen=vec2f(step*2-delta);
-      let diff=abs(d-tap.y)/max(.042*d,.008);
-      let w=(1.-smoothstep(.17,1.45,diff))/(.54+dot(screen,screen));
-      sum+=tap.x*w;
-      weights+=w;
-    }
-    v=sum/weights;
+  if(d>=96.){return raw;}
+  let base=p/2;
+  let delta=p-base*2;
+  let cMax=vec2i(textureDimensions(contactTex))-1;
+  var sum=0.;
+  var weights=.001;
+  for(var i=0;i<4;i++){
+    let step=vec2i(i&1,i/2);
+    let tap=unpack2x16float(textureLoad(contactTex,min(base+step,cMax),0).x);
+    let screen=vec2f(step*2-delta);
+    let diff=abs(d-tap.y)/max(.042*d,.008);
+    let w=(1.-smoothstep(.17,1.45,diff))/(.54+dot(screen,screen));
+    sum+=tap.x*w;
+    weights+=w;
   }
+  let v=sum/weights;
   // Retain grounded contact occlusion on sunlit stone/plaster/snow crevices while
   // guarding the low-luminance shadow toe and letting direct specular glints shine through.
   let lum=dot(raw,vec3f(.21,.71,.08));
@@ -78,23 +77,27 @@ fn tangent(p:vec2i,axis:vec2i,centre:vec3f,size:vec2f)->vec3f{
   let nn=cross(across,up);
   let n=nn*inverseSqrt(max(1.e-26,dot(nn,nn)));
   let radius=clamp(d*.092,.052,1.72);
+  let invR2=1./(radius*radius);
   let screenRadius=clamp(radius/(camera.focus*d),6.,117.);
   let seed=fract(52.982*fract(dot(vec2f(id.xy)+camera.jitter*18.973,vec2f(.0671106,.0058371))));
   let angle=seed*1.0472;
   let steps=array<f32,5>(.015,.056,.168,.402,.798);
+  var rSteps:array<f32,5>;
+  for(var i=0;i<5;i++){
+    rSteps[i]=1.+steps[i]*(.73+.50*fract(seed+f32(i)*.61))*screenRadius;
+  }
   var line=vec2f(cos(angle),sin(angle));
   var occ=0.;
   for(var j=0;j<3;j++){
     for(var k=0;k<2;k++){
       var height=0.;
-      let way=select(-1.,1.,k==0);
+      let dir=select(-line,line,k==0);
       for(var i=0;i<5;i++){
-        let f=steps[i]*(.73+.50*fract(seed+f32(i)*.61));
-        let q=p+vec2i(round(way*line*(1.+f*screenRadius)));
+        let q=p+vec2i(round(dir*rSteps[i]));
         let t=vectorP(q,size,depth(q))-centre;
         let r2=dot(t,t);
         let along=(dot(n,t)-.0007)*inverseSqrt(max(1.e-8,r2));
-        let range=saturate(1.-r2/(radius*radius));
+        let range=saturate(1.-r2*invR2);
         height=max(height,(along-.063)*range);
       }
       occ+=height;

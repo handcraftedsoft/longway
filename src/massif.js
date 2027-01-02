@@ -11,7 +11,7 @@ import {moraineShrubs,postShadows} from './cushions.js'
 import {hizOcclusionWGSL} from './hiz.js'
 import {LENGTH,smooth} from './route.js'
 import {cirqueStart,cirqueVisible} from './route-assets.js'
-import {mountainGrid,U,V,sightlines,ridgeLines,deltaRanges} from './mountain-grid.js'
+import {mountainGrid,clusterLinks,U,V,sightlines,ridgeLines,deltaRanges} from './mountain-grid.js'
 // Shared parameters sculpting the far massif.bin skyline strictly when viewed
 // from Porto Lario bay (eyeStation 5480..6560) into a broad, long, gently
 // sloped (~10-15°) forested pre-Alpine Lombard ridge matching Varenna's backdrop.
@@ -699,9 +699,10 @@ export function massif(scene,assets,l,renderer,small=false,hiz=null){
 const cullShader=`
 struct View {
   planes:array<vec4f,6>, station:f32,chart:f32,step:u32,offset:i32,
-  halfHeight:f32, offing:f32, axleX:f32, pitch:u32, rowY:vec4f, rowW:vec4f
+  halfHeight:f32, offing:f32, axleX:f32, pitch:u32, rowY:vec4f, rowW:vec4f, eye:vec4f
 };
 struct Box {centre:vec4f, extent:vec4f};
+struct ClusterLink {edges:vec4u, qStep:u32, _p0:u32, _p1:u32, _p2:u32};
 @group(0) @binding(0) var<uniform> frame:View;
 @group(0) @binding(1) var<storage,read> bounds:array<Box>;
 @group(0) @binding(2) var<storage,read_write> index:array<u32>;
@@ -710,10 +711,30 @@ struct Box {centre:vec4f, extent:vec4f};
 @group(0) @binding(5) var<storage,read> splits:array<u32>;
 @group(0) @binding(6) var<storage,read> minmax:array<u32>;
 ${hizOcclusionWGSL(7,8)}
+@group(0) @binding(9) var<storage,read> links:array<ClusterLink>;
 var<workgroup> blocks:array<u32,128>;
 var<workgroup> kept:atomic<u32>;
 var<workgroup> cursor:u32;
 var<workgroup> hidden:u32;
+var<workgroup> cMask:u32;
+
+fn targetQuarter(d:f32)->u32{
+  if(d>=7200.){return 16u;}
+  if(d>=4400.){return 8u;}
+  if(d>=2600.){return 4u;}
+  if(d>=1400.){return 2u;}
+  return 1u;
+}
+fn clusterEff(id:u32)->u32{
+  let q=links[id].qStep;
+  if(q==0u){return 1u;}
+  let b=bounds[id];
+  var o=b.centre.xyz;
+  o.z+=frame.chart;
+  o.z-=floor((frame.station+o.z)/32400.+.5)*32400.;
+  let d=max(0.,length(o.xz-frame.eye.xz)-length(b.extent.xz));
+  return min(q*4u,max(q,targetQuarter(d)));
+}
 // Include the sculpted lake silhouette before testing the frustum and
 // individual rows. Otherwise a ridge above the top plane can be dropped
 // even when its lowered profile would cover a more distant valley.
@@ -761,13 +782,17 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
   o.z+=frame.chart;
   o.z-=floor((frame.station+o.z)/32400.+.5)*32400.;
   var ext=data.extent.xyz;
-  let stride=frame.step;let count=2048u/(stride*stride);let span=32u/stride;
-  // A 4x4 block holds sixteen cells in the eye, four in a half
-  // resolution reflection. Both start on even post coordinates,
-  // keeping every stitched edge inside its bounds. Stride four
-  // cannot use these bounds because a folded edge can cross one.
+  let link=links[cluster];
+  var stride=frame.step;
+  if(frame.step==1u&&frame.pitch==1u&&link.qStep>0u){
+    stride=clusterEff(cluster)/link.qStep;
+  }
+  let count=2048u/(stride*stride);
+  let span=32u/stride;
   let edge=4u/stride;
   let perBlock=edge*edge;
+  let patchEdge=8u/stride;
+  let patchCells=patchEdge*patchEdge;
   let fine=frame.halfHeight!=0.&&stride<=2u&&data.extent.w!=0.&&abs(frame.station+o.z)+ext.z<12950.;
   if(lane==0u){
     var keep=true;
@@ -788,15 +813,31 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
       if(dot(delta,delta)>frame.offing*frame.offing){keep=false;}
     }
     if(keep&&hizOccludedBox(centre,ext)){keep=false;}
+    var mask=u32(data.centre.w);
+    if(keep&&frame.step==1u&&frame.pitch==1u&&link.qStep>0u){
+      let myEff=stride*link.qStep;
+      var dynMask=0u;
+      for(var s=0u;s<4u;s++){
+        let pair=link.edges[s];
+        let n0=pair&0xffffu;
+        let n1=pair>>16u;
+        if((n0!=0xffffu&&clusterEff(n0)>myEff)||(n1!=0xffffu&&clusterEff(n1)>myEff)){
+          dynMask|=1u<<s;
+        }
+      }
+      mask=dynMask;
+    }
+    cMask=mask;
     cursor=0xffffffffu;
     hidden=0u;
     if(keep&&frame.offset>=0){hidden=masks[u32(frame.offset)+cluster];}
     if(keep&&!fine&&hidden!=0xffffffffu){
-      cursor=atomicAdd(&args[0],6u*(count-countOneBits(hidden)*64u));
+      cursor=atomicAdd(&args[0],6u*(count-countOneBits(hidden)*patchCells));
     }
     if(!keep){hidden=0xffffffffu;}
   }
   workgroupBarrier();
+  let mask=cMask;
   var cells=count;
   if(fine){
     // One lane tests one block. Keep its exact triangles and diagonals.
@@ -811,7 +852,6 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
   }
   if(cursor==0xffffffffu){return;}
   let base=cluster*(32u/frame.pitch+1u)*(64u/frame.pitch+1u);
-  let mask=u32(data.centre.w);
   // Dense border strips use the very same address rule as the full
   // survey. Subdivide into 8 x 8 patches only when a patch was removed.
   // Each half workgroup shares a bit and the prefix count of missing cells.
@@ -823,19 +863,21 @@ fn main(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane
       x=(blockId%8u)*edge+i%edge;
       y=(blockId/8u)*edge+(i/edge)%edge;
     }else if(hidden!=0u){
-      let blockId=i/64u;
+      let blockId=i/patchCells;
       let bit=1u<<blockId;
       if((hidden&bit)!=0u){continue;}
-      x=(blockId%4u)*8u+i%8u;
-      y=(blockId/4u)*8u+(i/8u)%8u;
-      outCell-=countOneBits(hidden&(bit-1u))*64u;
+      x=(blockId%4u)*patchEdge+i%patchEdge;
+      y=(blockId/4u)*patchEdge+(i/patchEdge)%patchEdge;
+      outCell-=countOneBits(hidden&(bit-1u))*patchCells;
     }
     let a=base+address(x,y,mask,span,stride);
     let b=base+address(x+1u,y,mask,span,stride);
     let c=base+address(x,y+1u,mask,span,stride);
     let d=base+address(x+1u,y+1u,mask,span,stride);
     let dst=cursor+outCell*6u;
-    let ridge=stride==1u&&(splits[cluster*64u+y]&(1u<<x))!=0u;
+    let onFold=(y==0u&&(mask&1u)!=0u)||(y==span*2u-1u&&(mask&2u)!=0u)||
+      (x==0u&&(mask&4u)!=0u)||(x==span-1u&&(mask&8u)!=0u);
+    let ridge=stride==1u&&!onFold&&(splits[cluster*64u+y]&(1u<<x))!=0u;
     index[dst+0u]=a;index[dst+1u]=b;index[dst+2u]=select(c,d,ridge);
     index[dst+3u]=c;index[dst+4u]=select(b,a,ridge);index[dst+5u]=d;
   }
@@ -866,9 +908,12 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
   if(cover)device.queue.writeBuffer(masks,0,cover.mask)
   const splits=makeBuffer(device,pitch>1?4:clusters*V*4)
   if(!detail&&pitch===1)device.queue.writeBuffer(splits,0,ridgeLines(heights))
-  const params=new Float32Array(40)
+  const linkData=clusterLinks(heights,detail)
+  const links=makeBuffer(device,linkData.byteLength)
+  device.queue.writeBuffer(links,0,linkData)
+  const params=new Float32Array(44)
   const view=makeBuffer(device,params.byteLength,GPUBufferUsage.UNIFORM)
-  const run=kernel([view,ranges,gpuAttribute(renderer,idx,'INDEX'),args,masks,splits,minmax,hiz.view,hiz.uniform])
+  const run=kernel([view,ranges,gpuAttribute(renderer,idx,'INDEX'),args,masks,splits,minmax,hiz.view,hiz.uniform,links])
   // Change the copy of an entire patch at once, beyond full extinction.
   const centre=attribute('sector','float')
   const z=positionLocal.z.add(l.chart).sub(centre.add(l.chart).sub(l.axle.z).div(LENGTH).add(.5).floor().mul(LENGTH))
@@ -923,6 +968,7 @@ function compact(scene,renderer,heights,mat,l,kernel,detail=false,table,field,pi
     // Only the stride-one surface was used to prove visibility. If the
     // camera has crossed an atlas boundary, use the complete patch.
     eye.setFromMatrixPosition(camera.matrixWorld)
+    params[40]=eye.x;params[41]=eye.y;params[42]=eye.z;params[43]=0
     integers[27]=cover&&integers[26]===1&&Math.abs(eye.z-l.axle.value.z)<90&&mesh.userData.visibility!==false
       ?cover.offset(eye.x,eye.y,l.chart.value-eye.z):-1
     // Single-sample, full-height targets only. The sun projection

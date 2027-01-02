@@ -47,31 +47,35 @@ fn front(p:vec3f)->f32{
   let cover=dot(low,vec3f(.807,.344,.139))-view.sun.w*${drying};
   return saturate((cover-.649)*3.13);
 }
-fn density(p:vec3f,cover:f32,fine:bool)->f32{
+fn density(p:vec3f,cover:f32,detail:u32)->f32{
   let h=p.y-2.119-view.sun.w*.45;
   let base=smoothstep(-.045,.351,h+cover*.11);
   let taper=1.-smoothstep(.33*cover,1.164+cover*1.728,h);
+  if(base<=0.||taper<=0.){return 0.;}
   let shear=p+vec3f(-.274*h,.0,.113*h);
   let big=textureSampleLevel(shapes,periodic,shear*vec3f(.131,.158,.131),0.);
   let bank=dot(big,vec4f(.677,.375,.211,.142));
   var wall=bank+(cover-.59)*.904-.768-.563*(1.-taper)-.43*(1.-base);
-  if(fine&&wall>-.223){
+  if(detail>0u&&wall>-.223){
     let broken=textureSampleLevel(shapes,periodic,shear*.547+big.bgr*.073,0.);
-    let curl=broken.grb-vec3f(.503);
-    let flakes=textureSampleLevel(shapes,periodic,p*1.725+curl*.158,0.);
-    wall+=dot(broken-.47,vec4f(.197,.143,.102,.078))+
-          dot(flakes-.471,vec4f(.078,.056,.043,.031));
+    wall+=dot(broken-.47,vec4f(.197,.143,.102,.078));
+    if(detail>1u){
+      let curl=broken.grb-vec3f(.503);
+      let flakes=textureSampleLevel(shapes,periodic,p*1.725+curl*.158,0.);
+      wall+=dot(flakes-.471,vec4f(.078,.056,.043,.031));
+    }
   }
   return base*taper*smoothstep(-.025,.26,wall);
 }
 fn lightTransmission(p:vec3f,sun:vec3f,cover:f32)->vec2f{
-  // Short probes resolve scallops. The longest sees a neighbouring turret.
-  let d0=density(p+.063*sun,cover,true);
-  let d1=density(p+.176*sun,cover,true);
+  // Short probe resolves medium scallops without high-freq flake noise;
+  // longer probes sample macro cloud optical depth.
+  let d0=density(p+.063*sun,cover,1u);
+  let d1=density(p+.176*sun,cover,0u);
   let q=p+.47*sun;
-  let d2=density(q,front(q),false);
+  let d2=density(q,front(q),0u);
   let q3=p+1.02*sun;
-  let d3=density(q3,front(q3),false);
+  let d3=density(q3,front(q3),0u);
   let tau=d0*.158+d1*.214+d2*.418+d3*.655;
   return vec2f(exp(-tau*10.49),exp(-tau*2.31));
 }
@@ -100,8 +104,8 @@ fn march(@builtin(global_invocation_id) id:vec3u){
     if(t>far||trans<.0078){break;}
     let p=eye+dir*t;
     let cover=front(p);
-    if(cover<.081){t+=max(.264,step);continue;}
-    let rho=density(p,cover,true);
+    if(cover<.081){t+=select(max(.264,step),max(.42,step*2.5),cover<.005);continue;}
+    let rho=density(p,cover,2u);
     let interval=select(step,step*.524,rho>.002);
     if(rho>.001){
       let dt=exp(-rho*interval*12.03);
